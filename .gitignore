@@ -1,0 +1,4 @@
+installer/out/
+dist/
+panel/sfx/lic_*
+.DS_Store
