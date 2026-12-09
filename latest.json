@@ -1,0 +1,8 @@
+{
+  "version": "3.8.0",
+  "ref": "125ff52d7d58c05d58efc559726b119ee4827a2a",
+  "notes": {
+    "tr": "Güncellemeler artık anahtarsız. Panel içinden tek düğmeyle güncelleme.",
+    "en": "Updates no longer need a key. One-button updates from inside the panel."
+  }
+}
