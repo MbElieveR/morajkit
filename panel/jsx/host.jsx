@@ -1,5 +1,5 @@
 /*
- * Moraj v3.5 - After Effects & Premiere Pro host engine (ExtendScript / ES3)
+ * FLUX v4.0 (eski adı Moraj) - After Effects & Premiere Pro host engine (ExtendScript / ES3)
  * Panel: Moraj.run({...})  ->  "OK|<adet>|<uyarılar>"  veya  "ERR|<KOD>|<detay>"
  */
 var Moraj = (function () {
@@ -156,7 +156,7 @@ var Moraj = (function () {
         return p;
     };
     AE.radial = function (L, typeZoom) {
-        var nm = AE.addFx(L, "ADBE Radial Blur", "Moraj Zoom Blur");
+        var nm = AE.addFx(L, "ADBE Radial Blur", "FLUX Zoom Blur");
         try { AE.fxp(L, nm, "ADBE Radial Blur-0003", /^(type|tür|tip)/i).setValue(typeZoom === false ? 1 : 2); } catch (e) { }
         return nm;
     };
@@ -166,7 +166,7 @@ var Moraj = (function () {
         return 80;
     };
     AE.textStr = function (L) {
-        try { return String(L.property("ADBE Text Properties").property("ADBE Text Document").value.text); } catch (e) { return "Moraj"; }
+        try { return String(L.property("ADBE Text Properties").property("ADBE Text Document").value.text); } catch (e) { return "FLUX"; }
     };
     // Yazı katmanında anchor'ı yazının ortasına alır (zoom/dönme ortadan olsun diye), konumu korur
     AE.centerAnchor = function (L) {
@@ -270,7 +270,7 @@ var Moraj = (function () {
         nWords = Math.max(1, nWords);
         var nLines = Math.max(1, txt.split(/[\r\n\u0003]+/).length);
         var OP = "ADBE Text Opacity", PS = "ADBE Text Position 3D", BL = "ADBE Text Blur", SC = "ADBE Text Scale 3D", RT = "ADBE Text Rotation";
-        var nm = "Moraj " + id, res = null, sg = pc.strong;
+        var nm = "FLUX " + id, res = null, sg = pc.strong;
         var ease = sg ? "kinStrong" : "kin";
 
         if (id === "fade_up") {
@@ -299,7 +299,7 @@ var Moraj = (function () {
         } else if (id === "mask_reveal") {
             var r = L.sourceRectAtTime(AE.startAt(comp, L), false), pad = h * 0.18;
             var m = L.property("ADBE Mask Parade").addProperty("ADBE Mask Atom");
-            m.name = "Moraj Mask";
+            m.name = "FLUX Mask";
             var shp = new Shape();
             shp.vertices = [[r.left - 4000, r.top - pad], [r.left + r.width + 4000, r.top - pad], [r.left + r.width + 4000, r.top + r.height + pad], [r.left - 4000, r.top + r.height + pad]];
             shp.closed = true;
@@ -320,7 +320,7 @@ var Moraj = (function () {
             if (L instanceof TextLayer) { AE.centerAnchor(L); }
             var tk = null;
             if (title && L instanceof TextLayer) { tk = AE.newAnim(L, nm, [["ADBE Text Tracking Amount", 0]]); }
-            var gb = AE.addFx(L, "ADBE Gaussian Blur 2", "Moraj Blur");
+            var gb = AE.addFx(L, "ADBE Gaussian Blur 2", "FLUX Blur");
             try { AE.fxp(L, gb, "ADBE Gaussian Blur 2-0003", /repeat|tekrar/i).setValue(1); } catch (eR) { }
             var gbp = AE.fxp(L, gb, "ADBE Gaussian Blur 2-0001", /blurriness|bulanıklık/i);
             var sc = AE.tf(L, "ADBE Scale"), op = AE.tf(L, "ADBE Opacity");
@@ -342,13 +342,13 @@ var Moraj = (function () {
     AE.glitch = function (comp, L, P, h) {
         var G = P.pace.gd, fd = comp.frameDuration;
         if (L instanceof TextLayer) { AE.centerAnchor(L); }
-        var ds = AE.addFx(L, "ADBE Drop Shadow", "Moraj RGB");
+        var ds = AE.addFx(L, "ADBE Drop Shadow", "FLUX RGB");
         try { AE.fxp(L, ds, "ADBE Drop Shadow-0001", /colou?r|renk/i).setValue([0, 0.9, 1, 1]); } catch (e1) { }
         try { AE.fxp(L, ds, "ADBE Drop Shadow-0003", /direction|yön/i).setValue(90); } catch (e2) { }
         try { AE.fxp(L, ds, "ADBE Drop Shadow-0005", /softness|yumuşaklık/i).setValue(0); } catch (e3) { }
         var dist = AE.fxp(L, ds, "ADBE Drop Shadow-0004", /distance|uzaklık|mesafe/i);
         var skew = null;
-        if (L instanceof TextLayer) { var si = AE.newAnim(L, "Moraj Glitch Skew", [["ADBE Text Skew", 0]]); skew = AE.aprop(L, si, "ADBE Text Skew"); }
+        if (L instanceof TextLayer) { var si = AE.newAnim(L, "FLUX Glitch Skew", [["ADBE Text Skew", 0]]); skew = AE.aprop(L, si, "ADBE Text Skew"); }
         var ps = AE.pos(L), op = AE.tf(L, "ADBE Opacity");
         var bp = ps.valueAtTime(L.inPoint, false), bo = op.valueAtTime(L.inPoint, false);
         dist = AE.fxp(L, ds, "ADBE Drop Shadow-0004", /distance|uzaklık|mesafe/i);
@@ -384,8 +384,8 @@ var Moraj = (function () {
     // Transform efekti + 360° deklanşör: hareketin kendisinden gerçek motion blur
     AE.blurMove = function (L) {
         var i, e;
-        for (i = AE.fx(L).numProperties; i >= 1; i--) { e = AE.fx(L).property(i); if (e && /^Moraj Blur Move/.test(e.name)) { try { e.remove(); } catch (x) { } } }
-        var nm = AE.addFx(L, "ADBE Geometry2", "Moraj Blur Move");
+        for (i = AE.fx(L).numProperties; i >= 1; i--) { e = AE.fx(L).property(i); if (e && /^(FLUX|Moraj) Blur Move/.test(e.name)) { try { e.remove(); } catch (x) { } } }
+        var nm = AE.addFx(L, "ADBE Geometry2", "FLUX Blur Move");
         try { AE.fxp(L, nm, "ADBE Geometry2-0009", /use comp|kompozisyon/i).setValue(0); } catch (e1) { }
         try { AE.fxp(L, nm, "ADBE Geometry2-0010", /shutter angle|deklanşör açısı/i).setValue(360); } catch (e2) { }
         return nm;
@@ -538,7 +538,7 @@ var Moraj = (function () {
         return true;
     };
     // Aynı kesmede daha önce uygulanmış Moraj geçişini temizle (üst üste binmesin, yenisi yerine geçsin)
-    AE.TRANS_FX = /^Moraj (Whip|Whip Blur|Zoom Blur|Wipe|Edge|Blur Move)( \d+)?$/;
+    AE.TRANS_FX = /^(?:FLUX|Moraj) (Whip|Whip Blur|Zoom Blur|Wipe|Edge|Blur Move)( \d+)?$/;
     AE.keysIn = function (g, lo, hi, depth) {
         if (depth > 4 || !g) { return false; }
         var i, k;
@@ -572,8 +572,8 @@ var Moraj = (function () {
         X.motionBlur = true; comp.motionBlur = true;
         if (AE.WHIP[id]) {
             var v = AE.WHIP[id];
-            var off = AE.addFx(X, "ADBE Offset", "Moraj Whip");
-            var db = AE.addFx(X, "ADBE Motion Blur", "Moraj Whip Blur");
+            var off = AE.addFx(X, "ADBE Offset", "FLUX Whip");
+            var db = AE.addFx(X, "ADBE Motion Blur", "FLUX Whip Blur");
             try { AE.fxp(X, db, "ADBE Motion Blur-0001", /direction|yön/i).setValue(v[0] !== 0 ? 90 : 0); } catch (e1) { }
             var len = AE.fxp(X, db, "ADBE Motion Blur-0002", /length|uzunluk/i);
             var sh = AE.fxp(X, off, "ADBE Offset-0001", /shift|kaydır|merkez/i);
@@ -598,8 +598,8 @@ var Moraj = (function () {
         X.motionBlur = true; comp.motionBlur = true;
         if (AE.WHIP[id]) {
             var v = AE.WHIP[id];
-            var off = AE.addFx(X, "ADBE Offset", "Moraj Whip");
-            var db = AE.addFx(X, "ADBE Motion Blur", "Moraj Whip Blur");
+            var off = AE.addFx(X, "ADBE Offset", "FLUX Whip");
+            var db = AE.addFx(X, "ADBE Motion Blur", "FLUX Whip Blur");
             try { AE.fxp(X, db, "ADBE Motion Blur-0001", /direction|yön/i).setValue(v[0] !== 0 ? 90 : 0); } catch (e1) { }
             var len = AE.fxp(X, db, "ADBE Motion Blur-0002", /length|uzunluk/i);
             var sh = AE.fxp(X, off, "ADBE Offset-0001", /shift|kaydır|merkez/i), base = sh.valueAtTime(t0, false);
@@ -675,7 +675,7 @@ var Moraj = (function () {
         try { L.frameBlendingType = (S < 1) ? FrameBlendingType.PIXEL_MOTION : FrameBlendingType.FRAME_MIX; comp.frameBlending = true; } catch (eF) { }
         // Gerçek hareket bulanıklığı (hızlı kısım için)
         var mb = ["ADBE OFMotionBlur", "CC Force Motion Blur"], added = false;
-        for (i = 0; i < mb.length && !added; i++) { try { AE.fx(L).addProperty(mb[i]).name = "Moraj Motion Blur"; added = true; } catch (eM) { } }
+        for (i = 0; i < mb.length && !added; i++) { try { AE.fx(L).addProperty(mb[i]).name = "FLUX Motion Blur"; added = true; } catch (eM) { } }
         if (!added) { warns.push("NO_PIXEL_MB"); }
         L.motionBlur = true; comp.motionBlur = true;
     };
@@ -684,7 +684,7 @@ var Moraj = (function () {
         if (P.stabilize) {
             if (!L.canSetTimeRemapEnabled) { throw new Fail("NO_REMAP"); }
             var idx = L.index;
-            var pcomp = comp.layers.precompose([idx], L.name + " (Moraj)", false);
+            var pcomp = comp.layers.precompose([idx], L.name + " (FLUX)", false);
             target = comp.layer(idx);
             try { pcomp.layer(1).property("ADBE Effect Parade").addProperty("ADBE SubspaceStabilizer"); warns.push("WARP_ANALYZE"); }
             catch (eW) { warns.push("WARP_FAIL"); }
@@ -711,7 +711,7 @@ var Moraj = (function () {
     };
     AE.cine = function (comp, L, id, P) {
         var S = P.spec, isText = (L instanceof TextLayer), k = comp.height / 1080;
-        var w = AE.textWindow(comp, L, P, S.T), T = w.T, nm = "Moraj " + id;
+        var w = AE.textWindow(comp, L, P, S.T), T = w.T, nm = "FLUX " + id;
         if (isText) { AE.centerAnchor(L); }
         var sc = AE.tf(L, "ADBE Scale"), op = AE.tf(L, "ADBE Opacity");
         var bs = sc.valueAtTime(w.i0, false), bo = op.valueAtTime(w.i0, false);
@@ -725,15 +725,15 @@ var Moraj = (function () {
             if (key === "scale") { o = { p: sc, m: function (v) { return mul(bs, v); } }; }
             else if (key === "opacity") { o = { p: op, m: function (v) { return bo * v; } }; }
             else if (key === "blur") {
-                fx = AE.addFx(L, "ADBE Gaussian Blur 2", "Moraj Blur");
+                fx = AE.addFx(L, "ADBE Gaussian Blur 2", "FLUX Blur");
                 try { AE.fxp(L, fx, "ADBE Gaussian Blur 2-0003", /repeat|tekrar/i).setValue(1); } catch (e1) { }
                 o = { p: AE.fxp(L, fx, "ADBE Gaussian Blur 2-0001", /blurriness|bulanıklık/i), m: function (v) { return v * k; } };
             } else if (key === "tint") {
-                fx = AE.addFx(L, "ADBE Tint", "Moraj Shadow");
+                fx = AE.addFx(L, "ADBE Tint", "FLUX Shadow");
                 try { AE.fxp(L, fx, "ADBE Tint-0002", /white|beyaz/i).setValue([0, 0, 0, 1]); } catch (e2) { }
                 o = { p: AE.fxp(L, fx, "ADBE Tint-0003", /amount|miktar/i), m: function (v) { return v; } };
             } else if (key === "sweep") {
-                fx = AE.addFx(L, "CC Light Sweep", "Moraj Light Sweep");
+                fx = AE.addFx(L, "CC Light Sweep", "FLUX Light Sweep");
                 try { AE.fxp(L, fx, "CC Light Sweep-0002", /direction|yön/i).setValue(-22); } catch (e3) { }
                 try { AE.fxp(L, fx, "CC Light Sweep-0004", /^width|genişlik/i).setValue(Math.max(20, r.height * 0.45)); } catch (e4) { }
                 try { AE.fxp(L, fx, "CC Light Sweep-0005", /sweep intensity|süpürme yoğunluğu/i).setValue(85); } catch (e5) { }
@@ -757,7 +757,7 @@ var Moraj = (function () {
                 var rz = AE.tf(L, "ADBE Rotate Z"), br = rz.valueAtTime(w.i0, false);
                 o = { p: rz, m: function (v) { return br + v; } };
             } else if (key === "flash") {
-                fx = AE.addFx(L, "ADBE Tint", "Moraj Flash");
+                fx = AE.addFx(L, "ADBE Tint", "FLUX Flash");
                 try { AE.fxp(L, fx, "ADBE Tint-0001", /black|siyah/i).setValue([1, 1, 1, 1]); } catch (e6) { }
                 try { AE.fxp(L, fx, "ADBE Tint-0002", /white|beyaz/i).setValue([1, 1, 1, 1]); } catch (e7) { }
                 o = { p: AE.fxp(L, fx, "ADBE Tint-0003", /amount|miktar/i), m: function (v) { return v * 100; } };
@@ -772,7 +772,7 @@ var Moraj = (function () {
             if (P.mode !== "in") { AE.ptsKeys(g.p, w.o0, T, (P.mode === "both" && tr.ob) ? tr.ob : tr.o, g.m, tr.eo || tr.e); }
         }
         if (S.echo) {
-            var ec = AE.addFx(L, "ADBE Echo", "Moraj Echo");
+            var ec = AE.addFx(L, "ADBE Echo", "FLUX Echo");
             try { AE.fxp(L, ec, "ADBE Echo-0001", /echo time|yankı zaman/i).setValue(-comp.frameDuration * 1.5); } catch (x1) { }
             try { AE.fxp(L, ec, "ADBE Echo-0002", /number|sayı/i).setValue(7); } catch (x2) { }
             try { AE.fxp(L, ec, "ADBE Echo-0003", /starting|başlangıç/i).setValue(1); } catch (x3) { }
@@ -803,19 +803,19 @@ var Moraj = (function () {
         var c0 = reveal ? 100 : 0, c1 = reveal ? 0 : 100, e = [70, 70], nm, prm;
         AE.clearTrans(X, t0, t1);
         if (id === "clock_wipe") {
-            nm = AE.addFx(X, "ADBE Radial Wipe", "Moraj Wipe");
+            nm = AE.addFx(X, "ADBE Radial Wipe", "FLUX Wipe");
             prm = AE.fxp(X, nm, "ADBE Radial Wipe-0001", /completion|tamamlan/i);
             try { AE.fxp(X, nm, "ADBE Radial Wipe-0004", /^wipe$|silme/i).setValue(reveal ? 2 : 1); } catch (e1) { }
             try { AE.fxp(X, nm, "ADBE Radial Wipe-0005", /feather|geçiş yumuşa|tüy/i).setValue(comp.width * 0.01); } catch (e2) { }
         } else if (id === "blinds") {
-            nm = AE.addFx(X, "ADBE Venetian Blinds", "Moraj Wipe");
+            nm = AE.addFx(X, "ADBE Venetian Blinds", "FLUX Wipe");
             prm = AE.fxp(X, nm, "ADBE Venetian Blinds-0001", /completion|tamamlan/i);
             try { AE.fxp(X, nm, "ADBE Venetian Blinds-0002", /direction|yön/i).setValue(20); } catch (e3) { }
             try { AE.fxp(X, nm, "ADBE Venetian Blinds-0003", /width|genişlik/i).setValue(comp.width / 10); } catch (e4) { }
             try { AE.fxp(X, nm, "ADBE Venetian Blinds-0004", /feather|tüy/i).setValue(comp.width * 0.004); } catch (e5) { }
         } else {
             var left = (id === "wipe_left");
-            nm = AE.addFx(X, "ADBE Linear Wipe", "Moraj Wipe");
+            nm = AE.addFx(X, "ADBE Linear Wipe", "FLUX Wipe");
             prm = AE.fxp(X, nm, "ADBE Linear Wipe-0001", /completion|tamamlan/i);
             var ang = (left !== reveal) ? 270 : 90;
             if (id === "fluid_wipe" || id === "grunge_wipe") { ang = reveal ? 260 : 80; }
@@ -823,7 +823,7 @@ var Moraj = (function () {
             var fth = (id === "wipe_left" || id === "wipe_right") ? comp.width * 0.03 : (id === "fluid_wipe" ? comp.width * 0.01 : 0);
             try { AE.fxp(X, nm, "ADBE Linear Wipe-0003", /feather|tüy/i).setValue(fth); } catch (e7) { }
             if (id === "fluid_wipe" || id === "grunge_wipe") {
-                var fl = (id === "fluid_wipe"), rn = AE.addFx(X, "ADBE Roughen Edges", "Moraj Edge");
+                var fl = (id === "fluid_wipe"), rn = AE.addFx(X, "ADBE Roughen Edges", "FLUX Edge");
                 var B = comp.width * (fl ? 0.09 : 0.05), d = t1 - t0;
                 try { AE.fxp(X, rn, "ADBE Roughen Edges-0004", /sharpness|keskin/i).setValue(fl ? 0.15 : 4); } catch (r1) { }
                 try { AE.fxp(X, rn, "ADBE Roughen Edges-0005", /fractal|fraktal/i).setValue(fl ? 0.7 : 1); } catch (r2) { }
@@ -1021,14 +1021,14 @@ var Moraj = (function () {
     };
     AE.shadow = function (X) {
         try {
-            var nm = AE.addFx(X, "ADBE Drop Shadow", "Moraj Shadow");
+            var nm = AE.addFx(X, "ADBE Drop Shadow", "FLUX Shadow");
             try { AE.fxp(X, nm, "ADBE Drop Shadow-0002", /opacity|opaklık|saydam/i).setValue(140); } catch (e1) { }
             try { AE.fxp(X, nm, "ADBE Drop Shadow-0004", /distance|uzaklık|mesafe/i).setValue(4); } catch (e2) { }
             try { AE.fxp(X, nm, "ADBE Drop Shadow-0005", /softness|yumuşaklık/i).setValue(18); } catch (e3) { }
         } catch (e) { }
     };
     AE.glow = function (X, radius, intensity) {
-        var nm = AE.addFx(X, "ADBE Glo2", "Moraj Glow");
+        var nm = AE.addFx(X, "ADBE Glo2", "FLUX Glow");
         try { AE.fxp(X, nm, "ADBE Glo2-0002", /threshold|eşik/i).setValue(35); } catch (e1) { }
         try { AE.fxp(X, nm, "ADBE Glo2-0003", /radius|yarıçap/i).setValue(radius); } catch (e2) { }
         try { AE.fxp(X, nm, "ADBE Glo2-0004", /intensity|yoğunluk/i).setValue(intensity); } catch (e3) { }
@@ -1177,8 +1177,8 @@ var Moraj = (function () {
     AE.PIN_TOP = { pin: 130, pin_radar: 40, pin_flag: 176, pin_round: 210 };
     AE.locPin = function (comp, T, P, t0) {
         var c = AE.colors(P), id = P.id, top = AE.PIN_TOP[id] || 130;
-        var R = AE.anchorNull(comp, T, "Moraj Pin", AE.depthScale(comp, T, t0, 300, 0.2) * P.size);
-        var S = AE.card(comp, R, "Moraj Pin · Shape"), g;
+        var R = AE.anchorNull(comp, T, "FLUX Pin", AE.depthScale(comp, T, t0, 300, 0.2) * P.size);
+        var S = AE.card(comp, R, "FLUX Pin · Shape"), g;
         // Gruplar üstten alta sırayla eklenir (ilk grup en üstte çizilir)
         if (id === "pin_radar") {
             g = AE.grp(S, "Nokta");
@@ -1242,8 +1242,8 @@ var Moraj = (function () {
         }
         var made = [R, S];
         if (P.label) {
-            var rows = [{ str: P.label, size: 58, ink: c.ink, nm: "Moraj Pin · " + P.label, px: 0, py: 0, delay: 0.35 }];
-            if (P.sub) { rows.push({ str: P.sub, size: 38, ink: c.acc, nm: "Moraj Pin · " + P.sub, px: 0, py: 0, delay: 0.45, gap: 6 }); }
+            var rows = [{ str: P.label, size: 58, ink: c.ink, nm: "FLUX Pin · " + P.label, px: 0, py: 0, delay: 0.35 }];
+            if (P.sub) { rows.push({ str: P.sub, size: 38, ink: c.acc, nm: "FLUX Pin · " + P.sub, px: 0, py: 0, delay: 0.45, gap: 6 }); }
             made = made.concat(AE.textStack(comp, S, rows, "up", 0, -top - 26, t0));
         }
         return made;
@@ -1253,12 +1253,12 @@ var Moraj = (function () {
     AE.locCallout = function (comp, T, P, t0) {
         var c = AE.colors(P), dir = P.dir || "center", ttl = AE.label(P, "Konum"), sub = P.sub || "";
         var H = 230, E = 150, Y = -150;
-        var R = AE.anchorNull(comp, T, "Moraj Etiket", AE.depthScale(comp, T, t0, 420, 0.3) * P.size);
-        var S = AE.card(comp, R, "Moraj Etiket · Shape");
+        var R = AE.anchorNull(comp, T, "FLUX Etiket", AE.depthScale(comp, T, t0, 420, 0.3) * P.size);
+        var S = AE.card(comp, R, "FLUX Etiket · Shape");
         var made = [R, S];
         // Metinler önce oluşturulur (kutu ifadeleri adlarına bakar)
-        var rows = [{ str: ttl, size: 52, ink: c.ink, nm: "Moraj Etiket · " + ttl, px: 56, py: 34, delay: 0.75 }];
-        if (sub) { rows.push({ str: sub, size: 38, ink: c.ink, nm: "Moraj Etiket · " + sub, px: 44, py: 24, delay: 1.0 }); }
+        var rows = [{ str: ttl, size: 52, ink: c.ink, nm: "FLUX Etiket · " + ttl, px: 56, py: 34, delay: 0.75 }];
+        if (sub) { rows.push({ str: sub, size: 38, ink: c.ink, nm: "FLUX Etiket · " + sub, px: 44, py: 24, delay: 1.0 }); }
         var mode = dir === "center" ? "up" : (dir === "left" ? "left" : "right");
         made = made.concat(AE.textStack(comp, S, rows, mode, E, dir === "center" ? -H : Y, t0));
         // Kutular (üstte çizilsin diye önce), sonra çizgi ve nokta
@@ -1284,24 +1284,24 @@ var Moraj = (function () {
     // ---- 3D yazılar: nokta + sap + yazı / kutulu / hap / başlık kartı ----
     AE.locText = function (comp, T, P, t0) {
         var c = AE.colors(P), id = P.id, ttl = AE.label(P, "Konum"), sub = P.sub || "", stem = 120;
-        var R = AE.anchorNull(comp, T, "Moraj 3D Yazı", AE.depthScale(comp, T, t0, 300, 0.24) * P.size);
-        var S = AE.card(comp, R, "Moraj 3D · " + ttl), made = [R, S], rows, g, tr;
+        var R = AE.anchorNull(comp, T, "FLUX 3D Yazı", AE.depthScale(comp, T, t0, 300, 0.24) * P.size);
+        var S = AE.card(comp, R, "FLUX 3D · " + ttl), made = [R, S], rows, g, tr;
         var base = -stem - 18;
         if (id === "label3d") {
-            rows = [{ str: ttl, size: 96, ink: c.ink, nm: "Moraj 3D · Yazı " + ttl, px: 0, py: 0, delay: 0.3 }];
-            if (sub) { rows.push({ str: sub, size: 44, ink: c.acc, nm: "Moraj 3D · Alt " + sub, px: 0, py: 0, delay: 0.45, gap: 8 }); }
+            rows = [{ str: ttl, size: 96, ink: c.ink, nm: "FLUX 3D · Yazı " + ttl, px: 0, py: 0, delay: 0.3 }];
+            if (sub) { rows.push({ str: sub, size: 44, ink: c.acc, nm: "FLUX 3D · Alt " + sub, px: 0, py: 0, delay: 0.45, gap: 8 }); }
             made = made.concat(AE.textStack(comp, S, rows, "up", 0, base, t0));
             for (var i = 0; i < rows.length; i++) { AE.shadow(rows[i].X); }
         } else if (id === "box3d" || id === "pill3d") {
             var pill = id === "pill3d";
-            rows = [{ str: ttl, size: pill ? 56 : 64, ink: c.ink, nm: "Moraj 3D · Yazı " + ttl, px: pill ? 70 : 60, py: pill ? 30 : 36, delay: 0.5 }];
-            if (sub) { rows.push({ str: sub, size: 40, ink: c.box, nm: "Moraj 3D · Alt " + sub, px: 40, py: 22, delay: 0.7, gap: 10 }); }
+            rows = [{ str: ttl, size: pill ? 56 : 64, ink: c.ink, nm: "FLUX 3D · Yazı " + ttl, px: pill ? 70 : 60, py: pill ? 30 : 36, delay: 0.5 }];
+            if (sub) { rows.push({ str: sub, size: 40, ink: c.box, nm: "FLUX 3D · Alt " + sub, px: 40, py: 22, delay: 0.7, gap: 10 }); }
             made = made.concat(AE.textStack(comp, S, rows, "up", 0, base, t0));
             if (sub) { AE.textBox(S, [rows[1].X.name], { px: 40, py: 22, round: pill ? 200 : 8, fill: c.acc, op: 100, acc: c.acc, nm: "Alt Kutu" }, t0 + 0.6); }
             AE.textBox(S, [rows[0].X.name], { px: rows[0].px, py: rows[0].py, round: pill ? 400 : 10, fill: c.box, acc: c.acc, bar: pill ? null : "bottom", stroke: pill ? 3 : 0, nm: "Kutu" }, t0 + 0.3);
         } else if (id === "title3d") {
-            rows = [{ str: ttl, size: 64, ink: c.ink, nm: "Moraj 3D · Başlık " + ttl, px: 70, py: 0, delay: 0.5, just: "left", gap: 8 }];
-            if (sub) { rows.push({ str: sub, size: 38, ink: c.acc, nm: "Moraj 3D · Alt " + sub, px: 70, py: 0, delay: 0.65, just: "left" }); }
+            rows = [{ str: ttl, size: 64, ink: c.ink, nm: "FLUX 3D · Başlık " + ttl, px: 70, py: 0, delay: 0.5, just: "left", gap: 8 }];
+            if (sub) { rows.push({ str: sub, size: 38, ink: c.acc, nm: "FLUX 3D · Alt " + sub, px: 70, py: 0, delay: 0.65, just: "left" }); }
             made = made.concat(AE.textStack(comp, S, rows, "up", 0, base - 22, t0));
             AE.textBox(S, sub ? [rows[0].X.name, rows[1].X.name] : [rows[0].X.name], { px: 70, py: 44, round: 8, fill: c.box, acc: c.acc, bar: "left", nm: "Kart" }, t0 + 0.3);
         }
@@ -1341,9 +1341,9 @@ var Moraj = (function () {
         return AE.ptsExpr(names) + "var a = P[P.length - 2], b = P[P.length - 1], d = normalize(sub(b, a)), n = [-d[1], d[0]], s = " + sz + ";\n" +
             "var q = sub(b, mul(d, s));\ncreatePath([add(q, mul(n, s * 0.6)), b, sub(q, mul(n, s * 0.6))], [], [], false)";
     };
-    AE.LINE_NAMES = { plot: "Moraj Arsa Sınırı", fill: "Moraj Alan Dolgu", circle: "Moraj Çember Alan", dashed: "Moraj Kesikli Sınır",
-        road_glow: "Moraj Yol Vurgusu", road_nav: "Moraj Navigasyon", road_highway: "Moraj Otoyol", road_traffic: "Moraj Akan Trafik",
-        saber: "Moraj Neon Yol", flow: "Moraj Işık Akışı" };
+    AE.LINE_NAMES = { plot: "FLUX Arsa Sınırı", fill: "FLUX Alan Dolgu", circle: "FLUX Çember Alan", dashed: "FLUX Kesikli Sınır",
+        road_glow: "FLUX Yol Vurgusu", road_nav: "FLUX Navigasyon", road_highway: "FLUX Otoyol", road_traffic: "FLUX Akan Trafik",
+        saber: "FLUX Neon Yol", flow: "FLUX Işık Akışı" };
     AE.ROADS = ["road_glow", "road_nav", "road_highway", "road_traffic", "saber", "flow"];
     // Yol: noktalardan geçen yumuşak eğri (Catmull-Rom)
     AE.smoothExpr = function (names) {
@@ -1373,13 +1373,13 @@ var Moraj = (function () {
     // Yol adı: rotanın ortasında, kutulu etiket (ekranda sabit boy)
     AE.roadLabel = function (comp, nA, nB, P, c, w, t0) {
         var str = String(P.label || "").replace(/^\s+|\s+$/g, "") || "Yol";
-        var X = AE.newText(comp, str, 30 * w, c.ink, "Moraj Yol Adı");
+        var X = AE.newText(comp, str, 30 * w, c.ink, "FLUX Yol Adı");
         AE.tf(X, "ADBE Position").expression = "var A = thisComp.layer(" + AE.q(nA) + "), B = thisComp.layer(" + AE.q(nB) + ");\n" +
             "var p = mul(add(A.toComp(A.anchorPoint), B.toComp(B.anchorPoint)), 0.5);\nadd(p, [0, " + (-36 * w) + "])";
         AE.fadeIn(X, t0 + 0.75, 0.3);
         try { X.label = 10; } catch (e0) { }
         var B2 = comp.layers.addShape();
-        B2.name = AE.layerName(comp, "Moraj Yol Adı Kutusu");
+        B2.name = AE.layerName(comp, "FLUX Yol Adı Kutusu");
         AE.tf(B2, "ADBE Position").setValue([0, 0]);
         AE.tf(B2, "ADBE Anchor Point").setValue([0, 0]);
         AE.textBox(B2, [X.name], { px: 30 * w, py: 16 * w, round: 200, fill: c.box, acc: c.acc, stroke: 2.5 * w, op: 92, nm: "Kutu" }, t0 + 0.55);
@@ -1462,7 +1462,7 @@ var Moraj = (function () {
             AE.keys(AE.gi(S, gf, fi).property("ADBE Vector Fill Opacity"), [[t0 + 1.0, 0], [t0 + 1.7, id === "dashed" ? 18 : 28]], "easy");
             AE.glow(S, 22, 0.8);
         } else if (id === "fill" || id === "circle") {
-            var gs = AE.slider(S, "Moraj Büyüme", 0);
+            var gs = AE.slider(S, "FLUX Büyüme", 0);
             AE.keys(gs, [[t0 + 0.7, 0], [t0 + 1.7, 100]], "kin");
             if (id === "fill") { corners(); }
             g = AE.grp(S, "Çizgi");
@@ -1471,7 +1471,7 @@ var Moraj = (function () {
             AE.sStroke(S, g, col, 5 * w);
             AE.keys(AE.trimP(S, g, tr, "end"), [[t0, 0], [t0 + 1.2, 100]], "kin");
             gf = AE.grp(S, "Dolgu");
-            AE.sPath(S, gf, null, null, null, true, id === "circle" ? AE.circleExpr(names, "Moraj Büyüme") : AE.pathExpr(names, true, "Moraj Büyüme"));
+            AE.sPath(S, gf, null, null, null, true, id === "circle" ? AE.circleExpr(names, "FLUX Büyüme") : AE.pathExpr(names, true, "FLUX Büyüme"));
             AE.sFill(S, gf, col, 45);
             AE.glow(S, 22, 0.8);
         } else {
@@ -1550,8 +1550,8 @@ var Moraj = (function () {
         return null;
     };
     AE.sfxFolder = function () {
-        for (var i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === "Moraj SFX") { return it; } }
-        return app.project.items.addFolder("Moraj SFX");
+        for (var i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === "FLUX SFX") { return it; } }
+        return app.project.items.addFolder("FLUX SFX");
     };
     AE.sfx = function (comp, P, warns, at, keepSel) {
         var f = new File(P.file);
@@ -1601,7 +1601,7 @@ var Moraj = (function () {
         return ii;
     };
     AE.blur = function (L, r) {
-        var nm = AE.addFx(L, "ADBE Gaussian Blur 2", "Moraj Yumuşatma");
+        var nm = AE.addFx(L, "ADBE Gaussian Blur 2", "FLUX Yumuşatma");
         try { AE.fxp(L, nm, "ADBE Gaussian Blur 2-0003", /repeat|tekrar/i).setValue(1); } catch (e0) { }
         try { AE.fxp(L, nm, "ADBE Gaussian Blur 2-0001", /blurriness|bulanıklık/i).setValue(Math.min(r, 2500)); } catch (e1) { }
         return nm;
@@ -1704,7 +1704,7 @@ var Moraj = (function () {
     };
     AE.BG.vhs = function (B, comp) {
         AE.BG.mood(B, comp, 3, 0.95);
-        var nm = AE.addFx(B.S, "ADBE Noise", "Moraj Kumlanma");
+        var nm = AE.addFx(B.S, "ADBE Noise", "FLUX Kumlanma");
         try { AE.fxp(B.S, nm, "ADBE Noise-0001", /amount|miktar/i).setValue(16); } catch (e) { }
         return AE.vhsBand(comp, B, B.S.name);
     };
@@ -1742,7 +1742,7 @@ var Moraj = (function () {
     };
     AE.BG.pastel = function (B, comp) {
         var S = B.S, W = B.W, H = B.H;
-        var nm = AE.addFx(S, "ADBE 4ColorGradient", "Moraj Gradyan");
+        var nm = AE.addFx(S, "ADBE 4ColorGradient", "FLUX Gradyan");
         var cols = [1, 2, 3, 2];
         for (var i = 0; i < 4; i++) {
             var pp = AE.fxp(S, nm, "ADBE 4ColorGradient-000" + (i * 2 + 1), new RegExp("(point|nokta) ?" + (i + 1), "i"));
@@ -1795,10 +1795,10 @@ var Moraj = (function () {
             if (!top || list[i].index < top.index) { top = list[i]; }
             if (i === 0) { t0 = list[i].inPoint; t1 = list[i].outPoint; } else { t0 = Math.min(t0, list[i].inPoint); t1 = Math.max(t1, list[i].outPoint); }
         }
-        var base = "Moraj Stil · " + AE.LOOK_NAMES[key], A = AE.adjust(comp, base), over = [], O, nm;
-        var noise = function (L, v) { AE.tryFx(L, "ADBE Noise", "Moraj Kumlanma", [["ADBE Noise-0001", /^(amount of noise|amount|gürültü miktarı|miktar)/i, v]]); };
+        var base = "FLUX Stil · " + AE.LOOK_NAMES[key], A = AE.adjust(comp, base), over = [], O, nm;
+        var noise = function (L, v) { AE.tryFx(L, "ADBE Noise", "FLUX Kumlanma", [["ADBE Noise-0001", /^(amount of noise|amount|gürültü miktarı|miktar)/i, v]]); };
         var jitter = function (amt, chance) {
-            AE.tryFx(A, "ADBE Geometry2", "Moraj Titreme", [["ADBE Geometry2-0002", /^(position|konum)$/i, null,
+            AE.tryFx(A, "ADBE Geometry2", "FLUX Titreme", [["ADBE Geometry2-0002", /^(position|konum)$/i, null,
                 "posterizeTime(12);\nseedRandom(7, false);\nvar j = random() < " + chance + " ? random(-1, 1) * " + AE.n(amt) + " : 0;\n[value[0] + j, value[1]]"]]);
         };
         if (key === "vhs") {
@@ -1807,7 +1807,7 @@ var Moraj = (function () {
             AE.blur(A, 1.2 * K * k);
             over = AE.vhsBand(comp, { W: W, H: H, k: k }, base);
         } else if (key === "film") {
-            AE.tryFx(A, "ADBE Tint", "Moraj Ton", [["ADBE Tint-0001", /black|siyah/i, [0.13, 0.08, 0.04, 1]], ["ADBE Tint-0002", /white|beyaz/i, [1, 0.94, 0.82, 1]],
+            AE.tryFx(A, "ADBE Tint", "FLUX Ton", [["ADBE Tint-0001", /black|siyah/i, [0.13, 0.08, 0.04, 1]], ["ADBE Tint-0002", /white|beyaz/i, [1, 0.94, 0.82, 1]],
                 ["ADBE Tint-0003", /amount|miktar/i, 20 + 15 * K]]);
             noise(A, 4 + 2 * K);
             O = AE.flat(comp, base + " Vinyet");
@@ -1822,8 +1822,8 @@ var Moraj = (function () {
             // 1) RGB ayrışması: kırmızı ve camgöbeği kopyalar zıt yönlere kayar (Aydınlat modu)
             var rgb = function (nm2, off, sgn) {
                 var R = AE.adjust(comp, base + " " + nm2);
-                AE.tryFx(R, "ADBE Shift Channels", "Moraj Kanal", off);
-                AE.tryFx(R, "ADBE Geometry2", "Moraj Kayma", [["ADBE Geometry2-0002", /^(position|konum)$/i, null,
+                AE.tryFx(R, "ADBE Shift Channels", "FLUX Kanal", off);
+                AE.tryFx(R, "ADBE Geometry2", "FLUX Kayma", [["ADBE Geometry2-0002", /^(position|konum)$/i, null,
                     AE.burst(5, ch) + "var d = on ? random(8, 26) : 2.5;\n[value[0] + " + sgn + " * d * " + AE.n(k * (0.6 + 0.4 * K)) + ", value[1]]"]]);
                 AE.blend(R, "LIGHTEN");
                 return R;
@@ -1839,14 +1839,14 @@ var Moraj = (function () {
                         "var y = random(0, thisComp.height), h = on && random() < 0.8 ? random(6, thisComp.height * 0.13) : 0;\n" +
                         "createPath([[-60, y], [thisComp.width + 60, y], [thisComp.width + 60, y + h], [-60, y + h]], [], [], true)";
                 } catch (e1) { }
-                AE.tryFx(Z, "ADBE Geometry2", "Moraj Kayma", [["ADBE Geometry2-0002", /^(position|konum)$/i, null,
+                AE.tryFx(Z, "ADBE Geometry2", "FLUX Kayma", [["ADBE Geometry2-0002", /^(position|konum)$/i, null,
                     AE.burst(20 + i, ch) + "[value[0] + (on ? random(-1, 1) * thisComp.width * " + AE.n(0.03 + 0.025 * K) + " : 0), value[1]]"]]);
                 over.push(Z);
             }
             // 3) Ana katman: blok bozulması + ton sıçraması + kumlanma
-            AE.tryFx(A, "ADBE Mosaic", "Moraj Blok", [["ADBE Mosaic-0001", /horizontal|yatay/i, null, AE.burst(3, ch) + "on && random() < 0.25 ? 48 : thisComp.width"],
+            AE.tryFx(A, "ADBE Mosaic", "FLUX Blok", [["ADBE Mosaic-0001", /horizontal|yatay/i, null, AE.burst(3, ch) + "on && random() < 0.25 ? 48 : thisComp.width"],
                 ["ADBE Mosaic-0002", /vertical|dikey/i, null, AE.burst(3, ch) + "on && random() < 0.25 ? 27 : thisComp.height"]]);
-            AE.tryFx(A, "ADBE Color Balance (HLS)", "Moraj Ton Sıçraması", [["x", /^(hue|ton)$/i, null, AE.burst(9, ch) + "on && random() < 0.3 ? random(-120, 120) : 0"]]);
+            AE.tryFx(A, "ADBE Color Balance (HLS)", "FLUX Ton Sıçraması", [["x", /^(hue|ton)$/i, null, AE.burst(9, ch) + "on && random() < 0.3 ? random(-120, 120) : 0"]]);
             noise(A, 3 + 2 * K);
             // 4) Dijital şerit ve tarama çizgileri (yalnızca patlama anlarında)
             O = AE.flat(comp, base + " Bozulma");
@@ -1857,10 +1857,10 @@ var Moraj = (function () {
             over.push(O);
         } else if (key === "pixel") {
             var px = Math.max(2, Math.round([0, 7, 11, 17][K] * k));
-            AE.tryFx(A, "ADBE Mosaic", "Moraj Piksel", [["ADBE Mosaic-0001", /horizontal|yatay/i, Math.round(W / px)], ["ADBE Mosaic-0002", /vertical|dikey/i, Math.round(H / px)],
+            AE.tryFx(A, "ADBE Mosaic", "FLUX Piksel", [["ADBE Mosaic-0001", /horizontal|yatay/i, Math.round(W / px)], ["ADBE Mosaic-0002", /vertical|dikey/i, Math.round(H / px)],
                 ["ADBE Mosaic-0003", /sharp|keskin/i, 1]]);
-            AE.tryFx(A, "ADBE Vibrance", "Moraj Canlılık", [["x", /^(vibrance|canlılık)$/i, 25], ["x", /^(saturation|doygunluk)$/i, 10]]);
-            if (K === 3) { AE.tryFx(A, "ADBE Posterize Time", "Moraj Kare Hızı", [["ADBE Posterize Time-0001", /frame|kare/i, 12]]); }
+            AE.tryFx(A, "ADBE Vibrance", "FLUX Canlılık", [["x", /^(vibrance|canlılık)$/i, 25], ["x", /^(saturation|doygunluk)$/i, 10]]);
+            if (K === 3) { AE.tryFx(A, "ADBE Posterize Time", "FLUX Kare Hızı", [["ADBE Posterize Time-0001", /frame|kare/i, 12]]); }
             // İnce piksel ızgarası
             O = AE.flat(comp, base + " Izgara");
             var gx = AE.grp(O, "Dikey");
@@ -1875,26 +1875,26 @@ var Moraj = (function () {
             over = [O];
         } else if (key === "hand") {
             // Renkleri koruyan çizgi film dolgusu + titreyen (kaynayan) çizgiler
-            if (!AE.tryFx(A, "ADBE Cartoon", "Moraj Çizgi Film", [["x", /detail radius|ayrıntı yarıçapı/i, 4 + 2 * K], ["x", /detail threshold|ayrıntı eşiği/i, 8],
+            if (!AE.tryFx(A, "ADBE Cartoon", "FLUX Çizgi Film", [["x", /detail radius|ayrıntı yarıçapı/i, 4 + 2 * K], ["x", /detail threshold|ayrıntı eşiği/i, 8],
                 ["x", /shading steps|gölgelendirme adım/i, 9 - K], ["x", /shading smoothness|gölgelendirme yumuşaklığı/i, 70], ["x", /^(threshold|eşik)$/i, 1.4],
                 ["x", /^(width|genişlik)$/i, 1 + 0.6 * K], ["x", /^(opacity|opaklık)$/i, 55 + 10 * K]])) {
-                AE.tryFx(A, "ADBE Posterize", "Moraj Renk Azaltma", [["ADBE Posterize-0001", /level|düzey|seviye/i, 14 - 2 * K]]);
+                AE.tryFx(A, "ADBE Posterize", "FLUX Renk Azaltma", [["ADBE Posterize-0001", /level|düzey|seviye/i, 14 - 2 * K]]);
             }
-            AE.tryFx(A, "ADBE Turbulent Displace", "Moraj Çizgi Titremesi", [["x", /^(amount|miktar)$/i, 2 + 1.2 * K], ["x", /^(size|boyut)$/i, 22 * k],
+            AE.tryFx(A, "ADBE Turbulent Displace", "FLUX Çizgi Titremesi", [["x", /^(amount|miktar)$/i, 2 + 1.2 * K], ["x", /^(size|boyut)$/i, 22 * k],
                 ["x", /^(complexity|karmaşıklık)$/i, 1.5], ["x", /^(evolution|evrim|gelişim)$/i, null, "posterizeTime(8);\ntime * 140"]]);
-            AE.tryFx(A, "ADBE Posterize Time", "Moraj Çizim Hızı", [["ADBE Posterize Time-0001", /frame|kare/i, [0, 15, 12, 10][K]]]);
+            AE.tryFx(A, "ADBE Posterize Time", "FLUX Çizim Hızı", [["ADBE Posterize Time-0001", /frame|kare/i, [0, 15, 12, 10][K]]]);
             // Mürekkep konturu: kenarlar Çarp modunda, görüntü beyazlamaz
             var I2 = AE.adjust(comp, base + " Mürekkep");
-            AE.tryFx(I2, "ADBE Find Edges", "Moraj Kontur", [["ADBE Find Edges-0002", /blend|karıştır/i, 0]]);
-            AE.tryFx(I2, "ADBE Tint", "Moraj Gri", [["ADBE Tint-0003", /amount|miktar/i, 100]]);
-            AE.tryFx(I2, "ADBE Turbulent Displace", "Moraj Çizgi Titremesi", [["x", /^(amount|miktar)$/i, 3 + K], ["x", /^(size|boyut)$/i, 18 * k],
+            AE.tryFx(I2, "ADBE Find Edges", "FLUX Kontur", [["ADBE Find Edges-0002", /blend|karıştır/i, 0]]);
+            AE.tryFx(I2, "ADBE Tint", "FLUX Gri", [["ADBE Tint-0003", /amount|miktar/i, 100]]);
+            AE.tryFx(I2, "ADBE Turbulent Displace", "FLUX Çizgi Titremesi", [["x", /^(amount|miktar)$/i, 3 + K], ["x", /^(size|boyut)$/i, 18 * k],
                 ["x", /^(evolution|evrim|gelişim)$/i, null, "posterizeTime(8);\ntime * 170"]]);
             AE.blend(I2, "MULTIPLY");
             AE.tf(I2, "ADBE Opacity").setValue(25 + 12 * K);
             // Kağıt dokusu (Bindirme: orta gri nötr, görüntüyü karartmaz)
             O = comp.layers.addSolid([0.5, 0.5, 0.5], AE.layerName(comp, base + " Kağıt"), W, H, 1, comp.duration);
             try { O.label = 13; } catch (e2) { }
-            AE.tryFx(O, "ADBE Fractal Noise", "Moraj Doku", [["x", /^(contrast|kontrast)$/i, 160], ["x", /^(scale|ölçek)$/i, 22], ["x", /^(complexity|karmaşıklık)$/i, 4],
+            AE.tryFx(O, "ADBE Fractal Noise", "FLUX Doku", [["x", /^(contrast|kontrast)$/i, 160], ["x", /^(scale|ölçek)$/i, 22], ["x", /^(complexity|karmaşıklık)$/i, 4],
                 ["x", /^(evolution|evrim|gelişim)$/i, null, "posterizeTime(8);\ntime * 90"]]);
             AE.blend(O, "OVERLAY");
             AE.tf(O, "ADBE Opacity").setValue(18 + 8 * K);
@@ -1903,7 +1903,7 @@ var Moraj = (function () {
             // Doğal parlama: yalnızca parlak bölgeler ışır + ışık huzmeleri + yumuşak hale
             nm = AE.glow(A, 70 * k, 0.25 + 0.12 * K);
             try { AE.fxq(A, nm, "ADBE Glo2-0002", /threshold|eşik/i).setValue(80 - 4 * K); } catch (e3) { }
-            AE.tryFx(A, "CC Light Rays", "Moraj Işık Huzmesi", [["x", /^(intensity|yoğunluk)$/i, 18 + 10 * K], ["x", /^(radius|yarıçap)$/i, 30 + 8 * K],
+            AE.tryFx(A, "CC Light Rays", "FLUX Işık Huzmesi", [["x", /^(intensity|yoğunluk)$/i, 18 + 10 * K], ["x", /^(radius|yarıçap)$/i, 30 + 8 * K],
                 ["x", /^(warp softness|bükülme yumuşaklığı)$/i, 60],
                 ["x", /^(center|merkez)$/i, null, "[thisComp.width * (0.32 + 0.06 * Math.sin(time * 0.25)), thisComp.height * (0.18 + 0.04 * Math.cos(time * 0.2))]"]]);
             var D = AE.adjust(comp, base + " Hale");
@@ -2022,8 +2022,8 @@ var Moraj = (function () {
             AE.gt(S, g, "ADBE Vector Scale").expression = "var s = 100 + 6 * Math.sin(time * 0.8 + " + i * 1.7 + ");\n[s, s]";
         }
         AE.full(B, "Kağıt", 3);
-        AE.tryFx(S, "ADBE Noise", "Moraj Kağıt Dokusu", [["ADBE Noise-0001", /^(amount of noise|amount|gürültü miktarı|miktar)/i, 5]]);
-        AE.tryFx(S, "ADBE Posterize Time", "Moraj Çizim Hızı", [["ADBE Posterize Time-0001", /frame|kare/i, 8]]);
+        AE.tryFx(S, "ADBE Noise", "FLUX Kağıt Dokusu", [["ADBE Noise-0001", /^(amount of noise|amount|gürültü miktarı|miktar)/i, 5]]);
+        AE.tryFx(S, "ADBE Posterize Time", "FLUX Çizim Hızı", [["ADBE Posterize Time-0001", /frame|kare/i, 8]]);
     };
     AE.glitchBars = function (S, B, n, chance, gate) {
         var W = B.W, H = B.H, i, g, z;
@@ -2043,7 +2043,7 @@ var Moraj = (function () {
     AE.BG.glitch = function (B, comp) {
         // Taban: yumuşak renk lekeleri + bozulma anlarında sarsılan görüntü
         AE.BG.mood(B, comp, 4, 0.9);
-        AE.tryFx(B.S, "ADBE Geometry2", "Moraj Sarsıntı", [["ADBE Geometry2-0002", /^(position|konum)$/i, null, AE.burst(7, 0.45) + "[value[0] + (on ? random(-40, 40) : 0), value[1]]"]]);
+        AE.tryFx(B.S, "ADBE Geometry2", "FLUX Sarsıntı", [["ADBE Geometry2-0002", /^(position|konum)$/i, null, AE.burst(7, 0.45) + "[value[0] + (on ? random(-40, 40) : 0), value[1]]"]]);
         var O = AE.flat(comp, B.S.name + " Bozulma");
         AE.glitchBars(O, { W: B.W, H: B.H, c: B.ref }, 9, 0.45, true);
         AE.scan(O, B.W, B.H, B.k, 26);
@@ -2055,14 +2055,14 @@ var Moraj = (function () {
     AE.bg = function (comp, P, warns) {
         var key = String(P.id).replace(/^bg_/, "");
         if (!AE.BG[key]) { throw new Fail("UNKNOWN", P.id); }
-        var C = AE.BGC(P), S = AE.flat(comp, "Moraj BG · " + (AE.BG_NAMES[key] || key));
+        var C = AE.BGC(P), S = AE.flat(comp, "FLUX BG · " + (AE.BG_NAMES[key] || key));
         AE.colorCtl(S, "Renk 1", C[0]); AE.colorCtl(S, "Renk 2", C[1]); AE.colorCtl(S, "Renk 3", C[2]);
         var B = { S: S, W: comp.width, H: comp.height, k: comp.height / 1080, c: function (n) { return "effect(\"Renk " + n + "\")(1)"; },
             ref: function (n) { return "thisComp.layer(" + AE.q(S.name) + ").effect(\"Renk " + n + "\")(1)"; } };
         var extra = null;
         try { extra = AE.BG[key](B, comp); } catch (e) {
             if (key !== "pastel") { throw e; }
-            for (var q = AE.fx(S).numProperties; q >= 1; q--) { if (/^Moraj Gradyan/.test(AE.fx(S).property(q).name)) { try { AE.fx(S).property(q).remove(); } catch (x) { } } }
+            for (var q = AE.fx(S).numProperties; q >= 1; q--) { if (/^(FLUX|Moraj) Gradyan/.test(AE.fx(S).property(q).name)) { try { AE.fx(S).property(q).remove(); } catch (x) { } } }
             while (AE.rootV(S).numProperties) { AE.rootV(S).property(1).remove(); }
             AE.BG.mood(B, comp); warns.push("BG_FALLBACK");
         }
@@ -2081,7 +2081,7 @@ var Moraj = (function () {
         var out = [], i, N = null;
         try {
             N = comp.layers.addNull();
-            N.name = "Moraj Ölçüm";
+            N.name = "FLUX Ölçüm";
             var nm = AE.fx(N).addProperty("ADBE Point3D Control").name;
             for (i = 0; i < exprs.length; i++) {
                 var v = null;
@@ -2107,7 +2107,7 @@ var Moraj = (function () {
             "var q = N.fromWorld(add(o, mul(d, k > 0 ? k : 1)));\n[q[0], q[1], k]";
     };
     AE.compExpr = function (nm, x, y) { return "var p = thisComp.layer(" + AE.q(nm) + ").toComp([" + AE.n(x) + ", " + AE.n(y) + ", 0]);\n[p[0], p[1], 0]"; };
-    AE.isMoraj = function (L) { return /^Moraj/.test(L.name); };
+    AE.isMoraj = function (L) { return /^(FLUX|Moraj)/.test(L.name); };
     // Shape katmanında ilk yol (Pen ile çizilen)
     AE.findPath = function (g, depth) {
         for (var i = 1; i <= g.numProperties; i++) {
@@ -2370,7 +2370,7 @@ var Moraj = (function () {
     // Yol boyunca uzanan yazı (null'ın yüzeyine yatık ya da ekranda). widthPx: yazı boyu = bu kalınlığın ~%80'i
     AE.pathText = function (comp, G, P, c, t1, style, widthPx) {
         var str = String(P.label || "").replace(/^\s+|\s+$/g, "") || "Yol";
-        var X = AE.newText(comp, str, 100, c.ink, "Moraj Yol Yazısı · " + str);
+        var X = AE.newText(comp, str, 100, c.ink, "FLUX Yol Yazısı · " + str);
         AE.styleText(X, style || "fill", c);
         var p = X.property("ADBE Text Properties").property("ADBE Text Document"), td = p.value;
         try { td.justification = ParagraphJustification.CENTER_JUSTIFY; } catch (e0) { }
@@ -2421,7 +2421,7 @@ var Moraj = (function () {
         } else {
             try { var ap = AE.tf(T, "ADBE Anchor Point").value; at = [ap[0], ap[1]]; } catch (e0) { }
         }
-        var X = AE.newText(comp, str, 200, c.ink, "Moraj Zemin Yazısı · " + str);
+        var X = AE.newText(comp, str, 200, c.ink, "FLUX Zemin Yazısı · " + str);
         AE.styleText(X, P.dir || "fill", c);
         AE.inFrame(X, { F: T });
         AE.centerAnchor(X);
@@ -2449,7 +2449,7 @@ var Moraj = (function () {
     // Seçim yoksa: imleçte, kameranın baktığı yerde bir konum null'u oluştur
     AE.autoNull = function (comp, t0, warns) {
         var R = comp.layers.addNull(), pos = [comp.width / 2, comp.height / 2, 0];
-        R.name = AE.layerName(comp, "Moraj Konum Noktası");
+        R.name = AE.layerName(comp, "FLUX Konum Noktası");
         R.threeDLayer = true;
         if (AE.camera(comp)) {
             var v = AE.probe(comp, ["var C = thisComp.activeCamera;\nC.toWorld([0, 0, C.cameraOption.zoom])"], t0)[0];
@@ -2463,8 +2463,8 @@ var Moraj = (function () {
     // Dev 3D yazı: null'da, oluşturma anında kameraya dönük sabit (gerçek bir tabela gibi perspektif alır)
     AE.standText = function (comp, T, P, t0) {
         var c = AE.colors(P), str = AE.label(P, "Konum");
-        var R = AE.anchorNull(comp, T, "Moraj Dev Yazı", AE.depthScale(comp, T, t0, 200, 0.16) * (P.size || 1));
-        var X = AE.newText(comp, str, 200, c.ink, "Moraj Dev 3D · " + str);
+        var R = AE.anchorNull(comp, T, "FLUX Dev Yazı", AE.depthScale(comp, T, t0, 200, 0.16) * (P.size || 1));
+        var X = AE.newText(comp, str, 200, c.ink, "FLUX Dev 3D · " + str);
         X.threeDLayer = true;
         if (X.setParentWithJump) { X.setParentWithJump(R); } else { X.parent = R; }
         AE.tf(X, "ADBE Position").setValue([0, 0, 0]);
@@ -2501,12 +2501,12 @@ var Moraj = (function () {
         if (id === "blur_shake" || id === "blur_swing") { h = P.dur * 0.6 + 0.1; }
         h = Math.max(fd * 3, Math.round(h / fd) * fd);
         var t0 = Math.max(0, c - h), t1 = c + h, W = comp.width, H = comp.height;
-        var A = AE.adjust(comp, "Moraj Geçiş · " + AE.TRANS_NAMES[id]);
+        var A = AE.adjust(comp, "FLUX Geçiş · " + AE.TRANS_NAMES[id]);
         try { A.label = 9; } catch (e0) { }
         // Kenarlar boş kalmasın: aynalanmış döşeme
-        AE.tryFx(A, "ADBE Tile", "Moraj Kenar Aynası", [["ADBE Tile-0004", /output width|çıktı genişliği/i, 300], ["ADBE Tile-0005", /output height|çıktı yüksekliği/i, 300],
+        AE.tryFx(A, "ADBE Tile", "FLUX Kenar Aynası", [["ADBE Tile-0004", /output width|çıktı genişliği/i, 300], ["ADBE Tile-0005", /output height|çıktı yüksekliği/i, 300],
             ["ADBE Tile-0006", /mirror edges|kenarları yansıt|kenarları aynala/i, 1]]);
-        var g = AE.addFx(A, "ADBE Geometry2", "Moraj Geçiş Hareketi");
+        var g = AE.addFx(A, "ADBE Geometry2", "FLUX Geçiş Hareketi");
         try { AE.fxp(A, g, "ADBE Geometry2-0009", /use comp|kompozisyon/i).setValue(0); } catch (e1) { }
         try { AE.fxp(A, g, "ADBE Geometry2-0010", /shutter angle|deklanşör açısı/i).setValue(360); } catch (e2) { }
         var pos = AE.fxp(A, g, "ADBE Geometry2-0002", /^(position|konum)/i), sc = AE.fxp(A, g, "ADBE Geometry2-0003", /^(scale|ölçek)/i);
@@ -2559,7 +2559,7 @@ var Moraj = (function () {
     // ==== v3.5: Yazı şablonu (yeni yazı katmanı) ve kutulu yazı ====
     AE.newTitle = function (comp, P) {
         var str = String(P.tpl || "").replace(/^\s+|\s+$/g, "") || "Başlık Yazısı", H = comp.height;
-        var X = AE.newText(comp, str, Math.round(H * 0.085), [1, 1, 1], "Moraj · " + str);
+        var X = AE.newText(comp, str, Math.round(H * 0.085), [1, 1, 1], "FLUX · " + str);
         AE.centerAnchor(X);
         AE.tf(X, "ADBE Position").setValue([comp.width / 2, H / 2]);
         var t = comp.time, d = Math.max(comp.frameDuration * 10, Math.min(5, comp.duration - t));
@@ -2622,7 +2622,7 @@ var Moraj = (function () {
         var list = [], i;
         for (i = 0; i < layers.length; i++) { list.push(layers[i]); }
         var warns = [], n = 0, skippedText = 0, sfxDone = false;
-        app.beginUndoGroup("Moraj: " + P.id);
+        app.beginUndoGroup("FLUX: " + P.id);
         var noReveal = false;
         try {
             if (P.cat === "sfx") {
@@ -3117,7 +3117,7 @@ var Moraj = (function () {
             for (var i = 0; i < pts.length; i++) {
                 var mk = seq.markers.createMarker(pts[i][0]);
                 var pct = Math.round(pts[i][1] * 100);
-                mk.name = "Moraj " + pct + "%";
+                mk.name = "FLUX " + pct + "%";
                 mk.comments = "TR: Klibe sağ tık > Show Clip Keyframes > Time Remapping > Speed. Bu noktada hızı %" + pct + " yap, keyframe'i ikiye ayırıp aradaki geçişi yumuşat.\nEN: Right-click clip > Show Clip Keyframes > Time Remapping > Speed. Set " + pct + "% here and split/smooth the keyframe.";
                 try { mk.setColorByIndex(i === 0 ? 1 : 3, 0); } catch (eC) { }
             }
@@ -3272,7 +3272,7 @@ var Moraj = (function () {
         if (!f.exists) { throw new Fail("SFX_MISSING", P.file); }
         var path = String(f.fsName).replace(/\\/g, "/"), pi = PR.findPI(app.project.rootItem, path);
         if (!pi) {
-            var bin = PR.bin("Moraj SFX");
+            var bin = PR.bin("FLUX SFX");
             app.project.importFiles([f.fsName], true, bin, false);
             pi = PR.findPI(app.project.rootItem, path);
         }

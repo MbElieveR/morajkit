@@ -1,4 +1,4 @@
-/* Moraj v3.5 - efekt listesi ve tempo tabloları
+/* FLUX v4.0 - efekt listesi ve tempo tabloları
  * Buradaki süreler hem önizlemeyi hem de AE/Premiere'e uygulanan animasyonu belirler (birebir aynı).
  */
 window.MORAJ = {
@@ -209,7 +209,7 @@ window.MORAJ = {
   ],
   lookPace: { soft: 1, medium: 2, strong: 3 },
   palettes: [
-    { id: "moraj",  tr: "Moraj",      en: "Moraj",   c: ["#7B5CFF", "#35D6C8", "#0E1030"] },
+    { id: "moraj",  tr: "FLUX",       en: "FLUX",    c: ["#ACDB3C", "#3F5A12", "#0B0D0D"] },
     { id: "sunset", tr: "Gün Batımı", en: "Sunset",  c: ["#FF5D7A", "#FFC83D", "#2A0E3A"] },
     { id: "ocean",  tr: "Okyanus",    en: "Ocean",   c: ["#3DA5FF", "#35D6C8", "#06233F"] },
     { id: "neon",   tr: "Neon",       en: "Neon",    c: ["#FF3DF0", "#3DFFF2", "#0A0A1A"] },

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Moraj kurulumu (macOS Yükleyici root olarak çalıştırır).
+# FLUX kurulumu (eski adı Moraj) (macOS Yükleyici root olarak çalıştırır).
 # Panel, oturumu açık kullanıcının klasörüne kurulur: böylece panel kendi kendini şifresiz güncelleyebilir.
 HERE="$(cd "$(dirname "$0")" && pwd)"
 U="$(/usr/bin/stat -f%Su /dev/console 2>/dev/null)"

@@ -1,13 +1,19 @@
 <!doctype html><html><head><meta charset="utf-8"><style>
 body{margin:0;background:transparent}
-.s{position:relative;overflow:hidden;background:radial-gradient(120% 80% at 20% 0%,#3b2f9e 0%,#16184a 55%,#0E1030 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:sans-serif;color:#fff}
-.s:after{content:"";position:absolute;inset:0;background:radial-gradient(60% 40% at 90% 100%,rgba(53,214,200,.35),transparent 70%)}
-#welcome{width:164px;height:314px} #welcome img.i{width:96px;margin-top:-30px} #welcome img.w{width:118px;margin-top:22px}
-#header{width:150px;height:57px;flex-direction:row;gap:8px} #header img.i{width:34px} #header img.w{width:74px}
-#bg{width:240px;height:240px;background:transparent} #bg img.i{width:150px;opacity:.9}
-#bg:after{display:none}
+.s{position:relative;overflow:hidden;background:#0A0C0C;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:sans-serif;color:#fff}
+.s:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:14px 14px;-webkit-mask-image:radial-gradient(70% 60% at 50% 45%,#000,transparent)}
+.s:after{content:"";position:absolute;inset:0;background:radial-gradient(60% 35% at 50% 100%,rgba(172,219,60,.22),transparent 70%)}
+.s img{position:relative;z-index:1}
+#welcome{width:164px;height:314px} #welcome img.i{width:84px;margin-top:-28px} #welcome img.w{width:104px;margin-top:26px}
+#welcome .t{position:relative;z-index:1;margin-top:12px;font:600 5.5px/1.6 sans-serif;letter-spacing:.32em;color:#7C8476;text-align:center}
+#header{width:150px;height:57px;flex-direction:row} #header img.i{width:30px;margin-right:8px} #header img.w{width:70px}
+#header:after{display:none}
+#bg{width:240px;height:240px;background:transparent} #bg img.i{width:150px;opacity:.85}
+#bg:before,#bg:after{display:none}
+#ico{width:256px;height:256px;border-radius:56px} #ico img.i{width:170px} #ico:before,#ico:after{display:none}
 </style></head><body>
-<div class="s" id="welcome"><img class="i" src="../../panel/assets/icon-mint.svg"><img class="w" src="../../com.moraj.panel/assets/logo-white.svg"></div>
-<div class="s" id="header"><img class="i" src="../../panel/assets/icon-mint.svg"><img class="w" src="../../com.moraj.panel/assets/logo-white.svg"></div>
-<div class="s" id="bg"><img class="i" src="../../panel/assets/icon-indigo.svg"></div>
+<div class="s" id="welcome"><img class="i" src="../../panel/assets/flux-mark.svg"><img class="w" src="wordmark-white.svg"><div class="t">FLEXIBLE · LAYERED<br>UTILITY · EXPERIENCE</div></div>
+<div class="s" id="header"><img class="i" src="../../panel/assets/flux-mark.svg"><img class="w" src="wordmark-white.svg"></div>
+<div class="s" id="bg"><img class="i" src="../../panel/assets/flux-mark.svg"></div>
+<div class="s" id="ico"><img class="i" src="../../panel/assets/flux-mark.svg"></div>
 </body></html>

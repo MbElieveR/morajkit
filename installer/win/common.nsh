@@ -1,14 +1,15 @@
-; Moraj ortak tanımlar (kurulum + kaldırma)
+; FLUX ortak tanımlar (eski adı Moraj) (kurulum + kaldırma)
 Unicode true
 SetCompressor /SOLID lzma
 RequestExecutionLevel user
-!define VERSION "3.8.0"
+!define VERSION "4.0.0"
 !define EXTDIR "$APPDATA\Adobe\CEP\extensions\com.moraj.panel"
-!define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Moraj"
+!define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\FLUX"
+!define OLDKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Moraj"
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
-!define MUI_ICON "../art/moraj.ico"
-!define MUI_UNICON "../art/moraj.ico"
+!define MUI_ICON "../art/flux.ico"
+!define MUI_UNICON "../art/flux.ico"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "../art/welcome.bmp"
 !define MUI_UNWELCOMEFINISHPAGE_BITMAP "../art/welcome.bmp"
 !define MUI_HEADERIMAGE
@@ -16,12 +17,12 @@ RequestExecutionLevel user
 !define MUI_HEADERIMAGE_BITMAP "../art/header.bmp"
 !define MUI_HEADERIMAGE_UNBITMAP "../art/header.bmp"
 !define MUI_ABORTWARNING
-BrandingText "Moraj ${VERSION}"
+BrandingText "FLUX ${VERSION}"
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey /LANG=0 "ProductName" "Moraj"
-VIAddVersionKey /LANG=0 "CompanyName" "Moraj"
-VIAddVersionKey /LANG=0 "FileDescription" "Moraj"
-VIAddVersionKey /LANG=0 "LegalCopyright" "Moraj"
+VIAddVersionKey /LANG=0 "ProductName" "FLUX"
+VIAddVersionKey /LANG=0 "CompanyName" "FLUX"
+VIAddVersionKey /LANG=0 "FileDescription" "FLUX"
+VIAddVersionKey /LANG=0 "LegalCopyright" "FLUX"
 VIAddVersionKey /LANG=0 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=0 "ProductVersion" "${VERSION}"
 
@@ -38,4 +39,20 @@ Function ${UN}AppsCheck
     Abort
   ${EndIf}
 FunctionEnd
+!macroend
+
+; Eski "Moraj" adıyla kurulmuş kaldırıcı ve kısayolları temizler
+!macro CLEAN_OLD
+  Delete "$SMPROGRAMS\Moraj\Moraj Kaldır.lnk"
+  RMDir "$SMPROGRAMS\Moraj"
+  DeleteRegKey HKCU "${OLDKEY}"
+  Delete "$APPDATA\Moraj\Moraj Kaldir.exe"
+  RMDir "$APPDATA\Moraj"
+!macroend
+!macro CLEAN_NEW
+  Delete "$SMPROGRAMS\FLUX\FLUX Kaldır.lnk"
+  RMDir "$SMPROGRAMS\FLUX"
+  DeleteRegKey HKCU "${UNKEY}"
+  Delete "$APPDATA\FLUX\FLUX Kaldir.exe"
+  RMDir "$APPDATA\FLUX"
 !macroend

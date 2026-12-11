@@ -1,4 +1,4 @@
 installer/out/
 dist/
-panel/sfx/lic_*
+panel/**/lic_*
 .DS_Store

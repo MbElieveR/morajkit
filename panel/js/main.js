@@ -1,4 +1,4 @@
-/* Moraj v3.5 - panel */
+/* FLUX v4.0 - panel (eski adı Moraj) */
 (function () {
   "use strict";
   const cep = window.__adobe_cep__;
@@ -8,14 +8,20 @@
 
   // ---------------- Durum ----------------
   const DEF = { lang: "tr", theme: "dark", tab: "text", textPace: "soft", mode: "in", camMode: "in", camSfx: "on", camPace: "soft", transPace: "medium",
-    locColor: "mint", locSize: "m", locLabel: "", locSub: "", locAcc: "", locBox: "#0E1030", locInk: "#F4F2FF", vars: {},
-    bgA: "#7B5CFF", bgB: "#35D6C8", bgC: "#0E1030", lookPace: "medium", uiScale: "m", acc: "", skin: "moraj", txtBoxed: "off", txtBox: "#0E1030", txtAcc: "#35D6C8", tpl: "", transSfx: "on" };
+    locColor: "mint", locSize: "m", locLabel: "", locSub: "", locAcc: "", locBox: "#111212", locInk: "#F4F7EC", vars: {},
+    bgA: "#ACDB3C", bgB: "#3F5A12", bgC: "#0B0D0D", lookPace: "medium", uiScale: "m", txtBoxed: "off", txtBox: "#111212", txtAcc: "#ACDB3C", tpl: "", transSfx: "on" };
   const TABS = ["text", "camera", "trans", "loc", "bg", "look", "sfx"];
   const SFX = window.MORAJ_SFX || [];
   let S = Object.assign({}, DEF);
   try { Object.assign(S, JSON.parse(localStorage.getItem("moraj.v3") || "{}")); } catch (e) { }
   if (TABS.indexOf(S.tab) < 0) S.tab = "text";
-  if (!S.locAcc) S.locAcc = ({ mint: "#35D6C8", lav: "#B9A9E8", white: "#F4F2FF", indigo: "#4B51C4" })[S.locColor] || "#35D6C8";
+  // v4.0 FLUX: eski Moraj varsayılan renklerini yeni kimliğe taşı (kullanıcının kendi seçtikleri kalır)
+  if (!S.flux40) {
+    const OLD = { locBox: "#0E1030", locInk: "#F4F2FF", bgA: "#7B5CFF", bgB: "#35D6C8", bgC: "#0E1030", txtBox: "#0E1030", txtAcc: "#35D6C8", locAcc: "#35D6C8" };
+    for (const k in OLD) if (String(S[k] || "").toUpperCase() === OLD[k].toUpperCase()) S[k] = DEF[k] || "#ACDB3C";
+    delete S.acc; delete S.skin; S.flux40 = 1;
+  }
+  if (!S.locAcc) S.locAcc = "#ACDB3C";
   if (!S.vars || typeof S.vars !== "object") S.vars = {};
   const save = () => localStorage.setItem("moraj.v3", JSON.stringify(S));
   const T = () => window.I18N[S.lang];
@@ -233,7 +239,7 @@
   }
 
   // ---------------- Kartlar ----------------
-  const SAMPLE = "Moraj";
+  const SAMPLE = "FLUX";
   function textPV(p) {
     if (p.cine) {
       const ghosts = p.cine === "echo" ? [4, 3, 2, 1].map((g) => `<div class="tx ghost" style="--g:${g}">${SAMPLE}</div>`).join("") : "";
@@ -473,7 +479,7 @@
       c.addEventListener("mousemove", (e) => { const r = c.getBoundingClientRect(); c.style.setProperty("--mx", (e.clientX - r.left) + "px"); c.style.setProperty("--my", (e.clientY - r.top) + "px"); });
       c.addEventListener("click", (e) => { splash(c, e, true); apply(c); });
       if (c.dataset.cat === "text" || c.dataset.cat === "loc") {
-        c.addEventListener("dragstart", (e) => { try { e.dataTransfer.setData("text/plain", c.dataset.cat === "loc" ? (S.locLabel || "Moraj") : (S.tpl || T().tplPh)); e.dataTransfer.effectAllowed = "copy"; } catch (x) { } c.classList.add("dragging"); });
+        c.addEventListener("dragstart", (e) => { try { e.dataTransfer.setData("text/plain", c.dataset.cat === "loc" ? (S.locLabel || "FLUX") : (S.tpl || T().tplPh)); e.dataTransfer.effectAllowed = "copy"; } catch (x) { } c.classList.add("dragging"); });
         c.addEventListener("dragend", (e) => {
           c.classList.remove("dragging");
           // Panelin dışına bırakıldıysa: şablon olarak yeni yazı katmanı
@@ -567,29 +573,25 @@
     }
   }
 
-  // ---------------- Sıvı sıçrama ----------------
+  // ---------------- Tık: teknik tarama efekti ----------------
   const drop = (el) => { if (el.parentNode) el.parentNode.removeChild(el); };
   function splash(c, e, strong) {
-    const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-    const add = (cls, css) => { const d = document.createElement("i"); d.className = "splash-fx " + cls; d.style.left = x + "px"; d.style.top = y + "px"; if (css) for (const k in css) d.style.setProperty(k, css[k]); c.appendChild(d); setTimeout(() => drop(d), 950); };
-    add("", null); add("ring", null);
-    const n = strong ? 9 : 5;
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, d = (strong ? 34 : 22) + Math.random() * 26;
-      add("drop", { "--dx": (Math.cos(a) * d).toFixed(1) + "px", "--dy": (Math.sin(a) * d).toFixed(1) + "px", "animation-delay": Math.round(Math.random() * 60) + "ms" });
-    }
+    if (!strong) return;
+    const d = document.createElement("i"); d.className = "scan-fx"; c.appendChild(d); setTimeout(() => drop(d), 800);
   }
 
-  // ---------------- Logo ----------------
+  // ---------------- Logo (FLUX: dönence halkası + yazı) ----------------
+  const LG = window.FLUX_LOGO;
+  const markPaths = (cls) => LG.mark.d.map((d, i) => `<path class="${cls || "mk"} mk${i}" d="${d}" pathLength="1"/>`).join("");
   function logoSVG() {
-    const L = window.MORAJ_LOGO; if (!L) return '<span class="wm">moraj.</span>';
-    const e = L.dotEllipse;
-    const g = ["m", "o", "r", "a", "j"].map((k, i) => `<g class="lp l-${k}" style="--i:${i}"><path d="${L.parts[k]}"/></g>`).join("");
-    return `<svg class="logo" viewBox="${L.viewBox}" role="img" aria-label="moraj.">${g}<g class="lp l-dot" style="--i:5"><path d="${L.parts.dot}"/><ellipse cx="${e[0]}" cy="${e[1]}" rx="${e[2]}" ry="${e[3]}"/></g></svg>`;
+    if (!LG) return '<span class="wm">FLUX</span>';
+    // Amblem 241.71 birim kare, yazı 523.27 x 106.63 (dikeyde ortalı), arada 16.55 boşluk
+    const wx = 241.71 + LG.gap, wy = (241.71 - 106.63) / 2;
+    return `<svg class="logo" viewBox="0 0 ${(wx + 523.27).toFixed(2)} 241.71" role="img" aria-label="FLUX"><g class="lmark"><g class="spin">${markPaths()}</g></g><g transform="translate(${wx.toFixed(2)},${wy.toFixed(2)})"><g class="lword"><path d="${LG.word.d}"/></g></g></svg>`;
   }
   function iconSVG() {
-    const I = window.MORAJ_ICON; if (!I) return "";
-    return `<svg class="micon" viewBox="${I.viewBox}" aria-hidden="true"><path class="mj" d="${I.j}"/><path class="md" d="${I.dot}"/></svg>`;
+    if (!LG) return "";
+    return `<svg class="micon" viewBox="${LG.mark.vb}" aria-hidden="true"><g class="spin">${markPaths()}</g></svg>`;
   }
   function renderLogo() { const h = logoSVG(), ic = iconSVG(); $$(".logo-slot").forEach((el) => { el.innerHTML = h; }); $$(".icon-slot").forEach((el) => { el.innerHTML = ic; }); }
 
@@ -606,43 +608,19 @@
   }
   window.addEventListener("resize", () => moveInk(false));
 
-  // ---------------- Ayarlar: arayüz boyutu, vurgu rengi, panel renk skalası ----------------
+  // ---------------- Ayarlar: arayüz boyutu + tema (renk tek: FLUX lime) ----------------
   const SCALES = { s: 0.85, m: 1, l: 1.15, xl: 1.3 };
-  const ACCS = ["#35D6C8", "#B9A9E8", "#FF5D7A", "#FFC83D", "#3DA5FF", "#7CE36B", "#FF3DF0", "#FF8A3D"];
-  const SKINS = [
-    { id: "moraj", tr: "Moraj", en: "Moraj", c: ["#3b40a8", "#7b67d6", "#1fa79c"] },
-    { id: "night", tr: "Gece", en: "Night", c: ["#1e3a8a", "#3b82f6", "#0e7490"] },
-    { id: "sunset", tr: "Gün Batımı", en: "Sunset", c: ["#9d174d", "#f97316", "#7c3aed"] },
-    { id: "forest", tr: "Orman", en: "Forest", c: ["#14532d", "#16a34a", "#0f766e"] },
-    { id: "neon", tr: "Neon", en: "Neon", c: ["#a21caf", "#06b6d4", "#5b21b6"] },
-    { id: "mono", tr: "Gri", en: "Mono", c: ["#3a3a4a", "#5a5a6a", "#2a2a36"] }
-  ];
-  const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16));
   function applySettings() {
-    const r = document.documentElement.style;
     document.body.style.zoom = SCALES[S.uiScale] || 1;
-    if (S.acc && /^#[0-9a-fA-F]{6}$/.test(S.acc)) {
-      const c = hexRgb(S.acc), lum = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
-      r.setProperty("--mint", S.acc); r.setProperty("--acc", S.acc); r.setProperty("--accrgb", c.join(", "));
-      r.setProperty("--mintink", lum > 0.55 ? "#0E1030" : "#FFFFFF"); r.setProperty("--acc-ink", lum > 0.55 ? "#0E1030" : "#FFFFFF");
-    } else { ["--mint", "--acc", "--accrgb", "--mintink", "--acc-ink"].forEach((k) => r.removeProperty(k)); }
-    const sk = SKINS.find((x) => x.id === S.skin);
-    if (sk && sk.id !== "moraj" && S.theme === "dark") { sk.c.forEach((c, i) => r.setProperty("--b" + (i + 1), c)); }
-    else { ["--b1", "--b2", "--b3"].forEach((k) => r.removeProperty(k)); }
     requestAnimationFrame(() => moveInk(false));
   }
   function renderSet() {
-    const u = T().ui, tr = S.lang === "tr";
+    const u = T().ui;
     $("#setTitle").textContent = u.setTitle; $("#setSub").textContent = u.setSub;
-    $("#setL1").textContent = u.setScale; $("#setL2").textContent = u.theme; $("#setL3").textContent = u.setAcc; $("#setL4").textContent = u.setSkin;
+    $("#setL1").textContent = u.setScale; $("#setL2").textContent = u.theme;
     $("#setReset").textContent = u.setReset; $("#setClose").textContent = u.setClose;
     $("#setScale").innerHTML = Object.keys(SCALES).map((k) => `<button data-sc="${k}" class="${S.uiScale === k ? "on" : ""}">${u.scales[k]}</button>`).join("");
     $("#setTheme").innerHTML = ["dark", "light"].map((k) => `<button data-th="${k}" class="${S.theme === k ? "on" : ""}">${u[k]}</button>`).join("");
-    const custom = S.acc && ACCS.indexOf(S.acc.toUpperCase()) < 0;
-    $("#setAcc").innerHTML = `<button data-ac="" class="${!S.acc ? "on" : ""}" title="${u.setDefault}" style="background:linear-gradient(135deg,#35D6C8 50%,#292D70 50%)"></button>` +
-      ACCS.map((c) => `<button data-ac="${c}" class="${(S.acc || "").toUpperCase() === c ? "on" : ""}" style="background:${c}" title="${c}"></button>`).join("") +
-      `<label class="sys ${custom ? "on" : ""}" title="${T().custom}"><input type="color" id="accIn" value="${S.acc || "#35D6C8"}"></label>`;
-    $("#setSkin").innerHTML = SKINS.map((q) => `<button data-skin="${q.id}" class="${S.skin === q.id ? "on" : ""}" title="${tr ? q.tr : q.en}">${q.c.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join("");
   }
   const openSet = () => { renderSet(); $("#set").hidden = false; };
   const closeSet = () => { $("#set").hidden = true; };
@@ -653,13 +631,10 @@
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.sc) S.uiScale = b.dataset.sc;
     else if (b.dataset.th) { S.theme = b.dataset.th; applyTheme(); renderChrome(); }
-    else if (b.dataset.ac !== undefined) S.acc = b.dataset.ac;
-    else if (b.dataset.skin) S.skin = b.dataset.skin;
-    else if (b.id === "setReset") { S.uiScale = "m"; S.acc = ""; S.skin = "moraj"; }
+    else if (b.id === "setReset") { S.uiScale = "m"; S.theme = "dark"; applyTheme(); renderChrome(); }
     else return;
     save(); applySettings(); renderSet();
   });
-  $("#set").addEventListener("input", (e) => { if (e.target.id === "accIn") { S.acc = e.target.value.toUpperCase(); save(); applySettings(); $$("#setAcc button").forEach((x) => x.classList.remove("on")); } });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSet(); });
 
   // ---------------- Geri bildirim ----------------
@@ -680,8 +655,8 @@
   $("#fbSend").addEventListener("click", () => {
     const u = T().ui, txt = $("#fbText").value.trim();
     if (!txt) { $("#fbMsg").textContent = u.fbEmpty; return; }
-    const subject = `Moraj ${CFG.version || ""} · ${u.fbKinds[fbKind]}`;
-    const body = `${txt}\n\n---\nMoraj ${CFG.version || ""} · ${host || "Preview"} · ${navigator.platform}`;
+    const subject = `FLUX ${CFG.version || ""} · ${u.fbKinds[fbKind]}`;
+    const body = `${txt}\n\n---\nFLUX ${CFG.version || ""} · ${host || "Preview"} · ${navigator.platform}`;
     if (CFG.feedbackEmail) {
       const url = `mailto:${CFG.feedbackEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
       try { if (window.cep && window.cep.util && window.cep.util.openURLInDefaultBrowser) window.cep.util.openURLInDefaultBrowser(url); else window.open(url); } catch (e) { window.open(url); }
@@ -785,17 +760,10 @@
     const i = "1234567".indexOf(e.key); if (i >= 0 && !e.ctrlKey && !e.metaKey && $("#fb").hidden) $$(".nv")[i].click();
   });
 
-  // ---------------- Hareketli J arka planı ----------------
+  // ---------------- Teknik arka plan: ızgara + yavaş dönen dev amblem ----------------
   function jField() {
-    const I = window.MORAJ_ICON, el = $("#jfield"); if (!I || !el) return;
-    const tile = `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute"><defs><symbol id="mj" viewBox="${I.viewBox}"><path d="${I.j}"/><path class="d" d="${I.dot}"/></symbol></defs></svg>`;
-    let cells = "";
-    const cols = 9, rows = 7;
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const odd = r % 2, d = ((r * 3 + c * 5) % 11) / 11;
-      cells += `<svg class="jc" style="left:${(c + (odd ? 0.5 : 0)) / cols * 100}%;top:${r / rows * 100}%;--d:${d.toFixed(2)}"><use href="#mj" xlink:href="#mj"/></svg>`;
-    }
-    el.innerHTML = tile + `<div class="jgrid">${cells}</div><svg class="jbig" viewBox="${I.viewBox}"><path d="${I.j}"/><path d="${I.dot}"/></svg>`;
+    const el = $("#jfield"); if (!el || !LG) return;
+    el.innerHTML = `<div class="fgrid"></div><svg class="fbig" viewBox="${LG.mark.vb}" aria-hidden="true">${markPaths("fb")}</svg>`;
   }
 
   // ---------------- Başlat ----------------
@@ -808,7 +776,7 @@
   const hideSplash = () => { if (!sp || sp.classList.contains("out")) return; sp.classList.add("out"); setTimeout(() => drop(sp), 750); moveInk(false); };
   if (sp) {
     const fast = /[?&]nosplash/.test(location.search) || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
-    setTimeout(hideSplash, fast ? 0 : 3400);
+    setTimeout(hideSplash, fast ? 0 : 2900);
     sp.addEventListener("click", hideSplash);
   }
 })();

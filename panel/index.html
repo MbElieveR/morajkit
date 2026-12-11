@@ -2,36 +2,32 @@
 <html lang="tr" data-theme="dark">
 <head>
   <meta charset="UTF-8">
-  <title>Moraj</title>
+  <title>FLUX</title>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/desktop.css">
+  <link rel="stylesheet" href="css/flux.css">
   <style id="dyn"></style>
 </head>
 <body>
-  <!-- Arka plan: akışkan renkler + hareketli J deseni -->
+  <!-- Arka plan: teknik ızgara + yavaş dönen amblem -->
   <div class="flow" aria-hidden="true">
-    <i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><i class="blob b4"></i>
     <div class="jfield" id="jfield"></div>
     <i class="grain"></i>
   </div>
 
-  <!-- Açılış ekranı -->
+  <!-- Açılış: amblem çizgiyle dönerek çizilir, lime ile dolar, yazı kayarak gelir -->
   <div class="splash" id="splash" aria-hidden="true">
-    <svg class="goo-defs" width="0" height="0">
-      <filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="7" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10"/></filter>
-    </svg>
     <div class="sp-stage">
-      <div class="sp-goo"><i class="d d1"></i><i class="d d2"></i><i class="d d3"></i></div>
-      <div class="sp-icon"><span class="icon-slot"></span></div>
+      <i class="sp-scan"></i>
       <div class="sp-logo"><span class="logo-slot big"></span></div>
-      <div class="sp-tag" lang="en">MOTION GARAGE</div>
+      <div class="sp-tag" lang="en">FLEXIBLE · LAYERED · UTILITY · EXPERIENCE</div>
     </div>
   </div>
 
   <div class="app">
     <!-- Kenar çubuğu -->
     <aside class="side">
-      <a class="brand" title="Moraj"><span class="icon-slot mini"></span><span class="logo-slot"></span></a>
+      <a class="brand" title="FLUX"><span class="icon-slot mini"></span><span class="logo-slot"></span></a>
       <nav class="nav" role="tablist" id="nav">
         <i class="nav-ink" id="navInk"></i>
         <div class="nv" role="tab" tabindex="0" data-tab="text"><svg viewBox="0 0 20 20"><path d="M4 5h12M10 5v11"/></svg><span></span><em class="cnt"></em></div>
@@ -153,8 +149,6 @@
       <p class="sub" id="setSub"></p>
       <div class="srow"><label id="setL1"></label><div class="seg" id="setScale"></div></div>
       <div class="srow"><label id="setL2"></label><div class="seg" id="setTheme"></div></div>
-      <div class="srow"><label id="setL3"></label><div class="accs" id="setAcc"></div></div>
-      <div class="srow"><label id="setL4"></label><div class="pals" id="setSkin"></div></div>
       <div class="srow upd"><label id="updL"></label><div class="updrow"><button class="btn ghost" id="updCheck"></button></div><p class="updmsg" id="updMsg"></p></div>
       <div class="row"><button class="btn ghost" id="setReset"></button><span class="fbmsg"></span><button class="btn primary" id="setClose"></button></div>
     </div>

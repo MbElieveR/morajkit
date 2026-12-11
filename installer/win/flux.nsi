@@ -1,7 +1,7 @@
 !include "common.nsh"
-Name "Moraj ${VERSION}"
+Name "FLUX ${VERSION}"
 Caption "$(Cap)"
-OutFile "../out/Moraj Kurulum.exe"
+OutFile "../out/FLUX Kurulum.exe"
 InstallDir "${EXTDIR}"
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
@@ -31,8 +31,9 @@ ShowUninstDetails nevershow
 !insertmacro MUI_LANGUAGE "English"
 !include "strings.nsh"
 
-Section "Moraj" SecMain
+Section "FLUX" SecMain
   ; Eski sürümler (Kinetik, eski Moraj) temizlenir
+  !insertmacro CLEAN_OLD
   RMDir /r "$APPDATA\Adobe\CEP\extensions\com.kinetik.panel"
   RMDir /r "${EXTDIR}"
   SetOutPath "${EXTDIR}"
@@ -45,15 +46,15 @@ Section "Moraj" SecMain
   WriteRegStr HKCU "Software\Adobe\CSXS.13" "PlayerDebugMode" "1"
   WriteRegStr HKCU "Software\Adobe\CSXS.14" "PlayerDebugMode" "1"
   ; Kaldırıcı: Ayarlar > Uygulamalar listesinde ve Başlat menüsünde
-  CreateDirectory "$APPDATA\Moraj"
-  WriteUninstaller "$APPDATA\Moraj\Moraj Kaldir.exe"
-  CreateDirectory "$SMPROGRAMS\Moraj"
-  CreateShortcut "$SMPROGRAMS\Moraj\Moraj Kaldır.lnk" "$APPDATA\Moraj\Moraj Kaldir.exe"
-  WriteRegStr HKCU "${UNKEY}" "DisplayName" "Moraj (After Effects + Premiere Pro)"
+  CreateDirectory "$APPDATA\FLUX"
+  WriteUninstaller "$APPDATA\FLUX\FLUX Kaldir.exe"
+  CreateDirectory "$SMPROGRAMS\FLUX"
+  CreateShortcut "$SMPROGRAMS\FLUX\FLUX Kaldır.lnk" "$APPDATA\FLUX\FLUX Kaldir.exe"
+  WriteRegStr HKCU "${UNKEY}" "DisplayName" "FLUX (After Effects + Premiere Pro)"
   WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${UNKEY}" "Publisher" "Moraj"
-  WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$APPDATA\Moraj\Moraj Kaldir.exe"
-  WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$APPDATA\Moraj\Moraj Kaldir.exe"'
+  WriteRegStr HKCU "${UNKEY}" "Publisher" "FLUX"
+  WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$APPDATA\FLUX\FLUX Kaldir.exe"
+  WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$APPDATA\FLUX\FLUX Kaldir.exe"'
   WriteRegStr HKCU "${UNKEY}" "InstallLocation" "${EXTDIR}"
   WriteRegDWORD HKCU "${UNKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNKEY}" "NoRepair" 1
@@ -61,9 +62,6 @@ SectionEnd
 
 Section "Uninstall"
   RMDir /r "${EXTDIR}"
-  Delete "$SMPROGRAMS\Moraj\Moraj Kaldır.lnk"
-  RMDir "$SMPROGRAMS\Moraj"
-  DeleteRegKey HKCU "${UNKEY}"
-  Delete "$APPDATA\Moraj\Moraj Kaldir.exe"
-  RMDir "$APPDATA\Moraj"
+  !insertmacro CLEAN_NEW
+  !insertmacro CLEAN_OLD
 SectionEnd

@@ -1,10 +1,11 @@
-/* Moraj - ayarlar
- * updateRepo: güncellemelerin denetlendiği GitHub deposu.
+/* FLUX - ayarlar (eski adı Moraj)
+ * updateRepos: güncellemelerin denetlendiği GitHub depoları, sırayla denenir (yeni ad önce, eski ad yedek).
  * feedbackEmail: geri bildirimlerin gideceği adres. Boş bırakılırsa geri bildirim panoya kopyalanır.
  */
 window.MORAJ_CONFIG = {
-  version: "3.8.0",
+  name: "FLUX",
+  version: "4.0.0",
   feedbackEmail: "",
-  // Güncellemelerin yayınlandığı GitHub deposu (sahip/ad)
+  updateRepos: ["MbElieveR/flux", "MbElieveR/morajkit"],
   updateRepo: "MbElieveR/morajkit"
 };

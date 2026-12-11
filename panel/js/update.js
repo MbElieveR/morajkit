@@ -1,17 +1,19 @@
-/* Moraj güncelleyici
- * GitHub'daki (gizli) depodan son sürümü denetler; "Güncelle" ile panel dosyalarını yerinde değiştirir.
+/* FLUX güncelleyici (eski adı Moraj)
+ * GitHub'daki herkese açık depodan son sürümü denetler; "Güncelle" ile panel dosyalarını yerinde değiştirir.
+ * Birden çok depo adı denenir (yeni ad önce, eski ad yedek): depo yeniden adlandırılsa da güncelleme kopmaz.
  * Depo düzeni:  latest.json  -> { "version": "3.7.0", "ref": "v3.7.0", "notes": { "tr": "...", "en": "..." } }
  *               panel/       -> com.moraj.panel klasörünün içeriği
- * Depo herkese açıktır: anahtar gerekmez. Lisanslı sesler (sfx/lic_*) depoda yoktur; kurulum programıyla gelir
- * ve güncellemede silinmez.
+ * Depo herkese açıktır: anahtar gerekmez. Lisanslı dosyalar (sfx/lic_*, fonts/lic_*) depoda yoktur;
+ * kurulum programıyla gelir ve güncellemede silinmez.
  */
 (function () {
   "use strict";
   const CFG = window.MORAJ_CONFIG || {};
-  const REPO = CFG.updateRepo || "";
+  const REPOS = (CFG.updateRepos && CFG.updateRepos.length ? CFG.updateRepos : [CFG.updateRepo]).filter(Boolean);
+  let REPO = REPOS[0] || "";
   const CUR = CFG.version || "0.0.0";
   const LAST = "moraj.updLast";
-  const KEEP = /^sfx\/lic_/;  // güncelleme paketinde olmasa da silinmeyecek dosyalar
+  const KEEP = /(^|\/)lic_/;  // güncelleme paketinde olmasa da silinmeyecek dosyalar
   const cep = window.__adobe_cep__ || null;
   const nreq = (window.cep_node && window.cep_node.require) || (typeof window.require === "function" ? window.require : null);
   const $ = (s) => document.querySelector(s);
@@ -19,23 +21,23 @@
   const L = {
     tr: {
       title: "Güncelleme", check: "Şimdi denetle",
-      none: (v) => `Moraj güncel (v${v}).`, avail: (v) => `Yeni sürüm hazır: v${v}`, btn: (v) => `Güncelle · v${v}`,
+      none: (v) => `FLUX güncel (v${v}).`, avail: (v) => `Yeni sürüm hazır: v${v}`, btn: (v) => `Güncelle · v${v}`,
       dl: "İndiriliyor…", wr: "Kuruluyor…", done: "Güncellendi. Panel yeniden yükleniyor…",
       restart: "Güncellendi. Tüm yenilikler için After Effects / Premiere'i bir kez kapatıp aç.",
       notFound: "Güncelleme kaynağı bulunamadı (depo gizli ya da taşınmış olabilir).",
       net: "GitHub'a ulaşılamadı. İnternet bağlantını kontrol et.", write: "Panel klasörüne yazılamadı. Son sürümü bir kez kurulum programıyla kur; sonraki güncellemeler buradan olur.",
       bad: "İndirilen paket bozuk görünüyor, güncelleme yapılmadı.", noNode: "Güncelleme yalnızca After Effects / Premiere Pro içinde çalışır.",
-      checking: "Denetleniyor…", hint: "Panel açılışta ve 6 saatte bir yeni sürümü kendisi denetler.", ask: (v) => `Moraj v${v} kurulsun mu?`
+      checking: "Denetleniyor…", hint: "Panel açılışta ve 6 saatte bir yeni sürümü kendisi denetler.", ask: (v) => `FLUX v${v} kurulsun mu?`
     },
     en: {
       title: "Updates", check: "Check now",
-      none: (v) => `Moraj is up to date (v${v}).`, avail: (v) => `New version ready: v${v}`, btn: (v) => `Update · v${v}`,
+      none: (v) => `FLUX is up to date (v${v}).`, avail: (v) => `New version ready: v${v}`, btn: (v) => `Update · v${v}`,
       dl: "Downloading…", wr: "Installing…", done: "Updated. Reloading the panel…",
       restart: "Updated. Restart After Effects / Premiere once for everything to take effect.",
       notFound: "The update source was not found (the repository may be private or moved).",
       net: "Could not reach GitHub. Check your internet connection.", write: "Could not write to the panel folder. Install the latest version once with the installer; later updates work from here.",
       bad: "The downloaded package looks broken; nothing was changed.", noNode: "Updating only works inside After Effects / Premiere Pro.",
-      checking: "Checking…", hint: "The panel checks for new versions on start and every 6 hours.", ask: (v) => `Install Moraj v${v}?`
+      checking: "Checking…", hint: "The panel checks for new versions on start and every 6 hours.", ask: (v) => `Install FLUX v${v}?`
     }
   };
   const lang = () => { try { return (JSON.parse(localStorage.getItem("moraj.v3") || "{}").lang === "en") ? "en" : "tr"; } catch (e) { return "tr"; } };
@@ -67,7 +69,7 @@
       req.setTimeout(60000, () => { req.destroy(); rej(new UpdErr("net")); });
     });
   }
-  const H = { "User-Agent": "Moraj-Updater" };
+  const H = { "User-Agent": "FLUX-Updater" };
   const latestUrl = () => "https://raw.githubusercontent.com/" + REPO + "/main/latest.json?t=" + Date.now();
   const zipUrl = (ref) => "https://codeload.github.com/" + REPO + "/zip/" + encodeURIComponent(ref || "main");
 
@@ -101,10 +103,16 @@
 
   async function check(manual) {
     const u = t();
-    if (!nreq || !REPO) { if (manual) msg(u.noNode); return null; }
+    if (!nreq || !REPOS.length) { if (manual) msg(u.noNode); return null; }
     if (manual) msg(u.checking);
     try {
-      const j = JSON.parse((await get(latestUrl(), H)).toString("utf8"));
+      // Depo adlarını sırayla dene: bulunamayan (404) adı atla, ağ hatasında dur
+      let j = null, lastErr = null;
+      for (let i = 0; i < REPOS.length && !j; i++) {
+        REPO = REPOS[i];
+        try { j = JSON.parse((await get(latestUrl(), H)).toString("utf8")); } catch (e) { lastErr = e; if (!e || e.code !== "notFound") throw e; }
+      }
+      if (!j) throw lastErr || new UpdErr("notFound");
       localStorage.setItem(LAST, String(Date.now()));
       info = newer(j.version, CUR) ? j : null;
       paint();

@@ -1,8 +1,8 @@
-; Tek başına kaldırıcı (zip içindeki "Moraj Kaldır.exe")
+; Tek başına kaldırıcı (zip içindeki "FLUX Kaldir.exe")
 !include "common.nsh"
-Name "Moraj ${VERSION}"
+Name "FLUX ${VERSION}"
 Caption "$(UCap)"
-OutFile "../out/Moraj Kaldir.exe"
+OutFile "../out/FLUX Kaldir.exe"
 ShowInstDetails nevershow
 !insertmacro APPS_CHECK ""
 
@@ -20,9 +20,6 @@ ShowInstDetails nevershow
 
 Section "Remove"
   RMDir /r "${EXTDIR}"
-  Delete "$SMPROGRAMS\Moraj\Moraj Kaldır.lnk"
-  RMDir "$SMPROGRAMS\Moraj"
-  DeleteRegKey HKCU "${UNKEY}"
-  Delete "$APPDATA\Moraj\Moraj Kaldir.exe"
-  RMDir "$APPDATA\Moraj"
+  !insertmacro CLEAN_NEW
+  !insertmacro CLEAN_OLD
 SectionEnd

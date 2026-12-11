@@ -1,4 +1,4 @@
-/* Moraj v3.5 - TR / EN */
+/* FLUX v4.0 - TR / EN */
 window.I18N = {
   tr: {
 tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: "Arka Plan", look: "Stil", sfx: "Ses" },
@@ -14,7 +14,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     steps: [
       ["Takibi başlat", "Video katmanını seç ve butona bas. After Effects analizi arka planda yapar, sen çalışmaya devam edebilirsin."],
       ["Null oluştur", "Analiz bitince noktaları seç, sağ tık → <b>Create Null</b>. Çizgi ve sınırlar için birden çok noktayı seçip <b>Create Multiple Nulls</b> kullan (her nokta ayrı null olur)."],
-      ["Moraj'dan ekle", "Null'ları seçip aşağıdan bir öğeye tıkla. Öğe o noktaya yapışır ve kamerayla birlikte hareket eder."]
+      ["FLUX'tan ekle", "Null'ları seçip aşağıdan bir öğeye tıkla. Öğe o noktaya yapışır ve kamerayla birlikte hareket eder."]
     ],
     trackBtn: "Kamera Takibini Başlat",
     prLoc: "3D Konum araçları şimdilik yalnızca After Effects'te çalışır.",
@@ -28,11 +28,11 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
       b_soft: "Yumuşak ve ışıklı", b_toon: "Çizgi film ve grafik", b_digi: "Dijital ve retro", l_retro: "Retro ve dijital", l_art: "Sanatsal", s_camera: "Kamera ve klik", s_type: "Daktilo ve klavye", s_cartoon: "Çizgi film", s_flow: "Akışkan ve parıltı", s_trans: "Geçiş ve vurgu"
     },
     hint: {
-      text: "Bir <b>Text katmanı</b> seç, <b>oynatma imlecini</b> başlangıca koy ve efekte tıkla. Yazı seçili değilse (ya da video seçiliyse) Moraj imleçte <b>Şablon yazısı</b> ile yeni bir yazı katmanı açar; kartı panelden dışarı <b>sürüklemek</b> de yeni yazı açar. <b>Kutulu</b> seçilirse yazının arkasına, yazıyla birlikte hareket eden ve boyuna göre esneyen bir kutu eklenir.",
+      text: "Bir <b>Text katmanı</b> seç, <b>oynatma imlecini</b> başlangıca koy ve efekte tıkla. Yazı seçili değilse (ya da video seçiliyse) FLUX imleçte <b>Şablon yazısı</b> ile yeni bir yazı katmanı açar; kartı panelden dışarı <b>sürüklemek</b> de yeni yazı açar. <b>Kutulu</b> seçilirse yazının arkasına, yazıyla birlikte hareket eden ve boyuna göre esneyen bir kutu eklenir.",
       textPR: "Timeline'da bir <b>yazı/grafik klip</b> seç, <b>oynatma imlecini</b> başlangıç noktasına koy ve efekte tıkla.",
       camera: "Video katmanını/klibi seç, <b>oynatma imlecini</b> koy ve harekete tıkla. Bu hareketler klibin kendisine uygulanır. İki klip arasında geçiş için <b>Geçiş</b> sekmesini kullan.",
       trans: "<b>Oynatma imlecini</b> iki klibin kesme noktasına koy ve geçişe tıkla. After Effects'te geçiş, kesmeye ortalanmış bir <b>ayar katmanı</b> olarak en üste eklenir: içinde Motion Tile + Transform (gerçek motion blur) vardır, katmanı sürükleyip istediğin kesmeye taşıyabilirsin. ♪ işaretli geçişler <b>Ses: Açık</b> iken sesiyle gelir. Wipe'larda üstteki klip silinir, alttaki görünür.",
-      loc: "Kartı <b>tıkla</b> ya da kompozisyona <b>sürükleyip bırak</b>. Null gerekmiyorsa Moraj kendisi oluşturur. <b>Çizgi animasyonları</b>: 1) En kolayı: Pen aracıyla videonun üstüne yolu çiz (maske ya da shape), o katmanı seç, karta tıkla: çizgi tam çizdiğin yerden geçer. 2) Kamera hareket ediyorsa: Kamera Takibi'nden yolun üstündeki <b>tek</b> bir noktayı seç > sağ tık > Create Null and Camera; o null'u da seç: çizgi yolun yüzeyine yatar ve kamerayla birlikte hareket eder. 3) Hiçbir şey seçmezsen düzenlenebilir hazır bir çizgi gelir. Kalınlık: katmandaki <b>Çizgi Kalınlığı</b> (yolun genişliğine eşitle). Süre: <b>Çizim</b> slider'ının iki anahtarını sürükle. <b>Yazılı</b> ve <b>Yola Yazı</b>: Etiket kutusundaki yazı çizgi boyunca uzanır. Pin, etiket ve 3D yazılar seçili her null'a eklenir; seçim yoksa ekranın ortasına bir konum null'u açılır. <b>Zemin Yazısı</b> ve <b>Alanlar</b> tek null'ın yüzeyine yatar.",
+      loc: "Kartı <b>tıkla</b> ya da kompozisyona <b>sürükleyip bırak</b>. Null gerekmiyorsa FLUX kendisi oluşturur. <b>Çizgi animasyonları</b>: 1) En kolayı: Pen aracıyla videonun üstüne yolu çiz (maske ya da shape), o katmanı seç, karta tıkla: çizgi tam çizdiğin yerden geçer. 2) Kamera hareket ediyorsa: Kamera Takibi'nden yolun üstündeki <b>tek</b> bir noktayı seç > sağ tık > Create Null and Camera; o null'u da seç: çizgi yolun yüzeyine yatar ve kamerayla birlikte hareket eder. 3) Hiçbir şey seçmezsen düzenlenebilir hazır bir çizgi gelir. Kalınlık: katmandaki <b>Çizgi Kalınlığı</b> (yolun genişliğine eşitle). Süre: <b>Çizim</b> slider'ının iki anahtarını sürükle. <b>Yazılı</b> ve <b>Yola Yazı</b>: Etiket kutusundaki yazı çizgi boyunca uzanır. Pin, etiket ve 3D yazılar seçili her null'a eklenir; seçim yoksa ekranın ortasına bir konum null'u açılır. <b>Zemin Yazısı</b> ve <b>Alanlar</b> tek null'ın yüzeyine yatar.",
       bg: "Karta tıkla: arka plan kompozisyonun <b>en üstüne</b>, tüm süre boyunca eklenir (hemen görürsün; istersen katmanı aşağı taşı). Renkleri yukarıdan ya da hazır paletlerden seç; After Effects'te de katmandaki <b>Renk 1 / Renk 2 / Renk 3</b> efektlerinden istediğin an değiştirebilirsin.",
       look: "Stil uygulanacak katman(lar)ı seç ve karta tıkla: seçimin <b>üstüne bir ayar katmanı</b> (gerekirse doku katmanı) eklenir ve sadece o katmanların süresince görünür. Hiçbir şey seçmezsen tüm kompozisyona uygulanır. Güç: etkinin yoğunluğu.",
       sfx: "Kartın üstüne gelince ses çalar. Tıklayınca sesi <b>oynatma imlecine</b> ekler: After Effects'te yeni ses katmanı, Premiere'de boş bir ses kanalı.",
@@ -70,12 +70,12 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
       NO_REMAP: "Bu katmanın hızı değiştirilemez (video veya precomp seç).",
       SHORT_SRC: "Video bu ramp için çok kısa.",
       NO_CUT: "İmleç bir kesmenin yakınında değil ve altında klip yok. İmleci iki klibin birleştiği yere (±0,3 sn) ya da bir klibin üstüne getir.",
-      SFX_MISSING: "Ses dosyası bulunamadı. Moraj'ı yeniden kurmayı dene:",
+      SFX_MISSING: "Ses dosyası bulunamadı. FLUX'u yeniden kurmayı dene:",
       SFX_IMPORT: "Ses projeye eklenemedi.",
       PR_NEED_QE: "Bu geçiş için gereken efekt Premiere'de otomatik eklenemedi.",
       PR_WIPE_FAIL: "Geçiş eklenemedi. Bu kesmede zaten bir geçiş varsa önce onu silip tekrar dene.",
       LOCKED: "Katman kilitli, önce kilidi aç:",
-      AUTO_NULL: "Seçili null yoktu: ekranın ortasına \"Moraj Konum Noktası\" null'u açıldı. Taşıyarak yerini değiştirebilirsin.",
+      AUTO_NULL: "Seçili null yoktu: ekranın ortasına \"FLUX Konum Noktası\" null'u açıldı. Taşıyarak yerini değiştirebilirsin.",
       LINE_DRAWN: "Çizdiğin yol kullanıldı. Pen ile çizdiğin shape katmanı kılavuz olarak gizlendi.",
       LINE_DEFAULT: "Hazır bir çizgi eklendi. Yolu kendin çizmek için: Pen ile videonun üstüne çiz, o katmanı seç ve tekrar tıkla. Ya da katmandaki yolun noktalarını taşı.",
       LINE_2D: "Çizgi null'ın yüzeyine indirilemedi (nokta ufkun üstünde ya da kamera arkasında), ekran üstüne düz çizildi.",
@@ -140,7 +140,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     steps: [
       ["Start tracking", "Select the footage layer and press the button. After Effects analyzes in the background while you keep working."],
       ["Create nulls", "When the analysis finishes, select points, right-click → <b>Create Null</b>. For lines and borders select several points and use <b>Create Multiple Nulls</b> (one null per point)."],
-      ["Add from Moraj", "Select the nulls and click an item below. It sticks to that spot and moves with the camera."]
+      ["Add from FLUX", "Select the nulls and click an item below. It sticks to that spot and moves with the camera."]
     ],
     trackBtn: "Start Camera Tracking",
     prLoc: "3D Location tools currently work in After Effects only.",
@@ -156,11 +156,11 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
       point: "Location markers", line: "Areas and borders", road: "Line animations (roads, routes)"
     },
     hint: {
-      text: "Select a <b>Text layer</b>, park the <b>playhead</b> and click an effect. With no text layer selected (or a video selected) Moraj creates a new text layer at the playhead using the <b>Template text</b>; dragging a card out of the panel also creates one. <b>Boxed</b> adds a box behind the text that follows it and resizes with it.",
+      text: "Select a <b>Text layer</b>, park the <b>playhead</b> and click an effect. With no text layer selected (or a video selected) FLUX creates a new text layer at the playhead using the <b>Template text</b>; dragging a card out of the panel also creates one. <b>Boxed</b> adds a box behind the text that follows it and resizes with it.",
       textPR: "Select a <b>text/graphic clip</b>, park the <b>playhead</b> at the start point, then click an effect.",
       camera: "Select a layer/clip, park the <b>playhead</b> and click a move. These moves are applied to the clip itself. For a transition between two clips use the <b>Transitions</b> tab.",
       trans: "Park the <b>playhead</b> on the cut between two clips and click a transition. In After Effects it is added on top as an <b>adjustment layer</b> centered on the cut (Motion Tile + Transform with real motion blur); drag it to any cut you like. Transitions marked ♪ bring their own sound when <b>Sound: On</b>. Wipes erase the upper clip to reveal the lower one.",
-      loc: "<b>Click</b> a card or <b>drag and drop</b> it onto the composition. When no null is needed Moraj makes one. <b>Line animations</b>: 1) Easiest: draw the road on the video with the Pen tool (mask or shape), select that layer and click: the line follows your drawing. 2) Moving camera: in the Camera Tracker select <b>one</b> point on the road > right-click > Create Null and Camera; select that null too: the line lies on the road surface and moves with the camera. 3) With nothing selected you get an editable default line. Thickness: <b>Çizgi Kalınlığı</b> on the layer (match the road width). Timing: drag the two keys of the <b>Çizim</b> slider. <b>With text</b> and <b>Text on Road</b> run the Label text along the line. Pins, callouts and 3D text go on each selected null; with nothing selected a location null is created at screen center. <b>Ground Text</b> and <b>Areas</b> lie on one null's surface.",
+      loc: "<b>Click</b> a card or <b>drag and drop</b> it onto the composition. When no null is needed FLUX makes one. <b>Line animations</b>: 1) Easiest: draw the road on the video with the Pen tool (mask or shape), select that layer and click: the line follows your drawing. 2) Moving camera: in the Camera Tracker select <b>one</b> point on the road > right-click > Create Null and Camera; select that null too: the line lies on the road surface and moves with the camera. 3) With nothing selected you get an editable default line. Thickness: <b>Çizgi Kalınlığı</b> on the layer (match the road width). Timing: drag the two keys of the <b>Çizim</b> slider. <b>With text</b> and <b>Text on Road</b> run the Label text along the line. Pins, callouts and 3D text go on each selected null; with nothing selected a location null is created at screen center. <b>Ground Text</b> and <b>Areas</b> lie on one null's surface.",
       bg: "Click a card: the background is added at the <b>top</b> of the comp for its full duration (move it down if you like). Pick colors above or from the palettes; in After Effects you can change them any time with the <b>Renk 1 / Renk 2 / Renk 3</b> effects on the layer.",
       look: "Select the layer(s) and click a look: an <b>adjustment layer</b> (plus a texture layer when needed) is added above them for their duration. With nothing selected it covers the whole comp. Power sets the strength.",
       sfx: "Hover a card to hear it. Click to add the sound at the <b>playhead</b>: a new audio layer in After Effects, a free audio track in Premiere.",
@@ -198,12 +198,12 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
       NO_REMAP: "This layer's speed can't be changed (pick footage or a precomp).",
       SHORT_SRC: "The footage is too short for this ramp.",
       NO_CUT: "The playhead isn't near a cut and no clip is under it. Park it where two clips meet (±0.3 s) or over a clip.",
-      SFX_MISSING: "Sound file not found. Try reinstalling Moraj:",
+      SFX_MISSING: "Sound file not found. Try reinstalling FLUX:",
       SFX_IMPORT: "The sound couldn't be added to the project.",
       PR_NEED_QE: "Premiere couldn't add the effect this transition needs.",
       PR_WIPE_FAIL: "Couldn't add the transition. If this cut already has one, delete it and try again.",
       LOCKED: "The layer is locked, unlock it first:",
-      AUTO_NULL: "No null was selected: a \"Moraj Konum Noktası\" null was created at screen center. Move it to reposition.",
+      AUTO_NULL: "No null was selected: a \"FLUX Konum Noktası\" null was created at screen center. Move it to reposition.",
       LINE_DRAWN: "Your drawn path was used. The Pen shape layer was hidden as a guide.",
       LINE_DEFAULT: "A default line was added. To draw your own: draw on the video with the Pen tool, select that layer and click again. Or move the path points on the layer.",
       LINE_2D: "The line could not be laid on the null's surface (point above the horizon or behind the camera), so it was drawn flat on screen.",

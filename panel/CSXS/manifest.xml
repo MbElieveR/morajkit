@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="9.0" ExtensionBundleId="com.moraj.panel" ExtensionBundleVersion="3.8.0" ExtensionBundleName="Moraj" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<ExtensionManifest Version="9.0" ExtensionBundleId="com.moraj.panel" ExtensionBundleVersion="4.0.0" ExtensionBundleName="FLUX" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
-    <Extension Id="com.moraj.panel.main" Version="3.8.0" />
+    <Extension Id="com.moraj.panel.main" Version="4.0.0" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>
@@ -32,7 +32,7 @@
         </Lifecycle>
         <UI>
           <Type>Panel</Type>
-          <Menu>Moraj</Menu>
+          <Menu>FLUX</Menu>
           <Icons>
             <Icon Type="Normal">./assets/panel-icon.png</Icon>
             <Icon Type="RollOver">./assets/panel-icon-rollover.png</Icon>

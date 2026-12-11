@@ -1,5 +1,5 @@
 #!/bin/bash
-# Moraj'ı kaldırır (projelerdeki efektlere dokunmaz)
+# FLUX'u (eski adı Moraj) kaldırır (projelerdeki efektlere dokunmaz)
 rm -rf "/Library/Application Support/Adobe/CEP/extensions/com.moraj.panel"
 U="$(/usr/bin/stat -f%Su /dev/console 2>/dev/null)"
 if [ -z "$U" ] || [ "$U" = "root" ] || [ "$U" = "loginwindow" ]; then U="$USER"; fi
