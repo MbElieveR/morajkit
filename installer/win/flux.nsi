@@ -37,7 +37,7 @@ Section "FLUX" SecMain
   RMDir /r "$APPDATA\Adobe\CEP\extensions\com.kinetik.panel"
   RMDir /r "${EXTDIR}"
   SetOutPath "${EXTDIR}"
-  File /r "../../panel/*.*"
+  File /r /x .git /x .gitignore "../../com.moraj.panel/*.*"
   ; İmzasız eklentilere izin (CEP 9-14 = After Effects / Premiere 2019 ve sonrası)
   WriteRegStr HKCU "Software\Adobe\CSXS.9" "PlayerDebugMode" "1"
   WriteRegStr HKCU "Software\Adobe\CSXS.10" "PlayerDebugMode" "1"

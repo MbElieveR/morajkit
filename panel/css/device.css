@@ -1,0 +1,110 @@
+/* FLUX — Cihazlar kart önizlemeleri (.pv.dvc). js/device-pv.js -> dvPV(p) ile birlikte.
+ * Ölçüler sahnenin yüzdesi: genişlik % = kart genişliği, yükseklik % = kart yüksekliği (16:9). Görüntü dosyası yok.
+ * Hareket yalnızca .pv.play iken; yoksa son kare (cihaz yerinde). Renk: body[data-dvc], hız: body[data-dvp]. */
+.pv.dvc { background: var(--pvbg); --dvb: #2E3036; --dvl: #4A4D55; --dvz: #08090B; --dve: #1E2024; --k: 1; --sh: .42; }
+html[data-theme="dark"] .pv.dvc { --sh: .75; }
+body[data-dvc="silver"] .pv.dvc { --dvb: #C9CDD3; --dvl: #E2E5E9; --dve: #9EA3AB; }
+body[data-dvc="white"] .pv.dvc { --dvb: #F1F2F4; --dvl: #FFFFFF; --dve: #C9CCD2; }
+body[data-dvp="slow"] .pv.dvc { --k: 1.35; }
+body[data-dvp="fast"] .pv.dvc { --k: .7; }
+.pv.dvc .stage { position: absolute; inset: 0; perspective: 520px; perspective-origin: 50% 45%; overflow: hidden; }
+.pv.dvc .stage i, .pv.dvc .stage span, .pv.dvc .stage b, .pv.dvc .stage s, .pv.dvc .stage u { display: block; position: absolute; text-decoration: none; }
+@media (prefers-reduced-motion: reduce) { .pv.dvc * { animation: none !important; } }
+
+/* ---- Cihaz gövdesi ---- */
+.pv.dvc .dvd { --w: 20.4%; --h: 76%; --y: -3%; --rest: rotateY(0deg); left: calc(50% - var(--w) / 2); top: calc(50% - var(--h) / 2 + var(--y)); width: var(--w); height: var(--h);
+  transform-style: preserve-3d; transform: var(--rest); }
+.pv.dvc .face, .pv.dvc .back { inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.pv.dvc .face { background: var(--dvz); border-radius: inherit; box-shadow: 0 0 0 1.6px var(--dvb), 0 0 0 2.2px var(--dve), inset 0 0 0 .6px rgba(255, 255, 255, .12); }
+.pv.dvc .back { background: linear-gradient(150deg, var(--dvb), var(--dve)); border-radius: inherit; transform: rotateY(180deg); box-shadow: 0 0 0 1px var(--dve); }
+.pv.dvc .scr { overflow: hidden; background: linear-gradient(165deg, #889CFF 0%, #B7A9F4 48%, #F6B8D4 100%); }
+.pv.dvc .glare { inset: 0; background: linear-gradient(118deg, transparent 34%, rgba(255, 255, 255, .16) 34% 50%, transparent 50% 62%, rgba(255, 255, 255, .09) 62% 67%, transparent 67%); }
+.pv.dvc .hole { width: 6%; height: 2.8%; left: 47%; top: 2.6%; border-radius: 50%; background: #030304; box-shadow: inset .5px .5px 0 rgba(120, 140, 220, .6); }
+.pv.dvc .dot { width: 1.2%; height: 1.9%; left: 49.4%; top: 1.2%; border-radius: 50%; background: #1d2230; }
+
+/* Ekran arayüzü (sahte uygulama) */
+.pv.dvc .feed { --u: 1%; left: 0; top: 0; width: 100%; height: 100%; }
+.pv.dvc .feed.long { --u: .3333%; height: 300%; background: #F2F3F8; }
+.pv.dvc .feed .hdr { left: 8%; top: calc(6 * var(--u)); width: 34%; height: calc(2.6 * var(--u)); border-radius: 9px; background: rgba(255, 255, 255, .85); }
+.pv.dvc .feed.long .hdr { background: #1E2130; opacity: .85; }
+.pv.dvc .feed .hero { left: 8%; right: 8%; top: calc(12 * var(--u)); height: calc(24 * var(--u)); border-radius: 12% / 18%; background: radial-gradient(70% 90% at 80% 15%, rgba(255, 255, 255, .55), transparent 70%), rgba(255, 255, 255, .22); }
+.pv.dvc .feed.long .hero { background: radial-gradient(70% 90% at 80% 15%, #F6B8D4, transparent 70%), #889CFF; }
+.pv.dvc .feed .row { left: 8%; right: 8%; top: calc((40 + var(--i) * 19) * var(--u)); height: calc(15 * var(--u)); border-radius: 12% / 26%; background: rgba(255, 255, 255, .9); }
+.pv.dvc .feed .row b { left: 7%; top: 22%; width: 18%; height: 56%; border-radius: 50%; background: #A8B4FF; }
+.pv.dvc .feed .row:nth-child(3n + 1) b { background: #F7B3CF; }
+.pv.dvc .feed .row:nth-child(3n + 2) b { background: #73DCC1; }
+.pv.dvc .feed .row s { left: 32%; top: 30%; width: 52%; height: 13%; border-radius: 4px; background: #2A2E3F; opacity: .75; }
+.pv.dvc .feed .row u { left: 32%; top: 58%; width: 36%; height: 11%; border-radius: 4px; background: #9AA0B4; }
+
+/* Telefon */
+.pv.dvc .ph { border-radius: 16% / 7.7%; }
+.pv.dvc .ph .scr { inset: 1.6% 3.4%; border-radius: 13% / 6.3%; }
+.pv.dvc .ph .cam { left: 9%; top: 3.5%; width: 25%; height: 24%; border-radius: 40px; background: rgba(0, 0, 0, .28); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .15); }
+.card[data-var="land"] .pv.dvc .ph { --w: 61.4%; --h: 52%; border-radius: 7.7% / 16%; }
+.card[data-var="land"] .pv.dvc .ph .scr { inset: 3.4% 1.6%; border-radius: 6.3% / 13%; }
+.card[data-var="land"] .pv.dvc .ph .hole { width: 2.6%; height: 6.2%; left: 2.6%; top: 47%; }
+.card[data-var="land"] .pv.dvc .ph .cam { width: 24%; height: 25%; top: 9%; left: 3.5%; }
+/* Tablet */
+.pv.dvc .tb { --w: 32.1%; --h: 80%; border-radius: 6.8% / 4.8%; }
+.pv.dvc .tb .scr { inset: 3.4% 4.6%; border-radius: 3% / 2.2%; }
+.pv.dvc .tb .cam { left: 7%; top: 5%; width: 13%; height: 9%; border-radius: 30%; background: rgba(0, 0, 0, .28); }
+.card[data-var="land"] .pv.dvc .tb, .card:not([data-var]) .pv.dvc .tb.land { --w: 48.8%; --h: 62%; border-radius: 4.8% / 6.8%; }
+.card[data-var="land"] .pv.dvc .tb .scr { inset: 4.6% 3.4%; }
+.card[data-var="land"] .pv.dvc .tb .dot { left: 1.2%; top: 49%; width: 1%; height: 2.4%; }
+/* Saat */
+.pv.dvc .wt { --w: 21.7%; --h: 46%; --y: -2%; border-radius: 28% / 23%; }
+.pv.dvc .wt .face { box-shadow: 0 0 0 2.6px var(--dvb), 0 0 0 3.2px var(--dve), inset 0 0 0 .6px rgba(255, 255, 255, .12); }
+.pv.dvc .wt .scr { inset: 6%; border-radius: 24% / 20%; background: radial-gradient(90% 80% at 30% 20%, #A9B6FF, #3A2F6B 80%); }
+.pv.dvc .wt .ring { left: 22%; top: 18%; width: 56%; height: 46%; border-radius: 50%; border: 3px solid #73DCC1; border-right-color: rgba(255, 255, 255, .2); }
+.pv.dvc .wt .tm { left: 30%; top: 74%; width: 40%; height: 7%; border-radius: 4px; background: rgba(255, 255, 255, .8); }
+.pv.dvc .wt .strap { left: 15%; width: 70%; height: 52%; background: linear-gradient(90deg, var(--dve), var(--dvb) 30% 70%, var(--dve)); transform: translateZ(-2px); }
+.pv.dvc .wt .s1 { bottom: 86%; border-radius: 22% 22% 6% 6% / 14% 14% 4% 4%; }
+.pv.dvc .wt .s2 { top: 86%; border-radius: 6% 6% 22% 22% / 4% 4% 14% 14%; }
+.pv.dvc .wt .crown { left: 99%; top: 30%; width: 5%; height: 15%; border-radius: 3px; background: var(--dve); }
+/* Laptop */
+.pv.dvc .lp { --w: 56%; --h: 63.7%; --y: -5%; }
+.pv.dvc .lp .lid { inset: 0; transform-origin: 50% 100%; transform: rotateX(var(--lid, 5deg)); transform-style: preserve-3d; border-radius: 3.2% / 4.6%; }
+.pv.dvc .lp .scr { left: 4%; right: 4%; top: 5%; bottom: 5.2%; border-radius: 1% / 1.4%; }
+.pv.dvc .lp .deck { left: -7.5%; right: -7.5%; top: 100%; height: 7.2%; border-radius: 0 0 14px 14px / 0 0 60% 60%;
+  background: linear-gradient(180deg, var(--dvl) 0 42%, var(--dve) 42% 100%); clip-path: polygon(6.5% 0, 93.5% 0, 100% 42%, 100% 100%, 0 100%, 0 42%); }
+.pv.dvc .lp .deck::after { content: ""; position: absolute; left: 43%; width: 14%; top: 46%; height: 20%; border-radius: 0 0 6px 6px; background: rgba(0, 0, 0, .18); }
+/* Monitör */
+.pv.dvc .mn { --w: 56%; --h: 61.3%; --y: -9%; border-radius: 1.6% / 2.6%; }
+.pv.dvc .mn .scr { left: 1.9%; right: 1.9%; top: 3.1%; bottom: 9%; border-radius: .5%; }
+.pv.dvc .mn .neck { left: 43.5%; width: 13%; top: 90%; height: 27%; background: linear-gradient(90deg, var(--dve), var(--dvb), var(--dve)); clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%); transform: translateZ(-3px); }
+.pv.dvc .mn .foot { left: 30%; width: 40%; top: 116%; height: 4.5%; border-radius: 10px; background: linear-gradient(180deg, var(--dvl), var(--dve)); transform: translateZ(-3px); }
+/* İkili: laptop solda, telefon sağda önde */
+.pv.dvc.dv-duo .duo-lp { --w: 46%; --h: 52.3%; --y: -4%; left: 21%; }
+.pv.dvc.dv-duo .duo-ph { --w: 10.6%; --h: 39.5%; --y: 10.6%; left: 66%; --rest: rotateY(-14deg); }
+.card[data-var="land"] .pv.dvc.dv-duo .duo-ph { --w: 10.6%; --h: 39.5%; border-radius: 16% / 7.7%; }
+
+/* Zemin gölgesi */
+.pv.dvc .shd { left: 30%; width: 40%; top: 88%; height: 7%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, var(--sh)), transparent); }
+.pv.dvc.dv-laptop .shd, .pv.dvc.dv-monitor .shd { left: 18%; width: 64%; top: 86%; }
+.pv.dvc.dv-watch .shd { left: 38%; width: 24%; top: 91%; }
+.pv.dvc.dv-duo .shd.s-lp { left: 14%; width: 60%; top: 85%; }
+.pv.dvc.dv-duo .shd.s-ph { left: 63%; width: 17%; top: 87%; }
+.card[data-var="land"] .pv.dvc .shd { left: 16%; width: 68%; top: 81%; }
+
+/* ---- Duruş (son kare) ---- */
+.pv.dvc.mo-float .dvd { --rest: rotateY(-16deg) rotateX(5deg); }
+.pv.dvc.mo-spin .dvd { --rest: rotateY(-8deg); }
+.pv.dvc.dv-watch .dvd { --rest: rotateY(-12deg) rotateX(4deg); }
+
+/* ---- Hareket (yalnızca .play) ---- */
+.pv.dvc.play .dvd { animation: dv-rise calc(1.2s * var(--k)) cubic-bezier(.2, .75, .3, 1) both; }
+.pv.dvc.play .shd { animation: dv-shd calc(1.2s * var(--k)) ease-out both; }
+.pv.dvc.play.mo-float .dvd, .pv.dvc.play.dv-watch .dvd { animation: dv-rise calc(1.2s * var(--k)) cubic-bezier(.2, .75, .3, 1) both, dv-float calc(4.2s * var(--k)) calc(1.2s * var(--k)) ease-in-out infinite; }
+.pv.dvc.play.mo-spin .dvd { animation: dv-spin calc(1.8s * var(--k)) cubic-bezier(.15, .7, .25, 1) both; }
+.pv.dvc.play.mo-spin .shd { animation: dv-shd calc(1.8s * var(--k)) ease-out both; }
+.pv.dvc.play.mo-scroll .feed.long { animation: dv-scroll calc(3.4s * var(--k)) ease-in-out both; }
+.pv.dvc.play.mo-open .lid { animation: dv-open calc(1.3s * var(--k)) calc(.6s * var(--k)) cubic-bezier(.45, 0, .25, 1) both; }
+.pv.dvc.play.dv-duo .duo-ph { animation: dv-slide calc(1.2s * var(--k)) calc(.5s * var(--k)) cubic-bezier(.2, .75, .3, 1) both; }
+.pv.dvc.play.dv-duo .shd.s-ph { animation: dv-shd calc(1.2s * var(--k)) calc(.5s * var(--k)) ease-out both; }
+@keyframes dv-rise { from { transform: translateY(135%) rotateY(-16deg) rotateX(-10deg) rotateZ(3deg); } to { transform: var(--rest); } }
+@keyframes dv-shd { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes dv-float { 0%, 100% { transform: var(--rest); } 50% { transform: var(--rest) translateY(-3.5%) rotateY(9deg) rotateX(-3deg); } }
+@keyframes dv-spin { from { transform: translateY(12%) scale(.82) rotateY(-200deg); } to { transform: var(--rest); } }
+@keyframes dv-slide { from { transform: translateX(330%) rotateY(-36deg) rotateZ(-4deg); } to { transform: var(--rest); } }
+@keyframes dv-open { from { transform: rotateX(-88deg); } to { transform: rotateX(var(--lid, 5deg)); } }
+@keyframes dv-scroll { 0%, 32% { transform: none; } 44%, 56% { transform: translateY(-22.2%); } 68%, 80% { transform: translateY(-44.4%); } 92%, 100% { transform: translateY(-66.6%); } }

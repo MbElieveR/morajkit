@@ -22,12 +22,12 @@ def tree_entries(root, prefix):
     """klasörü cpio girdilerine çevir (dizinler 0755, dosyalar 0644)"""
     ents = [(prefix, 0o040755, None)]
     for dp, dns, fns in os.walk(root):
-        dns.sort(); fns.sort()
+        dns[:] = sorted(d for d in dns if d != '.git'); fns.sort()
         rel = os.path.relpath(dp, root)
         base = prefix if rel == '.' else prefix + '/' + rel.replace(os.sep, '/')
         for d in dns: ents.append((base + '/' + d, 0o040755, None))
         for f in fns:
-            if f == '.DS_Store': continue
+            if f in ('.DS_Store', '.gitignore', '.git'): continue
             with open(os.path.join(dp, f), 'rb') as fh: ents.append((base + '/' + f, 0o100644, fh.read()))
     return ents
 
@@ -85,8 +85,8 @@ def build(out, ident, version, title, script, panel, res):
     x.write(out, files)
 
 if __name__ == '__main__':
-    H = os.path.dirname(os.path.abspath(__file__)); V = sys.argv[1] if len(sys.argv) > 1 else '4.0.0'
-    panel = os.path.abspath(os.path.join(H, '..', '..', 'panel')); outd = os.path.join(H, '..', 'out')
+    H = os.path.dirname(os.path.abspath(__file__)); V = sys.argv[1] if len(sys.argv) > 1 else '4.4.0'
+    panel = os.path.abspath(os.path.join(H, '..', '..', 'com.moraj.panel')); outd = os.path.join(H, '..', 'out')
     build(os.path.join(outd, 'FLUX Kurulum.pkg'), 'com.moraj.panel.install', V, 'FLUX ' + V, os.path.join(H, 'postinstall-install.sh'), panel, os.path.join(H, 'res-install'))
     build(os.path.join(outd, 'FLUX Kaldir.pkg'), 'com.moraj.panel.uninstall', V, 'FLUX Kaldır', os.path.join(H, 'postinstall-uninstall.sh'), None, os.path.join(H, 'res-uninstall'))
     print('ok')

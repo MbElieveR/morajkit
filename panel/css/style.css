@@ -304,7 +304,8 @@ main { flex: 1; overflow-y: auto; overflow-x: hidden; }
 }
 @keyframes cWhipIn { from { transform: scale(2.6); filter: blur(5px); } to { transform: none; filter: none; } }
 @keyframes cWhipOut { from { transform: none; filter: none; } to { transform: scale(2.6); filter: blur(5px); } }
-@keyframes cSpinZoom { from { transform: scale(1.8) rotate(-40deg); filter: blur(4px); } to { transform: none; filter: none; } }
+/* 2.3: -40° dönüşte 16:9 kartın köşeleri tüm yol boyunca dolu (kapsama >= cos+1.78·sin) */
+@keyframes cSpinZoom { from { transform: scale(2.3) rotate(-40deg); filter: blur(4px); } to { transform: none; filter: none; } }
 
 /* Geçiş: sahne şeridi (Offset gibi sarmalanır) */
 .pv.trn .scene.strip { top: -100%; right: -100%; bottom: -100%; left: -100%; }

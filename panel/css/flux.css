@@ -68,8 +68,8 @@ button:focus-visible, textarea:focus-visible { outline-color: var(--lime); }
 /* ---------- Logo ---------- */
 .logo { height: 22px; fill: var(--logo); overflow: visible; }
 .logo .lword { fill: var(--logo); }
-.logo .mk, .micon .mk { fill: var(--lime); fill-rule: evenodd; }
-[data-theme="light"] .side .logo .mk { fill: #9BC92E; }
+.logo .mkf, .micon .mkf { fill: var(--lime); }
+[data-theme="light"] .side .logo .mkf { fill: #9BC92E; }
 .logo .spin, .micon .spin { transform-origin: 120.855px 120.855px; }
 .brand { cursor: default; }
 .brand:hover .logo .spin, .brand:hover .micon .spin { animation: mkSpin .9s var(--spring); }
@@ -93,17 +93,41 @@ button:focus-visible, textarea:focus-visible { outline-color: var(--lime); }
 .sp-scan { position: absolute; left: -30%; right: -30%; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--lime), transparent); opacity: 0;
   box-shadow: 0 0 12px rgba(var(--limergb), .8); animation: spScan 1.1s .05s var(--ease) both; }
 @keyframes spScan { 0% { top: 0; opacity: 0; } 15% { opacity: .9; } 85% { opacity: .9; } 100% { top: 100%; opacity: 0; } }
-.big .logo { height: 54px; fill: #F2F5EC; }
-.big .logo .lword { fill: #F2F5EC; opacity: 0; animation: spWord .7s 1.25s var(--spring) forwards; }
-.big .logo .mk { fill: var(--lime); fill-opacity: 0; stroke: var(--lime); stroke-width: 1.4px; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1;
-  animation: spDraw 1s .15s var(--ease) forwards, spFill .35s 1.05s ease-out forwards; }
-.big .logo .spin { animation: spSpin 1.35s .1s var(--spring) both; }
+/* Amblem: büyük başlar, çizilir, dolar, küçülüp sola kayar */
+.sp-lock { position: relative; display: flex; align-items: center; }
+.sp-mark { position: relative; z-index: 2; width: 56px; height: 56px; animation: spMarkMove .65s 1.2s cubic-bezier(.7, 0, .2, 1) both, spGlow .6s 1.0s ease-out both; }
+.sp-mark svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.sp-mark .spin { transform-origin: 120.855px 120.855px; animation: spSpin 1.25s .1s cubic-bezier(.2, .9, .25, 1) both; }
+.sp-mark .mks { fill: none; stroke: var(--lime); stroke-width: 1.2px; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: spDraw .95s .1s var(--ease) forwards, spStrokeOut .3s 1.15s ease-out forwards; }
+.sp-mark .mkf { fill: var(--lime); opacity: 0; animation: spFillIn .3s .95s ease-out forwards; }
+@keyframes spMarkMove { from { transform: translateX(64px) scale(2.5); } to { transform: none; } }
+@keyframes spGlow { 0% { filter: none; } 35% { filter: drop-shadow(0 0 26px rgba(172, 219, 60, .85)); } 100% { filter: none; } }
+@keyframes spSpin { from { transform: rotate(-300deg); } to { transform: none; } }
 @keyframes spDraw { to { stroke-dashoffset: 0; } }
-@keyframes spFill { 0% { fill-opacity: 0; } 40% { fill-opacity: 1; stroke-opacity: 1; filter: drop-shadow(0 0 18px rgba(172,219,60,.9)); } 100% { fill-opacity: 1; stroke-opacity: 0; filter: none; } }
-@keyframes spSpin { from { transform: rotate(-300deg) scale(.7); } to { transform: none; } }
-@keyframes spWord { from { opacity: 0; transform: translate(-6px, 0); } to { opacity: 1; transform: none; } }
-
-.sp-tag { bottom: 34px; font-family: var(--fb); font-weight: 600; font-size: 8.5px; letter-spacing: .38em; color: #7C8476; animation: spTag2 .7s 1.7s ease-out forwards; white-space: nowrap; }
+@keyframes spStrokeOut { to { stroke-opacity: 0; } }
+@keyframes spFillIn { to { opacity: 1; } }
+/* FLUX yazısı: adım adım (dijital) açılır, lime ve beyaz hayalet kopyalar kayarak titrer */
+.sp-word { position: relative; width: 121px; height: 25px; margin-left: 9px; }
+.sp-word svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+.sp-word .w1 { fill: #F2F5EC; -webkit-clip-path: inset(0 100% 0 0); clip-path: inset(0 100% 0 0); animation: spReveal .5s 1.55s steps(5, end) forwards; }
+.sp-word .w2 { fill: var(--lime); opacity: 0; animation: spGlA .6s 1.5s linear forwards; }
+.sp-word .w3 { fill: #7FE3FF; opacity: 0; mix-blend-mode: screen; animation: spGlB .6s 1.5s linear forwards; }
+@keyframes spReveal { to { -webkit-clip-path: inset(0 0 0 0); clip-path: inset(0 0 0 0); } }
+@keyframes spGlA {
+  0% { opacity: .95; clip-path: inset(0 70% 60% 0); transform: translateX(-6px); }
+  20% { clip-path: inset(40% 40% 20% 10%); transform: translateX(5px); }
+  40% { clip-path: inset(10% 20% 70% 30%); transform: translateX(-3px); }
+  60% { clip-path: inset(65% 0 5% 20%); transform: translateX(4px); }
+  80% { opacity: .7; clip-path: inset(20% 0 55% 0); transform: translateX(-2px); }
+  100% { opacity: 0; clip-path: inset(0 0 0 0); transform: none; } }
+@keyframes spGlB {
+  0% { opacity: .6; clip-path: inset(50% 60% 10% 0); transform: translateX(4px); }
+  25% { clip-path: inset(5% 30% 75% 20%); transform: translateX(-5px); }
+  50% { clip-path: inset(30% 10% 40% 40%); transform: translateX(3px); }
+  75% { opacity: .4; clip-path: inset(70% 0 0 10%); transform: translateX(-2px); }
+  100% { opacity: 0; clip-path: inset(0 0 0 0); transform: none; } }
+.sp-tag { bottom: 34px; font-family: var(--fb); font-weight: 600; font-size: 8.5px; letter-spacing: .38em; color: #7C8476; animation: spTag2 .7s 2.05s ease-out forwards; white-space: nowrap; }
 @keyframes spTag2 { from { opacity: 0; letter-spacing: .6em; } to { opacity: .9; letter-spacing: .38em; } }
 
 /* ---------- İskelet ---------- */
@@ -227,5 +251,5 @@ button:focus-visible, textarea:focus-visible { outline-color: var(--lime); }
 .updbtn { border-radius: 4px; background: var(--lime); color: #0A0C0C; }
 
 @media (prefers-reduced-motion: reduce) {
-  .fbig, .card:hover::before, .big .logo .spin { animation: none !important; }
+  .fbig, .card:hover::before, .sp-mark .spin { animation: none !important; }
 }

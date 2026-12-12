@@ -162,6 +162,8 @@
   // ---- Arayüz ----
   function msg(s) { const m = $("#updMsg"); if (m) m.textContent = s || ""; }
   function paint() {
+    window.FLUX_UPD = info || null;
+    try { window.dispatchEvent(new Event("flux-update")); } catch (e) { }
     const b = $("#updBtn"); if (!b) return;
     b.hidden = !info;
     if (info) { b.querySelector("span").textContent = t().btn(info.version); b.title = (info.notes && (info.notes[lang()] || info.notes.tr)) || ""; }

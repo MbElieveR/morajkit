@@ -208,6 +208,96 @@ window.MORAJ = {
     { sec: "art",   id: "look_dream",  tr: "Rüya Işığı",     en: "Dreamy Light",  pv: "dream", isNew: true }
   ],
   lookPace: { soft: 1, medium: 2, strong: 3 },
+  // Şekil öğeleri (After Effects): yeni shape katmanı, kompozisyon ortasında, oynatma imlecinde başlar
+  shape: [
+    { sec: "arrow", id: "sh_arrow",       tr: "Ok",                en: "Arrow",            pv: "arrow", isNew: true },
+    { sec: "arrow", id: "sh_arrow_curve", tr: "Kavisli Ok",        en: "Curved Arrow",     pv: "arrowCurve", isNew: true },
+    { sec: "arrow", id: "sh_arrow_loop",  tr: "Döngü Ok",          en: "Loop Arrow",       pv: "arrowLoop", isNew: true },
+    { sec: "arrow", id: "sh_arrow_point", tr: "İşaret Eden Ok",    en: "Pointing Arrow",   pv: "arrowPoint", isNew: true },
+    { sec: "mark",  id: "sh_circle",      tr: "Daire İçine Al",    en: "Circle Around",    pv: "circle", isNew: true },
+    { sec: "mark",  id: "sh_scribble",    tr: "El Çizimi Daire",   en: "Scribble Circle",  pv: "scribble", isNew: true },
+    { sec: "mark",  id: "sh_box",         tr: "Kare İçine Al",     en: "Box Around",       pv: "box", isNew: true },
+    { sec: "mark",  id: "sh_corners",     tr: "Köşe Çerçeve",      en: "Corner Frame",     pv: "corners", isNew: true },
+    { sec: "mark",  id: "sh_underline",   tr: "Altını Çiz",        en: "Underline",        pv: "underline", isNew: true },
+    { sec: "mark",  id: "sh_cross",       tr: "Üstünü Çiz",        en: "Cross Out",        pv: "cross", isNew: true },
+    { sec: "ui",    id: "sh_cursor",      tr: "İmleç Tıklama",     en: "Cursor Click",     pv: "cursor", isNew: true },
+    { sec: "ui",    id: "sh_subscribe",   tr: "Abone Ol Butonu",   en: "Subscribe Button", pv: "subscribe", isNew: true },
+    { sec: "ui",    id: "sh_like",        tr: "Beğeni",            en: "Like",             pv: "like", isNew: true },
+    { sec: "ui",    id: "sh_bell",        tr: "Bildirim Zili",     en: "Notification Bell", pv: "bell", isNew: true },
+    { sec: "ui",    id: "sh_check",       tr: "Onay İşareti",      en: "Check Mark",       pv: "check", isNew: true },
+    { sec: "burst", id: "sh_line",        tr: "Çizgi",             en: "Line",             pv: "line", isNew: true },
+    { sec: "burst", id: "sh_burst",       tr: "Patlama",           en: "Burst",            pv: "burst", isNew: true },
+    { sec: "burst", id: "sh_sparkle",     tr: "Parıltı Yıldız",    en: "Sparkle",          pv: "sparkle", isNew: true },
+    { sec: "burst", id: "sh_ripple",      tr: "Halka Dalga",       en: "Ripple Rings",     pv: "ripple", isNew: true },
+    { sec: "burst", id: "sh_speed",       tr: "Hız Çizgileri",     en: "Speed Lines",      pv: "speed", isNew: true },
+    { sec: "burst", id: "sh_confetti",    tr: "Konfeti",           en: "Confetti",         pv: "confetti", isNew: true }
+  ],
+  shapePace: { soft: 1.3, medium: 1, strong: 0.75 },
+  // Sayaçlar (After Effects): kendi prekompozisyonunda gelir, değerler panelden ya da Özelleştir'den değişir
+  counter: [
+    { sec: "num",   id: "ct_basic",     tr: "Sayaç",               en: "Counter",          pv: "basic",    from: 0, to: 38535, isNew: true },
+    { sec: "num",   id: "ct_label",     tr: "Etiketli Sayaç",      en: "Labeled Counter",  pv: "label",    from: 0, to: 576, label: "GÖRÜNTÜLENME", labelEn: "VIEWS", isNew: true },
+    { sec: "num",   id: "ct_price",     tr: "Fiyat",               en: "Price",            pv: "price",    from: 0, to: 99, label: "Temel Paket", labelEn: "Basic Plan", pre: "₺", preEn: "$", isNew: true },
+    { sec: "num",   id: "ct_percent",   tr: "Yüzde Halkası",       en: "Percent Ring",     pv: "percent",  from: 0, to: 87, suf: "%", isNew: true },
+    { sec: "num",   id: "ct_rating",    tr: "Puan",                en: "Rating",           pv: "rating",   from: 0, to: 4.6, dec: 1, isNew: true },
+    { sec: "time",  id: "ct_timer",     tr: "Kronometre",          en: "Stopwatch",        pv: "timer",    from: 0, to: 5, isNew: true },
+    { sec: "time",  id: "ct_countdown", tr: "Geri Sayım",          en: "Countdown",        pv: "countdown", from: 10, to: 0, isNew: true },
+    { sec: "time",  id: "ct_progress",  tr: "Reklam Süre Çubuğu",  en: "Ad Timer Bar",     pv: "progress", from: 0, to: 5, label: "Sponsorlu bölüm", labelEn: "Sponsored segment", isNew: true }
+  ],
+  // 2D efekt elementleri (After Effects): çizgi film tarzı enerji, ateş, duman, sıvı
+  fx: [
+    { sec: "energy", id: "fx_lightning", tr: "Elektrik",          en: "Electric",       pv: "lightning", c: "#7FD8FF", isNew: true },
+    { sec: "energy", id: "fx_bolt",      tr: "Şimşek",            en: "Lightning Bolt", pv: "bolt",      c: "#BFEFFF", isNew: true },
+    { sec: "energy", id: "fx_arc",       tr: "Enerji Yayı",       en: "Energy Arc",     pv: "arc",       c: "#7FD8FF", isNew: true },
+    { sec: "energy", id: "fx_dash",      tr: "Enerji Çizgileri",  en: "Energy Dashes",  pv: "dash",      c: "#7FD8FF", isNew: true },
+    { sec: "energy", id: "fx_charge",    tr: "Enerji Toplama",    en: "Power Charge",   pv: "charge",    c: "#ACDB3C", isNew: true },
+    { sec: "fire",   id: "fx_fire",      tr: "Ateş",              en: "Fire",           pv: "fire",      c: "#FFB21E", isNew: true },
+    { sec: "fire",   id: "fx_explosion", tr: "Patlama",           en: "Explosion",      pv: "explosion", c: "#FF6A1E", isNew: true },
+    { sec: "fire",   id: "fx_spark",     tr: "Kıvılcım",          en: "Spark",          pv: "spark",     c: "#FF9A2E", isNew: true },
+    { sec: "fire",   id: "fx_impact",    tr: "Darbe",             en: "Impact",         pv: "impact",    c: "#FFE14D", isNew: true },
+    { sec: "air",    id: "fx_smoke",     tr: "Duman Pufu",        en: "Smoke Puff",     pv: "smoke",     c: "#E6E8E3", isNew: true },
+    { sec: "air",    id: "fx_dust",      tr: "Toz Bulutu",        en: "Dust Cloud",     pv: "dust",      c: "#D9D3C7", isNew: true },
+    { sec: "air",    id: "fx_splash",    tr: "Sıvı Sıçrama",      en: "Liquid Splash",  pv: "splash",    c: "#4FB6FF", isNew: true },
+    { sec: "air",    id: "fx_slash",     tr: "Kılıç İzi",         en: "Slash",          pv: "slash",     c: "#FFFFFF", isNew: true }
+  ],
+  // Kaplamalar (After Effects): film / grunge / ışık / dijital doku kaplamaları, efektlerle prosedürel.
+  // kind: "pc" = kendi prekompunda tam kare kaplama (bm: otomatik karışım modu), "adj" = ayar katmanı.
+  // c: Renk 1 varsayılanı (varsa), c2: Renk 2, spd: true -> Hız kontrolü akış hızıdır (%), fps değil.
+  overlay: [
+    { sec: "film",    id: "ov_grain",   tr: "Film Greni",      en: "Film Grain",       kind: "pc",  bm: "OVERLAY",  isNew: true },
+    { sec: "film",    id: "ov_dust",    tr: "Toz ve Kıl",      en: "Dust & Hair",      kind: "pc",  bm: "SCREEN",   c: "#F4EFE4", isNew: true },
+    { sec: "film",    id: "ov_scratch", tr: "Film Çizikleri",  en: "Film Scratches",   kind: "pc",  bm: "SCREEN",   c: "#F7F3EA", isNew: true },
+    { sec: "film",    id: "ov_flicker", tr: "Işık Titremesi",  en: "Film Flicker",     kind: "adj", isNew: true },
+    { sec: "film",    id: "ov_burn",    tr: "Kenar Yanığı",    en: "Edge Burn",        kind: "pc",  bm: "MULTIPLY", c: "#7A2E0E", c2: "#FF8A2A", isNew: true },
+    { sec: "grunge",  id: "ov_grunge",  tr: "Grunge Vuruş",    en: "Grunge Pulse",     kind: "pc",  bm: "OVERLAY",  isNew: true },
+    { sec: "grunge",  id: "ov_paper",   tr: "Kağıt Dokusu",    en: "Paper Texture",    kind: "pc",  bm: "MULTIPLY", c: "#F1E6CF", isNew: true },
+    { sec: "grunge",  id: "ov_ink",     tr: "Mürekkep Kenar",  en: "Ink Bleed Edges",  kind: "pc",  bm: "MULTIPLY", c: "#15130F", isNew: true },
+    { sec: "light",   id: "ov_leak",    tr: "Işık Sızıntısı",  en: "Light Leak",       kind: "pc",  bm: "SCREEN",   c: "#FF7A2E", c2: "#FF2E63", spd: true, isNew: true },
+    { sec: "light",   id: "ov_flare",   tr: "Işık Süzmesi",    en: "Glow Sweep",       kind: "pc",  bm: "SCREEN",   c: "#FFE2B8", spd: true, isNew: true },
+    { sec: "digital", id: "ov_vhs",     tr: "VHS Bant",        en: "VHS Tape",         kind: "pc",  bm: "SCREEN",   isNew: true },
+    { sec: "digital", id: "ov_static",  tr: "TV Paraziti",     en: "TV Static",        kind: "pc",  bm: "OVERLAY",  isNew: true },
+    { sec: "digital", id: "ov_rgb",     tr: "RGB Ayrışma",     en: "RGB Split",        kind: "adj", isNew: true }
+  ],
+  // Panel seçenekleri -> P.amt (Yoğunluk başlangıcı), P.blend, P.fps
+  overlayAmt: { low: 35, mid: 60, high: 85 },
+  el: [
+    { sec: "fire", id: "el_fireball", tr: "Ateş Topu", en: "Fireball", file: "lic_fireball.mov", dur: 0.87, isNew: true },
+    { sec: "fire", id: "el_fireframe", tr: "Alev Çerçeve", en: "Fire Frame", file: "lic_fireframe.mov", dur: 1.17, full: true, isNew: true },
+    { sec: "energy", id: "el_strike", tr: "Yıldırım Çakması", en: "Lightning Strike", file: "lic_strike.mov", dur: 0.40, full: true, isNew: true },
+    { sec: "energy", id: "el_ring", tr: "Elektrik Halkası", en: "Electric Ring", file: "lic_ring.mov", dur: 0.90, isNew: true },
+    { sec: "energy", id: "el_slash", tr: "Kılıç İzi", en: "Slash Arc", file: "lic_slash.mov", dur: 0.83, isNew: true },
+    { sec: "energy", id: "el_streak", tr: "Hız Çizgisi", en: "Speed Streak", file: "lic_streak.mov", dur: 0.57, isNew: true },
+    { sec: "energy", id: "el_twinkle", tr: "Parıltı", en: "Twinkle", file: "lic_twinkle.mov", dur: 0.57, isNew: true },
+    { sec: "energy", id: "el_burst", tr: "Işık Patlaması", en: "Light Burst", file: "lic_burst.mov", dur: 0.43, isNew: true },
+    { sec: "smoke", id: "el_smoke", tr: "Duman Patlaması", en: "Smoke Burst", file: "lic_smoke.mov", dur: 0.77, isNew: true },
+    { sec: "smoke", id: "el_cloud", tr: "Toz Bulutu", en: "Dust Cloud", file: "lic_cloud.mov", dur: 0.73, isNew: true },
+    { sec: "smoke", id: "el_puff", tr: "Buhar Püfü", en: "Steam Puff", file: "lic_puff.mov", dur: 1.47, isNew: true },
+    { sec: "smoke", id: "el_puff2", tr: "Kısa Buhar", en: "Short Puff", file: "lic_puff2.mov", dur: 1.00, isNew: true },
+    { sec: "smoke", id: "el_puffsoft", tr: "Yumuşak Buhar", en: "Soft Steam", file: "lic_puffsoft.mov", dur: 1.00, isNew: true },
+    { sec: "fun", id: "el_splash", tr: "Su Sıçraması", en: "Water Splash", file: "lic_splash.mov", dur: 5.00, isNew: true },
+    { sec: "fun", id: "el_dizzy", tr: "Baş Dönmesi", en: "Dizzy Stars", file: "lic_dizzy.mov", dur: 3.07, isNew: true },
+  ],
+  shapeWidth: { thin: 6, mid: 10, bold: 16 },
   palettes: [
     { id: "moraj",  tr: "FLUX",       en: "FLUX",    c: ["#ACDB3C", "#3F5A12", "#0B0D0D"] },
     { id: "sunset", tr: "Gün Batımı", en: "Sunset",  c: ["#FF5D7A", "#FFC83D", "#2A0E3A"] },
@@ -219,3 +309,37 @@ window.MORAJ = {
     { id: "mono",   tr: "Siyah Beyaz", en: "Mono",   c: ["#FFFFFF", "#9A9A9A", "#111111"] }
   ]
 };
+
+/* v4.4: Ölçüler (emlak / inşaat / şehir tanıtımı) — Sayaç (2D) ve 3D Konum listelerine eklenir.
+ * label = başlık, unit / unitEn = birim (önizleme; AE tarafında aynı varsayılanlar jsx'te). ms: önizleme türü (js/measure-pv.js). */
+(function () {
+  const K = window.MORAJ;
+  K.counter.push(
+    { sec: "measure", id: "ms_area",   tr: "Alan (m²)",      en: "Area (m²)",       pv: "ms", ms: "area",   from: 0, to: 1250, unit: "m²", label: "TOPLAM ALAN", labelEn: "TOTAL AREA", isNew: true },
+    { sec: "measure", id: "ms_height", tr: "Yükseklik",      en: "Height",          pv: "ms", ms: "height", from: 0, to: 96, unit: "m", label: "YÜKSEKLİK", labelEn: "HEIGHT", isNew: true },
+    { sec: "measure", id: "ms_floors", tr: "Kat Sayısı",     en: "Floor Count",     pv: "ms", ms: "floors", from: 0, to: 32, unit: "KAT", unitEn: "FLOORS", label: "", labelEn: "", isNew: true },
+    { sec: "measure", id: "ms_dist",   tr: "Mesafe",         en: "Distance",        pv: "ms", ms: "dist",   from: 0, to: 2.4, dec: 1, unit: "km", label: "MESAFE", labelEn: "DISTANCE", isNew: true },
+    { sec: "measure", id: "ms_price",  tr: "m² Fiyatı",      en: "Price per m²",    pv: "ms", ms: "price",  from: 0, to: 45000, pre: "₺", preEn: "$", unit: "/ m²", label: "BAŞLANGIÇ FİYATI", labelEn: "STARTING FROM", isNew: true }
+  );
+  K.loc.push(
+    { sec: "measure", id: "ms3_height", tr: "3D Yükseklik Oku", en: "3D Height Arrow", pv: "ms3", ms: "height", to: 96, unit: "m", isNew: true },
+    { sec: "measure", id: "ms3_floors", tr: "3D Kat Göstergesi", en: "3D Floor Pointer", pv: "ms3", ms: "floors", to: 32, unit: "KAT", unitEn: "FLOORS", isNew: true }
+  );
+})();
+/* ---- v4.4: Cihazlar (After Effects) — jsx/device.jsx ----
+ * Hareketli cihaz mock-up'ları; her öğe tek prekomp ("FLUX Cihaz · <ad>") + içinde "Ekran" prekompu.
+ * sec: phone / tablet / laptop / combo. dev: önizlemedeki cihaz, mo: önizleme hareketi.
+ * vars: port/land -> P.orient (dikey / yatay). Seçili video/görsel katmanı ekranın içine taşınır. */
+window.MORAJ.device = [
+  { sec: "phone",  id: "dv_phone",        tr: "Telefon",           en: "Phone",            dev: "phone",   mo: "rise",   vars: ["port", "land"], def: "port", isNew: true },
+  { sec: "phone",  id: "dv_phone_float",  tr: "Yüzen Telefon",     en: "Floating Phone",   dev: "phone",   mo: "float",  vars: ["port", "land"], def: "port", isNew: true },
+  { sec: "phone",  id: "dv_phone_spin",   tr: "Dönen Telefon",     en: "Spinning Phone",   dev: "phone",   mo: "spin",   vars: ["port", "land"], def: "port", isNew: true },
+  { sec: "phone",  id: "dv_phone_scroll", tr: "Kayan Ekran",       en: "Scrolling Screen", dev: "phone",   mo: "scroll", isNew: true },
+  { sec: "tablet", id: "dv_tablet",       tr: "Tablet",            en: "Tablet",           dev: "tablet",  mo: "rise",   vars: ["port", "land"], def: "land", isNew: true },
+  { sec: "tablet", id: "dv_tablet_float", tr: "Yüzen Tablet",      en: "Floating Tablet",  dev: "tablet",  mo: "float",  vars: ["port", "land"], def: "port", isNew: true },
+  { sec: "tablet", id: "dv_watch",        tr: "Akıllı Saat",       en: "Smartwatch",       dev: "watch",   mo: "float",  isNew: true },
+  { sec: "laptop", id: "dv_laptop",       tr: "Laptop",            en: "Laptop",           dev: "laptop",  mo: "rise",   isNew: true },
+  { sec: "laptop", id: "dv_laptop_open",  tr: "Açılan Laptop",     en: "Opening Laptop",   dev: "laptop",  mo: "open",   isNew: true },
+  { sec: "laptop", id: "dv_monitor",      tr: "Monitör",           en: "Desktop Monitor",  dev: "monitor", mo: "rise",   isNew: true },
+  { sec: "combo",  id: "dv_duo",          tr: "Laptop ve Telefon", en: "Laptop & Phone",   dev: "duo",     mo: "duo",    isNew: true }
+];

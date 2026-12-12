@@ -58,7 +58,97 @@ var Moraj = (function () {
     }
     function rng(seed) { var s = seed || 7; return function () { s = (s * 16807) % 2147483647; return (s % 10000) / 10000; }; }
     // Döndürülmüş kareyi kadraj dolu tutacak ölçek çarpanı
-    function cover(deg, asp) { var r = deg * Math.PI / 180; return Math.abs(Math.cos(r)) + asp * Math.abs(Math.sin(r)); }
+    // asp her iki yönde de geçerli: dikey (9:16) karede uzun kenar/kısa kenar oranı kullanılır
+    function cover(deg, asp) { var r = deg * Math.PI / 180; if (asp < 1) { asp = 1 / asp; } return Math.abs(Math.cos(r)) + asp * Math.abs(Math.sin(r)); }
+
+    // ---- Kapsama geometrisi (her en-boy oranı, her katman boyutu) ----
+    // G = { c: kadrajın 4 köşesi (dönme/ölçek merkezine göre, ekran pikseli), a, b: içeriğin yarı genişlik/yüksekliği,
+    //       ox, oy: içerik merkezinin dönme merkezine göre kayması }   (hepsi mevcut/temel ölçekte)
+    function geoRect(W, H, px, py, cw, ch, ox, oy) {
+        return { c: [[-px, -py], [W - px, -py], [W - px, H - py], [-px, H - py]], a: cw / 2, b: ch / 2, ox: ox || 0, oy: oy || 0 };
+    }
+    function gSide(q, o, a) {
+        if (q > 1e-9) { return (o + a) > 1e-6 ? q / (o + a) : 1e6; }
+        if (q < -1e-9) { return (a - o) > 1e-6 ? -q / (a - o) : 1e6; }
+        return 0;
+    }
+    // İçerik deg derece döndürülüp (dx, dy) kaydırıldığında kadrajı boşluksuz örtmesi için gereken en küçük ölçek katsayısı
+    function need(G, deg, dx, dy) {
+        var r = deg * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r), k = 0, i, x, y;
+        for (i = 0; i < G.c.length; i++) {
+            x = G.c[i][0] - (dx || 0); y = G.c[i][1] - (dy || 0);
+            k = Math.max(k, gSide(x * cs + y * sn, G.ox, G.a), gSide(-x * sn + y * cs, G.oy, G.b));
+        }
+        return k;
+    }
+    function gList(G) { return (G && G.c) ? [G] : (G || []); }
+    // Temel duruma (deg0) göre gereken ek ölçek (>= 1). Katman kadrajı zaten örtmüyorsa (bilerek küçültülmüş) oran korunur.
+    function coverK(G, deg, deg0, dx, dy) {
+        var L = gList(G), k = 1, i;
+        for (i = 0; i < L.length; i++) { k = Math.max(k, need(L[i], deg, dx, dy) / Math.max(1, need(L[i], deg0 || 0, 0, 0))); }
+        return k;
+    }
+    // Efekt uzayı (Transform/Offset efekti katmanın içinde çalışır, katman sınırında kırpılır):
+    // örtülmesi gereken bölge = kadraj ∩ katman; dönme merkezi = katman merkezi
+    function clipG(G, rotated) {
+        var L = gList(G), R = [], i;
+        for (i = 0; i < L.length; i++) {
+            var g = L[i], x0 = g.ox - g.a, x1 = g.ox + g.a, y0 = g.oy - g.b, y1 = g.oy + g.b;
+            if (!rotated) { x0 = Math.max(x0, g.c[0][0]); x1 = Math.min(x1, g.c[2][0]); y0 = Math.max(y0, g.c[0][1]); y1 = Math.min(y1, g.c[2][1]); }
+            if (x1 - x0 < 1 || y1 - y0 < 1) { x0 = g.ox - g.a; x1 = g.ox + g.a; y0 = g.oy - g.b; y1 = g.oy + g.b; }
+            R.push({ c: [[x0 - g.ox, y0 - g.oy], [x1 - g.ox, y0 - g.oy], [x1 - g.ox, y1 - g.oy], [x0 - g.ox, y1 - g.oy]], a: g.a, b: g.b, ox: 0, oy: 0 });
+        }
+        return R;
+    }
+    // Kaydırmayı, verilen ölçekte (k) kenar boşluğu bırakmayacak kadar kısaltır: [dx, dy] döner
+    function fitShift(G, k, deg, deg0, dx, dy) {
+        if (coverK(G, deg, deg0, dx, dy) <= k + 1e-6) { return [dx, dy]; }
+        var lo = 0, hi = 1, j;
+        for (j = 0; j < 24; j++) { var m = (lo + hi) / 2; if (coverK(G, deg, deg0, dx * m, dy * m) <= k) { lo = m; } else { hi = m; } }
+        return [dx * lo, dy * lo];
+    }
+    // Döndür + ölçek kare kare: ang(u) temel açıya eklenen derece, z(u) tasarım ölçeği; ölçek = max(z, kapsama).
+    // Kareler arası doğrusal ara değerde de boşluk kalmasın diye her anahtar komşu aralığın en kötü kapsamasını alır.
+    function rsPlan(G, n, angF, zF, deg0) {
+        var out = [], ks = [], i, j, S;
+        var cv = function (u) { return coverK(G, deg0 + angF(u), deg0); };
+        // Aralık başına alt örnek: en az 5, hızlı dönüşte ~1.5° adım
+        var sub = function (i0) { return Math.min(240, Math.max(5, Math.ceil(Math.abs(angF((i0 + 1) / n) - angF(i0 / n)) / 1.5))); };
+        var pin = function (i0) { return (i0 === 0 || i0 === n) && Math.abs(angF(i0 / n) % 360) < 1e-6; };
+        for (i = 0; i <= n; i++) {
+            var k = cv(i / n);
+            if (i > 0) { S = sub(i - 1); for (j = 1; j < S; j++) { k = Math.max(k, cv((i - j / S) / n)); } }
+            if (i < n) { S = sub(i); for (j = 1; j < S; j++) { k = Math.max(k, cv((i + j / S) / n)); } }
+            if (k > 1.0001) { k += 0.008; }
+            ks.push(k);
+        }
+        // Uçta açı 0/360 ise kullanıcının ölçeği aynen geri gelir (k = 1); komşu anahtar, doğrusal geçişte boşluk kalmayacak kadar büyütülür
+        var fixEnd = function (e, nb) {
+            ks[e] = 1;
+            var a = Math.min(e, nb); S = sub(a);
+            for (j = 1; j < S; j++) {
+                var f = j / S, c = cv((nb + (e - nb) * f) / n);
+                if (c > 1) { ks[nb] = Math.max(ks[nb], 1 + (c - 1) / (1 - f) + 0.008); }
+            }
+        };
+        if (n >= 1 && pin(0)) { fixEnd(0, 1); }
+        if (n >= 1 && pin(n)) { fixEnd(n, n - 1); }
+        for (i = 0; i <= n; i++) { out.push([angF(i / n), Math.max(zF ? zF(i / n) : 1, ks[i])]); }
+        return out;
+    }
+    // Parçalı eğri: pts [[u, v], ...], her parçada aynı eğri
+    function pwF(pts, cv) {
+        return function (u) {
+            if (u <= pts[0][0]) { return pts[0][1]; }
+            for (var j = 0; j + 1 < pts.length; j++) {
+                var a = pts[j], b = pts[j + 1];
+                if (u <= b[0]) { return a[1] + (b[1] - a[1]) * cv((u - a[0]) / Math.max(1e-6, b[0] - a[0])); }
+            }
+            return pts[pts.length - 1][1];
+        };
+    }
+    // Çözünürlük birimi: 1920x1080 alanına göre (dikey 1080x1920 = 1, 4K = 2, 1080x1080 = 0.75)
+    function resU(W, H) { return Math.sqrt(Math.max(1, W * H)) / 1440; }
 
     // Glitch dizisi (CSS önizlemesiyle birebir): [zaman oranı, opaklık, x kayma (yazı yüksekliği), skew, gölge]
     var GLITCH = [[0, 0, 0, 0, 0], [0.1, 1, 0.45, 0, 1], [0.2, 0.2, -0.35, 0, 1], [0.3, 1, 0.25, 10, 1], [0.45, 1, -0.12, 0, 1], [0.6, 0.5, -0.12, 0, 1], [0.7, 1, 0, 0, 0]];
@@ -365,15 +455,45 @@ var Moraj = (function () {
     };
 
     // ---- Kamera ----
-    AE.spinKeys = function (comp, L, t0, t1, a0, a1, cv) {
-        var fd = comp.frameDuration, rot = AE.tf(L, "ADBE Rotate Z"), sc = AE.tf(L, "ADBE Scale");
-        var br = rot.valueAtTime(t0, false), bs = sc.valueAtTime(t0, false), asp = comp.width / comp.height;
-        var n = Math.max(2, Math.ceil((t1 - t0) / fd)), ts = [], rv = [], sv = [];
-        for (var i = 0; i <= n; i++) {
-            var u = i / n, ang = a0 + (a1 - a0) * cv(u);
-            ts.push(t0 + (t1 - t0) * u); rv.push(br + ang); sv.push(mul(bs, cover(ang, asp)));
-        }
-        AE.sampled(rot, ts, rv); AE.sampled(sc, ts, sv);
+    // Katmanın ekrandaki dikdörtgeni (2D, ebeveynsiz varsayım): kompozisyondan farklı boyutlu / ölçekli footage dahil
+    AE.geo = function (comp, L, t) {
+        var W = comp.width, H = comp.height, lw = W, lh = H, s = [100, 100], p = [W / 2, H / 2], a = null;
+        try { if (L.width > 0 && L.height > 0) { lw = L.width; lh = L.height; } } catch (e0) { }
+        try { var v = AE.tf(L, "ADBE Scale").valueAtTime(t, false); if (isArr(v)) { s = v; } } catch (e1) { }
+        try { var q = AE.tf(L, "ADBE Position").valueAtTime(t, false); if (isArr(q)) { p = q; } } catch (e2) { }
+        try { a = AE.tf(L, "ADBE Anchor Point").valueAtTime(t, false); } catch (e3) { a = null; }
+        if (!isArr(a)) { a = [lw / 2, lh / 2]; }
+        var sx = Math.abs(s[0]) / 100, sy = Math.abs(s[1]) / 100;
+        if (!(sx > 0)) { sx = 1; } if (!(sy > 0)) { sy = 1; }
+        return geoRect(W, H, p[0], p[1], lw * sx, lh * sy, (lw / 2 - a[0]) * sx, (lh / 2 - a[1]) * sy);
+    };
+    // Katmanın üzerindeki Transform/Offset efektleri için (katman uzayı; katman pikseli = ekran pikseli / ölçek)
+    AE.fxGeo = function (comp, L, t) {
+        var g = AE.geo(comp, L, t), rot = 0, s = [100, 100];
+        try { rot = AE.tf(L, "ADBE Rotate Z").valueAtTime(t, false) || 0; } catch (e) { rot = 0; }
+        try { var v = AE.tf(L, "ADBE Scale").valueAtTime(t, false); if (isArr(v)) { s = v; } } catch (e1) { }
+        var R = clipG(g, Math.abs(rot % 360) > 0.01)[0], sx = Math.abs(s[0]) / 100 || 1, sy = Math.abs(s[1]) / 100 || 1, i;
+        for (i = 0; i < 4; i++) { R.c[i] = [R.c[i][0] / sx, R.c[i][1] / sy]; }
+        R.a /= sx; R.b /= sy;
+        return R;
+    };
+    // Kadrajın katman pikseli cinsinden boyutu (efekt parametreleri bu uzayda)
+    AE.frameInLayer = function (comp, L, t) {
+        var s = [100, 100];
+        try { var v = AE.tf(L, "ADBE Scale").valueAtTime(t, false); if (isArr(v)) { s = v; } } catch (e) { }
+        return [comp.width / (Math.abs(s[0]) / 100 || 1), comp.height / (Math.abs(s[1]) / 100 || 1)];
+    };
+    // Kare kare döndür + ölçek (kapsama garantili). rotP/scP katman ya da Transform efekti olabilir.
+    AE.rsKeys = function (comp, rotP, scP, t0, t1, angF, zF, G, br, bs) {
+        var fd = comp.frameDuration, n = Math.max(2, Math.ceil((t1 - t0) / fd - 1e-6)), plan = rsPlan(G, n, angF, zF, br), ts = [], rv = [], sv = [], i;
+        for (i = 0; i <= n; i++) { ts.push(t0 + (t1 - t0) * i / n); rv.push(br + plan[i][0]); sv.push(mul(bs, plan[i][1])); }
+        AE.sampled(rotP, ts, rv); AE.sampled(scP, ts, sv);
+    };
+    AE.spinKeys = function (comp, L, t0, t1, a0, a1, cv, z0, z1) {
+        var rot = AE.tf(L, "ADBE Rotate Z"), sc = AE.tf(L, "ADBE Scale");
+        var br = rot.valueAtTime(t0, false), bs = sc.valueAtTime(t0, false), G = AE.geo(comp, L, t0);
+        var zF = (z0 === undefined) ? null : function (u) { return z0 + (z1 - z0) * cv(u); };
+        AE.rsKeys(comp, rot, sc, t0, t1, function (u) { return a0 + (a1 - a0) * cv(u); }, zF, G, br, bs);
         L.motionBlur = true; comp.motionBlur = true;
     };
     // Giriş efektleri oynatma imlecinde BAŞLAR, çıkış efektleri imleçte BİTER (imleç katman dışındaysa katman başı/sonu)
@@ -422,10 +542,12 @@ var Moraj = (function () {
         for (k = 0; k < W.ph.length; k++) {
             t0 = W.ph[k][0]; out = W.ph[k][1];
             if (amt) {
-                var big = mul(bs, id === "spin_zoom" ? 1.8 : 1.8 + 0.4 * I);
-                if (out) { AE.tween(sc, t0, t0 + d, bs, big, AE.INF.accel); AE.tween(amt, t0, t0 + d, 0, 30 + 15 * I, AE.INF.accel); }
-                else { AE.tween(sc, t0, t0 + d, big, bs, AE.INF.decel); AE.tween(amt, t0, t0 + d, 30 + 15 * I, 0, AE.INF.decel); }
-                if (id === "spin_zoom") { if (out) { AE.tween(rot, t0, t0 + d, br, br + 20 * I, AE.INF.accel); } else { AE.tween(rot, t0, t0 + d, br - 20 * I, br, AE.INF.decel); } }
+                var zb = id === "spin_zoom" ? 1.8 : 1.8 + 0.4 * I, big = mul(bs, zb);
+                if (out) { AE.tween(amt, t0, t0 + d, 0, 30 + 15 * I, AE.INF.accel); } else { AE.tween(amt, t0, t0 + d, 30 + 15 * I, 0, AE.INF.decel); }
+                if (id === "spin_zoom") {
+                    // Dönerken köşeler boş kalmasın: dönüş + ölçek kare kare, ölçek = max(tasarım, kapsama)
+                    if (out) { AE.spinKeys(comp, L, t0, t0 + d, 0, 20 * I, curve("accel", false), 1, zb); } else { AE.spinKeys(comp, L, t0, t0 + d, -20 * I, 0, curve("decel", false), zb, 1); }
+                } else if (out) { AE.tween(sc, t0, t0 + d, bs, big, AE.INF.accel); } else { AE.tween(sc, t0, t0 + d, big, bs, AE.INF.decel); }
             } else if (spin) {
                 var dr = (id === "spin360_cw") ? 1 : -1;
                 if (out) { AE.spinKeys(comp, L, t0, t0 + d, 0, 360 * dr, curve("spin", true)); } else { AE.spinKeys(comp, L, t0, t0 + d, -360 * dr, 0, curve("spin", false)); }
@@ -436,16 +558,29 @@ var Moraj = (function () {
                 if (id === "blur_punch") {
                     put(gs, [[0, 100], [0.3, 100 + 16 * I], [1, 100]], "kin");
                 } else if (id === "blur_swing") {
-                    var a = 5 + 3 * I;
-                    put(grt, [[0, 0], [0.25, -a], [0.55, a * 0.6], [0.8, -a * 0.2], [1, 0]], "kin");
-                    put(gs, [[0, 100], [0.25, cover(a, comp.width / comp.height) * 100 + 2], [0.8, 104], [1, 100]], "kin");
+                    // Transform efekti katman uzayında: kapsama = kadraj ∩ katman (her en-boy oranı / footage boyutu)
+                    var a = 5 + 3 * I, FG = AE.fxGeo(comp, L, t0), cvk = curve("kin", false);
+                    var angS = pwF([[0, 0], [0.25, -a], [0.55, a * 0.6], [0.8, -a * 0.2], [1, 0]], cvk);
+                    var zS = pwF([[0, 1], [0.25, coverK(FG, a, 0) + 0.02], [0.8, 1.04], [1, 1]], cvk);
+                    AE.rsKeys(comp, grt, gs, t0, t0 + d, function (u) { return angS(out ? 1 - u : u); }, function (u) { return zS(out ? 1 - u : u); }, FG, 0, 100);
                 } else {
-                    var gp = AE.fxp(L, gx, "ADBE Geometry2-0002", /^(position|konum)/i), c0 = gp.valueAtTime(t0, false), amp = comp.width * 0.018 * I, rr = rng(11 + k), n2 = Math.max(4, Math.round(d / (comp.frameDuration * 2)));
-                    put(gs, [[0, 100], [Math.min(0.3, 0.06 / d), 108 + 3 * I], [1, 100]], "decel");
+                    // Sarsıntı: genlik çözünürlüğe göre (dikeyde de aynı şiddet), her an ölçeğin örttüğü kadarla sınırlı
+                    var gp = AE.fxp(L, gx, "ADBE Geometry2-0002", /^(position|konum)/i), c0 = gp.valueAtTime(t0, false), rr = rng(11 + k), n2 = Math.max(4, Math.round(d / (comp.frameDuration * 2)));
+                    var FL = AE.frameInLayer(comp, L, t0), amp = 0.018 * I * 1920 * resU(FL[0], FL[1]), SG = AE.fxGeo(comp, L, t0);
+                    var pk = Math.min(0.3, 0.06 / d), zs = 1.08 + 0.03 * I;
+                    // Ölçek ve kaydırma aynı anlarda örneklenir (doğrusal ara değer): kaydırma her an o ölçeğin örttüğü kadarla sınırlı
+                    var zT = pwF(out ? [[0, 1], [1 - pk, zs], [1, 1]] : [[0, 1], [pk, zs], [1, 1]], curve("decel", false)), sts = [], svs = [];
                     for (var q = 0; q <= n2; q++) {
                         var u = q / n2, k2 = (1 - u) * (1 - u), tt = t0 + d * (out ? 1 - u : u);
-                        gp.setValueAtTime(tt, AE.fix(gp, q === n2 ? c0 : add2(c0, (rr() - 0.5) * 2 * amp * k2, (rr() - 0.5) * 2 * amp * k2 * 0.7)));
+                        var zu = zT(out ? 1 - u : u);
+                        if (q === 0 || q === n2) { zu = 1; }
+                        sts.push(tt); svs.push(zu * 100);
+                        var sh = fitShift(SG, zu, 0, 0, (rr() - 0.5) * 2 * amp * k2, (rr() - 0.5) * 2 * amp * k2 * 0.7);
+                        if (q === 0) { sh = [0, 0]; }
+                        gp.setValueAtTime(tt, AE.fix(gp, q === n2 ? c0 : add2(c0, sh[0], sh[1])));
                     }
+                    if (out) { sts.reverse(); svs.reverse(); }
+                    AE.sampled(gs, sts, svs); AE.linearAll(gp, t0, t0 + d);
                 }
             }
         }
@@ -458,33 +593,41 @@ var Moraj = (function () {
         var sc = AE.tf(L, "ADBE Scale"), rot = AE.tf(L, "ADBE Rotate Z");
         var bs = sc.valueAtTime(inP, false), br = rot.valueAtTime(inP, false);
         var e = AE.INF.easy, d = Math.min(P.dur, outP - inP);
-        var bump = function (k) { if (sc.numKeys === 0 && !sc.expression) { sc.setValue(AE.fix(sc, mul(bs, k))); bs = mul(bs, k); } };
+        var bump = function (k) { if (sc.numKeys === 0 && !sc.expression) { sc.setValue(AE.fix(sc, mul(bs, k))); bs = mul(bs, k); return true; } return false; };
+        // Kapsama: katmanın ekrandaki gerçek boyutu (comp'tan farklı footage, kullanıcı ölçeği) + çözünürlük birimi
+        var G = AE.geo(comp, L, inP), U = resU(comp.width, comp.height);
         var nm, amt;
         if (id === "push_in") {
             AE.tween(sc, inP, outP, bs, mul(bs, 1 + 0.08 * I), e);
         } else if (id === "pull_out") {
             AE.tween(sc, inP, outP, mul(bs, 1 + 0.08 * I), bs, e);
         } else if (id === "drift_left" || id === "drift_right") {
-            var ps = AE.pos(L), bp = ps.valueAtTime(inP, false), off = comp.width * 0.025 * I * (id === "drift_left" ? 1 : -1);
-            bump(1.03 + 0.03 * I);
+            // Kayma mesafesi çözünürlüğe göre (dikeyde de aynı hız); büyütme kaymayı kenar boşluğu bırakmadan karşılar
+            var ps = AE.pos(L), bp = ps.valueAtTime(inP, false), off = 48 * U * I * (id === "drift_left" ? 1 : -1);
+            var kd = Math.max(1.03 + 0.03 * I, coverK(G, br, br, off, 0) * 1.004);
+            if (!bump(kd)) { off = fitShift(G, 1, br, br, off, 0)[0]; }
             AE.tween(ps, inP, outP, add2(bp, off, 0), add2(bp, -off, 0), e);
         } else if (id === "ken_burns") {
-            AE.tween(sc, inP, outP, mul(bs, 1.04), mul(bs, 1.04 + 0.07 * I), e);
+            // Son ölçek dönüşün (dikey karede daha fazla) gerektirdiği kapsamanın altına inmez
+            AE.tween(sc, inP, outP, mul(bs, 1.04), mul(bs, Math.max(1.04 + 0.07 * I, coverK(G, br + 1.2 * I, br) * 1.004)), e);
             AE.tween(rot, inP, outP, br, br + 1.2 * I, e);
         } else if (id === "handheld") {
-            AE.slider(L, "Handheld Amp", 5 * I);
+            // Genlik piksel cinsinden çözünürlüğe göre; dönme genliği çözünürlükten bağımsız (amp / U)
+            var hA = 5 * I * U;
+            AE.slider(L, "Handheld Amp", hA);
             AE.slider(L, "Handheld Freq", 1.2);
-            bump(1.03 + 0.02 * I);
+            bump(Math.max(1.03 + 0.02 * I, coverK(G, br + 1.5 * 0.25 * I, br, 1.5 * hA, 1.5 * hA) * 1.004));
             AE.pos(L).expression = 'wiggle(effect("Handheld Freq")(1), effect("Handheld Amp")(1), 2, 0.5);';
-            AE.tf(L, "ADBE Rotate Z").expression = 'wiggle(effect("Handheld Freq")(1) * 0.7, effect("Handheld Amp")(1) * 0.05, 2, 0.5);';
+            AE.tf(L, "ADBE Rotate Z").expression = 'wiggle(effect("Handheld Freq")(1) * 0.7, effect("Handheld Amp")(1) * ' + AE.tstr(0.05 / U) + ', 2, 0.5);';
         } else if (id === "impact") {
             var t = clamp(inP, L.inPoint, outP - 0.1);
             AE.slider(L, "Impact Freq", 16);
             var ampP = AE.slider(L, "Impact Amp", 0);
-            AE.tween(ampP, t, Math.min(t + d, outP), 25 * I, 0, AE.INF.decel);
+            var iA = 25 * I * U;
+            AE.tween(ampP, t, Math.min(t + d, outP), iA, 0, AE.INF.decel);
             AE.pos(L).expression = 'wiggle(effect("Impact Freq")(1), effect("Impact Amp")(1));';
             sc = AE.tf(L, "ADBE Scale");
-            AE.tween(sc, t, Math.min(t + d, outP), mul(bs, 1.05 + 0.03 * I), bs, AE.INF.decel);
+            AE.tween(sc, t, Math.min(t + d, outP), mul(bs, Math.max(1.05 + 0.03 * I, coverK(G, br, br, 1.1 * iA, 1.1 * iA) * 1.004)), bs, AE.INF.decel);
             L.motionBlur = true; comp.motionBlur = true;
         } else {
             throw new Fail("UNKNOWN", id);
@@ -577,9 +720,11 @@ var Moraj = (function () {
             try { AE.fxp(X, db, "ADBE Motion Blur-0001", /direction|yön/i).setValue(v[0] !== 0 ? 90 : 0); } catch (e1) { }
             var len = AE.fxp(X, db, "ADBE Motion Blur-0002", /length|uzunluk/i);
             var sh = AE.fxp(X, off, "ADBE Offset-0001", /shift|kaydır|merkez/i);
-            var base = sh.valueAtTime(t0, false), W = X.width * 0.6 * v[0], H = X.height * 0.6 * v[1];
-            if (isOut) { AE.tween(sh, t0, t1, base, add2(base, W, H), e); AE.tween(len, t0, t1, 0, P.blur, e); }
-            else { AE.tween(sh, t0, t1, add2(base, -W, -H), base, e); AE.tween(len, t0, t1, P.blur, 0, e); }
+            // Mesafe ve bulanıklık katman pikselinde, kadrajın katmandaki boyutuna göre (4K / ölçekli / dikey footage)
+            var FL = AE.frameInLayer(comp, X, t0), bl = P.blur * resU(FL[0], FL[1]);
+            var base = sh.valueAtTime(t0, false), W = Math.min(X.width, FL[0]) * 0.6 * v[0], H = Math.min(X.height, FL[1]) * 0.6 * v[1];
+            if (isOut) { AE.tween(sh, t0, t1, base, add2(base, W, H), e); AE.tween(len, t0, t1, 0, bl, e); }
+            else { AE.tween(sh, t0, t1, add2(base, -W, -H), base, e); AE.tween(len, t0, t1, bl, 0, e); }
         } else if (id === "zoom") {
             var nm = AE.radial(X), amt = AE.radialAmt(X, nm), sc = AE.tf(X, "ADBE Scale"), bs = sc.valueAtTime(t0, false);
             if (isOut) { AE.tween(sc, t0, t1, bs, mul(bs, 2.6), e); AE.tween(amt, t0, t1, 0, P.blur / 4, e); }
@@ -603,8 +748,10 @@ var Moraj = (function () {
             try { AE.fxp(X, db, "ADBE Motion Blur-0001", /direction|yön/i).setValue(v[0] !== 0 ? 90 : 0); } catch (e1) { }
             var len = AE.fxp(X, db, "ADBE Motion Blur-0002", /length|uzunluk/i);
             var sh = AE.fxp(X, off, "ADBE Offset-0001", /shift|kaydır|merkez/i), base = sh.valueAtTime(t0, false);
+            var FL = AE.frameInLayer(comp, X, t0), bl = P.blur * resU(FL[0], FL[1]);
+            // Tam katman boyu kadar kaydırma: görüntü kesintisiz sarmalanıp aynı kareye döner
             AE.tween(sh, t0, t1, base, add2(base, X.width * v[0], X.height * v[1]), both);
-            AE.tween(len, t0, t, 0, P.blur, AE.INF.accel); AE.tween(len, t, t1, P.blur, 0, AE.INF.decel);
+            AE.tween(len, t0, t, 0, bl, AE.INF.accel); AE.tween(len, t, t1, bl, 0, AE.INF.decel);
         } else if (id === "zoom") {
             var nm = AE.radial(X), amt = AE.radialAmt(X, nm), sc = AE.tf(X, "ADBE Scale"), bs = sc.valueAtTime(t0, false);
             AE.tween(sc, t0, t, bs, mul(bs, 2.6), AE.INF.accel); AE.tween(sc, t, t1, mul(bs, 2.6), bs, AE.INF.decel);
@@ -798,21 +945,51 @@ var Moraj = (function () {
         if (t0 < X.inPoint) { X.inPoint = t0; }
         if (t1 > X.outPoint) { X.outPoint = t1; }
     };
+    // Wipe'ın katman uzayında görmesi gereken bölge: kadraj ∩ katman (katman pikseli). Katman dönükse tüm katman.
+    AE.wipeArea = function (comp, X, t) {
+        var lw = comp.width, lh = comp.height, rot = 0, s = [100, 100];
+        try { if (X.width > 0 && X.height > 0) { lw = X.width; lh = X.height; } } catch (e0) { }
+        try { rot = AE.tf(X, "ADBE Rotate Z").valueAtTime(t, false) || 0; } catch (e1) { rot = 0; }
+        try { var v = AE.tf(X, "ADBE Scale").valueAtTime(t, false); if (isArr(v)) { s = v; } } catch (e2) { }
+        var g = AE.geo(comp, X, t), sx = Math.abs(s[0]) / 100 || 1, sy = Math.abs(s[1]) / 100 || 1;
+        var r = [0, 0, lw, lh];
+        if (Math.abs(rot % 360) < 0.01) {
+            // ekran (dönme merkezine göre) -> katman pikseli; negatif ölçek (ayna) için kenarlar yer değiştirir
+            var L0 = g.ox - g.a, T0 = g.oy - g.b;
+            var xa = (g.c[0][0] - L0) / sx, xb = (g.c[2][0] - L0) / sx, ya = (g.c[0][1] - T0) / sy, yb = (g.c[2][1] - T0) / sy;
+            if (s[0] < 0) { xa = lw - xa; xb = lw - xb; } if (s[1] < 0) { ya = lh - ya; yb = lh - yb; }
+            var q = [Math.max(0, Math.min(xa, xb)), Math.max(0, Math.min(ya, yb)), Math.min(lw, Math.max(xa, xb)), Math.min(lh, Math.max(ya, yb))];
+            if (q[2] - q[0] >= 1 && q[3] - q[1] >= 1) { r = q; }
+        }
+        return { r: r, lw: lw, lh: lh, w: r[2] - r[0], h: r[3] - r[1], D: Math.sqrt((r[2] - r[0]) * (r[2] - r[0]) + (r[3] - r[1]) * (r[3] - r[1])) };
+    };
+    // Linear Wipe tamamlanma aralığı: kenar yalnızca görünen bölgeyi tarasın (katman kadrajdan büyükse ölü süre olmasın)
+    AE.wipeRange = function (Z, ang, fth) {
+        var a = ang * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a);
+        var pr = function (R) { var v = [R[0] * dx + R[1] * dy, R[2] * dx + R[1] * dy, R[2] * dx + R[3] * dy, R[0] * dx + R[3] * dy]; return [Math.min(v[0], v[1], v[2], v[3]), Math.max(v[0], v[1], v[2], v[3])]; };
+        var P = pr([0, 0, Z.lw, Z.lh]), F = pr(Z.r), sp = Math.max(1, P[1] - P[0]), pad = fth / sp * 100 + 0.5;
+        var c0 = (F[0] - P[0]) / sp * 100 - pad, c1 = (F[1] - P[0]) / sp * 100 + pad;
+        return [c0 <= 0.5 ? 0 : clamp(c0, 0, 100), c1 >= 99.5 ? 100 : clamp(c1, 0, 100)];
+    };
     AE.wipeFx = function (comp, X, id, t0, t1, reveal) {
         // reveal=false: X kayboluyor (0->100); reveal=true: X beliriyor (100->0)
-        var c0 = reveal ? 100 : 0, c1 = reveal ? 0 : 100, e = [70, 70], nm, prm;
+        // Ölçüler: kadrajın katmandaki görünen bölgesine göre. Köşegen (D) birimi: 1920x1080 ile 9:16 aynı piksel görünümü verir.
+        var c0 = reveal ? 100 : 0, c1 = reveal ? 0 : 100, e = [70, 70], nm, prm, Z = AE.wipeArea(comp, X, t0), k = Z.D / 2203;
         AE.clearTrans(X, t0, t1);
         if (id === "clock_wipe") {
             nm = AE.addFx(X, "ADBE Radial Wipe", "FLUX Wipe");
             prm = AE.fxp(X, nm, "ADBE Radial Wipe-0001", /completion|tamamlan/i);
             try { AE.fxp(X, nm, "ADBE Radial Wipe-0004", /^wipe$|silme/i).setValue(reveal ? 2 : 1); } catch (e1) { }
-            try { AE.fxp(X, nm, "ADBE Radial Wipe-0005", /feather|geçiş yumuşa|tüy/i).setValue(comp.width * 0.01); } catch (e2) { }
+            try { AE.fxp(X, nm, "ADBE Radial Wipe-0005", /feather|geçiş yumuşa|tüy/i).setValue(19.2 * k); } catch (e2) { }
+            // Merkez: kadrajın ortası (katman kadrajdan farklı boyutta / kaydırılmışsa da)
+            try { AE.fxp(X, nm, "ADBE Radial Wipe-0003", /wipe center|silme merkezi|merkez/i).setValue([(Z.r[0] + Z.r[2]) / 2, (Z.r[1] + Z.r[3]) / 2]); } catch (e2b) { }
         } else if (id === "blinds") {
             nm = AE.addFx(X, "ADBE Venetian Blinds", "FLUX Wipe");
             prm = AE.fxp(X, nm, "ADBE Venetian Blinds-0001", /completion|tamamlan/i);
-            try { AE.fxp(X, nm, "ADBE Venetian Blinds-0002", /direction|yön/i).setValue(20); } catch (e3) { }
-            try { AE.fxp(X, nm, "ADBE Venetian Blinds-0003", /width|genişlik/i).setValue(comp.width / 10); } catch (e4) { }
-            try { AE.fxp(X, nm, "ADBE Venetian Blinds-0004", /feather|tüy/i).setValue(comp.width * 0.004); } catch (e5) { }
+            // Dikey karede yön 90° döner ve şerit genişliği uzun kenara göre: her oranda ~10 şerit, aynı görünüm
+            try { AE.fxp(X, nm, "ADBE Venetian Blinds-0002", /direction|yön/i).setValue(Z.h > Z.w * 1.05 ? 110 : 20); } catch (e3) { }
+            try { AE.fxp(X, nm, "ADBE Venetian Blinds-0003", /width|genişlik/i).setValue(Math.max(Z.w, Z.h) / 10); } catch (e4) { }
+            try { AE.fxp(X, nm, "ADBE Venetian Blinds-0004", /feather|tüy/i).setValue(7.68 * k); } catch (e5) { }
         } else {
             var left = (id === "wipe_left");
             nm = AE.addFx(X, "ADBE Linear Wipe", "FLUX Wipe");
@@ -820,14 +997,16 @@ var Moraj = (function () {
             var ang = (left !== reveal) ? 270 : 90;
             if (id === "fluid_wipe" || id === "grunge_wipe") { ang = reveal ? 260 : 80; }
             try { AE.fxp(X, nm, "ADBE Linear Wipe-0002", /angle|açı/i).setValue(ang); } catch (e6) { }
-            var fth = (id === "wipe_left" || id === "wipe_right") ? comp.width * 0.03 : (id === "fluid_wipe" ? comp.width * 0.01 : 0);
+            var fth = (id === "wipe_left" || id === "wipe_right") ? 57.6 * k : (id === "fluid_wipe" ? 19.2 * k : 0);
             try { AE.fxp(X, nm, "ADBE Linear Wipe-0003", /feather|tüy/i).setValue(fth); } catch (e7) { }
+            var rg = AE.wipeRange(Z, ang, fth);
+            c0 = reveal ? rg[1] : rg[0]; c1 = reveal ? rg[0] : rg[1];
             if (id === "fluid_wipe" || id === "grunge_wipe") {
                 var fl = (id === "fluid_wipe"), rn = AE.addFx(X, "ADBE Roughen Edges", "FLUX Edge");
-                var B = comp.width * (fl ? 0.09 : 0.05), d = t1 - t0;
+                var B = (fl ? 172.8 : 96) * k, d = t1 - t0;
                 try { AE.fxp(X, rn, "ADBE Roughen Edges-0004", /sharpness|keskin/i).setValue(fl ? 0.15 : 4); } catch (r1) { }
                 try { AE.fxp(X, rn, "ADBE Roughen Edges-0005", /fractal|fraktal/i).setValue(fl ? 0.7 : 1); } catch (r2) { }
-                try { AE.fxp(X, rn, "ADBE Roughen Edges-0006", /^scale|ölçek/i).setValue(fl ? 320 : 45); } catch (r3) { }
+                try { AE.fxp(X, rn, "ADBE Roughen Edges-0006", /^scale|ölçek/i).setValue((fl ? 320 : 45) * k); } catch (r3) { }
                 try { AE.fxp(X, rn, "ADBE Roughen Edges-0009", /complexity|karmaşık/i).setValue(fl ? 2 : 6); } catch (r4) { }
                 var bd = AE.fxp(X, rn, "ADBE Roughen Edges-0003", /border|kenarlık/i);
                 bd.setValueAtTime(t0, 0); bd.setValueAtTime(t0 + d * 0.2, B); bd.setValueAtTime(t1 - d * 0.15, B); bd.setValueAtTime(t1, 0);
@@ -1006,7 +1185,123 @@ var Moraj = (function () {
     };
     AE.sTrim = function (S, gi) { return AE.gadd(S, gi, "ADBE Vector Filter - Trim"); };
     AE.trimP = function (S, gi, ii, which) { return AE.gi(S, gi, ii).property(which === "start" ? "ADBE Vector Trim Start" : "ADBE Vector Trim End"); };
-    AE.newText = function (comp, str, size, col, nm) {
+    // ---- Yazı tipleri: önizlemedeki FLUX fontları (başlık Menda, metin ZT Hakimi), yoksa güzel bir sistem fontu ----
+    //  role: "head" (başlık / büyük yazılar: Menda → Hakimi) | "body" (sayaç rakamları, etiket, gövde: Hakimi)
+    //  w: ağırlık (100–950). Menda PostScript adları panel webfont'larının ad tablosundan (Menda-Medium … Menda-Black),
+    //  Hakimi adları masaüstü TTF'lerden (ZTHakimi-Thin … ZTHakimi-ExtraBlack) okundu.
+    AE.FONT_MENDA = { 500: "Menda-Medium", 600: "Menda-SemiBold", 700: "Menda-Bold", 800: "Menda-ExtraBold", 900: "Menda-Black" };
+    AE.FONT_HAKIMI = { 100: "ZTHakimi-Thin", 200: "ZTHakimi-ExtraLight", 300: "ZTHakimi-Light", 400: "ZTHakimi-Regular", 500: "ZTHakimi-Medium",
+        600: "ZTHakimi-DemiBold", 700: "ZTHakimi-Bold", 800: "ZTHakimi-ExtraBold", 900: "ZTHakimi-Black", 950: "ZTHakimi-ExtraBlack" };
+    AE.FONT_SYS = {
+        win: { light: ["Bahnschrift-SemiLight", "Bahnschrift", "SegoeUI", "SegoeUI-Semibold"], mid: ["Bahnschrift-SemiBold", "SegoeUI-Semibold", "SegoeUI-Bold"],
+            bold: ["Bahnschrift-Bold", "SegoeUI-Bold", "SegoeUI-Black", "Bahnschrift"] },
+        mac: { light: ["HelveticaNeue", "HelveticaNeue-Medium", "SFProDisplay-Regular", "SFProText-Regular"], mid: ["HelveticaNeue-Medium", "SFProDisplay-Semibold", "HelveticaNeue-Bold"],
+            bold: ["HelveticaNeue-Bold", "SFProDisplay-Bold", "SFProDisplay-Heavy", "HelveticaNeue-CondensedBold"] }
+    };
+    AE._fok = {};       // PostScript adı -> true / false (bu AE oturumu boyunca önbellek)
+    AE.fontLog = [];    // son seçimler (tanı / test için)
+    // Ağırlığa en yakın anahtarlar (yakından uzağa; eşitlikte kalın olan önce)
+    function nearW(map, w) {
+        var ks = [], k;
+        for (k in map) { if (map.hasOwnProperty(k)) { ks.push(Number(k)); } }
+        ks.sort(function (a, b) { var d = Math.abs(a - w) - Math.abs(b - w); return d !== 0 ? d : b - a; });
+        var out = [];
+        for (k = 0; k < ks.length; k++) { out.push(map[ks[k]]); }
+        return out;
+    }
+    AE.isMac = function () { try { return /mac/i.test($.os); } catch (e) { return false; } };
+    // Denenecek PostScript adları, öncelik sırasıyla
+    AE.fontCands = function (role, w) {
+        w = Number(w) || (role === "body" ? 600 : 800);
+        var L = [], s = AE.FONT_SYS[AE.isMac() ? "mac" : "win"], i;
+        if (role !== "body") { L = L.concat(nearW(AE.FONT_MENDA, w).slice(0, 3)); }
+        L = L.concat(nearW(AE.FONT_HAKIMI, w).slice(0, 3));
+        var sys = w >= 650 ? s.bold : (w >= 500 ? s.mid : s.light);
+        for (i = 0; i < sys.length; i++) { L.push(sys[i]); }
+        return L;
+    };
+    // AE 24+: app.fonts.getFontsByPostScriptName ile kurulu mu? (API yoksa null)
+    AE.fontApi = function (nm) {
+        try {
+            if (typeof app === "undefined" || !app.fonts || typeof app.fonts.getFontsByPostScriptName !== "function") { return null; }
+            var r = app.fonts.getFontsByPostScriptName(nm);
+            return !!(r && r.length > 0);
+        } catch (e) { return null; }
+    };
+    // Kurulu ilk adayı döndürür; API yoksa null (o zaman AE.setFont deneyerek seçer); hiçbiri yoksa "" (AE varsayılanı)
+    AE.font = function (role, w) {
+        var L = AE.fontCands(role, w), i, ok;
+        for (i = 0; i < L.length; i++) {
+            if (AE._fok[L[i]] === true) { return L[i]; }
+            if (AE._fok[L[i]] === false) { continue; }
+            ok = AE.fontApi(L[i]);
+            if (ok === null) { return null; }
+            AE._fok[L[i]] = ok;
+            if (ok) { return L[i]; }
+        }
+        return "";
+    };
+    // Eski AE: FLUX fontlarının dosyası font klasörlerinde yoksa o adayları hiç deneme
+    // (AE bilinmeyen adı sessizce tutarsa yazı "eksik font" olarak kalmasın)
+    AE.fontFiles = function () {
+        if (AE._fchk) { return; }
+        AE._fchk = true;
+        var dirs = [], has = { menda: false, hakimi: false }, i, j, k;
+        try {
+            if (AE.isMac()) { dirs = [Folder("~/Library/Fonts"), Folder("/Library/Fonts")]; }
+            else { dirs = [Folder($.getenv("LOCALAPPDATA") + "/Microsoft/Windows/Fonts"), Folder($.getenv("WINDIR") + "/Fonts")]; }
+            for (i = 0; i < dirs.length; i++) {
+                if (!dirs[i] || !dirs[i].exists) { continue; }
+                var fs = dirs[i].getFiles();
+                for (j = 0; j < fs.length; j++) {
+                    var n = String(fs[j].name).toLowerCase();
+                    if (n.indexOf("menda") >= 0) { has.menda = true; }
+                    if (n.indexOf("hakimi") >= 0) { has.hakimi = true; }
+                }
+            }
+        } catch (e) { return; }
+        var mark = function (list) { for (k in list) { if (list.hasOwnProperty(k)) { AE._fok[list[k]] = false; } } };
+        if (!has.menda) { mark(AE.FONT_MENDA); }
+        if (!has.hakimi) { mark(AE.FONT_HAKIMI); }
+    };
+    // Kaynak Metin özelliğine (p) td belgesini, rolüne uygun fontla yazar. Seçilen adı döndürür ("" = AE varsayılanı).
+    // Eski AE'de (app.fonts yok) her aday atanır, belge geri okunur: AE adı tutmadıysa (bilinmeyen font) sonraki denenir.
+    AE.setFont = function (p, td, role, w) {
+        var nm = AE.font(role, w), orig = "", L, i, c, back;
+        try { orig = td.font; } catch (e0) { }
+        if (nm !== null) {
+            if (nm) { try { td.font = nm; } catch (e1) { nm = ""; } }
+            try { p.setValue(td); } catch (e2) { }
+            AE.fontLog.push(role + ":" + (nm || "-"));
+            return nm;
+        }
+        L = AE.fontCands(role, w);
+        AE.fontFiles();
+        for (i = 0; i < L.length; i++) {
+            c = L[i];
+            if (AE._fok[c] === false) { continue; }
+            try {
+                td.font = c;
+                p.setValue(td);
+                back = "";
+                try { back = p.value.font; } catch (e3) { back = c; }
+                if (back === c) { AE._fok[c] = true; AE.fontLog.push(role + ":" + c); return c; }
+            } catch (e4) { }
+            AE._fok[c] = false;
+        }
+        try { if (orig) { td.font = orig; } p.setValue(td); } catch (e5) { }
+        AE.fontLog.push(role + ":-");
+        return "";
+    };
+    // Büyük harf / rakam yüksekliğinin yarısı (em): bağlantı noktasını yazının dikey ortasına koymak için
+    AE.fontCap = function (nm) {
+        nm = String(nm || "");
+        if (/^ZTHakimi/.test(nm)) { return 0.35; }
+        if (/^Menda/.test(nm)) { return 0.322; }
+        return 0.358;
+    };
+    // role / w: yukarıdaki AE.setFont (varsayılan: başlık, 800)
+    AE.newText = function (comp, str, size, col, nm, role, w) {
         var X = comp.layers.addText(str);
         X.name = AE.layerName(comp, nm);
         var p = X.property("ADBE Text Properties").property("ADBE Text Document"), td = p.value;
@@ -1014,9 +1309,8 @@ var Moraj = (function () {
         try { td.applyFill = true; td.fillColor = [col[0], col[1], col[2]]; } catch (e1) { }
         try { td.applyStroke = false; } catch (e2) { }
         try { td.justification = ParagraphJustification.CENTER_JUSTIFY; } catch (e3) { }
-        try { td.font = "Arial-BoldMT"; } catch (e4) { }
         try { td.tracking = 10; } catch (e5) { }
-        p.setValue(td);
+        AE.setFont(p, td, role || "head", w || 800);
         return X;
     };
     AE.shadow = function (X) {
@@ -1125,7 +1419,7 @@ var Moraj = (function () {
         var made = [], i, X, r, x, y, gap = 12, cur;
         var j = mode === "up" ? "center" : (mode === "right" ? "left" : "right");
         for (i = 0; i < rows.length; i++) {
-            X = AE.newText(comp, rows[i].str, rows[i].size, rows[i].ink, rows[i].nm);
+            X = AE.newText(comp, rows[i].str, rows[i].size, rows[i].ink, rows[i].nm, rows[i].role || (i ? "body" : "head"), rows[i].w || (i ? 600 : 800));
             AE.just(X, rows[i].just || j);
             rows[i].X = X; rows[i].r = AE.rect(X, t0);
         }
@@ -1373,7 +1667,7 @@ var Moraj = (function () {
     // Yol adı: rotanın ortasında, kutulu etiket (ekranda sabit boy)
     AE.roadLabel = function (comp, nA, nB, P, c, w, t0) {
         var str = String(P.label || "").replace(/^\s+|\s+$/g, "") || "Yol";
-        var X = AE.newText(comp, str, 30 * w, c.ink, "FLUX Yol Adı");
+        var X = AE.newText(comp, str, 30 * w, c.ink, "FLUX Yol Adı", "body", 700);
         AE.tf(X, "ADBE Position").expression = "var A = thisComp.layer(" + AE.q(nA) + "), B = thisComp.layer(" + AE.q(nB) + ");\n" +
             "var p = mul(add(A.toComp(A.anchorPoint), B.toComp(B.anchorPoint)), 0.5);\nadd(p, [0, " + (-36 * w) + "])";
         AE.fadeIn(X, t0 + 0.75, 0.3);
@@ -1399,32 +1693,103 @@ var Moraj = (function () {
         } catch (e) { }
     };
     // Tek null: null'ın düzlemine yatan alan (takipçinin "Create Null" yüzeyi)
+    // ==== v4.4 Alanlar: tek tip kontrol seti (Özelleştir panelinden ayarlanır) ====
+    // Çizgi Kalınlığı 38 · Dolgu Opaklığı 45 · Köşe Yuvarlaklığı 97 · Ölçek 100 (çizgi kalınlığı ölçekten etkilenmez)
+    AE.AREA_DEF = { stroke: 38, fill: 45, round: 97, scale: 100 };
+    AE.areaCtl = function (S, c, opt) {
+        AE.colorCtl(S, "Çizgi Rengi", c.acc);
+        AE.colorCtl(S, "Dolgu Rengi", c.acc);
+        AE.slider(S, "Çizgi Kalınlığı", AE.AREA_DEF.stroke);
+        AE.slider(S, "Dolgu Opaklığı", AE.AREA_DEF.fill);
+        if (opt.round) { AE.slider(S, "Köşe Yuvarlaklığı", AE.AREA_DEF.round); }
+        if (opt.scale) { AE.slider(S, "Ölçek", AE.AREA_DEF.scale); }
+    };
+    // u: 1 kaydırıcı birimi = u katman birimi. sk: ölçek telafisi (grup ölçeklenince çizgi sabit kalsın)
+    AE.areaX = {
+        sk: function (scalable) { return scalable ? "var sk = Math.max(effect(\"Ölçek\")(1), 1) / 100;\n" : "var sk = 1;\n"; },
+        width: function (u, scalable, k) { return AE.areaX.sk(scalable) + "effect(\"Çizgi Kalınlığı\")(1) * " + AE.n(u * (k || 1)) + " / sk"; },
+        scale: function (grow, t0) {
+            var g = grow ? "var k = ease(time, " + AE.tstr(t0 + 0.6) + ", " + AE.tstr(t0 + 1.5) + ", 0, 1);\n" : "var k = 1;\n";
+            return g + "var s = effect(\"Ölçek\")(1) * k;\n[s, s]";
+        },
+        fillOp: function (fade, t0) {
+            return fade ? "ease(time, " + AE.tstr(t0 + 0.9) + ", " + AE.tstr(t0 + 1.6) + ", 0, 1) * effect(\"Dolgu Opaklığı\")(1)" : "effect(\"Dolgu Opaklığı\")(1)";
+        }
+    };
+    // Ortak alan kurucu: mk(g) gruba yolu ekler. o = { u, scalable, round, center:[x,y], grow }
+    AE.areaBuild = function (S, id, c, t0, mk, o) {
+        AE.areaCtl(S, c, { round: !!o.round, scale: !!o.scalable });
+        var fillGrow = id === "fill" || id === "circle";
+        var setup = function (g) {
+            if (!o.scalable) { return; }
+            var ce = o.center || [0, 0];
+            try { AE.gt(S, g, "ADBE Vector Anchor").setValue(ce); AE.gt(S, g, "ADBE Vector Position").setValue(ce); } catch (e0) { }
+        };
+        var g = AE.grp(S, "Çizgi"), pi;
+        setup(g);
+        pi = mk(g);
+        if (o.round && pi) { try { AE.gi(S, g, pi).property("ADBE Vector Rect Roundness").expression = AE.areaX.sk(true) + "effect(\"Köşe Yuvarlaklığı\")(1) * " + AE.n(o.u) + " / sk"; } catch (er) { } }
+        var tr = AE.sTrim(S, g);
+        var si = AE.xStroke(S, g, "effect(\"Çizgi Rengi\")(1)", 1);
+        AE.gi(S, g, si).property("ADBE Vector Stroke Width").expression = AE.areaX.width(o.u, o.scalable);
+        if (id === "dashed") {
+            try {
+                var D = function () { return AE.gi(S, g, si).property("ADBE Vector Stroke Dashes"); };
+                D().addProperty("ADBE Vector Stroke Dash 1").expression = AE.areaX.width(o.u, o.scalable, 2.4);
+                D().addProperty("ADBE Vector Stroke Gap 1").expression = AE.areaX.width(o.u, o.scalable, 1.8);
+                D().addProperty("ADBE Vector Stroke Offset").expression = "var t = time - " + AE.tstr(t0) + ";\nt < 0 ? 0 : -t * (" + AE.areaX.width(o.u, o.scalable, 3).replace(/\n/g, " ") + ")";
+            } catch (ed) { }
+        }
+        AE.keys(AE.trimP(S, g, tr, "end"), [[t0, 0], [t0 + 1.3, 100]], "kin");
+        if (o.scalable) { AE.gt(S, g, "ADBE Vector Scale").expression = AE.areaX.scale(false, t0); }
+        var gf = AE.grp(S, "Dolgu");
+        setup(gf);
+        var pf = mk(gf);
+        if (o.round && pf) { try { AE.gi(S, gf, pf).property("ADBE Vector Rect Roundness").expression = AE.areaX.sk(true) + "effect(\"Köşe Yuvarlaklığı\")(1) * " + AE.n(o.u) + " / sk"; } catch (er2) { } }
+        var fi = AE.xFill(S, gf, "effect(\"Dolgu Rengi\")(1)", 0);
+        AE.gi(S, gf, fi).property("ADBE Vector Fill Opacity").expression = AE.areaX.fillOp(!fillGrow, t0);
+        if (o.scalable) { AE.gt(S, gf, "ADBE Vector Scale").expression = AE.areaX.scale(fillGrow, t0); }
+        else if (fillGrow && o.center) {
+            try { AE.gt(S, gf, "ADBE Vector Anchor").setValue(o.center); AE.gt(S, gf, "ADBE Vector Position").setValue(o.center); } catch (e1) { }
+            AE.keys(AE.gt(S, gf, "ADBE Vector Scale"), [[t0 + 0.6, [0, 0]], [t0 + 1.5, [100, 100]]], "kin");
+        }
+        AE.glow(S, 18, 0.55);
+        try { S.label = 10; } catch (e2) { }
+    };
+    // Ekran pikseli -> kaydırıcı birimi: 38 ≈ 1080p'de 13.6 px
+    AE.areaPx = function (comp) { return Math.min(comp.width, comp.height) / 1080 * 13.6 / AE.AREA_DEF.stroke; };
+    // Tek null: null'ın düzlemine yatan alan (takipçinin "Create Null/Solid" yüzeyi)
     AE.locPlane = function (comp, T, id, P, t0) {
-        var c = AE.colors(P), S = comp.layers.addShape(), sz = AE.depthScale(comp, T, t0, 100, 0.42) * (P.size || 1);
+        var c = AE.colors(P), S = comp.layers.addShape(), W = comp.width, H = comp.height;
+        var sz = AE.depthScale(comp, T, t0, 100, 0.42 * Math.min(W, H) / H) * (P.size || 1);
         S.name = AE.layerName(comp, AE.LINE_NAMES[id]);
         S.threeDLayer = true;
         if (S.setParentWithJump) { S.setParentWithJump(T); } else { S.parent = T; }
         AE.tf(S, "ADBE Position").setValue([0, 0, 0]);
         AE.tf(S, "ADBE Scale").setValue([100, 100, 100]);
         try { AE.tf(S, "ADBE Orientation").setValue([0, 0, 0]); AE.tf(S, "ADBE Rotate X").setValue(0); AE.tf(S, "ADBE Rotate Y").setValue(0); AE.tf(S, "ADBE Rotate Z").setValue(0); } catch (e0) { }
-        try { S.label = 10; } catch (e1) { }
-        var w = sz / 90, round = id === "circle";
-        var add = function (g) { return round ? AE.sEllipse(S, g, [sz, sz]) : AE.sRect(S, g, [sz, sz * 0.72], null, sz * 0.02); };
-        var g = AE.grp(S, "Çizgi"), si, tr;
-        add(g);
-        tr = AE.sTrim(S, g);
-        si = AE.sStroke(S, g, c.acc, 5 * w);
-        if (id === "dashed") { AE.dashes(S, g, si, 6 * w, 4 * w, 40 * w, t0); }
-        AE.keys(AE.trimP(S, g, tr, "end"), [[t0, 0], [t0 + 1.3, 100]], "kin");
-        var gf = AE.grp(S, "Dolgu");
-        add(gf);
-        var fi = AE.sFill(S, gf, c.acc, id === "fill" || id === "circle" ? 45 : 25);
-        if (id === "fill" || id === "circle") {
-            AE.keys(AE.gt(S, gf, "ADBE Vector Scale"), [[t0 + 0.6, [0, 0]], [t0 + 1.5, [100, 100]]], "kin");
-        } else {
-            AE.keys(AE.gi(S, gf, fi).property("ADBE Vector Fill Opacity"), [[t0 + 0.9, 0], [t0 + 1.6, 25]], "easy");
-        }
-        AE.glow(S, 20, 0.7);
+        var round = id === "circle";
+        var mk = function (g) { return round ? AE.sEllipse(S, g, [sz, sz]) : AE.sRect(S, g, [sz, sz * 0.72], null, 0); };
+        AE.areaBuild(S, id, c, t0, mk, { u: sz / 1270, scalable: true, round: !round, center: [0, 0] });
+        return [S];
+    };
+    // Çizilen (zemine ya da ekrana) kapalı yoldan alan: lineGeom çıktısı G
+    AE.areaPath = function (comp, G, id, P, t0) {
+        var c = AE.colors(P), sp = AE.gShape(G), S = comp.layers.addShape(), i;
+        S.name = AE.layerName(comp, AE.LINE_NAMES[id]);
+        AE.inFrame(S, G);
+        var ce = [0, 0];
+        for (i = 0; i < sp.V.length; i++) { ce[0] += sp.V[i][0] / sp.V.length; ce[1] += sp.V[i][1] / sp.V.length; }
+        var u = AE.areaPx(comp) * (G.K || 1);
+        var mk = function (g) {
+            if (id === "circle") {
+                var r = 0;
+                for (var k = 0; k < sp.V.length; k++) { r = Math.max(r, Math.sqrt(Math.pow(sp.V[k][0] - ce[0], 2) + Math.pow(sp.V[k][1] - ce[1], 2))); }
+                return AE.sEllipse(S, g, [r * 2, r * 2], ce);
+            }
+            return AE.sPath(S, g, sp.V, sp.I, sp.O, true);
+        };
+        AE.areaBuild(S, id, c, t0, mk, { u: u, scalable: true, round: false, center: ce });
         return [S];
     };
     AE.locLine = function (comp, targets, id, P, t0) {
@@ -1432,50 +1797,38 @@ var Moraj = (function () {
         if (id === "ground_text") { return AE.groundText(comp, targets, P, t0); }
         var need = (id === "plot" || id === "fill" || id === "dashed") ? 3 : 2;
         if (targets.length < need) { throw new Fail("NEED_POINTS", String(need)); }
-        var c = AE.colors(P), col = c.acc, names = [], i;
+        if (!inArr(AE.AREA, id)) { throw new Fail("UNKNOWN", id); }
+        var c = AE.colors(P), names = [], i;
         for (i = 0; i < targets.length; i++) { names.push(AE.uniqueTarget(comp, targets[i])); }
-        var closed = inArr(AE.AREA, id), expr = AE.pathExpr(names, closed);
         var S = comp.layers.addShape();
         S.name = AE.layerName(comp, AE.LINE_NAMES[id]);
-        var w = Math.max(2, comp.height / 1080) * (P.size || 1), g, tr, si, gf, fi;
-        var corners = function () {
+        var u = AE.areaPx(comp), fillGrow = id === "fill" || id === "circle";
+        if (fillGrow) { AE.keys(AE.slider(S, "FLUX Büyüme", 0), [[t0 + 0.7, 0], [t0 + 1.7, 100]], "kin"); }
+        var mk = (function () {
+            var first = true;
+            return function (g) {
+                // ilk grup çizgi (tam yol), ikinci grup dolgu (büyüyen yol)
+                var grow = !first && fillGrow ? "FLUX Büyüme" : undefined;
+                first = false;
+                var ex = id === "circle" ? AE.circleExpr(names, grow) : AE.pathExpr(names, true, grow);
+                AE.sPath(S, g, null, null, null, true, ex);
+                return 0;
+            };
+        })();
+        AE.areaBuild(S, id, c, t0, mk, { u: u, scalable: false, round: false });
+        if (id !== "circle") {
             var gk = AE.grp(S, "Köşeler");
             for (var k = 0; k < names.length; k++) {
-                var ei = AE.sEllipse(S, gk, [16 * w, 16 * w]);
+                var ei = AE.sEllipse(S, gk, [16, 16]);
+                AE.gi(S, gk, ei).property("ADBE Vector Ellipse Size").expression = "var w = effect(\"Çizgi Kalınlığı\")(1) * " + AE.n(u * 2.6) + ";\n[w, w]";
                 AE.gi(S, gk, ei).property("ADBE Vector Ellipse Position").expression = "var L = thisComp.layer(" + AE.q(names[k]) + ");\nfromComp(L.toComp(L.anchorPoint))";
             }
             AE.sFill(S, gk, AE.COL.white);
-            AE.sStroke(S, gk, col, 2 * w);
+            var sk = AE.xStroke(S, gk, "effect(\"Çizgi Rengi\")(1)", 1);
+            AE.gi(S, gk, sk).property("ADBE Vector Stroke Width").expression = "effect(\"Çizgi Kalınlığı\")(1) * " + AE.n(u * 0.5);
             AE.keys(AE.gt(S, gk, "ADBE Vector Group Opacity"), [[t0, 0], [t0 + 0.3, 100]], "easy");
-        };
-        if (id === "plot" || id === "dashed") {
-            corners();
-            g = AE.grp(S, "Çizgi");
-            AE.sPath(S, g, null, null, null, true, expr);
-            tr = AE.sTrim(S, g);
-            si = AE.sStroke(S, g, col, 5 * w);
-            if (id === "dashed") { AE.dashes(S, g, si, 16 * w, 12 * w, 60 * w, t0); }
-            AE.keys(AE.trimP(S, g, tr, "end"), [[t0, 0], [t0 + 1.4, 100]], "kin");
-            gf = AE.grp(S, "Dolgu");
-            AE.sPath(S, gf, null, null, null, true, expr);
-            fi = AE.sFill(S, gf, col, 0);
-            AE.keys(AE.gi(S, gf, fi).property("ADBE Vector Fill Opacity"), [[t0 + 1.0, 0], [t0 + 1.7, id === "dashed" ? 18 : 28]], "easy");
-            AE.glow(S, 22, 0.8);
-        } else if (id === "fill" || id === "circle") {
-            var gs = AE.slider(S, "FLUX Büyüme", 0);
-            AE.keys(gs, [[t0 + 0.7, 0], [t0 + 1.7, 100]], "kin");
-            if (id === "fill") { corners(); }
-            g = AE.grp(S, "Çizgi");
-            AE.sPath(S, g, null, null, null, true, id === "circle" ? AE.circleExpr(names) : expr);
-            tr = AE.sTrim(S, g);
-            AE.sStroke(S, g, col, 5 * w);
-            AE.keys(AE.trimP(S, g, tr, "end"), [[t0, 0], [t0 + 1.2, 100]], "kin");
-            gf = AE.grp(S, "Dolgu");
-            AE.sPath(S, gf, null, null, null, true, id === "circle" ? AE.circleExpr(names, "FLUX Büyüme") : AE.pathExpr(names, true, "FLUX Büyüme"));
-            AE.sFill(S, gf, col, 45);
-            AE.glow(S, 22, 0.8);
-        } else {
-            throw new Fail("UNKNOWN", id);
+            // köşeler en üstte görünsün
+            try { AE.rootV(S).property(AE.rootV(S).numProperties).moveTo(1); } catch (em) { }
         }
         return [S];
     };
@@ -1485,11 +1838,15 @@ var Moraj = (function () {
     AE.loc = function (comp, list, P, warns) {
         var t0 = comp.time, targets = [], flat = 0, i;
         P.id = ({ route: "road_glow", arrow: "road_nav" })[P.id] || P.id;
+        if (P.id === "ground") { return AE.ground(comp, list, warns); }
         var isLine = inArr(AE.ROADS, P.id) || P.id === "road_text";
+        var drawn = inArr(AE.AREA, P.id) ? AE.drawnPath(list, t0) : null;
+        if (drawn) { isLine = true; }
         for (i = 0; i < list.length; i++) {
             var L = list[i];
             if (AE.isCamLight(L)) { continue; }
             if (!L.threeDLayer) { flat++; continue; }
+            if (/^FLUX (Çizim Alanı|Zemin)/.test(L.name) && !isLine && !inArr(AE.AREA, P.id)) { continue; }
             targets.push(L);
         }
         if (!targets.length) {
@@ -1506,18 +1863,44 @@ var Moraj = (function () {
         } else if (P.id === "road_text") {
             var G = AE.lineGeom(comp, list, targets, t0, warns);
             made = AE.pathText(comp, G, P, AE.colors(P), t0, P.dir || "fill", Math.round(comp.height * 0.05) * (P.size || 1));
+        } else if (drawn) {
+            var GA = AE.lineGeom(comp, list, targets, t0, warns);
+            made = AE.areaPath(comp, GA, P.id, P, t0);
         } else if (isLine) {
             made = AE.lineFx(comp, list, targets, P.id, P, t0, warns);
         } else {
             if (targets.length === 1 && inArr(AE.AREA, P.id)) { warns.push("PLANE_AREA"); }
             made = AE.locLine(comp, targets, P.id, P, t0);
         }
+        AE.tidy(comp, made, P.id);
         for (i = 1; i <= comp.numLayers; i++) { try { comp.layer(i).selected = false; } catch (e0) { } }
-        for (i = 0; i < made.length; i++) { try { made[i].selected = true; } catch (e1) { } }
+        for (i = 0; i < made.length; i++) { try { if (!made[i].shy) { made[i].selected = true; } } catch (e1) { } }
         return made.length;
+    };
+    // v4.4: bir öğenin katmanları tek grup: ortak etiket (yorum), yardımcı null'lar gizli (shy), kök null'da "Ölçek".
+    // Özelleştir paneli gruptaki herhangi bir katman seçilince tüm grubun ayarlarını gösterir.
+    AE.tidy = function (comp, made, id) {
+        if (!made || !made.length) { return; }
+        var tag = "FLUX#" + id + "-" + (new Date().getTime()) + "-" + Math.floor(Math.random() * 1000), i, shy = 0;
+        for (i = 0; i < made.length; i++) {
+            var L = made[i];
+            try { L.comment = tag; } catch (e0) { }
+            if (made.length > 1 && L.nullLayer) {
+                try { L.shy = true; shy++; } catch (e1) { }
+                try {
+                    if (AE.fx(L).numProperties === 0) { // yalnızca boş yardımcı null'lar (kendi kontrolleri olan Kontrol null'larına dokunma)
+                        AE.slider(L, "Ölçek", 100);
+                        var sc = AE.tf(L, "ADBE Scale");
+                        if (!sc.expression) { sc.expression = "value * effect(\"Ölçek\")(1) / 100"; }
+                    }
+                } catch (e2) { }
+            }
+        }
+        if (shy) { try { comp.hideShyLayers = true; } catch (e3) { } }
     };
 
     // ---- Tek tıkla kamera takibi: After Effects'in 3D Camera Tracker'ını başlatır ----
+    AE.TRACK_MAX = 10;
     AE.track = function (comp, list, warns) {
         var L = null, i;
         for (i = 0; i < list.length; i++) {
@@ -1526,19 +1909,164 @@ var Moraj = (function () {
         }
         if (!L) { throw new Fail("NEED_FOOTAGE"); }
         if (L.threeDLayer) { throw new Fail("TRACK_2D"); }
-        for (i = 1; i <= comp.numLayers; i++) { try { comp.layer(i).selected = false; } catch (e0) { } }
-        L.selected = true;
+        var C = comp, T = L, fd = comp.frameDuration || (1 / 30);
+        // v4.4: zaten FLUX takip kompozisyonundaysak yeniden sarmalama
+        var inTrack = /^FLUX Takip/.test(comp.name);
+        if (!inTrack) {
+            var a0 = L.inPoint, b0 = L.outPoint, t = comp.time;
+            var s0 = (t > a0 + fd && t < b0 - 1) ? t : a0;
+            s0 = Math.round(s0 / fd) * fd;
+            var e0 = Math.min(b0, s0 + AE.TRACK_MAX);
+            if (e0 - s0 < fd * 2) { s0 = a0; e0 = Math.min(b0, a0 + AE.TRACK_MAX); }
+            var cut = (b0 - a0) > (e0 - s0) + fd / 2;
+            var idx = L.index, nm = "FLUX Takip · " + L.name;
+            C = comp.layers.precompose([idx], nm, true);
+            var O = comp.layer(idx);
+            T = C.layer(1);
+            // iç katman: kırpılan aralık 0'dan başlasın
+            T.inPoint = s0; T.outPoint = e0;
+            T.startTime = T.startTime - s0;
+            C.duration = Math.max(fd * 2, e0 - s0);
+            try { C.workAreaStart = 0; C.workAreaDuration = C.duration; } catch (ew) { }
+            // dış katman: aynı yerde dursun
+            O.startTime = s0; O.inPoint = s0; O.outPoint = s0 + C.duration;
+            try { O.label = 10; } catch (el) { }
+            try { O.comment = "FLUX#track"; } catch (ec) { }
+            if (cut) { warns.push("TRACK_CUT"); }
+            warns.push("TRACK_PRECOMP");
+            try { C.openInViewer(); } catch (eo) { }
+            try { C.time = 0; } catch (et) { }
+        }
+        for (i = 1; i <= C.numLayers; i++) { try { C.layer(i).selected = false; } catch (e0) { } }
+        try { T.selected = true; } catch (es) { }
+        var mns = ["ADBE 3D Tracker", "ADBE Camera Tracker"];
+        for (i = 0; i < mns.length; i++) {
+            try { if (!AE.fx(T).property(mns[i])) { AE.fx(T).addProperty(mns[i]); } warns.push("TRACK_STARTED"); return 1; } catch (e2) { }
+        }
         var names = ["Track Camera", "Kamerayı İzle", "Kamera İzle", "Kamerayı Takip Et", "Kamera Takibi"];
         for (i = 0; i < names.length; i++) {
             var id = 0;
             try { id = app.findMenuCommandId(names[i]); } catch (e1) { id = 0; }
             if (id) { app.executeCommand(id); warns.push("TRACK_STARTED"); return 1; }
         }
-        var mns = ["ADBE 3D Tracker", "ADBE Camera Tracker"];
-        for (i = 0; i < mns.length; i++) {
-            try { AE.fx(L).addProperty(mns[i]); warns.push("TRACK_STARTED"); return 1; } catch (e2) { }
-        }
         throw new Fail("TRACK_FAIL");
+    };
+
+    // ---- v4.4 Zemin: takip katmanlarından (1 yönlü katman ya da 3+ null) yere yatan "FLUX Zemin" + çizim alanı ----
+    AE.worldOf = function (comp, Ls, t) {
+        var ex = [], i;
+        for (i = 0; i < Ls.length; i++) { ex.push("var L = thisComp.layer(" + AE.q(Ls[i].name) + ");\nL.toWorld(L.anchorPoint)"); }
+        return AE.probe(comp, ex, t);
+    };
+    AE.isFlatNull = function (L) {
+        try {
+            if (L.parent) { return false; }
+            var o = AE.tf(L, "ADBE Orientation").value, rx = AE.tf(L, "ADBE Rotate X").value, ry = AE.tf(L, "ADBE Rotate Y").value;
+            return Math.abs(o[0]) < 0.01 && Math.abs(o[1]) < 0.01 && Math.abs(rx) < 0.01 && Math.abs(ry) < 0.01;
+        } catch (e) { return false; }
+    };
+    AE.ground = function (comp, list, warns) {
+        var t0 = comp.time, T = [], i;
+        for (i = 0; i < list.length; i++) {
+            var L = list[i];
+            if (AE.isCamLight(L) || !L.threeDLayer || /^FLUX (Zemin|Çizim)/.test(L.name)) { continue; }
+            T.push(L);
+        }
+        if (!T.length) { throw new Fail("NEED_3D_TARGET"); }
+        if (T.length === 2) { throw new Fail("NEED_POINTS", "3"); }
+        var cam = AE.camera(comp);
+        if (!cam) { warns.push("NO_CAMERA"); }
+        var Z = comp.layers.addNull();
+        Z.name = AE.layerName(comp, "FLUX Zemin");
+        Z.threeDLayer = true;
+        try { Z.label = 10; } catch (e0) { }
+        var center = null;
+        if (T.length === 1) {
+            AE.uniqueTarget(comp, T[0]);
+            if (AE.isFlatNull(T[0]) && T[0].nullLayer) { warns.push("GROUND_UPRIGHT"); }
+            if (Z.setParentWithJump) { Z.setParentWithJump(T[0]); } else { Z.parent = T[0]; }
+            var ap = [0, 0, 0];
+            try { ap = AE.tf(T[0], "ADBE Anchor Point").value; } catch (ea) { }
+            AE.tf(Z, "ADBE Position").setValue([ap[0], ap[1], ap.length > 2 ? ap[2] : 0]);
+            try { AE.tf(Z, "ADBE Orientation").setValue([0, 0, 0]); } catch (eb) { }
+            center = AE.worldOf(comp, [T[0]], t0)[0];
+        } else {
+            for (i = 0; i < T.length; i++) { AE.uniqueTarget(comp, T[i]); }
+            var W = AE.worldOf(comp, T, t0), P = [];
+            for (i = 0; i < W.length; i++) { if (W[i]) { P.push(W[i]); } }
+            if (P.length < 3) { throw new Fail("NEED_POINTS", "3"); }
+            var c = [0, 0, 0], n = [0, 0, 0];
+            for (i = 0; i < P.length; i++) { c[0] += P[i][0] / P.length; c[1] += P[i][1] / P.length; c[2] += P[i][2] / P.length; }
+            // Newell yöntemi: nokta bulutuna en uygun düzlemin normali (sıradan bağımsız olsun diye merkez etrafında açıya göre sırala)
+            var q = AE.planeNormal(P, c);
+            n = q;
+            if (cam) {
+                var cp = AE.probe(comp, ["var C = thisComp.activeCamera;\nC.toWorld([0, 0, 0])"], t0)[0];
+                if (cp && (n[0] * (cp[0] - c[0]) + n[1] * (cp[1] - c[1]) + n[2] * (cp[2] - c[2])) > 0) { n = [-n[0], -n[1], -n[2]]; }
+            }
+            AE.tf(Z, "ADBE Position").setValue(c);
+            var ori = AE.probe(comp, ["lookAt([0, 0, 0], [" + AE.n(n[0]) + ", " + AE.n(n[1]) + ", " + AE.n(n[2]) + "])"], t0)[0];
+            if (ori) { try { AE.tf(Z, "ADBE Orientation").setValue(ori); } catch (ec) { } }
+            center = c;
+        }
+        // ekranda ~1 piksel = kaç zemin birimi
+        var u = 1;
+        if (cam && center) {
+            var cpos = AE.probe(comp, ["var C = thisComp.activeCamera;\nC.toWorld([0, 0, 0])"], t0)[0];
+            var zoom = 0;
+            try { zoom = cam.property("ADBE Camera Options Group").property("ADBE Camera Zoom").valueAtTime(t0, false); } catch (ez) { }
+            if (cpos && zoom > 1) {
+                var dx = center[0] - cpos[0], dy = center[1] - cpos[1], dz = center[2] - cpos[2];
+                u = Math.max(0.0001, Math.sqrt(dx * dx + dy * dy + dz * dz) / zoom);
+            }
+        }
+        // üst katman ölçekliyse (takipçi katı katmanları küçük ölçekle gelir) zemin birimini düzelt
+        var ws = AE.probe(comp, ["var Z = thisComp.layer(" + AE.q(Z.name) + ");\n[length(Z.toWorldVec([1, 0, 0])), 0, 1]"], t0)[0];
+        if (ws && ws[0] > 1e-6) { u = u / ws[0]; }
+        var S = comp.layers.addShape();
+        S.name = AE.layerName(comp, "FLUX Çizim Alanı");
+        S.threeDLayer = true;
+        if (S.setParentWithJump) { S.setParentWithJump(Z); } else { S.parent = Z; }
+        AE.tf(S, "ADBE Anchor Point").setValue([0, 0, 0]);
+        AE.tf(S, "ADBE Position").setValue([0, 0, 0]);
+        AE.tf(S, "ADBE Scale").setValue([100, 100, 100]);
+        try { AE.tf(S, "ADBE Orientation").setValue([0, 0, 0]); AE.tf(S, "ADBE Rotate X").setValue(0); AE.tf(S, "ADBE Rotate Y").setValue(0); AE.tf(S, "ADBE Rotate Z").setValue(0); } catch (ed) { }
+        var span = Math.max(comp.width, comp.height) * 1.6 * u, cell = span / 16;
+        var gl = AE.grp(S, "Izgara");
+        AE.sRect(S, gl, [span, cell * 0.04 + 0.0001], [0, -span / 2]);
+        AE.sFill(S, gl, [0.674, 0.859, 0.235], 55);
+        AE.repeater(S, gl, 17, [0, cell], 0, 0);
+        var gv = AE.grp(S, "Izgara Dikey");
+        AE.sRect(S, gv, [cell * 0.04 + 0.0001, span], [-span / 2, 0]);
+        AE.sFill(S, gv, [0.674, 0.859, 0.235], 55);
+        AE.repeater(S, gv, 17, [cell, 0], 0, 0);
+        var gz = AE.grp(S, "Zemin");
+        AE.sRect(S, gz, [span, span], [0, 0]);
+        AE.sFill(S, gz, [0.674, 0.859, 0.235], 12);
+        try { S.guideLayer = true; } catch (eg) { }
+        try { S.label = 10; } catch (eh) { }
+        try { Z.comment = "FLUX#zemin"; S.comment = "FLUX#zemin"; } catch (ei) { }
+        for (i = 1; i <= comp.numLayers; i++) { try { comp.layer(i).selected = false; } catch (ej) { } }
+        try { S.selected = true; } catch (ek) { }
+        warns.push("GROUND_DRAW");
+        return 2;
+    };
+    AE.planeNormal = function (P, c) {
+        // en büyük yayılımlı iki eksene göre açıya göre sırala, sonra Newell
+        var Q = [], i;
+        for (i = 0; i < P.length; i++) { Q.push([P[i][0] - c[0], P[i][1] - c[1], P[i][2] - c[2]]); }
+        var best = [0, 0, 0], k, m;
+        // kaba başlangıç normali: tüm üçlülerin çapraz çarpımlarının toplamı (işaret hizalı)
+        for (i = 0; i < Q.length; i++) {
+            for (k = i + 1; k < Q.length; k++) {
+                var a = Q[i], b = Q[k], x = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+                if (x[0] * best[0] + x[1] * best[1] + x[2] * best[2] < 0) { x = [-x[0], -x[1], -x[2]]; }
+                best = [best[0] + x[0], best[1] + x[1], best[2] + x[2]];
+            }
+        }
+        m = Math.sqrt(best[0] * best[0] + best[1] * best[1] + best[2] * best[2]);
+        if (!(m > 1e-9)) { return [0, -1, 0]; }
+        return [best[0] / m, best[1] / m, best[2] / m];
     };
 
     // ---- Ses efekti: imleçte yeni ses katmanı ----
@@ -1694,7 +2222,7 @@ var Moraj = (function () {
         AE.gi(T, g, ri).property("ADBE Vector Rect Position").expression = "[" + AE.n(W / 2) + ", (time * " + AE.n(110 * k) + ") % " + AE.n(H * 1.4) + " - " + AE.n(H * 0.2) + "]";
         AE.sFill(T, g, [1, 1, 1], 9);
         AE.scan(T, W, H, k, 28);
-        var X = AE.newText(comp, "PLAY ▶", 52 * k, [1, 1, 1], nm + " Yazı");
+        var X = AE.newText(comp, "PLAY ▶", 52 * k, [1, 1, 1], nm + " Yazı", "body", 700);
         AE.just(X, "left");
         try { X.property("ADBE Text Properties").property("ADBE Text Document").expression = "\"PLAY \\u25B6\\r\" + timeToTimecode(time)"; } catch (e0) { }
         AE.tf(X, "ADBE Position").setValue([W * 0.06, H * 0.11]);
@@ -2075,6 +2603,459 @@ var Moraj = (function () {
         for (i = 0; i < made.length; i++) { try { made[i].selected = true; } catch (e1) { } }
         return made.length;
     };
+    // ==================================================================
+    //  ŞEKİL ÖĞELERİ (v4.1): oklar, işaretler, arayüz öğeleri, patlamalar
+    //  Yeni shape katmanı en üste, oynatma imlecinde başlar. Renkler "Renk 1/2"
+    //  Color Control efektlerinden, çizgi kalınlığı "Kalınlık" sliderından okunur.
+    // ==================================================================
+    AE.SH_NAMES = { arrow: "Ok", arrow_curve: "Kavisli Ok", arrow_loop: "Döngü Ok", arrow_point: "İşaret Eden Ok",
+        circle: "Daire İçine Al", scribble: "El Çizimi Daire", box: "Kare İçine Al", corners: "Köşe Çerçeve", underline: "Altını Çiz", cross: "Üstünü Çiz",
+        cursor: "İmleç Tıklama", subscribe: "Abone Ol Butonu", like: "Beğeni", bell: "Bildirim Zili", check: "Onay İşareti",
+        line: "Çizgi", burst: "Patlama", sparkle: "Parıltı Yıldız", ripple: "Halka Dalga", speed: "Hız Çizgileri", confetti: "Konfeti" };
+    AE.SH = {};
+    AE.INK = [0.043, 0.051, 0.051];
+    // Tekrarlanabilir sözde rastgele [0, 1)
+    AE.rnd = function (i, s) { var x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return x - Math.floor(x); };
+    // Tek seçili katmanın ekrandaki kutusu (comp koordinatı) ya da null
+    AE.shTarget = function (comp, t) {
+        var sel = comp.selectedLayers || [], L = null, c = 0, i, r = null;
+        for (i = 0; i < sel.length; i++) { if (!AE.isCamLight(sel[i])) { c++; L = sel[i]; } }
+        if (c !== 1) { return null; }
+        try { r = L.sourceRectAtTime(t, false); } catch (e0) { r = null; }
+        if (!r || !(r.width > 0) || !(r.height > 0)) {
+            try { r = { left: 0, top: 0, width: L.width, height: L.height }; } catch (e1) { r = null; }
+        }
+        if (!r || !(r.width > 0) || !(r.height > 0)) { return null; }
+        var x0 = r.left, y0 = r.top, x1 = r.left + r.width, y1 = r.top + r.height, G = null;
+        try { G = AE.toScreen(comp, { L: L, sh: { vertices: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], closed: true }, g: null }, t); } catch (e2) { G = null; }
+        if (!G) { return null; }
+        var a = 1e9, b = 1e9, cc = -1e9, d = -1e9;
+        for (i = 0; i < G.pts.length; i++) {
+            var q = G.pts[i][0];
+            if (!q || isNaN(q[0]) || isNaN(q[1])) { return null; }
+            a = Math.min(a, q[0]); b = Math.min(b, q[1]); cc = Math.max(cc, q[0]); d = Math.max(d, q[1]);
+        }
+        if (!(cc - a > 1) || !(d - b > 1)) { return null; }
+        return { x0: a, y0: b, w: cc - a, h: d - b, cx: (a + cc) / 2, cy: (b + d) / 2 };
+    };
+    // Hedefe göre (yoksa varsayılan) boyut, 1080p ölçekli
+    AE.shDims = function (B, dw, dh, px, py) {
+        var k = B.k;
+        if (B.tb) { return [Math.max(B.tb.w + px * k, 80 * k), Math.max(B.tb.h + py * k, 60 * k)]; }
+        return [dw * k, dh * k];
+    };
+    AE.shL = function (comp, nm, B, pos) {
+        var S = comp.layers.addShape();
+        S.name = AE.layerName(comp, nm);
+        AE.tf(S, "ADBE Anchor Point").setValue([0, 0]);
+        AE.tf(S, "ADBE Position").setValue(pos || [B.cx, B.cy]);
+        AE.colorCtl(S, "Renk 1", B.col[1]);
+        AE.colorCtl(S, "Renk 2", B.col[2]);
+        try { AE.slider(S, "Kalınlık", B.w); } catch (e0) { }
+        try { S.label = 9; } catch (e1) { }
+        return S;
+    };
+    AE.shCol = function (n) {
+        if (n === "mix") { return "var a = effect(\"Renk 1\")(1), b = effect(\"Renk 2\")(1);\n[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 1]"; }
+        return "effect(\"Renk " + n + "\")(1)";
+    };
+    AE.shRGB = function (B, n) {
+        if (n === "mix") { return lerp(B.col[1], B.col[2], 0.5); }
+        return B.col[n];
+    };
+    AE.shF = function (B, S, g, n, op) {
+        var ii = AE.sFill(S, g, AE.shRGB(B, n), op);
+        try { AE.gi(S, g, ii).property("ADBE Vector Fill Color").expression = AE.shCol(n); } catch (e) { }
+        return ii;
+    };
+    AE.shS = function (B, S, g, n, mult, op) {
+        var m = mult || 1, ii = AE.sStroke(S, g, AE.shRGB(B, n), B.w * B.k * m, op);
+        try { AE.gi(S, g, ii).property("ADBE Vector Stroke Color").expression = AE.shCol(n); } catch (e0) { }
+        try { AE.gi(S, g, ii).property("ADBE Vector Stroke Width").expression = "effect(\"Kalınlık\")(1) * " + AE.n(B.k * m); } catch (e1) { }
+        return ii;
+    };
+    // Köşeli yol (tutamaksız)
+    AE.shPoly = function (S, g, pts, closed) {
+        var z = [], i;
+        for (i = 0; i < pts.length; i++) { z.push([0, 0]); }
+        return AE.sPath(S, g, pts, z, z, closed);
+    };
+    // Parametrik eğri fn(u), u: 0..1 -> bezier yol (tutamaklar türevden)
+    AE.shCurve = function (fn, n, closed) {
+        var v = [], ins = [], outs = [], i, e = 0.0005, du = 1 / n, cnt = closed ? n : n + 1;
+        for (i = 0; i < cnt; i++) {
+            var u = i * du, p = fn(u), a = fn(u - e), b = fn(u + e);
+            var dx = (b[0] - a[0]) / (2 * e) * du / 3, dy = (b[1] - a[1]) / (2 * e) * du / 3;
+            v.push(p); ins.push([-dx, -dy]); outs.push([dx, dy]);
+        }
+        return { v: v, i: ins, o: outs };
+    };
+    AE.shPathC = function (S, g, C, closed) { return AE.sPath(S, g, C.v, C.i, C.o, closed); };
+    AE.shMid = function (C) {
+        var a = 1e9, b = 1e9, c = -1e9, d = -1e9, i;
+        for (i = 0; i < C.v.length; i++) { a = Math.min(a, C.v[i][0]); b = Math.min(b, C.v[i][1]); c = Math.max(c, C.v[i][0]); d = Math.max(d, C.v[i][1]); }
+        return [(a + c) / 2, (b + d) / 2];
+    };
+    // Trim Paths ile çizim: son 0 -> 100
+    AE.shDraw = function (S, g, ta, tb, e) {
+        var ii = AE.sTrim(S, g);
+        AE.keys(AE.trimP(S, g, ii, "end"), [[ta, 0], [tb, 100]], e || "kin");
+        return ii;
+    };
+    AE.shPop = function (S, g, t, d, over) {
+        var o = over || 115;
+        AE.keys(AE.gt(S, g, "ADBE Vector Scale"), [[t, [0, 0]], [t + d * 0.6, [o, o]], [t + d, [100, 100]]], "easy");
+    };
+    AE.shAt = function (S, g, pos) {
+        AE.gt(S, g, "ADBE Vector Anchor").setValue([pos[0], pos[1]]);
+        AE.gt(S, g, "ADBE Vector Position").setValue([pos[0], pos[1]]);
+    };
+    // Ok başı: uç noktada, teğete dönük açık "V"; t anında patlar
+    AE.shHead = function (B, S, tip, deg, t) {
+        var k = B.k, H = 30 * k + B.w * k * 1.3, g = AE.grp(S, "Ok Başı");
+        AE.shPoly(S, g, [[-H, -H * 0.78], [0, 0], [-H, H * 0.78]], false);
+        AE.shS(B, S, g, 1);
+        AE.gt(S, g, "ADBE Vector Position").setValue([tip[0], tip[1]]);
+        AE.gt(S, g, "ADBE Vector Rotation").setValue(deg);
+        AE.shPop(S, g, t, 0.24 * B.p, 125);
+        return g;
+    };
+    AE.shAng = function (fn) {
+        var a = fn(0.999), b = fn(1);
+        return Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+    };
+    // Gövdesi çizilen ok (düz / kavisli / döngü)
+    AE.shArrowPath = function (B, S, fn, n, dDraw) {
+        var C = AE.shCurve(fn, n, false), g = AE.grp(S, "Gövde");
+        AE.shPathC(S, g, C, false);
+        AE.shDraw(S, g, B.t0, B.T(dDraw), "kin");
+        AE.shS(B, S, g, 1);
+        B.tip = fn(1); B.mid = AE.shMid(C);
+        AE.shHead(B, S, B.tip, AE.shAng(fn), B.T(dDraw - 0.08));
+        return dDraw + 0.3;
+    };
+    AE.SH.arrow = function (B, S) {
+        var k = B.k;
+        return AE.shArrowPath(B, S, function (u) { return [(-190 + 380 * u) * k, (55 - 110 * u) * k]; }, 1, 0.45);
+    };
+    AE.SH.arrow_curve = function (B, S) {
+        var k = B.k;
+        return AE.shArrowPath(B, S, function (u) { return [(-220 + 440 * u) * k, (60 - 40 * u - 190 * Math.sin(Math.PI * u)) * k]; }, 8, 0.65);
+    };
+    AE.SH.arrow_loop = function (B, S) {
+        var k = B.k, c = 70, b = 110;
+        return AE.shArrowPath(B, S, function (u) {
+            var th = u * Math.PI * 2;
+            return [(c * th + b * Math.sin(th) - c * Math.PI) * k, (b - b * (1 - Math.cos(th))) * k];
+        }, 28, 0.85);
+    };
+    AE.SH.arrow_point = function (B, S) {
+        var k = B.k, g = AE.grp(S, "Ok"), pts = [[-230, -26], [-95, -26], [-95, -72], [0, 0], [-95, 72], [-95, 26], [-230, 26]], v = [], i;
+        for (i = 0; i < pts.length; i++) { v.push([pts[i][0] * k, pts[i][1] * k]); }
+        AE.shPoly(S, g, v, true);
+        AE.shS(B, S, g, 2, 0.45);
+        AE.shF(B, S, g, 1);
+        AE.shPop(S, g, B.t0, 0.38 * B.p, 118);
+        var t1 = B.t0 + 0.4 * B.p, f = 1.6 / B.p;
+        AE.gt(S, g, "ADBE Vector Position").expression = "var t = time - " + AE.tstr(t1) + ";\n" +
+            "[value[0] - (t < 0 ? 0 : Math.abs(Math.sin(t * Math.PI * " + AE.n(f) + ")) * " + AE.n(34 * k) + "), value[1]]";
+        B.tip = [0, 0]; B.mid = [-115 * k, 0];
+        return 4 * B.p;
+    };
+    // Elle çizilmiş gibi daire: ~1.1 tur, yarıçap hafifçe kayar (uçlar üst üste biner)
+    AE.shLoopFn = function (rx, ry, turns, a0, wob) {
+        return function (u) {
+            var a = a0 + u * turns * Math.PI * 2, r = 1 + (wob ? (0.05 * Math.sin(3 * a + 1) + 0.035 * Math.sin(5 * a + 2)) : 0) + 0.05 - 0.09 * u;
+            return [Math.cos(a) * rx * r, Math.sin(a) * ry * r];
+        };
+    };
+    AE.SH.circle = function (B, S) {
+        var D = AE.shDims(B, 520, 260, 0, 0), rx = D[0] / 2 * (B.tb ? 1.2 : 1) + (B.tb ? 30 * B.k : 0), ry = D[1] / 2 * (B.tb ? 1.35 : 1) + (B.tb ? 30 * B.k : 0);
+        var g = AE.grp(S, "Daire");
+        AE.shPathC(S, g, AE.shCurve(AE.shLoopFn(rx, ry, 1.08, -2.6, false), 26, false), false);
+        AE.shDraw(S, g, B.t0, B.T(0.7), "kin");
+        AE.shS(B, S, g, 1);
+        return 1;
+    };
+    AE.SH.scribble = function (B, S) {
+        var D = AE.shDims(B, 520, 260, 0, 0), rx = D[0] / 2 * (B.tb ? 1.2 : 1) + (B.tb ? 30 * B.k : 0), ry = D[1] / 2 * (B.tb ? 1.35 : 1) + (B.tb ? 30 * B.k : 0);
+        var g = AE.grp(S, "Karalama");
+        AE.shPathC(S, g, AE.shCurve(AE.shLoopFn(rx, ry, 1.15, -2.4, true), 32, false), false);
+        AE.roughen(S, g, 2.5 * B.k, 3, 3);
+        AE.shDraw(S, g, B.t0, B.T(0.85), "easy");
+        AE.shS(B, S, g, 1);
+        return 1.1;
+    };
+    AE.SH.box = function (B, S) {
+        var D = AE.shDims(B, 600, 220, 60, 44), g = AE.grp(S, "Kutu");
+        AE.sRect(S, g, D, [0, 0], 18 * B.k);
+        AE.shDraw(S, g, B.t0, B.T(0.7), "kin");
+        AE.shS(B, S, g, 1);
+        return 1;
+    };
+    AE.SH.corners = function (B, S) {
+        var k = B.k, D = AE.shDims(B, 600, 220, 70, 50), L = clamp(Math.min(D[0], D[1]) * 0.28, 24 * k, 90 * k), i;
+        var sx = [-1, 1, 1, -1], sy = [-1, -1, 1, 1], rot = [0, 90, 180, 270], nm = ["Sol Üst", "Sağ Üst", "Sağ Alt", "Sol Alt"];
+        for (i = 0; i < 4; i++) {
+            var g = AE.grp(S, "Köşe " + nm[i]), cx = sx[i] * D[0] / 2, cy = sy[i] * D[1] / 2, t = B.T(i * 0.05);
+            AE.shPoly(S, g, [[0, L], [0, 0], [L, 0]], false);
+            AE.shS(B, S, g, 1);
+            AE.gt(S, g, "ADBE Vector Rotation").setValue(rot[i]);
+            AE.keys(AE.gt(S, g, "ADBE Vector Position"), [[t, [cx + sx[i] * 80 * k, cy + sy[i] * 80 * k]], [t + 0.45 * B.p, [cx, cy]]], "kinStrong");
+            AE.keys(AE.gt(S, g, "ADBE Vector Scale"), [[t, [140, 140]], [t + 0.45 * B.p, [100, 100]]], "kinStrong");
+            AE.keys(AE.gt(S, g, "ADBE Vector Group Opacity"), [[t, 0], [t + 0.2 * B.p, 100]], "easy");
+        }
+        return 0.8;
+    };
+    AE.SH.underline = function (B, S) {
+        var k = B.k, W = B.tb ? Math.max(B.tb.w * 1.04, 80 * k) : 560 * k, g = AE.grp(S, "Çizgi");
+        if (B.tb) { B.pos = [B.tb.cx, B.tb.y0 + B.tb.h + 18 * k + B.w * k / 2]; }
+        AE.shPathC(S, g, AE.shCurve(function (u) { return [-W / 2 + W * u, (-9 * Math.sin(Math.PI * u) + 4 * u) * k]; }, 4, false), false);
+        AE.shDraw(S, g, B.t0, B.T(0.45), "decel");
+        AE.shS(B, S, g, 1);
+        return 0.7;
+    };
+    AE.SH.cross = function (B, S) {
+        var D = B.tb ? AE.shDims(B, 0, 0, 30, 30) : [360 * B.k, 240 * B.k], w = D[0] / 2, h = D[1] / 2;
+        var a = AE.grp(S, "Çizgi 1");
+        AE.shPoly(S, a, [[-w, -h], [w, h]], false);
+        AE.shDraw(S, a, B.t0, B.T(0.3), "kin");
+        AE.shS(B, S, a, 1);
+        var b = AE.grp(S, "Çizgi 2");
+        AE.shPoly(S, b, [[w, -h], [-w, h]], false);
+        AE.shDraw(S, b, B.T(0.25), B.T(0.55), "kin");
+        AE.shS(B, S, b, 1);
+        return 0.8;
+    };
+    // Fare imleci (ucu 0,0 noktasında) + tıklama dalgası
+    AE.shCursor = function (B, S, tIn, tClick, from) {
+        var k = B.k, c = 1.3 * k, pts = [[0, 0], [0, 50], [12, 39], [21, 58], [29, 54], [20, 36], [36, 36]], v = [], i;
+        for (i = 0; i < pts.length; i++) { v.push([pts[i][0] * c, pts[i][1] * c]); }
+        var g = AE.grp(S, "İmleç");
+        AE.shPoly(S, g, v, true);
+        AE.sStroke(S, g, AE.INK, 3.5 * k);
+        AE.shF(B, S, g, 2);
+        AE.keys(AE.gt(S, g, "ADBE Vector Position"), [[tIn, from], [tClick - 0.1 * B.p, [0, 0]]], "kinStrong");
+        AE.keys(AE.gt(S, g, "ADBE Vector Group Opacity"), [[tIn, 0], [tIn + 0.15 * B.p, 100]], "easy");
+        AE.keys(AE.gt(S, g, "ADBE Vector Scale"), [[tClick, [100, 100]], [tClick + 0.08, [85, 85]], [tClick + 0.22, [100, 100]]], "easy");
+        var r = AE.grp(S, "Tıklama Dalgası"), ii = AE.sEllipse(S, r, [0, 0]);
+        AE.keys(AE.gi(S, r, ii).property("ADBE Vector Ellipse Size"), [[tClick, [0, 0]], [tClick + 0.5 * B.p, [150 * k, 150 * k]]], "decel");
+        AE.shS(B, S, r, 1, 0.6);
+        AE.keys(AE.gt(S, r, "ADBE Vector Group Opacity"), [[tClick, 0], [tClick + 0.03, 100], [tClick + 0.5 * B.p, 0]], "linear");
+    };
+    AE.SH.cursor = function (B, S) {
+        var k = B.k, tc = B.T(0.8);
+        AE.shCursor(B, S, B.t0, tc, [300 * k, 230 * k]);
+        return 0.8 * B.p + 0.6;
+    };
+    AE.SH.subscribe = function (B, S) {
+        var k = B.k, comp = B.comp, label = String(B.P.label || "ABONE OL"), done = "ABONE OLUNDU", fs = 44 * k, bh = 100 * k, px = 56 * k;
+        var tc = B.T(1.0), n = Math.max(label.length, done.length), bw = Math.max(n * fs * 0.66 + px * 2, 300 * k), grey = [0.227, 0.239, 0.22];
+        AE.colorCtl(S, "Renk 3", grey);
+        var sw = AE.slider(S, "Tıklama", 0);
+        AE.keys(sw, [[tc, 0], [tc + 0.1, 1]], "linear");
+        // Yazı (butona bağlı: basılınca birlikte küçülür)
+        var X = AE.newText(comp, label, fs, AE.INK, B.name + " Yazı", "body", 700);
+        B.made.push(X);
+        try { X.parent = S; } catch (e0) { }
+        AE.tf(X, "ADBE Anchor Point").expression = "var r = sourceRectAtTime(time, false);\n[r.left + r.width / 2, r.top + r.height / 2]";
+        AE.tf(X, "ADBE Position").setValue([0, 0]);
+        AE.tf(X, "ADBE Scale").setValue([100, 100]);
+        try { AE.tf(X, "ADBE Rotate Z").setValue(0); } catch (e1) { }
+        try { X.label = 9; } catch (e2) { }
+        var st = X.property("ADBE Text Properties").property("ADBE Text Document"), td = st.value;
+        st.setValueAtTime(B.t0, td);
+        td = st.value;
+        td.text = done;
+        try { td.applyFill = true; td.fillColor = [0.86, 0.87, 0.85]; } catch (e3) { }
+        st.setValueAtTime(tc + 0.05, td);
+        // Buton
+        var g = AE.grp(S, "Buton"), ii = AE.sRect(S, g, [bw, bh], [0, 0], bh / 2);
+        try {
+            AE.gi(S, g, ii).property("ADBE Vector Rect Size").expression = "var r = thisComp.layer(" + AE.q(X.name) + ").sourceRectAtTime(time, false);\n" +
+                "[Math.max(r.width + " + AE.n(px * 2) + ", " + AE.n(300 * k) + "), " + AE.n(bh) + "]";
+        } catch (e4) { }
+        var fi = AE.sFill(S, g, B.col[1]);
+        try { AE.gi(S, g, fi).property("ADBE Vector Fill Color").expression = "linear(effect(\"Tıklama\")(1), 0, 1, effect(\"Renk 1\")(1), effect(\"Renk 3\")(1))"; } catch (e5) { }
+        AE.keys(AE.tf(S, "ADBE Scale"), [[B.t0, [0, 0]], [B.T(0.28), [108, 108]], [B.T(0.42), [100, 100]], [tc, [100, 100]], [tc + 0.08, [92, 92]], [tc + 0.28, [100, 100]]], "easy");
+        // İmleç ayrı katmanda gelir ve tıklar
+        var C = AE.shL(comp, B.name + " İmleç", B, [B.cx + Math.min(bw / 2 - 70 * k, 120 * k), B.cy + 20 * k]);
+        B.made.push(C);
+        AE.shCursor(B, C, B.T(0.35), tc, [280 * k, 220 * k]);
+        return 1.0 * B.p + 1.2;
+    };
+    AE.SH.like = function (B, S) {
+        var k = B.k, s = 6.2 * k, g = AE.grp(S, "Kalp");
+        AE.shPathC(S, g, AE.shCurve(function (u) {
+            var t = u * Math.PI * 2, a = Math.sin(t);
+            return [16 * a * a * a * s, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * s - 18 * k];
+        }, 24, true), true);
+        AE.shF(B, S, g, 1);
+        AE.keys(AE.gt(S, g, "ADBE Vector Scale"), [[B.t0, [0, 0]], [B.T(0.22), [128, 128]], [B.T(0.36), [90, 90]], [B.T(0.5), [100, 100]]], "easy");
+        AE.shRays(B, S, "Işınlar", 8, 135 * k, 190 * k, 22.5, B.T(0.12), 0.45 * B.p, 2, 0.7, false);
+        return 0.9;
+    };
+    // Merkezden dışarı fırlayan çizgiler (trim başı/sonu)
+    AE.shRays = function (B, S, nm, n, r1, r2, a0, t, d, col, mult, jitter) {
+        var g = AE.grp(S, nm), i;
+        for (i = 0; i < n; i++) {
+            var a = (a0 + i * 360 / n) * Math.PI / 180, rr = jitter ? r2 * (0.8 + 0.35 * AE.rnd(i, n)) : r2;
+            AE.shPoly(S, g, [[Math.cos(a) * r1, Math.sin(a) * r1], [Math.cos(a) * rr, Math.sin(a) * rr]], false);
+        }
+        var ii = AE.sTrim(S, g);
+        AE.keys(AE.trimP(S, g, ii, "end"), [[t, 0], [t + d * 0.55, 100]], "decel");
+        AE.keys(AE.trimP(S, g, ii, "start"), [[t + d * 0.25, 0], [t + d, 100]], "kin");
+        AE.shS(B, S, g, col, mult);
+        return g;
+    };
+    AE.SH.bell = function (B, S) {
+        var k = B.k, g = AE.grp(S, "Zil"), i;
+        var V = [[0, -95], [-62, -30], [-72, 45], [-100, 72], [100, 72], [72, 45], [62, -30]];
+        var I = [[35, 0], [4, -28], [0, -20], [10, -10], [0, 0], [8, 14], [4, 28]];
+        var O = [[-35, 0], [-4, 28], [-8, 14], [0, 0], [-10, -10], [0, -20], [-4, -28]];
+        var v = [], ins = [], outs = [];
+        for (i = 0; i < V.length; i++) { v.push(mul(V[i], k)); ins.push(mul(I[i], k)); outs.push(mul(O[i], k)); }
+        AE.sPath(S, g, v, ins, outs, true);
+        AE.sEllipse(S, g, [24 * k, 24 * k], [0, -104 * k]);
+        AE.sEllipse(S, g, [40 * k, 26 * k], [0, 88 * k]);
+        AE.shF(B, S, g, 1);
+        AE.shAt(S, g, [0, -104 * k]);
+        AE.shPop(S, g, B.t0, 0.4 * B.p, 112);
+        var t1 = B.T(0.3), per = 2.4 * B.p;
+        AE.gt(S, g, "ADBE Vector Rotation").expression = "var t = time - " + AE.tstr(t1) + ";\n" +
+            "t < 0 ? 0 : 16 * Math.sin((t % " + AE.n(per) + ") * " + AE.n(Math.PI * 2 * 2.4 / B.p) + ") * Math.exp(-(t % " + AE.n(per) + ") * " + AE.n(2.4 / B.p) + ")";
+        // Rozet
+        AE.colorCtl(S, "Renk 3", [1, 0.231, 0.188]);
+        var b = AE.grp(S, "Rozet");
+        AE.sEllipse(S, b, [52 * k, 52 * k], [68 * k, -66 * k]);
+        AE.sStroke(S, b, [1, 1, 1], 5 * k);
+        var fi = AE.sFill(S, b, [1, 0.231, 0.188]);
+        try { AE.gi(S, b, fi).property("ADBE Vector Fill Color").expression = AE.shCol(3); } catch (e) { }
+        AE.shAt(S, b, [68 * k, -66 * k]);
+        AE.shPop(S, b, B.T(0.35), 0.3 * B.p, 125);
+        // Rozet en üstte görünsün
+        try { AE.rootV(S).property(b).moveTo(1); } catch (e2) { }
+        return 4 * B.p;
+    };
+    AE.SH.check = function (B, S) {
+        var k = B.k, m = AE.grp(S, "Onay");
+        AE.shPoly(S, m, [[-46 * k, 2 * k], [-14 * k, 34 * k], [50 * k, -32 * k]], false);
+        AE.shDraw(S, m, B.T(0.3), B.T(0.6), "kin");
+        AE.shS(B, S, m, 2, 1.3);
+        var g = AE.grp(S, "Daire");
+        AE.sEllipse(S, g, [200 * k, 200 * k]);
+        AE.shF(B, S, g, 1);
+        AE.shPop(S, g, B.t0, 0.42 * B.p, 112);
+        return 0.9;
+    };
+    AE.SH.line = function (B, S) {
+        var W = (B.tb ? Math.max(B.tb.w * 1.1, 200 * B.k) : 700 * B.k) / 2, g = AE.grp(S, "Çizgi");
+        AE.shPoly(S, g, [[-W, 0], [W, 0]], false);
+        var ii = AE.sTrim(S, g), a = B.T(0.45), b = B.T(1.1), c = B.T(1.5);
+        AE.keys(AE.trimP(S, g, ii, "start"), [[B.t0, 50], [a, 0], [b, 0], [c, 50]], "kin");
+        AE.keys(AE.trimP(S, g, ii, "end"), [[B.t0, 50], [a, 100], [b, 100], [c, 50]], "kin");
+        AE.shS(B, S, g, 1);
+        return 1.6;
+    };
+    AE.SH.burst = function (B, S) {
+        var k = B.k;
+        AE.shRays(B, S, "Işınlar 1", 5, 70 * k, 200 * k, -90, B.t0, 0.55 * B.p, 1, 1, true);
+        AE.shRays(B, S, "Işınlar 2", 5, 60 * k, 150 * k, -54, B.T(0.05), 0.55 * B.p, 2, 0.7, true);
+        return 0.8;
+    };
+    AE.shStar = function (B, S, nm, R, pos, t, col) {
+        var g = AE.grp(S, nm), v = [], ins = [], dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]], i;
+        for (i = 0; i < 4; i++) { v.push([dirs[i][0] * R, dirs[i][1] * R]); ins.push([-dirs[i][0] * R * 0.62, -dirs[i][1] * R * 0.62]); }
+        AE.sPath(S, g, v, ins, ins, true);
+        AE.shF(B, S, g, col);
+        AE.gt(S, g, "ADBE Vector Position").setValue(pos);
+        var p = B.p;
+        AE.keys(AE.gt(S, g, "ADBE Vector Scale"), [[t, [0, 0]], [t + 0.22 * p, [120, 120]], [t + 0.38 * p, [100, 100]], [t + 0.9 * p, [100, 100]], [t + 1.2 * p, [0, 0]]], "easy");
+        AE.keys(AE.gt(S, g, "ADBE Vector Rotation"), [[t, -45], [t + 1.2 * p, 90]], "decel");
+    };
+    AE.SH.sparkle = function (B, S) {
+        var k = B.k;
+        AE.shStar(B, S, "Yıldız 1", 90 * k, [0, 0], B.t0, 1);
+        AE.shStar(B, S, "Yıldız 2", 40 * k, [130 * k, -95 * k], B.T(0.15), 2);
+        AE.shStar(B, S, "Yıldız 3", 30 * k, [-125 * k, 75 * k], B.T(0.3), 2);
+        return 1.6;
+    };
+    AE.SH.ripple = function (B, S) {
+        var k = B.k, D = 320 * k, i;
+        for (i = 0; i < 3; i++) {
+            var g = AE.grp(S, "Halka " + (i + 1)), t = B.T(i * 0.25), ii = AE.sEllipse(S, g, [0, 0]);
+            AE.keys(AE.gi(S, g, ii).property("ADBE Vector Ellipse Size"), [[t, [0, 0]], [t + 0.9 * B.p, [D, D]]], "decel");
+            AE.shS(B, S, g, i === 1 ? 2 : 1, 0.8);
+            AE.keys(AE.gt(S, g, "ADBE Vector Group Opacity"), [[t, 100], [t + 0.9 * B.p, 0]], "accel");
+        }
+        return 1.4;
+    };
+    AE.SH.speed = function (B, S) {
+        var k = B.k, W = B.comp.width * 0.45, i, n = 7;
+        for (i = 0; i < n; i++) {
+            var y = (-150 + 300 * i / (n - 1) + (AE.rnd(i, 3) - 0.5) * 30) * k, x0 = -W + AE.rnd(i, 5) * 120 * k, x1 = W - AE.rnd(i, 7) * 120 * k;
+            var g = AE.grp(S, "Çizgi " + (i + 1)), t = B.T(AE.rnd(i, 9) * 0.35), d = (0.4 + AE.rnd(i, 11) * 0.2) * B.p;
+            AE.shPoly(S, g, [[x0, y], [x1, y]], false);
+            var ii = AE.sTrim(S, g);
+            AE.keys(AE.trimP(S, g, ii, "end"), [[t, 0], [t + d, 100]], "decel");
+            AE.keys(AE.trimP(S, g, ii, "start"), [[t + d * 0.35, 0], [t + d * 1.25, 100]], "kin");
+            AE.shS(B, S, g, i % 3 === 1 ? 2 : 1, i % 2 ? 0.5 : 0.8);
+        }
+        return 1.2;
+    };
+    AE.SH.confetti = function (B, S) {
+        var k = B.k, p = B.p, n = 24, i, cols = [1, 2, "mix"];
+        for (i = 0; i < n; i++) {
+            var g = AE.grp(S, "Konfeti " + (i + 1)), r1 = AE.rnd(i, 1), r2 = AE.rnd(i, 2), r3 = AE.rnd(i, 3);
+            if (i % 3 === 2) { AE.sEllipse(S, g, [11 * k, 11 * k]); } else { AE.sRect(S, g, [16 * k, 9 * k], [0, 0]); }
+            AE.shF(B, S, g, cols[i % 3]);
+            // Çoğunlukla yukarı doğru saçılır, sonra yerçekimiyle düşer
+            var a = -Math.PI / 2 + (r1 - 0.5) * Math.PI * 1.5, sp = (650 + r2 * 700) * k, vx = Math.cos(a) * sp, vy = Math.sin(a) * sp;
+            var T = "var t = Math.max(0, time - " + AE.tstr(B.t0) + ") / " + AE.n(p) + ", e = 1 - Math.exp(-t * 2.8);\n";
+            AE.gt(S, g, "ADBE Vector Position").expression = T + "[" + AE.n(vx / 2.8) + " * e, " + AE.n(vy / 2.8) + " * e + " + AE.n(520 * k) + " * t * t]";
+            AE.gt(S, g, "ADBE Vector Rotation").expression = T + AE.n(r3 * 360) + " + t * " + AE.n((r3 - 0.5) * 900);
+            AE.gt(S, g, "ADBE Vector Scale").expression = T + "var s = t < 0.12 ? t / 0.12 : 1;\n[100 * s * Math.cos(t * " + AE.n(6 + r2 * 8) + "), 100 * s]";
+            AE.gt(S, g, "ADBE Vector Group Opacity").expression = T + "t < 1.3 ? 100 : Math.max(0, 100 - (t - 1.3) * 160)";
+        }
+        return 2.1 * p;
+    };
+    AE.shape = function (comp, P, warns) {
+        var id = String(P.id || "").replace(/^sh_/, "");
+        if (!AE.SH[id]) { throw new Fail("UNKNOWN", P.id); }
+        var k = comp.height / 1080, t0 = comp.time, p = Number(P.pace), w = Number(P.width), i;
+        p = p > 0 ? clamp(p, 0.3, 3) : 1;
+        w = w > 0 ? clamp(w, 0.5, 200) : 10;
+        var tb = AE.shTarget(comp, t0);
+        var B = { comp: comp, k: k, p: p, t0: t0, w: w, tb: tb, P: P, made: [], pos: null, tip: null, mid: null,
+            col: [null, AE.rgb(P.color, [0.675, 0.859, 0.235]), AE.rgb(P.color2, [1, 1, 1])],
+            cx: tb ? tb.cx : comp.width / 2, cy: tb ? tb.cy : comp.height / 2 };
+        B.T = function (x) { return t0 + x * p; };
+        B.name = "FLUX Şekil · " + (AE.SH_NAMES[id] || id);
+        var S = AE.shL(comp, B.name, B);
+        B.name = S.name;
+        B.made.push(S);
+        var dur = AE.SH[id](B, S) || 2;
+        // Yerleşim: oklar ucuyla hedefi gösterir (hedef ekranın solundaysa ayna)
+        var pos = B.pos || [B.cx, B.cy];
+        if (B.tip) {
+            if (tb) {
+                var gap = 24 * k, left = tb.cx >= comp.width * 0.4;
+                if (left) { pos = [tb.x0 - gap - B.tip[0], tb.cy - B.tip[1]]; }
+                else { AE.tf(S, "ADBE Scale").setValue([-100, 100]); pos = [tb.x0 + tb.w + gap + B.tip[0], tb.cy - B.tip[1]]; }
+            } else { pos = [B.cx - B.mid[0], B.cy - B.mid[1]]; }
+        }
+        AE.tf(S, "ADBE Position").setValue(pos);
+        var out = t0 + Math.max(4 * p, dur + 0.5);
+        if (out > comp.duration && comp.duration - t0 > 1) { out = comp.duration; }
+        for (i = 0; i < B.made.length; i++) {
+            var L = B.made[i];
+            L.moveToBeginning();
+            try { L.inPoint = t0; L.outPoint = out; } catch (e0) { }
+        }
+        for (i = 1; i <= comp.numLayers; i++) { try { comp.layer(i).selected = false; } catch (e1) { } }
+        for (i = 0; i < B.made.length; i++) { try { B.made[i].selected = true; } catch (e2) { } }
+        return B.made.length;
+    };
     // ==== v3.6: Çizgi animasyonları — yol oluşturma anında bir kez hesaplanır, ifadeye bağlı değildir ====
     // Geçici bir null üzerinde ifade çalıştırıp sonucu okur (AE'nin kendi 3D matematiği), sonra null'ı siler
     AE.probe = function (comp, exprs, t) {
@@ -2124,7 +3105,7 @@ var Moraj = (function () {
     AE.drawnPath = function (list, t) {
         for (var i = 0; i < list.length; i++) {
             var L = list[i], sh = null, gx = null;
-            if (AE.isCamLight(L) || AE.isMoraj(L)) { continue; }
+            if (AE.isCamLight(L) || (AE.isMoraj(L) && !/^FLUX Çizim Alanı/.test(L.name))) { continue; }
             try {
                 if (L.matchName === "ADBE Vector Layer") {
                     var r = AE.findPath(AE.rootV(L), 0);
@@ -2139,13 +3120,14 @@ var Moraj = (function () {
                     }
                 }
             } catch (e) { sh = null; }
-            if (sh && sh.vertices && sh.vertices.length >= 2) { return { L: L, sh: sh, g: gx }; }
+            if (sh && sh.vertices && sh.vertices.length >= 2) { return { L: L, sh: sh, g: gx, mask: !gx && L.matchName !== "ADBE Vector Layer" }; }
         }
         return null;
     };
     // Çizilen yolu ekran (comp) koordinatına çevirir: her köşe için [köşe, giriş tutamağı, çıkış tutamağı] (mutlak)
-    AE.toScreen = function (comp, src, t) {
-        var sh = src.sh, L = src.L, n = sh.vertices.length, pts = [], out = [], i, k;
+    // Çizilen yolun katman uzayındaki noktaları (grup dönüşümü uygulanmış): [köşe, giriş, çıkış, köşe, ...]
+    AE.layPts = function (src) {
+        var sh = src.sh, n = sh.vertices.length, pts = [], i;
         var gp = [0, 0], ga = [0, 0], gs = [100, 100];
         var arr2 = function (v, d) { return (v && v.length >= 2 && !isNaN(v[0]) && !isNaN(v[1])) ? v : d; };
         if (src.g) { try { gp = arr2(src.g.property("ADBE Vector Position").value, gp); ga = arr2(src.g.property("ADBE Vector Anchor").value, ga); gs = arr2(src.g.property("ADBE Vector Scale").value, gs); } catch (e0) { } }
@@ -2154,6 +3136,11 @@ var Moraj = (function () {
             var v = sh.vertices[i], a = (sh.inTangents && sh.inTangents[i]) || [0, 0], b = (sh.outTangents && sh.outTangents[i]) || [0, 0];
             pts.push(lay(v), lay([v[0] + a[0], v[1] + a[1]]), lay([v[0] + b[0], v[1] + b[1]]));
         }
+        return pts;
+    };
+    AE.toScreen = function (comp, src, t) {
+        var sh = src.sh, L = src.L, n = sh.vertices.length, pts = AE.layPts(src), out = [], i, k;
+        var arr2 = function (v, d) { return (v && v.length >= 2 && !isNaN(v[0]) && !isNaN(v[1])) ? v : d; };
         if (!L.threeDLayer && !L.parent) {
             var an = arr2(AE.tf(L, "ADBE Anchor Point").valueAtTime(t, false), [0, 0]), po = arr2(AE.tf(L, "ADBE Position").valueAtTime(t, false), [0, 0]), sc = arr2(AE.tf(L, "ADBE Scale").valueAtTime(t, false), [100, 100]), r = 0;
             try { r = AE.tf(L, "ADBE Rotate Z").valueAtTime(t, false) * Math.PI / 180; } catch (e1) { }
@@ -2200,8 +3187,23 @@ var Moraj = (function () {
     };
     // Çizginin geometrisi. F: bağlanacak null (yoksa ekran düzlemi), pts: F'nin (ya da ekranın) koordinatında yol, K: 1 ekran pikseli = K birim
     AE.lineGeom = function (comp, list, targets, t0, warns) {
-        var cam = AE.camera(comp), src = AE.drawnPath(list, t0), G = null, F = targets.length ? targets[0] : null, i, j;
-        if (targets.length >= 2 && !src) {
+        var cam = AE.camera(comp), src = AE.drawnPath(list, t0), G = null, i, j;
+        // v4.4: 3D katmana (ör. FLUX Çizim Alanı) çizilen yol zaten zeminde: izdüşüm gerekmez
+        if (src && src.L.threeDLayer) {
+            var lp = AE.layPts(src), R3 = [];
+            for (i = 0; i < lp.length; i += 3) { R3.push([lp[i], lp[i + 1], lp[i + 2]]); }
+            var F3 = src.L;
+            if (/^FLUX Çizim Alanı/.test(src.L.name) && src.L.parent) { F3 = src.L.parent; }
+            AE.uniqueTarget(comp, F3);
+            if (src.L.matchName === "ADBE Vector Layer" && !/^FLUX Çizim Alanı/.test(src.L.name)) { try { src.L.enabled = false; } catch (eh) { } }
+            G = { F: F3, pts: R3, closed: !!src.sh.closed };
+            warns.push("LINE_GROUND");
+            targets = [];
+        }
+        var F = G ? G.F : (targets.length ? targets[0] : null);
+        // 3D katmanlar arasından çizimin kendisini hedef sayma
+        if (!G && src && targets.length && targets[0] === src.L) { targets = targets.slice(1); F = targets.length ? targets[0] : null; }
+        if (!G && targets.length >= 2 && !src) {
             targets = AE.chain(targets, t0); F = targets[0];
             var fn = AE.uniqueTarget(comp, F), ex = [];
             for (i = 0; i < targets.length; i++) {
@@ -2229,12 +3231,17 @@ var Moraj = (function () {
                 }
                 var ex2 = [];
                 for (i = 0; i < scr.pts.length; i++) { for (j = 0; j < 3; j++) { ex2.push(AE.projExpr(fn2, scr.pts[i][j][0], scr.pts[i][j][1])); } }
-                var q = AE.probe(comp, ex2, t0), good = true, R = [];
-                for (i = 0; i < scr.pts.length && good; i++) {
+                var q = AE.probe(comp, ex2, t0), R = [], miss = 0;
+                for (i = 0; i < scr.pts.length; i++) {
                     var a = q[3 * i], b = q[3 * i + 1], d = q[3 * i + 2];
-                    if (!a || !b || !d || !(a[2] > 0)) { good = false; } else { R.push([[a[0], a[1]], [b[0], b[1]], [d[0], d[1]]]); }
+                    if (!a || !(a[2] > 0)) { miss++; continue; }
+                    // tutamak yüzeye inmiyorsa köşeye yapıştır (yumuşaklık kaybolur ama çizgi zeminde kalır)
+                    var bb = (b && b[2] > 0) ? [b[0], b[1]] : [a[0], a[1]], dd = (d && d[2] > 0) ? [d[0], d[1]] : [a[0], a[1]];
+                    R.push([[a[0], a[1]], bb, dd]);
                 }
-                if (good) { G = { F: F, pts: R, closed: scr.closed }; } else { warns.push("LINE_2D"); }
+                // v4.4: ufkun üstünde kalan birkaç nokta yüzünden tüm çizgiyi ekrana düşürme; inen noktalarla devam et
+                if (R.length >= 2) { G = { F: F, pts: R, closed: scr.closed && !miss }; if (miss) { warns.push("LINE_CLIPPED"); } } else { warns.push("LINE_2D"); }
+                if (G && AE.isFlatNull(F) && F.nullLayer) { warns.push("GROUND_UPRIGHT"); }
             }
             if (!G) {
                 if (F && !cam) { warns.push("NO_CAMERA"); }
@@ -2403,9 +3410,9 @@ var Moraj = (function () {
         try {
             if (style === "outline") { td.applyFill = false; td.applyStroke = true; td.strokeColor = [c.acc[0], c.acc[1], c.acc[2]]; td.strokeWidth = td.fontSize * 0.06; }
             else { td.applyFill = true; td.fillColor = [c.ink[0], c.ink[1], c.ink[2]]; td.applyStroke = false; }
-            td.font = "Arial-BoldMT"; td.tracking = 40;
+            td.tracking = 40;
         } catch (e) { }
-        p.setValue(td);
+        AE.setFont(p, td, "head", 900);
         if (style === "glow") { AE.glow(X, 30, 1.1); } else if (style !== "outline") { AE.shadow(X); }
     };
     // Zemine yatık yazı: 1 null'ın yüzeyinde (birden çok null seçiliyse ilki), ekranda düz okunacak şekilde
@@ -2486,11 +3493,463 @@ var Moraj = (function () {
         try { X.label = 10; } catch (e2) { }
         return [R, X];
     };
+    // ==== v4.4: Ölçüler — alan, yükseklik, kat, mesafe, m² fiyatı ====
+    // Ortak çizici: 2D Sayaç (counter.jsx -> ms_*) ve 3D Konum (ms3_*) aynı kodu kullanır.
+    // M = { comp, K (Kontrol katmanı), kon (adı), O: [x, y] çıkış noktası, s: ölçek, three: 3D mi, par: ebeveyn (yalnız yedek 3D yolunda),
+    //       t0: zaman kayması, acc / ink / box: renkler, v: { from, to, dec, dur, sep, dp, pre, unit, cap }, len, lw, lenName, ctl: [], edit: [], made: [] }
+    // Tüm ifadeler yalnızca aynı kompozisyondaki katmanlara (adıyla) bakar; dış kompozisyona referans yok.
+    AE.MS_CAP = 0.358; // büyük harf / rakam yüksekliğinin yarısı (em)
+    AE.MS_LIME = [0.675, 0.859, 0.235];
+    AE.MS_BOX = [0.043, 0.051, 0.051];
+    AE.MS_FMT = "function fmt(v, n, sep, dp) {\n" +
+        "    var s = Math.abs(v).toFixed(n), p = s.split(\".\"), i = p[0], o = \"\";\n" +
+        "    while (i.length > 3) { o = sep + i.substr(i.length - 3) + o; i = i.substr(0, i.length - 3); }\n" +
+        "    o = i + o;\n" +
+        "    return (v < 0 && Number(s) !== 0 ? \"-\" : \"\") + o + (n > 0 ? dp + p[1] : \"\");\n" +
+        "}\n";
+    AE.msFmt = function (v, n, sep, dp) {
+        var s = Math.abs(v).toFixed(n), p = s.split("."), i = p[0], o = "";
+        while (i.length > 3) { o = sep + i.substr(i.length - 3) + o; i = i.substr(0, i.length - 3); }
+        o = i + o;
+        return (v < 0 && Number(s) !== 0 ? "-" : "") + o + (n > 0 ? dp + p[1] : "");
+    };
+    AE.msE = function (M, nm) { return "thisComp.layer(" + AE.q(M.kon) + ").effect(" + AE.q(nm) + ")(1)"; };
+    AE.msV = function (M, nm) { return AE.msE(M, nm) + ".value"; };
+    AE.msXY = function (M, xs, ys) { return "[" + xs + ", " + ys + (M.three ? ", value[2]" : "") + "]"; };
+    AE.msP = function (M, x, y) { return M.three ? [x, y, 0] : [x, y]; };
+    // Sayma ilerlemesi (counter.jsx ile aynı eğri): a, b, d, t, e, v
+    AE.msCnt = function (M, delay) {
+        return "var a = " + AE.msV(M, "Başlangıç") + ", b = " + AE.msV(M, "Bitiş") + ";\n" +
+            "var d = Math.max(0.01, " + AE.msV(M, "Süre") + ");\n" +
+            "var t = Math.min(Math.max((time - " + AE.n(M.t0 + delay) + ") / d, 0), 1);\n" +
+            "var e = t >= 1 ? 1 : (1 - Math.pow(2, -10 * t)) / (1 - Math.pow(2, -10));\n" +
+            "var v = a + (b - a) * e;\n";
+    };
+    // Çizim ilerlemesi q (ease-out cubic)
+    AE.msDrw = function (M, at, d) {
+        return "var q = Math.min(Math.max((time - " + AE.n(M.t0 + at) + ") / " + AE.n(d) + ", 0), 1);\nq = 1 - Math.pow(1 - q, 3);\n";
+    };
+    AE.msLW = function (M) { return "var lw = Math.max(0.1, " + AE.msV(M, "Çizgi Kalınlığı") + ");\n"; };
+    AE.msLen = function (M) { return "var L = Math.max(0, " + AE.msV(M, M.lenName) + ");\n"; };
+    AE.msHook = function (M, L) {
+        if (M.three) { L.threeDLayer = true; }
+        if (M.par) {
+            if (L.setParentWithJump) { L.setParentWithJump(M.par); } else { L.parent = M.par; }
+            try { L.autoOrient = AutoOrientType.NO_AUTO_ORIENT; } catch (e0) { }
+            try { AE.tf(L, "ADBE Orientation").setValue([0, 0, 0]); } catch (e1) { }
+        }
+        try { AE.tf(L, "ADBE Scale").setValue(M.three ? [100, 100, 100] : [100, 100]); } catch (e2) { }
+        try { L.label = M.three ? 10 : 9; } catch (e3) { }
+        M.made.push(L);
+    };
+    AE.msShape = function (M, nm) {
+        var S = M.comp.layers.addShape();
+        S.name = AE.layerName(M.comp, nm);
+        AE.msHook(M, S);
+        AE.tf(S, "ADBE Anchor Point").setValue([0, 0, 0]);
+        AE.pos(S).setValue(AE.msP(M, M.O[0], M.O[1]));
+        return S;
+    };
+    // Yazı: font AE.newText'ten gelir (burada font adı yazılmaz). Bağlantı noktası yazının dikey ortası.
+    AE.msText = function (M, str, size, nm, o) {
+        o = o || {};
+        // rakam ve birimler önizlemedeki gibi ZT Hakimi (body); başlık yazıları da Hakimi
+        var X = AE.newText(M.comp, str, size, o.acc ? M.acc : M.ink, nm, o.role || (nm === "Sayı" || nm === "Birim" ? "body" : "head"), o.w || (nm === "Sayı" ? 700 : (nm === "Birim" ? 600 : 800)));
+        AE.msHook(M, X);
+        var p = X.property("ADBE Text Properties").property("ADBE Text Document"), td = p.value;
+        try { td.justification = o.center ? ParagraphJustification.CENTER_JUSTIFY : ParagraphJustification.LEFT_JUSTIFY; } catch (e1) { }
+        try { td.tracking = o.track || 0; } catch (e2) { }
+        try { p.setValue(td); } catch (e3) { }
+        AE.tf(X, "ADBE Anchor Point").setValue([0, -AE.MS_CAP * size, 0]);
+        AE.pos(X).setValue(AE.msP(M, M.O[0] + (o.x || 0), M.O[1] + (o.y || 0)));
+        try {
+            var fnm = AE.addFx(X, "ADBE Fill", "Renk");
+            AE.fxp(X, fnm, "ADBE Fill-0002", /colou?r|renk/i).expression = AE.msE(M, o.acc ? "Renk 1" : "Yazı Rengi");
+        } catch (e4) { }
+        if (M.three) { try { AE.shadow(X); } catch (e5) { } }
+        X.msSize = size;
+        return X;
+    };
+    AE.msFill = function (M, S, g, which, op) {
+        var ii = AE.sFill(S, g, which === "Renk 1" ? M.acc : (which === "Kutu Rengi" ? M.box : M.ink), op);
+        AE.gi(S, g, ii).property("ADBE Vector Fill Color").expression = AE.msE(M, which);
+        return ii;
+    };
+    AE.msStroke = function (M, S, g, which, op) {
+        var ii = AE.sStroke(S, g, which === "Renk 1" ? M.acc : M.ink, M.lw, op);
+        AE.gi(S, g, ii).property("ADBE Vector Stroke Color").expression = AE.msE(M, which);
+        AE.gi(S, g, ii).property("ADBE Vector Stroke Width").expression = AE.msLW(M) + "lw";
+        return ii;
+    };
+    // Dolu dikdörtgen çizgi (boyut / konum ifadeyle)
+    AE.msBar = function (M, S, nm, sizeX, posX, which, op) {
+        var g = AE.grp(S, nm), ii = AE.sRect(S, g, [10, 10]);
+        AE.gi(S, g, ii).property("ADBE Vector Rect Size").expression = sizeX;
+        if (posX) { AE.gi(S, g, ii).property("ADBE Vector Rect Position").expression = posX; }
+        AE.msFill(M, S, g, which || "Renk 1", op);
+        return g;
+    };
+    // Ok başı (açık V): ucu (tx, ty), rot = yön (0 yukarı, 90 sağ, 180 aşağı, -90 sol)
+    AE.msHead = function (M, S, nm, a, rot, posX, rotX) {
+        var g = AE.grp(S, nm);
+        AE.sPath(S, g, [[-a, a], [0, 0], [a, a]], null, null, false);
+        AE.msStroke(M, S, g, "Renk 1");
+        AE.gt(S, g, "ADBE Vector Rotation").setValue(rot);
+        if (posX) { AE.gt(S, g, "ADBE Vector Position").expression = posX; }
+        if (rotX) { AE.gt(S, g, "ADBE Vector Rotation").expression = rotX; }
+        return g;
+    };
+    AE.msCtl = function (M, list) {
+        for (var i = 0; i < list.length; i++) { AE.slider(M.K, list[i][0], list[i][1]); M.ctl.push(list[i][0]); }
+    };
+    AE.msColors = function (M, box) {
+        AE.colorCtl(M.K, "Renk 1", M.acc); M.ctl.push("Renk 1");
+        AE.colorCtl(M.K, "Yazı Rengi", M.ink); M.ctl.push("Yazı Rengi");
+        if (box) { AE.colorCtl(M.K, "Kutu Rengi", M.box); M.ctl.push("Kutu Rengi"); }
+    };
+    AE.msCheck = function (M, nm, on) {
+        var e = AE.addFx(M.K, "ADBE Checkbox Control", nm);
+        try { AE.fxp(M.K, e, "ADBE Checkbox Control-0001", /check|onay|kutu/i).setValue(on ? 1 : 0); } catch (x) { }
+        M.ctl.push(nm);
+    };
+    AE.msFade = function (M, L, at, d, to) {
+        AE.keys(AE.tf(L, "ADBE Opacity"), [[M.t0 + at, 0], [M.t0 + at + d, to === undefined ? 100 : to]], "easy");
+    };
+    // Sayı + birim: birim sayının sağında, taban çizgisi hizalı. xy: X / Y değişkenlerini tanımlayan ifade; A: 0 sol, 0.5 orta, 1 sağ hizalı
+    AE.msPair = function (M, size, uRatio, xy, A, delay) {
+        var v = M.v, us = Math.round(size * uRatio * 10) / 10, G = AE.n(Math.round(size * 0.12));
+        var N = AE.msText(M, v.pre + AE.msFmt(v.to, v.dec, v.sep, v.dp), size, "Sayı");
+        var U = AE.msText(M, v.unit, us, "Birim", { acc: true });
+        M.edit.push(U);
+        var pre = "var pre = " + AE.q(v.pre) + ";\n";
+        if (M.preL) {
+            pre += "try { pre = \"\" + thisComp.layer(" + AE.q(M.preL.name) + ").text.sourceText; } catch (err) { }\n" +
+                "if (/^\\s*$/.test(pre)) { pre = \"\"; }\n";
+        }
+        N.property("ADBE Text Properties").property("ADBE Text Document").expression = AE.MS_FMT + AE.msCnt(M, delay) +
+            "var n = Math.round(Math.min(Math.max(" + AE.msV(M, "Ondalık") + ", 0), 6));\n" + pre +
+            "pre + fmt(v, n, " + AE.q(v.sep) + ", " + AE.q(v.dp) + ")";
+        var rr = "var r = thisComp.layer(" + AE.q(N.name) + ").sourceRectAtTime(time, false), u = thisComp.layer(" + AE.q(U.name) + ").sourceRectAtTime(time, false);\n";
+        AE.pos(N).expression = xy + rr + "var g = u.width > 0 ? " + G + " : 0, w = r.width + g + u.width;\n" + AE.msXY(M, "X - w * (" + A + ") - r.left", "Y");
+        AE.pos(U).expression = "var S = thisComp.layer(" + AE.q(N.name) + "), p = S.transform.position;\n" + rr +
+            AE.msXY(M, "p[0] + r.left + r.width + " + G + " - u.left", "p[1] + " + AE.n(AE.MS_CAP * (size - us)));
+        return { N: N, U: U };
+    };
+    // Kutu: verilen yazıların sınırları + dolgu (anchor ofsetleri sabit: -CAP * boyut)
+    AE.msBoxExpr = function (M, ls) {
+        var q = [], a = [], i;
+        for (i = 0; i < ls.length; i++) { q.push(AE.q(ls[i].name)); a.push(AE.n(AE.MS_CAP * ls[i].msSize)); }
+        return "var N = [" + q.join(", ") + "], A = [" + a.join(", ") + "], x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;\n" +
+            "for (var i = 0; i < N.length; i++) { var Q = thisComp.layer(N[i]), r = Q.sourceRectAtTime(time, false), p = Q.transform.position;\n" +
+            "if (r.width <= 0) { continue; }\n" +
+            "x0 = Math.min(x0, p[0] + r.left); y0 = Math.min(y0, p[1] + r.top + A[i]); x1 = Math.max(x1, p[0] + r.left + r.width); y1 = Math.max(y1, p[1] + r.top + r.height + A[i]); }\n" +
+            "if (x1 < x0) { x0 = 0; x1 = 0; y0 = 0; y1 = 0; }\n" +
+            "x0 -= " + AE.n(M.O[0]) + "; x1 -= " + AE.n(M.O[0]) + "; y0 -= " + AE.n(M.O[1]) + "; y1 -= " + AE.n(M.O[1]) + ";\n";
+    };
+
+    AE.MSB = {};
+    // ---- Yükseklik: aşağıdan yukarı çizilen dikey ölçü oku + uçta yükselen değer ----
+    AE.MSB.height = function (M) {
+        var s = M.s, delay = 0.35, Ox = M.O[0], Oy = M.O[1];
+        AE.msColors(M, false);
+        AE.msCtl(M, [["Başlangıç", M.v.from], ["Bitiş", M.v.to], ["Süre", M.v.dur], ["Ondalık", M.v.dec], [M.lenName, M.len], ["Çizgi Kalınlığı", M.lw]]);
+        var S = AE.msShape(M, M.three ? "Ölçü Oku" : "Yükseklik Oku"), C = AE.msCnt(M, delay), LW = AE.msLW(M), LEN = AE.msLen(M);
+        AE.msHead(M, S, "Üst Ok", 15 * s, 0, C + LEN + "[0, -L * e]");
+        AE.msHead(M, S, "Alt Ok", 15 * s, 180, null);
+        AE.msBar(M, S, "Gövde", C + LW + LEN + "[lw, L * e]", C + LEN + "[0, -L * e / 2]");
+        AE.msBar(M, S, "Üst Uç", C + LW + "[" + AE.n(64 * s) + ", lw]", C + LEN + "[0, -L * e]");
+        AE.msBar(M, S, "Alt Uç", LW + "[" + AE.n(96 * s) + ", lw]", null);
+        if (M.three) {
+            var gz = AE.grp(S, "Zemin");
+            AE.sEllipse(S, gz, [150 * s, 44 * s]);
+            AE.msStroke(M, S, gz, "Renk 1", 60);
+            AE.msFill(M, S, gz, "Renk 1", 18);
+            AE.keys(AE.gt(S, gz, "ADBE Vector Scale"), [[M.t0, [0, 0]], [M.t0 + 0.45, [100, 100]]], "kin");
+        }
+        AE.msFade(M, S, 0, 0.2);
+        var ns = 110 * s;
+        var xy = C + LEN + "var X = " + AE.n(Ox + 46 * s) + ", Y = " + AE.n(Oy) + " - L * e;\n";
+        var T = AE.msPair(M, ns, 0.45, xy, "0", delay);
+        AE.msFade(M, T.N, 0.1, 0.3);
+        AE.msFade(M, T.U, 0.2, 0.3);
+        if (M.v.cap) {
+            var cs = 30 * s, Cp = AE.msText(M, M.v.cap, cs, "Başlık", { acc: true, track: 200 });
+            AE.pos(Cp).expression = "var p = thisComp.layer(" + AE.q(T.N.name) + ").transform.position;\n" +
+                AE.msXY(M, "p[0]", "p[1] + " + AE.n(AE.MS_CAP * ns + 26 * s + AE.MS_CAP * cs));
+            AE.msFade(M, Cp, 0.25, 0.3);
+            M.edit.push(Cp);
+        }
+        return delay + M.v.dur;
+    };
+    // ---- Kat sayısı: hedefi gösteren ok + kutulu "32 KAT" + yukarı doğru yanan kat çentikleri ----
+    AE.MSB.floors = function (M) {
+        var s = M.s, delay = 0.7, Ox = M.O[0], Oy = M.O[1], N0 = 12, G = 24 * s;
+        AE.msColors(M, true);
+        AE.msCtl(M, [["Başlangıç", M.v.from], ["Bitiş", M.v.to], ["Süre", M.v.dur], ["Ondalık", M.v.dec], ["Ok Açısı", 35], ["Ok Uzunluğu", M.len], ["Çizgi Kalınlığı", M.lw]]);
+        AE.msCheck(M, "Kat Çentikleri", true);
+        var C = AE.msCnt(M, delay), LW = AE.msLW(M), ANG = "var th = " + AE.msV(M, "Ok Açısı") + " * Math.PI / 180, c = Math.cos(th);\n";
+        // Kat çentikleri (en altta)
+        var K = AE.msShape(M, "Kat Çentikleri"), i, nm, g, ii;
+        for (i = 0; i < 2; i++) {
+            nm = i ? "Yanan Katlar" : "Katlar";
+            g = AE.grp(K, nm);
+            AE.gi(K, g, AE.sRect(K, g, [10, 10])).property("ADBE Vector Rect Size").expression = LW + "[" + AE.n(30 * s) + ", Math.max(lw, " + AE.n(5 * s) + ")]";
+            AE.msFill(M, K, g, i ? "Renk 1" : "Yazı Rengi", i ? 100 : 28);
+            ii = AE.repeater(K, g, N0, [0, -20 * s]);
+            if (i) { AE.gi(K, g, ii).property("ADBE Vector Repeater Copies").expression = C + "Math.floor(e * " + N0 + " + 0.0001)"; }
+            AE.gt(K, g, "ADBE Vector Position").expression = ANG + "[(c >= 0 ? -1 : 1) * " + AE.n(58 * s) + ", " + AE.n(110 * s) + "]";
+            AE.gt(K, g, "ADBE Vector Group Opacity").expression = AE.msV(M, "Kat Çentikleri") + " ? 100 : 0";
+        }
+        AE.msFade(M, K, 0.2, 0.3);
+        // Kutu (yazılardan önce: altta kalsın)
+        var Bx = AE.msShape(M, "Kutu");
+        // Ok: nokta + halka + gövde + uç (hepsi açıyla döner, merkez = hedef)
+        var S = AE.msShape(M, "Ok"), D = AE.msDrw(M, 0.15, 0.5), LEN = AE.msLen(M), ROT = "-" + AE.msV(M, "Ok Açısı");
+        // Uç: hedefe (sola) bakan V, ucu G'de; grup hedef etrafında açıyla döner
+        var a = 14 * s;
+        g = AE.grp(S, "Uç");
+        AE.sPath(S, g, [[G + a, -a], [G, 0], [G + a, a]], null, null, false);
+        AE.msStroke(M, S, g, "Renk 1");
+        AE.gt(S, g, "ADBE Vector Rotation").expression = ROT;
+        g = AE.msBar(M, S, "Gövde", D + LW + LEN + "[Math.max(0, L * q - " + AE.n(G) + "), lw]", D + LEN + "[" + AE.n(G) + " + Math.max(0, L * q - " + AE.n(G) + ") / 2, 0]");
+        AE.gt(S, g, "ADBE Vector Rotation").expression = ROT;
+        g = AE.grp(S, "Halka");
+        AE.sEllipse(S, g, [40 * s, 40 * s]);
+        AE.msStroke(M, S, g, "Renk 1", 65);
+        AE.keys(AE.gt(S, g, "ADBE Vector Scale"), [[M.t0 + 0.05, [0, 0]], [M.t0 + 0.4, [100, 100]]], "kin");
+        g = AE.grp(S, "Nokta");
+        AE.sEllipse(S, g, [16 * s, 16 * s]);
+        AE.msFill(M, S, g, "Renk 1");
+        AE.keys(AE.gt(S, g, "ADBE Vector Scale"), [[M.t0, [0, 0]], [M.t0 + 0.2, [130, 130]], [M.t0 + 0.32, [100, 100]]], "kin");
+        AE.msFade(M, S, 0, 0.12);
+        // Yazılar: kutunun içi, okun ucunda; ok sola bakıyorsa kutu sağa hizalı
+        var ns = 84 * s, PX = 28 * s, PY = 18 * s, P = G * 0.75 + PX;
+        var xy = ANG + LEN + "var A = c >= 0 ? 0 : 1;\nvar X = " + AE.n(Ox) + " + c * L + (A ? -" + AE.n(P) + " : " + AE.n(P) + "), Y = " + AE.n(Oy) + " - Math.sin(th) * L;\n";
+        var T = AE.msPair(M, ns, 0.42, xy, "A", delay);
+        var ls = [T.N, T.U];
+        if (M.v.cap) {
+            var cs = 26 * s, Cp = AE.msText(M, M.v.cap, cs, "Başlık", { acc: true, track: 200 });
+            AE.pos(Cp).expression = "var p = thisComp.layer(" + AE.q(T.N.name) + ").transform.position;\n" +
+                AE.msXY(M, "p[0]", "p[1] - " + AE.n(AE.MS_CAP * ns + PY + 16 * s + AE.MS_CAP * cs));
+            AE.msFade(M, Cp, 0.6, 0.3);
+            M.edit.push(Cp);
+        }
+        var bb = AE.msBoxExpr(M, ls);
+        g = AE.grp(Bx, "Şerit");
+        ii = AE.sRect(Bx, g, [10, 10]);
+        AE.gi(Bx, g, ii).property("ADBE Vector Rect Size").expression = bb + "[" + AE.n(6 * s) + ", y1 - y0 + " + AE.n(2 * PY) + "]";
+        AE.gi(Bx, g, ii).property("ADBE Vector Rect Position").expression = bb + "[x0 - " + AE.n(PX - 3 * s) + ", (y0 + y1) / 2]";
+        AE.msFill(M, Bx, g, "Renk 1");
+        g = AE.grp(Bx, "Kutu");
+        ii = AE.sRect(Bx, g, [10, 10]);
+        AE.gi(Bx, g, ii).property("ADBE Vector Rect Size").expression = bb + "[x1 - x0 + " + AE.n(2 * PX) + ", y1 - y0 + " + AE.n(2 * PY) + "]";
+        AE.gi(Bx, g, ii).property("ADBE Vector Rect Position").expression = bb + "[(x0 + x1) / 2, (y0 + y1) / 2]";
+        AE.msFill(M, Bx, g, "Kutu Rengi", 90);
+        AE.msFade(M, Bx, 0.45, 0.25);
+        AE.msFade(M, T.N, 0.55, 0.25);
+        AE.msFade(M, T.U, 0.6, 0.25);
+        return delay + M.v.dur;
+    };
+    // ---- Alan: köşeli ölçü çerçevesi içinde "1.250 m²" ----
+    AE.MSB.area = function (M) {
+        var s = M.s, delay = 0.3, HH = 150 * s, c = 46 * s;
+        AE.msColors(M, false);
+        AE.msCtl(M, [["Başlangıç", M.v.from], ["Bitiş", M.v.to], ["Süre", M.v.dur], ["Ondalık", M.v.dec], ["Çerçeve Genişliği", 600 * s], ["Çizgi Kalınlığı", M.lw]]);
+        var S = AE.msShape(M, "Çerçeve"), D = AE.msDrw(M, 0, 0.6), i, g;
+        var CR = [[-1, -1, 0], [1, -1, 90], [1, 1, 180], [-1, 1, 270]];
+        for (i = 0; i < 4; i++) {
+            g = AE.grp(S, "Köşe " + (i + 1));
+            AE.sPath(S, g, [[0, c], [0, 0], [c, 0]], null, null, false);
+            AE.msStroke(M, S, g, "Renk 1");
+            AE.gt(S, g, "ADBE Vector Rotation").setValue(CR[i][2]);
+            AE.gt(S, g, "ADBE Vector Position").expression = D + "var w = " + AE.msV(M, "Çerçeve Genişliği") + " / 2, k = 0.55 + 0.45 * q;\n" +
+                "[" + CR[i][0] + " * w * k, " + CR[i][1] + " * " + AE.n(HH) + " * k]";
+            AE.gt(S, g, "ADBE Vector Group Opacity").expression = D + "q * 100";
+        }
+        g = AE.grp(S, "Alan");
+        AE.gi(S, g, AE.sRect(S, g, [10, 10])).property("ADBE Vector Rect Size").expression = D + "var w = " + AE.msV(M, "Çerçeve Genişliği") + ", k = 0.55 + 0.45 * q;\n[w * k, " + AE.n(2 * HH) + " * k]";
+        AE.msFill(M, S, g, "Renk 1", 7);
+        var ns = 130 * s, xy = "var X = " + AE.n(M.O[0]) + ", Y = " + AE.n(M.O[1] + 14 * s) + ";\n";
+        var T = AE.msPair(M, ns, 0.42, xy, "0.5", delay);
+        // Çerçeve genişliği: son değerin gerçek genişliğinden
+        var rN = AE.rect(T.N, M.t0), rU = AE.rect(T.U, M.t0);
+        AE.slider(M.K, "Çerçeve Genişliği", Math.round(Math.max(560 * s, rN.width + rU.width + ns * 0.12 + 170 * s)));
+        AE.msFade(M, T.N, 0.1, 0.3);
+        AE.msFade(M, T.U, 0.15, 0.3);
+        if (M.v.cap) {
+            var Cp = AE.msText(M, M.v.cap, 30 * s, "Başlık", { acc: true, center: true, track: 250, y: -HH * 0.62 });
+            AE.msFade(M, Cp, 0.2, 0.3);
+            M.edit.push(Cp);
+        }
+        return delay + M.v.dur;
+    };
+    // ---- Mesafe: iki nokta arası yatay ölçü çizgisi ----
+    AE.MSB.dist = function (M) {
+        var s = M.s, delay = 0.35, R = 22 * s;
+        AE.msColors(M, false);
+        AE.msCtl(M, [["Başlangıç", M.v.from], ["Bitiş", M.v.to], ["Süre", M.v.dur], ["Ondalık", M.v.dec], [M.lenName, M.len], ["Çizgi Kalınlığı", M.lw]]);
+        var S = AE.msShape(M, "Mesafe"), C = AE.msCnt(M, delay), LW = AE.msLW(M), LEN = AE.msLen(M), i, g;
+        AE.msHead(M, S, "Sol Ok", 14 * s, -90, C + LEN + "[-Math.max(0, L / 2 - " + AE.n(R) + ") * e, 0]");
+        AE.msHead(M, S, "Sağ Ok", 14 * s, 90, C + LEN + "[Math.max(0, L / 2 - " + AE.n(R) + ") * e, 0]");
+        AE.msBar(M, S, "Çizgi", C + LW + LEN + "[Math.max(0, L - " + AE.n(2 * R) + ") * e, lw]", null);
+        for (i = 0; i < 2; i++) {
+            var sx = i ? "" : "-";
+            g = AE.grp(S, i ? "B Noktası" : "A Noktası");
+            AE.sEllipse(S, g, [16 * s, 16 * s]);
+            AE.msFill(M, S, g, "Renk 1");
+            AE.sEllipse(S, g, [36 * s, 36 * s]);
+            AE.msStroke(M, S, g, "Yazı Rengi", 55);
+            AE.gt(S, g, "ADBE Vector Position").expression = LEN + "[" + sx + "L / 2, 0]";
+            AE.keys(AE.gt(S, g, "ADBE Vector Scale"), [[M.t0 + i * 0.08, [0, 0]], [M.t0 + i * 0.08 + 0.3, [100, 100]]], "kin");
+        }
+        AE.msFade(M, S, 0, 0.12);
+        var ns = 96 * s, xy = "var X = " + AE.n(M.O[0]) + ", Y = " + AE.n(M.O[1] - 66 * s) + ";\n";
+        var T = AE.msPair(M, ns, 0.42, xy, "0.5", delay);
+        AE.msFade(M, T.N, 0.15, 0.3);
+        AE.msFade(M, T.U, 0.2, 0.3);
+        if (M.v.cap) {
+            var Cp = AE.msText(M, M.v.cap, 28 * s, "Başlık", { acc: true, center: true, track: 250, y: 60 * s });
+            AE.msFade(M, Cp, 0.25, 0.3);
+            M.edit.push(Cp);
+        }
+        return delay + M.v.dur;
+    };
+    // ---- m² fiyatı: başlık + "₺45.000 / m²" + uçları çentikli alt çizgi ----
+    AE.MSB.price = function (M) {
+        var s = M.s, delay = 0.3, W2 = 150 * s, y = 96 * s;
+        AE.msColors(M, false);
+        AE.msCtl(M, [["Başlangıç", M.v.from], ["Bitiş", M.v.to], ["Süre", M.v.dur], ["Ondalık", M.v.dec], ["Çizgi Kalınlığı", M.lw]]);
+        var S = AE.msShape(M, "Alt Çizgi"), D = AE.msDrw(M, 0.1, 0.6), LW = AE.msLW(M);
+        AE.msBar(M, S, "Sol Uç", LW + "[lw, " + AE.n(24 * s) + "]", D + "[-" + AE.n(W2) + " * q, " + AE.n(y) + "]");
+        AE.msBar(M, S, "Sağ Uç", LW + "[lw, " + AE.n(24 * s) + "]", D + "[" + AE.n(W2) + " * q, " + AE.n(y) + "]");
+        AE.msBar(M, S, "Çizgi", D + LW + "[" + AE.n(2 * W2) + " * q, lw]", "[0, " + AE.n(y) + "]");
+        AE.msFade(M, S, 0.1, 0.15);
+        var ns = 120 * s, xy = "var X = " + AE.n(M.O[0]) + ", Y = " + AE.n(M.O[1]) + ";\n";
+        var T = AE.msPair(M, ns, 0.36, xy, "0.5", delay);
+        AE.msFade(M, T.N, 0.05, 0.3);
+        AE.msFade(M, T.U, 0.15, 0.3);
+        if (M.v.cap) {
+            var Cp = AE.msText(M, M.v.cap, 30 * s, "Başlık", { acc: true, center: true, track: 250, y: -y });
+            AE.msFade(M, Cp, 0, 0.3);
+            M.edit.push(Cp);
+        }
+        return delay + M.v.dur;
+    };
+    AE.msBuild = function (M) {
+        M.ctl = M.ctl || []; M.edit = M.edit || []; M.made = M.made || [];
+        return AE.MSB[M.kind](M);
+    };
+
+    // ---- 3D Konum sürümleri: seçili (takip) null'una bağlı tek precomp ----
+    // Precomp katmanı: 3D + collapse transformations -> içindeki 3D katmanlar ana kompozisyonun kamerasıyla çizilir,
+    // katmanın dönüşümleri (null'a ebeveyn, kameraya dönük) içeriğe uygulanır. Kontroller içerideki "Kontrol" null'unda.
+    AE.MS3 = {
+        ms3_height: { kind: "height", nm: "Yükseklik", nmEn: "Height", to: 96, unit: "m", unitEn: "m", cap: "YÜKSEKLİK", capEn: "HEIGHT", len: 600, base: 600, frac: 0.45, O: [2000, 2900] },
+        ms3_floors: { kind: "floors", nm: "Kat Göstergesi", nmEn: "Floor Pointer", to: 32, unit: "KAT", unitEn: "FLOORS", cap: "", capEn: "", len: 300, base: 520, frac: 0.32, O: [2000, 2000] }
+    };
+    AE.msCompName = function (base) {
+        var nm = base, k = 2, used = true, i;
+        try {
+            while (used && k < 500) {
+                used = false;
+                for (i = 1; i <= app.project.numItems; i++) { if (app.project.item(i).name === nm) { used = true; break; } }
+                if (used) { nm = base + " " + (k++); }
+            }
+        } catch (e) { }
+        return nm;
+    };
+    AE.ms3 = function (comp, T, P, t0) {
+        var D = AE.MS3[P.id], en = P.lang === "en", i;
+        var to = D.to, unit = en ? D.unitEn : D.unit, dec = 0;
+        // Etiket bir sayıysa ("120" / "120 m" / "45,5 KAT") değer ve birim olarak kullan
+        var m = /^\s*(-?\d+(?:[.,]\d+)?)\s*(.*)$/.exec(String(P.label || ""));
+        if (m) {
+            to = parseFloat(m[1].replace(",", "."));
+            dec = Math.min(3, (m[1].split(/[.,]/)[1] || "").length);
+            if (m[2]) { unit = m[2]; }
+        }
+        var M = {
+            kind: D.kind, s: 1, lw: 4, len: D.len, lenName: D.kind === "height" ? "Yükseklik" : "Ok Uzunluğu", three: true, t0: 0,
+            acc: AE.rgb(P.color, AE.MS_LIME), ink: AE.rgb(P.ink, [1, 1, 1]), box: AE.rgb(P.box, AE.MS_BOX),
+            v: { from: 0, to: to, dec: dec, dur: 2, sep: en ? "," : ".", dp: en ? "." : ",", pre: "", unit: unit, cap: en ? D.capEn : D.cap },
+            ctl: [], edit: [], made: []
+        };
+        var R = AE.anchorNull(comp, T, "FLUX Ölçü", AE.depthScale(comp, T, t0, D.base, D.frac) * (P.size || 1));
+        var ra = [0, 0, 0];
+        try { var av = AE.tf(R, "ADBE Anchor Point").value; if (av && av.length >= 2) { ra = [av[0], av[1], av.length > 2 ? av[2] : 0]; } } catch (e0) { }
+        var made = [R], pc = null, SZ = 4000, fr = 30, len;
+        try { fr = comp.frameRate || 30; } catch (e1) { }
+        len = Math.max(Number(comp.duration) - t0 || 0, M.v.dur + 2.5, 1);
+        len = Math.min(len, 10800);
+        try { pc = app.project.items.addComp(AE.msCompName("FLUX Ölçü 3D · " + (en ? D.nmEn : D.nm)), SZ, SZ, 1, len, fr); } catch (e2) { pc = null; }
+        if (pc) {
+            var fol = AE.fluxFolder();
+            if (fol) { try { pc.parentFolder = fol; } catch (e3) { } }
+            var K = pc.layers.addNull();
+            K.name = "Kontrol";
+            try { K.label = 2; } catch (e4) { }
+            M.comp = pc; M.K = K; M.kon = K.name; M.O = D.O; M.par = null;
+            AE.msBuild(M);
+            try { K.moveToBeginning(); } catch (e5) { }
+            for (i = 0; i < M.ctl.length; i++) { try { AE.fx(K).property(M.ctl[i]).property(1).addToMotionGraphicsTemplateAs(pc, M.ctl[i]); } catch (e6) { } }
+            for (i = 0; i < M.edit.length; i++) { try { M.edit[i].property("ADBE Text Properties").property("ADBE Text Document").addToMotionGraphicsTemplateAs(pc, M.edit[i].name); } catch (e7) { } }
+            var X = comp.layers.add(pc);
+            try { X.startTime = t0; } catch (e8) { }
+            AE.attach(X, R, ra);
+            try { X.collapseTransformation = true; } catch (e9) { }
+            AE.tf(X, "ADBE Anchor Point").setValue([M.O[0], M.O[1], 0]);
+            made.push(X);
+        } else {
+            // Yedek: precomp oluşturulamazsa ana kompozisyonda, null'a bağlı katmanlar
+            var Kn = comp.layers.addNull();
+            Kn.name = AE.layerName(comp, "FLUX Ölçü · Kontrol");
+            AE.attach(Kn, R, ra);
+            try { AE.tf(Kn, "ADBE Anchor Point").setValue([0, 0, 0]); } catch (e10) { }
+            M.comp = comp; M.K = Kn; M.kon = Kn.name; M.O = [0, 0]; M.par = Kn; M.t0 = t0;
+            AE.msBuild(M);
+            made.push(Kn);
+            made = made.concat(M.made);
+        }
+        return made;
+    };
+    AE.LOC_POINT.ms3_height = function (c, T, P, t) { return AE.ms3(c, T, P, t); };
+    AE.LOC_POINT.ms3_floors = AE.LOC_POINT.ms3_height;
     // ==== v3.5: Geçişler = iki klibin arasına konan ayar katmanı (Motion Tile + Transform motion blur) ====
     AE.TRANS_NAMES = { whip_left: "Whip Pan Sola", whip_right: "Whip Pan Sağa", whip_up: "Whip Yukarı", whip_down: "Whip Aşağı", zoom: "Zoom Geçiş",
         spin: "360° Dönüş", spin360_cw: "360° Dönüş", spin360_ccw: "360° Dönüş Ters", whip_zoom: "Whip Zoom", spin_zoom: "Dönerek Zoom",
         blur_punch: "Blur Punch", blur_slide_left: "Blur Kayma Sola", blur_slide_right: "Blur Kayma Sağa", blur_swing: "Blur Salınım", blur_shake: "Blur Sarsıntı" };
     AE.TRANS_DIR = { whip_left: [-1, 0], whip_right: [1, 0], whip_up: [0, -1], whip_down: [0, 1], blur_slide_left: [-1, 0], blur_slide_right: [1, 0] };
+    // Ayar katmanı geçişi için gereken Motion Tile çıktı boyu (%): Transform (konum/ölçek/dönüş) sonrasında
+    // kadrajın köşeleri döşenmiş (W*tw x H*th) alanın içinde kalmalı. Ölçek için aralığın küçük ucu alınır (güvenli taraf).
+    AE.tileNeed = function (W, H, cen, trk, t0, t1, fd) {
+        var lin = function (L, t, def, minMode) {
+            if (!L.length) { return def; }
+            var S = L.slice(0).sort(function (a, b) { return a[0] - b[0]; }), j;
+            if (t <= S[0][0]) { return S[0][1]; }
+            for (j = 0; j + 1 < S.length; j++) {
+                var a = S[j], b = S[j + 1];
+                if (t <= b[0] + 1e-9) {
+                    if (minMode) { return Math.min(a[1], b[1]); }
+                    var u = (b[0] - a[0]) > 1e-9 ? (t - a[0]) / (b[0] - a[0]) : 1;
+                    return lerp(a[1], b[1], u);
+                }
+            }
+            return S[S.length - 1][1];
+        };
+        var n = Math.max(8, Math.ceil((t1 - t0) / (fd / 4))), tw = 1, th = 1, i, k;
+        for (i = 0; i <= n; i++) {
+            var t = t0 + (t1 - t0) * i / n, p = lin(trk.pos, t, cen, false), s = Math.max(0.01, lin(trk.sc, t, 100, true) / 100), r = lin(trk.rot, t, 0, false) * Math.PI / 180;
+            var cs = Math.cos(r), sn = Math.sin(r), C = [[0, 0], [W, 0], [W, H], [0, H]];
+            for (k = 0; k < 4; k++) {
+                var x = C[k][0] - p[0], y = C[k][1] - p[1];
+                tw = Math.max(tw, 2 * Math.abs((x * cs + y * sn) / s) / W);
+                th = Math.max(th, 2 * Math.abs((-x * sn + y * cs) / s) / H);
+            }
+        }
+        var f = function (v) { return Math.ceil(v * 108 / 10) * 10; };
+        var ow = Math.max(150, f(tw)), oh = Math.max(150, f(th)), over = ow > 1000 || oh > 1000;
+        return [Math.min(1000, ow), Math.min(1000, oh), over];
+    };
     AE.transFx = function (comp, layers, id, P, warns) {
         if (id === "spin") { id = "spin360_cw"; }
         if (!AE.TRANS_NAMES[id]) { throw new Fail("UNKNOWN", id); }
@@ -2503,16 +3962,21 @@ var Moraj = (function () {
         var t0 = Math.max(0, c - h), t1 = c + h, W = comp.width, H = comp.height;
         var A = AE.adjust(comp, "FLUX Geçiş · " + AE.TRANS_NAMES[id]);
         try { A.label = 9; } catch (e0) { }
-        // Kenarlar boş kalmasın: aynalanmış döşeme
-        AE.tryFx(A, "ADBE Tile", "FLUX Kenar Aynası", [["ADBE Tile-0004", /output width|çıktı genişliği/i, 300], ["ADBE Tile-0005", /output height|çıktı yüksekliği/i, 300],
+        // Kenarlar boş kalmasın: aynalanmış döşeme (çıktı boyu, hareket bittikten sonra her en-boy oranı için hesaplanır)
+        var tile = AE.tryFx(A, "ADBE Tile", "FLUX Kenar Aynası", [["ADBE Tile-0004", /output width|çıktı genişliği/i, 300], ["ADBE Tile-0005", /output height|çıktı yüksekliği/i, 300],
             ["ADBE Tile-0006", /mirror edges|kenarları yansıt|kenarları aynala/i, 1]]);
         var g = AE.addFx(A, "ADBE Geometry2", "FLUX Geçiş Hareketi");
         try { AE.fxp(A, g, "ADBE Geometry2-0009", /use comp|kompozisyon/i).setValue(0); } catch (e1) { }
         try { AE.fxp(A, g, "ADBE Geometry2-0010", /shutter angle|deklanşör açısı/i).setValue(360); } catch (e2) { }
         var pos = AE.fxp(A, g, "ADBE Geometry2-0002", /^(position|konum)/i), sc = AE.fxp(A, g, "ADBE Geometry2-0003", /^(scale|ölçek)/i);
         var rot = AE.fxp(A, g, "ADBE Geometry2-0007", /rotation|döndür/i), cen = pos.valueAtTime(c, false);
-        var acc = AE.INF.accel, dec = AE.INF.decel, ca = c - fd;
-        var two = function (p, a0, a1, b0, b1) { AE.tween(p, t0, ca, a0, a1, acc); AE.tween(p, c, t1, b0, b1, dec); };
+        var acc = AE.INF.accel, dec = AE.INF.decel, ca = c - fd, U = resU(W, H);
+        var trk = { pos: [], sc: [], rot: [] };
+        var tk = function (p) { return p === pos ? trk.pos : (p === sc ? trk.sc : (p === rot ? trk.rot : null)); };
+        var two = function (p, a0, a1, b0, b1) {
+            AE.tween(p, t0, ca, a0, a1, acc); AE.tween(p, c, t1, b0, b1, dec);
+            var r = tk(p); if (r) { r.push([t0, a0], [ca, a1], [c, b0], [t1, b1]); }
+        };
         var amt = null;
         if (AE.TRANS_DIR[id]) {
             var v = AE.TRANS_DIR[id], m = slide ? 1.0 : 0.7;
@@ -2534,15 +3998,24 @@ var Moraj = (function () {
         } else if (id === "blur_swing") {
             var a = 8 + 4 * I;
             two(rot, 0, -a, a, 0);
-            two(sc, 100, cover(a, W / H) * 100 + 4, cover(a, W / H) * 100 + 4, 100);
+            var sw = coverK(geoRect(W, H, W / 2, H / 2, W, H), a, 0) * 100 + 4;
+            two(sc, 100, sw, sw, 100);
         } else {
             // Sarsıntı: kesmeye doğru artan, sonra sönen titreşim
-            var rr = rng(19), n2 = Math.max(6, Math.round((t1 - t0) / (fd * 2))), amp = W * 0.02 * I;
+            // Genlik çözünürlüğe göre: dikey/kare/4K karede de aynı şiddet
+            var rr = rng(19), n2 = Math.max(6, Math.round((t1 - t0) / (fd * 2))), amp = 38.4 * U * I;
             for (var q = 0; q <= n2; q++) {
                 var u = q / n2, env = Math.sin(Math.PI * u), tt = t0 + (t1 - t0) * u;
-                pos.setValueAtTime(tt, AE.fix(pos, (q === 0 || q === n2) ? cen : add2(cen, (rr() - 0.5) * 2 * amp * env, (rr() - 0.5) * 1.4 * amp * env)));
+                var pv = (q === 0 || q === n2) ? cen : add2(cen, (rr() - 0.5) * 2 * amp * env, (rr() - 0.5) * 1.4 * amp * env);
+                pos.setValueAtTime(tt, AE.fix(pos, pv)); trk.pos.push([tt, pv]);
             }
             two(sc, 100, 112, 112, 100);
+        }
+        // Motion Tile çıktı boyu: her anda kadrajın 4 köşesi döşenmiş alanın içinde kalsın
+        var need2 = AE.tileNeed(W, H, cen, trk, t0, t1, fd);
+        if (tile) {
+            try { AE.fxp(A, tile, "ADBE Tile-0004", /output width|çıktı genişliği/i).setValue(need2[0]); } catch (eT1) { }
+            try { AE.fxp(A, tile, "ADBE Tile-0005", /output height|çıktı yüksekliği/i).setValue(need2[1]); } catch (eT2) { }
         }
         // Yerleşim: kesmedeki kliplerin üstüne (yoksa en üste), kesmeye ortalı
         var hi = null;
@@ -2557,9 +4030,106 @@ var Moraj = (function () {
         return 1;
     };
     // ==== v3.5: Yazı şablonu (yeni yazı katmanı) ve kutulu yazı ====
+    // ---- v4.2: Yazıyı prekompoza paketleme (kullanıcı konumu/ölçeği serbestçe oynatır, FLUX keyframe'leri içeride kalır) ----
+    AE.layerSet = function (comp) { var a = [], i; for (i = 1; i <= comp.numLayers; i++) { a.push(comp.layer(i)); } return a; };
+    AE.fluxFolder = function () {
+        try {
+            for (var i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === "FLUX") { return it; } }
+            return app.project.items.addFolder("FLUX");
+        } catch (e) { return null; }
+    };
+    // ==================================================================
+    //  2D ELEMENTLER: hazır (saydam) .mov dosyaları içe aktarılır
+    // ==================================================================
+    AE.elFolder = function () {
+        try {
+            for (var i = 1; i <= app.project.numItems; i++) { var it = app.project.item(i); if (it instanceof FolderItem && it.name === "FLUX Elementler") { return it; } }
+            var F = app.project.items.addFolder("FLUX Elementler");
+            try { var R = AE.fluxFolder(); if (R) { F.parentFolder = R; } } catch (e0) { }
+            return F;
+        } catch (e) { return null; }
+    };
+    AE.el = function (comp, P, warns, list) {
+        var f = new File(P.file);
+        if (!f.exists) { throw new Fail("EL_MISSING", P.file); }
+        var it = AE.findItem(f);
+        if (!it) {
+            it = app.project.importFile(new ImportOptions(f));
+            try { var F = AE.elFolder(); if (F) { it.parentFolder = F; } } catch (e1) { }
+        }
+        var t = comp.time, B = null;
+        try { B = AE.shTarget(comp, t); } catch (eB) { B = null; }
+        var L = comp.layers.add(it);
+        L.startTime = t;
+        L.name = AE.layerName(comp, "FLUX Element · " + (P.name || it.name));
+        try { L.label = 9; } catch (eL) { }
+        var iw = it.width || comp.width, ih = it.height || comp.height, s;
+        var mul = { s: 0.6, m: 1, l: 1.45 }[P.size] || 1;
+        if (P.full) {
+            s = Math.max(comp.width / 1912, comp.height / 1072) * 100;
+        } else {
+            s = (comp.height / 1080) * 100 * mul;
+            if (B && B.w > 1) { s = Math.max(s * 0.5, Math.min(s * 1.6, (B.w * 1.25 / iw) * 100)); }
+        }
+        var tf = L.property("ADBE Transform Group");
+        tf.property("ADBE Scale").setValue([P.flip ? -s : s, s]);
+        tf.property("ADBE Position").setValue(P.full || !B ? [comp.width / 2, comp.height / 2] : [B.cx, B.cy]);
+        if (P.loop && !P.full) {
+            try {
+                L.timeRemapEnabled = true;
+                L.property("ADBE Time Remapping").expression = 'loopOut("cycle")';
+                L.outPoint = Math.max(L.outPoint, Math.min(comp.duration, t + Math.max(4, it.duration * 3)));
+            } catch (eT) { warns.push("EL_LOOP"); }
+        }
+        try { L.moveToBeginning(); } catch (eM) { }
+        for (var i = 1; i <= comp.numLayers; i++) { try { comp.layer(i).selected = false; } catch (e3) { } }
+        L.selected = true;
+        return 1;
+    };
+    AE.packText = function (comp, L, before, warns) {
+        var grp = [], i, k, isNew, inP = L.inPoint, outP = L.outPoint, mb = false;
+        for (i = 1; i <= comp.numLayers; i++) {
+            var X = comp.layer(i); isNew = true;
+            for (k = 0; k < before.length; k++) { if (before[k] === X) { isNew = false; break; } }
+            if (X === L || isNew) { grp.push(X.index); if (X.inPoint < inP) { inP = X.inPoint; } if (X.outPoint > outP) { outP = X.outPoint; } if (X.motionBlur) { mb = true; } }
+        }
+        var txt = "";
+        try { txt = String(L.property("ADBE Text Properties").property("ADBE Text Document").value.text); } catch (e0) { txt = L.name; }
+        txt = txt.replace(/[\r\n]+/g, " ").replace(/^\s+|\s+$/g, "");
+        if (txt.length > 28) { txt = txt.substr(0, 28) + "…"; }
+        var top = grp[0]; for (i = 1; i < grp.length; i++) { if (grp[i] < top) { top = grp[i]; } }
+        var pc;
+        try { pc = comp.layers.precompose(grp, "FLUX Yazı · " + (txt || "Başlık"), true); }
+        catch (eP) { warns.push("PACK_FAIL"); return L; }
+        var f = AE.fluxFolder(); if (f) { try { pc.parentFolder = f; } catch (eF) { } }
+        var PL = comp.layer(top);
+        try { PL.inPoint = inP; PL.outPoint = outP; } catch (eI) { }
+        try { PL.collapseTransformation = true; } catch (eC) { }
+        if (mb) { try { PL.motionBlur = true; comp.motionBlur = true; } catch (eM) { } }
+        // Essential Properties: yazı dışarıdan değiştirilebilir (AE 2019+)
+        for (i = 1; i <= pc.numLayers; i++) {
+            if (pc.layer(i) instanceof TextLayer) {
+                try { pc.layer(i).property("ADBE Text Properties").property("ADBE Text Document").addToMotionGraphicsTemplateAs(pc, i === 1 ? "Yazı" : "Yazı " + i); } catch (eE) { }
+            }
+        }
+        warns.push("PACKED");
+        return PL;
+    };
+    AE.packedTexts = function (list) {
+        var out = [], i, j;
+        for (i = 0; i < list.length; i++) {
+            var L = list[i], src = null;
+            try { src = L.source; } catch (e) { src = null; }
+            if (!src || !(src instanceof CompItem) || !/^FLUX Yazı/.test(src.name)) { continue; }
+            var texts = [];
+            for (j = 1; j <= src.numLayers; j++) { if (src.layer(j) instanceof TextLayer) { texts.push(src.layer(j)); } }
+            if (texts.length) { out.push({ L: L, pc: src, texts: texts }); }
+        }
+        return out;
+    };
     AE.newTitle = function (comp, P) {
         var str = String(P.tpl || "").replace(/^\s+|\s+$/g, "") || "Başlık Yazısı", H = comp.height;
-        var X = AE.newText(comp, str, Math.round(H * 0.085), [1, 1, 1], "FLUX · " + str);
+        var X = AE.newText(comp, str, Math.round(H * 0.085), [1, 1, 1], "FLUX · " + str, "head", 900);
         AE.centerAnchor(X);
         AE.tf(X, "ADBE Position").setValue([comp.width / 2, H / 2]);
         var t = comp.time, d = Math.max(comp.frameDuration * 10, Math.min(5, comp.duration - t));
@@ -2614,10 +4184,11 @@ var Moraj = (function () {
         }
     };
     AE.run = function (P) {
+        AE._fok = {}; AE._fchk = false; AE.fontLog = []; // font önbelleği her çalıştırmada tazelenir (Fontlar aracıyla yeni kurulanlar görülsün)
         var comp = app.project.activeItem;
         if (!comp || !(comp instanceof CompItem)) { throw new Fail("NO_COMP"); }
         var layers = comp.selectedLayers;
-        if ((!layers || layers.length === 0) && P.cat !== "trans" && P.cat !== "sfx" && P.cat !== "bg" && P.cat !== "look" && P.cat !== "text" && P.cat !== "loc") { throw new Fail("NO_LAYER"); }
+        if ((!layers || layers.length === 0) && !AE.MOD[P.cat] && P.cat !== "trans" && P.cat !== "sfx" && P.cat !== "bg" && P.cat !== "look" && P.cat !== "text" && P.cat !== "loc" && P.cat !== "shape") { throw new Fail("NO_LAYER"); }
         layers = layers || [];
         var list = [], i;
         for (i = 0; i < layers.length; i++) { list.push(layers[i]); }
@@ -2629,8 +4200,12 @@ var Moraj = (function () {
                 n = AE.sfx(comp, P, warns); noReveal = true;
             } else if (P.cat === "track") {
                 n = AE.track(comp, list, warns); noReveal = true;
+            } else if (AE.MOD[P.cat]) {
+                n = AE.MOD[P.cat](comp, P, warns, list); noReveal = true;
             } else if (P.cat === "bg") {
                 n = AE.bg(comp, P, warns); noReveal = true;
+            } else if (P.cat === "shape") {
+                n = AE.shape(comp, P, warns); noReveal = true;
             } else if (P.cat === "look") {
                 n = AE.look(comp, list, P, warns); noReveal = true;
             } else if (P.cat === "loc") {
@@ -2643,16 +4218,29 @@ var Moraj = (function () {
             } else if (P.cat === "text") {
                 var tl = [];
                 for (i = 0; i < list.length; i++) { if (list[i] instanceof TextLayer) { tl.push(list[i]); } }
-                if (P.create || !tl.length) {
+                var packed = P.create ? [] : AE.packedTexts(list);
+                if (packed.length) { tl = []; }
+                else if (P.create || !tl.length) {
                     if (list.length && !tl.length && !P.create) { warns.push("TEXT_CREATED_NONTEXT"); } else { warns.push("TEXT_CREATED"); }
                     tl = [AE.newTitle(comp, P)];
                 } else if (tl.length < list.length) { warns.push("SKIPPED_NON_TEXT"); }
+                // Daha önce paketlenmiş FLUX yazısı seçiliyse: efekt prekompun içindeki yazıya yeniden uygulanır
+                if (packed.length) {
+                    for (i = 0; i < packed.length; i++) {
+                        var PC = packed[i].pc, inner = packed[i].texts, j;
+                        try { PC.time = Math.max(0, comp.time - packed[i].L.startTime); } catch (eT) { }
+                        for (j = 0; j < inner.length; j++) { AE.textPreset(PC, inner[j], P.id, P); n++; }
+                    }
+                    tl = [];
+                }
                 for (i = 0; i < tl.length; i++) {
+                    var before = AE.layerSet(comp);
                     AE.textPreset(comp, tl[i], P.id, P);
                     if (P.boxed) { AE.textBack(comp, tl[i], P); }
+                    if (P.pack !== "layer") { tl[i] = AE.packText(comp, tl[i], before, warns); }
                     n++;
                 }
-                list = tl;
+                if (!packed.length) { list = tl; }
             } else {
                 for (i = 0; i < list.length; i++) {
                     var L = list[i];
@@ -2737,6 +4325,10 @@ var Moraj = (function () {
         c.W = pix ? seq.frameSizeHorizontal : 1; c.H = pix ? seq.frameSizeVertical : 1;
         c.asp = seq.frameSizeHorizontal / seq.frameSizeVertical;
         c.off = function (dx, dy) { return [c.bp[0] + dx * c.W, c.bp[1] + dy * c.H]; };
+        // piksel kaydırma -> konum değeri
+        c.offPx = function (dx, dy) { return c.off(dx / seq.frameSizeHorizontal, dy / seq.frameSizeVertical); };
+        c.U = resU(seq.frameSizeHorizontal, seq.frameSizeVertical);
+        try { c.G = PR.geo(seq, clip, c); } catch (eG) { c.G = null; }
         return c;
     };
 
@@ -2854,12 +4446,32 @@ var Moraj = (function () {
         if (mode === "out") { build(PR.mt(clip, s0) + G, -1); }
         if (mode === "both") { build(PR.mt(clip, c.ce) - 1 / fps, -1); }
     };
-    PR.spinKeys = function (c, sc, rot, bs, br, t0, t1, a0, a1, cv, fps) {
-        var n = Math.max(2, Math.round((t1 - t0) * fps)), rp = [], sp = [];
-        for (var i = 0; i <= n; i++) {
-            var u = i / n, ang = a0 + (a1 - a0) * cv(u), t = t0 + (t1 - t0) * u;
-            rp.push([t, br + ang]); sp.push([t, bs * cover(ang, c.asp)]);
-        }
+    // Kaynak klibin piksel boyutu (proje meta verisi: "3840 x 2160 (1.0)"), bilinmiyorsa null
+    PR.srcSize = function (clip) {
+        try {
+            var pi = clip.projectItem, m = pi && pi.getProjectMetadata ? String(pi.getProjectMetadata()) : "";
+            var r = /VideoInfo>\s*(\d+)\s*x\s*(\d+)(?:\s*\(([\d.]+)\))?/.exec(m);
+            if (r) { var w = parseFloat(r[1]) * (r[3] ? parseFloat(r[3]) || 1 : 1), h = parseFloat(r[2]); if (w > 0 && h > 0) { return [w, h]; } }
+        } catch (e) { }
+        return null;
+    };
+    // Klibin sekanstaki ekran dikdörtgen(ler)i. "Kareye ölçekle" ayarı okunamadığı için iki aday birlikte değerlendirilir
+    // (kaynak boyut ve kareye sığdırılmış boyut); kapsama ikisinin en kötüsüne göre hesaplanır.
+    PR.geo = function (seq, clip, c) {
+        var W = seq.frameSizeHorizontal, H = seq.frameSizeVertical, s = Math.abs(isArr(c.bs) ? c.bs[0] : c.bs) / 100;
+        if (!(s > 0)) { s = 1; }
+        var px = c.W === 1 ? c.bp[0] * W : c.bp[0], py = c.H === 1 ? c.bp[1] * H : c.bp[1];
+        var src = PR.srcSize(clip), dims = [], R = [], i;
+        if (src) { var f = Math.min(W / src[0], H / src[1]); dims.push(src); dims.push([src[0] * f, src[1] * f]); } else { dims.push([W, H]); }
+        for (i = 0; i < dims.length; i++) { R.push(geoRect(W, H, px, py, dims[i][0] * s, dims[i][1] * s, 0, 0)); }
+        return R;
+    };
+    PR.spinKeys = function (c, sc, rot, bs, br, t0, t1, a0, a1, cv, fps, G, z0, z1) {
+        var n = Math.max(2, Math.round((t1 - t0) * fps)), rp = [], sp = [], i;
+        if (!G) { G = c.G || [geoRect(c.asp, 1, c.asp / 2, 0.5, c.asp, 1, 0, 0)]; }
+        var zF = (z0 === undefined) ? null : function (u) { return z0 + (z1 - z0) * cv(u); };
+        var plan = rsPlan(G, n, function (u) { return a0 + (a1 - a0) * cv(u); }, zF, br);
+        for (i = 0; i <= n; i++) { var t = t0 + (t1 - t0) * i / n; rp.push([t, br + plan[i][0]]); sp.push([t, bs * plan[i][1]]); }
         PR.setKeys(rot, rp, 0); PR.setKeys(sc, sp, 0);
     };
 
@@ -2874,7 +4486,7 @@ var Moraj = (function () {
         if (mode !== "in") { ph.push([e - d, true]); }
         var b = null, k, m0, out;
         if (!spin && !slide && id !== "blur_shake") { b = PR.blurTarget(seq, clip, c, warns); }
-        var bump = function (kk) { if (!c.sc.isTimeVarying()) { c.sc.setValue(c.bs * kk, true); c.bs = c.bs * kk; } };
+        var bump = function (kk) { if (!c.sc.isTimeVarying()) { c.sc.setValue(c.bs * kk, true); c.bs = c.bs * kk; return true; } return false; };
         // Ayna: çıkışta zaman ters (u -> 1-u)
         var seg = function (p, pts) {
             var q = [], j;
@@ -2886,8 +4498,13 @@ var Moraj = (function () {
             m0 = PR.mt(clip, ph[k][0]); out = ph[k][1];
             if (id === "whip_zoom" || id === "spin_zoom") {
                 var big = (id === "spin_zoom") ? 1.8 : 1.8 + 0.4 * I;
-                if (out) { PR.tween(b.sc, m0, m0 + d, b.bs, b.bs * big, "accel", false, fps); } else { PR.tween(b.sc, m0, m0 + d, b.bs * big, b.bs, "decel", false, fps); }
-                if (id === "spin_zoom") { if (out) { PR.tween(b.rot, m0, m0 + d, b.br, b.br + 20 * I, "accel", false, fps); } else { PR.tween(b.rot, m0, m0 + d, b.br - 20 * I, b.br, "decel", false, fps); } }
+                if (id === "spin_zoom") {
+                    // Dönerken köşeler boş kalmasın (Transform efekti klip uzayında: kadraj ∩ klip)
+                    var FGz = clipG(c.G || [], Math.abs(c.br % 360) > 0.01);
+                    if (!FGz.length) { FGz = null; }
+                    if (out) { PR.spinKeys(c, b.sc, b.rot, b.bs, b.br, m0, m0 + d, 0, 20 * I, curve("accel", false), fps, FGz, 1, big); }
+                    else { PR.spinKeys(c, b.sc, b.rot, b.bs, b.br, m0, m0 + d, -20 * I, 0, curve("decel", false), fps, FGz, big, 1); }
+                } else if (out) { PR.tween(b.sc, m0, m0 + d, b.bs, b.bs * big, "accel", false, fps); } else { PR.tween(b.sc, m0, m0 + d, b.bs * big, b.bs, "decel", false, fps); }
             } else if (spin) {
                 var dr = (id === "spin360_cw") ? 1 : -1;
                 if (out) { PR.spinKeys(c, c.sc, c.rot, c.bs, c.br, m0, m0 + d, 0, 360 * dr, curve("spin", true), fps); }
@@ -2895,17 +4512,27 @@ var Moraj = (function () {
             } else if (slide) {
                 PR.transInClip(seq, clip, id === "blur_slide_left" ? "whip_left" : "whip_right", { dur: d, blur: 70 + 25 * I }, ph[k][0] + d / 2, fps, warns);
             } else if (id === "blur_shake") {
-                var amp = 0.018 * I, rr = rng(11 + k), pp = [], nn = Math.max(4, Math.round(d * fps / 2));
-                if (k === 0) { bump(1.06 + 0.02 * I); }
-                for (var q2 = 0; q2 <= nn; q2++) { var u = q2 / nn, k2 = (1 - u) * (1 - u); pp.push([m0 + d * (out ? 1 - u : u), q2 === nn ? c.bp : c.off((rr() - 0.5) * 2 * amp * k2, (rr() - 0.5) * 2 * amp * k2 * 0.7)]); }
+                // Genlik piksel cinsinden çözünürlüğe göre (dikeyde de aynı şiddet); büyütme sarsıntıyı karşılar,
+                // büyütülemiyorsa (ölçek keyframe'li) sarsıntı mevcut kapsamayla sınırlanır
+                var amp = 34.56 * c.U * I, rr = rng(11 + k), pp = [], nn = Math.max(4, Math.round(d * fps / 2)), Gs = c.G || [];
+                if (k === 0) { var kb = Math.max(1.06 + 0.02 * I, coverK(Gs, c.br, c.br, amp, amp * 0.7) * 1.004); if (bump(kb)) { Gs = PR.geo(seq, clip, c); } }
+                for (var q2 = 0; q2 <= nn; q2++) {
+                    var u = q2 / nn, k2 = (1 - u) * (1 - u), shv = fitShift(Gs, 1, c.br, c.br, (rr() - 0.5) * 2 * amp * k2, (rr() - 0.5) * 2 * amp * k2 * 0.7);
+                    pp.push([m0 + d * (out ? 1 - u : u), q2 === nn ? c.bp : c.offPx(shv[0], shv[1])]);
+                }
                 if (out) { pp.reverse(); }
                 PR.setKeys(c.pos, pp, 0);
             } else if (id === "blur_punch") {
                 seg(b.sc, [[0, b.bs], [0.3, b.bs * (1 + 0.16 * I)], [1, b.bs]]);
             } else {
-                var a = 5 + 3 * I, cv = cover(a, c.asp);
-                seg(b.rot, [[0, b.br], [0.25, b.br - a], [0.55, b.br + a * 0.6], [0.8, b.br - a * 0.2], [1, b.br]]);
-                seg(b.sc, [[0, b.bs], [0.25, b.bs * cv + 2], [0.8, b.bs * 1.04], [1, b.bs]]);
+                // Salınım: dönüş + ölçek kare kare, ölçek = max(tasarım, kapsama) — her en-boy oranında köşe boşluğu yok
+                var a = 5 + 3 * I, FGs = clipG(c.G || [], Math.abs(c.br % 360) > 0.01), cvA = curve("accel", false), cvK = curve("kin", false);
+                var pwS = function (pts) { var f1 = pwF(pts.slice(0, 2), cvA), f2 = pwF(pts.slice(1), cvK); return function (u) { return u <= pts[1][0] ? f1(u) : f2(u); }; };
+                var angS = pwS([[0, 0], [0.25, -a], [0.55, a * 0.6], [0.8, -a * 0.2], [1, 0]]);
+                var zS = pwS([[0, 1], [0.25, coverK(FGs, a, 0) + 0.02], [0.8, 1.04], [1, 1]]);
+                var nS = Math.max(2, Math.round(d * fps)), plan = rsPlan(FGs, nS, function (u) { return angS(out ? 1 - u : u); }, function (u) { return zS(out ? 1 - u : u); }, 0), rpS = [], spS = [];
+                for (var iS = 0; iS <= nS; iS++) { var tS = m0 + d * iS / nS; rpS.push([tS, b.br + plan[iS][0]]); spS.push([tS, b.bs * plan[iS][1]]); }
+                PR.setKeys(b.rot, rpS, 0); PR.setKeys(b.sc, spS, 0);
             }
         }
         return { d: d, ph: ph };
@@ -2916,39 +4543,49 @@ var Moraj = (function () {
         var c = PR.ctx(seq, clip), I = P.power;
         var s0 = PR.startAt(seq, clip, fps), t0 = PR.mt(clip, s0), t1 = PR.mt(clip, c.ce) - 1 / fps;
         var full = PR.mt(clip, c.ce) - PR.mt(clip, c.cs), d = Math.min(P.dur, t1 - t0);
-        var bump = function (k) { if (!c.sc.isTimeVarying()) { c.sc.setValue(c.bs * k, true); c.bs = c.bs * k; } };
-        var b, i, n, t;
+        var bump = function (k) { if (!c.sc.isTimeVarying()) { c.sc.setValue(c.bs * k, true); c.bs = c.bs * k; return true; } return false; };
+        var b, i, n, t, G = c.G || [];
         if (id === "push_in") {
             PR.tween(c.sc, t0, t1, c.bs, c.bs * (1 + 0.08 * I), "easy", false, fps);
         } else if (id === "pull_out") {
             PR.tween(c.sc, t0, t1, c.bs * (1 + 0.08 * I), c.bs, "easy", false, fps);
         } else if (id === "drift_left" || id === "drift_right") {
-            var s = (id === "drift_left") ? 1 : -1;
-            bump(1.03 + 0.03 * I);
-            PR.tween(c.pos, t0, t1, c.off(0.025 * I * s, 0), c.off(-0.025 * I * s, 0), "easy", false, fps);
+            // Kayma çözünürlüğe göre piksel (dikeyde de aynı hız); büyütme kaymayı boşluksuz karşılar
+            var s = (id === "drift_left") ? 1 : -1, offD = 48 * c.U * I * s;
+            if (!bump(Math.max(1.03 + 0.03 * I, coverK(G, c.br, c.br, offD, 0) * 1.004))) { offD = fitShift(G, 1, c.br, c.br, offD, 0)[0]; }
+            PR.tween(c.pos, t0, t1, c.offPx(offD, 0), c.offPx(-offD, 0), "easy", false, fps);
         } else if (id === "ken_burns") {
-            PR.tween(c.sc, t0, t1, c.bs * 1.04, c.bs * (1.04 + 0.07 * I), "easy", false, fps);
+            PR.tween(c.sc, t0, t1, c.bs * 1.04, c.bs * Math.max(1.04 + 0.07 * I, coverK(G, c.br + 1.2 * I, c.br) * 1.004), "easy", false, fps);
             PR.tween(c.rot, t0, t1, c.br, c.br + 1.2 * I, "easy", false, fps);
         } else if (id === "handheld") {
-            bump(1.03 + 0.02 * I);
+            // nz() genliği <= 1: konum 9.6*U*I piksel, dönüş 0.3*I derece; büyütme ikisini birlikte karşılar
+            var hA = 9.6 * c.U * I, hR = 0.3 * I;
+            bump(Math.max(1.03 + 0.02 * I, coverK(G, c.br + hR, c.br, hA, hA) * 1.004));
             var step = Math.max(3, Math.ceil((t1 - t0) * fps / 250)) / fps, pp = [], rp = [];
             for (t = t0; t <= t1 + 0.0001; t += step) {
-                pp.push([t, c.off(nz(t, 0.9, 1.3) * 0.005 * I, nz(t, 0.8, 4.1) * 0.005 * I)]);
-                rp.push([t, c.br + nz(t, 0.6, 2.2) * 0.3 * I]);
+                pp.push([t, c.offPx(nz(t, 0.9, 1.3) * hA, nz(t, 0.8, 4.1) * hA)]);
+                rp.push([t, c.br + nz(t, 0.6, 2.2) * hR]);
             }
             PR.setKeys(c.pos, pp, 5); PR.setKeys(c.rot, rp, 5);
         } else if (id === "impact") {
             var ts = clamp(s0, c.cs, c.ce - 0.1);
             var m0 = PR.mt(clip, ts), m1 = Math.min(m0 + d, t1);
             b = PR.blurTarget(seq, clip, c, warns);
-            var pts = [], r = rng(9);
+            // Sarsıntı Motion konumunda: klip kaydıkça kenar açılmasın diye Motion ölçeği de aynı eğriyle kapsama kadar büyür
+            // (Transform efekti klip sınırında kırpılır, tek başına yetmez). Sonda kullanıcının ölçeği aynen geri gelir.
+            var pts = [], r = rng(9), iA = 38.4 * c.U * I, zD = 1.05 + 0.03 * I, kC = coverK(G, c.br, c.br, iA, iA);
             n = Math.max(4, Math.round((m1 - m0) * fps));
             for (i = 0; i <= n; i++) {
-                var u = i / n, a = 0.02 * I * (1 - u) * (1 - u);
-                pts.push([m0 + (m1 - m0) * u, i === n ? c.bp : c.off((r() - 0.5) * a * 2, (r() - 0.5) * a * 2)]);
+                var u = i / n, a = iA * (1 - u) * (1 - u);
+                pts.push([m0 + (m1 - m0) * u, i === n ? c.bp : c.offPx((r() - 0.5) * a * 2, (r() - 0.5) * a * 2)]);
             }
             PR.setKeys(c.pos, pts, 0);
-            PR.tween(b.sc, m0, m1, b.bs * (1.05 + 0.03 * I), b.bs, "decel", false, fps);
+            // "easy" eğrisi sarsıntı zarfından ((1-u)^2) her an daha yavaş söner: kapsama tüm süre boyunca yeterli
+            if (b.sc === c.sc) { PR.tween(c.sc, m0, m1, c.bs * Math.max(zD, kC * 1.004), c.bs, "easy", false, fps); }
+            else {
+                PR.tween(b.sc, m0, m1, b.bs * zD, b.bs, "decel", false, fps);
+                if (kC > 1.0001 && !c.sc.isTimeVarying()) { PR.tween(c.sc, m0, m1, c.bs * kC * 1.004, c.bs, "easy", false, fps); }
+            }
         } else {
             throw new Fail("UNKNOWN", id);
         }
@@ -2972,6 +4609,15 @@ var Moraj = (function () {
         return null;
     };
     PR.WHIP = { whip_left: [1, 0], whip_right: [-1, 0], whip_up: [0, 1], whip_down: [0, -1] };
+    // Offset efektinin uzayı (klibin kaynak pikseli): w/h = sarmalama boyu, k = bulanıklık ölçeği (kaynak çözünürlüğüne göre)
+    PR.whipSpace = function (seq, X, base) {
+        var pix = (Math.abs(base[0]) > 2 || Math.abs(base[1]) > 2);
+        if (!pix) { return { w: 1, h: 1, k: resU(seq.frameSizeHorizontal, seq.frameSizeVertical) }; }
+        var src = PR.srcSize(X);
+        // Kaynak boyutu okunamazsa: Offset'in varsayılan merkezi kaynağın ortasıdır (2 x merkez = kaynak boyutu)
+        if (!src) { src = (base[0] > 2 && base[1] > 2) ? [base[0] * 2, base[1] * 2] : [seq.frameSizeHorizontal, seq.frameSizeVertical]; }
+        return { w: src[0], h: src[1], k: resU(src[0], src[1]) };
+    };
     PR.transHalf = function (seq, X, id, P, isOut, cut, fps, warns) {
         var c = PR.ctx(seq, X), h = P.dur / 2;
         var t0 = PR.mt(X, isOut ? cut - h : cut), t1 = PR.mt(X, isOut ? cut : cut + h);
@@ -2981,15 +4627,14 @@ var Moraj = (function () {
             var v = PR.WHIP[id];
             var off = PR.addFx(seq, X, PR.FX_OFFSET), db = off ? PR.addFx(seq, X, PR.FX_DBLUR) : null;
             if (off) {
-                var sh = off.properties[0], base = PR.val(sh, t0);
-                var pix = (Math.abs(base[0]) > 2 || Math.abs(base[1]) > 2);
-                var dx = 0.6 * v[0] * (pix ? seq.frameSizeHorizontal : 1), dy = 0.6 * v[1] * (pix ? seq.frameSizeVertical : 1);
+                var sh = off.properties[0], base = PR.val(sh, t0), ws = PR.whipSpace(seq, X, base);
+                var dx = 0.6 * v[0] * ws.w, dy = 0.6 * v[1] * ws.h;
                 if (isOut) { PR.tween(sh, t0, t1, base, [base[0] + dx, base[1] + dy], e, false, fps); }
                 else { PR.tween(sh, t0, t1, [base[0] - dx, base[1] - dy], base, e, false, fps); }
                 if (db) {
                     try { db.properties[0].setValue(v[0] !== 0 ? 90 : 0, true); } catch (e1) { }
-                    if (isOut) { PR.tween(db.properties[1], t0, t1, 0, P.blur, e, false, fps); }
-                    else { PR.tween(db.properties[1], t0, t1, P.blur, 0, e, false, fps); }
+                    if (isOut) { PR.tween(db.properties[1], t0, t1, 0, P.blur * ws.k, e, false, fps); }
+                    else { PR.tween(db.properties[1], t0, t1, P.blur * ws.k, 0, e, false, fps); }
                 }
             } else {
                 warns.push("PR_WHIP_FALLBACK");
@@ -3060,13 +4705,14 @@ var Moraj = (function () {
                 PR.tween(c.sc, m, m1, c.bs * 1.32, c.bs, "decel", false, fps);
                 return;
             }
-            var sh = off.properties[0], base = PR.val(sh, m0), pix = (Math.abs(base[0]) > 2 || Math.abs(base[1]) > 2);
-            var fx = v[0] * (pix ? seq.frameSizeHorizontal : 1), fy = v[1] * (pix ? seq.frameSizeVertical : 1);
+            // Tam klip boyu (kaynak piksel) kadar kaydırma: Offset sarmalayıp aynı kareye döner (4K klip / dikey sekans dahil)
+            var sh = off.properties[0], base = PR.val(sh, m0), ws = PR.whipSpace(seq, X, base);
+            var fx = v[0] * ws.w, fy = v[1] * ws.h;
             PR.tween(sh, m0, m1, base, [base[0] + fx, base[1] + fy], cubic(0.8, 0, 0.2, 1), false, fps);
             if (db) {
                 try { db.properties[0].setValue(v[0] !== 0 ? 90 : 0, true); } catch (e1) { }
-                PR.tween(db.properties[1], m0, m, 0, P.blur, "accel", false, fps);
-                PR.tween(db.properties[1], m, m1, P.blur, 0, "decel", false, fps);
+                PR.tween(db.properties[1], m0, m, 0, P.blur * ws.k, "accel", false, fps);
+                PR.tween(db.properties[1], m, m1, P.blur * ws.k, 0, "decel", false, fps);
             }
         } else if (id === "zoom") {
             var b = PR.blurTarget(seq, X, c, warns);
@@ -3295,11 +4941,40 @@ var Moraj = (function () {
         if (!ok) { throw new Fail("SFX_IMPORT"); }
         return 1;
     };
+    PR.el = function (seq, P, warns) {
+        var f = new File(P.file);
+        if (!f.exists) { throw new Fail("EL_MISSING", P.file); }
+        var path = String(f.fsName).replace(/\\/g, "/"), pi = PR.findPI(app.project.rootItem, path);
+        if (!pi) {
+            var bin = PR.bin("FLUX Elementler");
+            app.project.importFiles([f.fsName], true, bin, false);
+            pi = PR.findPI(app.project.rootItem, path);
+        }
+        if (!pi) { throw new Fail("EL_IMPORT"); }
+        var t = PR.ph(seq), d = P.dur || 1, tr = null, i, k, n = seq.videoTracks.numTracks;
+        if (t < 0) { t = 0; }
+        for (i = (n > 1 ? 1 : 0); i < n && !tr; i++) {
+            var V = seq.videoTracks[i], free = true;
+            try { if (V.isLocked && V.isLocked()) { continue; } } catch (eL) { }
+            for (k = 0; k < V.clips.numItems; k++) {
+                var c = V.clips[k];
+                if (c.start.seconds < t + d && c.end.seconds > t) { free = false; break; }
+            }
+            if (free) { tr = V; }
+        }
+        if (!tr) { tr = seq.videoTracks[n - 1]; warns.push("EL_OVERWRITE"); }
+        var ok = false;
+        try { tr.overwriteClip(pi, t); ok = true; } catch (e1) { }
+        if (!ok) { try { var tm = new Time(); tm.seconds = t; tr.overwriteClip(pi, tm.ticks); ok = true; } catch (e2) { } }
+        if (!ok) { throw new Fail("EL_IMPORT"); }
+        return 1;
+    };
     PR.run = function (P) {
         var seq = app.project.activeSequence;
         if (!seq) { throw new Fail("NO_SEQ"); }
-        if (P.cat === "loc" || P.cat === "track" || P.cat === "bg" || P.cat === "look") { throw new Fail("AE_ONLY"); }
+        if (P.cat === "counter" || P.cat === "fx" || P.cat === "overlay" || P.cat === "loc" || P.cat === "track" || P.cat === "bg" || P.cat === "look" || P.cat === "shape" || P.cat === "device") { throw new Fail("AE_ONLY"); }
         if (P.cat === "sfx") { var w0 = []; return { n: PR.sfx(seq, P, w0), warns: w0 }; }
+        if (P.cat === "el") { var w1 = []; return { n: PR.el(seq, P, w1), warns: w1 }; }
         var sel = seq.getSelection(), clips = [], i;
         for (i = 0; i < sel.length; i++) {
             var it = sel[i];
@@ -3342,5 +5017,104 @@ var Moraj = (function () {
             return "ERR|EX|" + String(e) + (e.line ? " (line " + e.line + ")" : "");
         }
     }
-    return { run: run, ping: function () { return APP; }, version: "3.5.0" };
+    // ---- v4.2: Özelleştirici — seçili FLUX öğesinin yazılarını ve kontrol efektlerini okur/yazar ----
+    function jstr(v) { return '"' + String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r\n|\r|\n/g, "\\n").replace(/[\u0000-\u001f]/g, " ") + '"'; }
+    function hex2(n) { var h = Math.round(clamp(n, 0, 1) * 255).toString(16); return h.length < 2 ? "0" + h : h; }
+    AE.custTargets = function () {
+        var comp = app.project.activeItem;
+        if (!comp || !(comp instanceof CompItem)) { throw new Fail("NO_COMP"); }
+        var sel = comp.selectedLayers;
+        if (!sel || sel.length !== 1) { throw new Fail("CUST_ONE"); }
+        var L = sel[0], src = null;
+        try { src = L.source; } catch (e) { src = null; }
+        var out = { name: L.name, ls: [] }, i, tag = "";
+        try { tag = String(L.comment || ""); } catch (ec) { tag = ""; }
+        if (/^FLUX#/.test(tag) && !/^FLUX#(track|zemin)/.test(tag)) {
+            // grup: ilk görünür (shy olmayan) katmanın adı başlık olur
+            for (i = 1; i <= comp.numLayers; i++) {
+                var X = comp.layer(i), xc = "";
+                try { xc = String(X.comment || ""); } catch (ex) { xc = ""; }
+                if (xc === tag) { out.ls.push(X); }
+            }
+            for (i = 0; i < out.ls.length; i++) { if (!out.ls[i].shy) { out.name = out.ls[i].name; break; } }
+            return out;
+        }
+        if (src && src instanceof CompItem) {
+            out.name = src.name;
+            for (i = 1; i <= src.numLayers; i++) { out.ls.push(src.layer(i)); }
+        } else { out.ls.push(L); }
+        return out;
+    };
+    AE.custRead = function () {
+        var T = AE.custTargets(), f = [], i, j;
+        for (i = 0; i < T.ls.length; i++) {
+            var X = T.ls[i];
+            if (X instanceof TextLayer) {
+                try {
+                    var sp = X.property("ADBE Text Properties").property("ADBE Text Document");
+                    if (!sp.expressionEnabled || !sp.expression) {
+                        f.push('{"k":"t","l":' + i + ',"n":' + jstr(X.name) + ',"v":' + jstr(sp.numKeys > 0 ? sp.keyValue(1).text : sp.value.text) + '}');
+                    }
+                } catch (e1) { }
+            }
+            var E = null;
+            try { E = X.property("ADBE Effect Parade"); } catch (e2) { E = null; }
+            if (!E) { continue; }
+            for (j = 1; j <= E.numProperties; j++) {
+                var fxp = E.property(j), mn = fxp.matchName, v;
+                try {
+                    if (mn === "ADBE Color Control") {
+                        v = fxp.property(1).value;
+                        f.push('{"k":"c","l":' + i + ',"e":' + j + ',"n":' + jstr(fxp.name) + ',"v":"#' + hex2(v[0]) + hex2(v[1]) + hex2(v[2]) + '"}');
+                    } else if (mn === "ADBE Slider Control" && fxp.property(1).numKeys === 0) {
+                        f.push('{"k":"s","l":' + i + ',"e":' + j + ',"n":' + jstr(fxp.name) + ',"v":' + Number(fxp.property(1).value) + '}');
+                    } else if (mn === "ADBE Checkbox Control" && fxp.property(1).numKeys === 0) {
+                        f.push('{"k":"b","l":' + i + ',"e":' + j + ',"n":' + jstr(fxp.name) + ',"v":' + (fxp.property(1).value ? 1 : 0) + '}');
+                    }
+                } catch (e3) { }
+            }
+        }
+        return '{"name":' + jstr(T.name) + ',"f":[' + f.join(",") + ']}';
+    };
+    AE.custWrite = function (W) {
+        var T = AE.custTargets(), i, n = 0;
+        app.beginUndoGroup("FLUX: Özelleştir");
+        try {
+            for (i = 0; i < W.length; i++) {
+                var w = W[i], X = T.ls[w.l];
+                if (!X) { continue; }
+                if (w.k === "t") {
+                    var sp = X.property("ADBE Text Properties").property("ADBE Text Document");
+                    if (sp.numKeys > 0) {
+                        for (var q = 1; q <= sp.numKeys; q++) { var dk = sp.keyValue(q); dk.text = w.v; sp.setValueAtKey(q, dk); }
+                    } else { var d = sp.value; d.text = w.v; sp.setValue(d); }
+                } else {
+                    var P1 = X.property("ADBE Effect Parade").property(w.e).property(1);
+                    if (w.k === "c") { P1.setValue(AE.c4(AE.rgb(w.v, [1, 1, 1]))); }
+                    else if (w.k === "s") { P1.setValue(Number(w.v)); }
+                    else if (w.k === "b") { P1.setValue(w.v ? 1 : 0); }
+                }
+                n++;
+            }
+        } finally { app.endUndoGroup(); }
+        return n;
+    };
+    // Eklenti modülleri (ayrı dosyalar: counter.jsx, fx.jsx): Moraj.ext("counter", function (AE, H) { return function (comp, P, warns, list) {...}; })
+    AE.MOD = {};
+    AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
+    function ext(name, make) {
+        AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic });
+        return true;
+    }
+    function cust(op, W) {
+        try {
+            if (APP !== "aftereffects") { return "ERR|AE_ONLY|"; }
+            if (op === "read") { return "OK|" + AE.custRead(); }
+            return "OK|" + AE.custWrite(W || []);
+        } catch (e) {
+            if (e instanceof Fail) { return "ERR|" + e.code + "|" + e.detail; }
+            return "ERR|EX|" + String(e) + (e.line ? " (line " + e.line + ")" : "");
+        }
+    }
+    return { run: run, cust: cust, ext: ext, ping: function () { return APP; }, version: "4.4.0" };
 })();

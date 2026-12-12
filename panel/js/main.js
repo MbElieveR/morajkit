@@ -1,4 +1,4 @@
-/* FLUX v4.0 - panel (eski adı Moraj) */
+/* FLUX v4.4 - panel (eski adı Moraj) */
 (function () {
   "use strict";
   const cep = window.__adobe_cep__;
@@ -7,14 +7,24 @@
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
   // ---------------- Durum ----------------
-  const DEF = { lang: "tr", theme: "dark", tab: "text", textPace: "soft", mode: "in", camMode: "in", camSfx: "on", camPace: "soft", transPace: "medium",
+  const DEF = { lang: "tr", theme: "light", tab: "home", textPace: "soft", mode: "in", camMode: "in", camSfx: "on", camPace: "soft", transPace: "medium",
     locColor: "mint", locSize: "m", locLabel: "", locSub: "", locAcc: "", locBox: "#111212", locInk: "#F4F7EC", vars: {},
-    bgA: "#ACDB3C", bgB: "#3F5A12", bgC: "#0B0D0D", lookPace: "medium", uiScale: "m", txtBoxed: "off", txtBox: "#111212", txtAcc: "#ACDB3C", tpl: "", transSfx: "on" };
-  const TABS = ["text", "camera", "trans", "loc", "bg", "look", "sfx"];
+    bgA: "#ACDB3C", bgB: "#3F5A12", bgC: "#0B0D0D", lookPace: "medium", uiScale: "m", txtBoxed: "off", txtBox: "#111212", txtAcc: "#ACDB3C", tpl: "", transSfx: "on",
+    shA: "#ACDB3C", shB: "#FFFFFF", shW: "mid", shPace: "medium", shLabel: "", favs: [],
+    txtPack: "pre", ctA: "#ACDB3C", ctInk: "#FFFFFF", ctTo: "", ctDur: "2", ctLabel: "", fxCol: "auto", fxA: "#7FD8FF", fxB: "#FFFFFF", fxSize: "m", fxPace: "medium",
+    elSize: "m", elFlip: "off", elLoop: "off", ovAmt: "mid", ovBlend: "auto", ovFps: "12", dvColor: "night", dvPace: "med", dvSize: "m", clickMode: "sel", seen: [] };
+  const TABS = ["home", "lib", "tools", "fav", "text", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "bg", "look", "sfx"];
+  const MODS = ["text", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "bg", "look", "sfx"].filter((m) => (m !== "overlay" && m !== "device") || (window.MORAJ && window.MORAJ[m]));
   const SFX = window.MORAJ_SFX || [];
   let S = Object.assign({}, DEF);
   try { Object.assign(S, JSON.parse(localStorage.getItem("moraj.v3") || "{}")); } catch (e) { }
-  if (TABS.indexOf(S.tab) < 0) S.tab = "text";
+  if (TABS.indexOf(S.tab) < 0) S.tab = "home";
+  // v4.1: stüdyo yerleşimi Keşfet ile açılır
+  if (!S.flux41) { S.tab = "home"; S.flux41 = 1; }
+  // v4.3: açık tema varsayılan; Ana Sayfa ile açılır (koyu tema Ayarlar'dan)
+  if (!S.flux43) { S.theme = "light"; S.tab = "home"; S.flux43 = 1; }
+  if (!Array.isArray(S.favs)) S.favs = [];
+  if (!Array.isArray(S.seen)) S.seen = [];
   // v4.0 FLUX: eski Moraj varsayılan renklerini yeni kimliğe taşı (kullanıcının kendi seçtikleri kalır)
   if (!S.flux40) {
     const OLD = { locBox: "#0E1030", locInk: "#F4F2FF", bgA: "#7B5CFF", bgB: "#35D6C8", bgC: "#0E1030", txtBox: "#0E1030", txtAcc: "#35D6C8", locAcc: "#35D6C8" };
@@ -32,10 +42,13 @@
 
   // ---------------- Adobe köprüsü ----------------
   const evalScript = (src) => new Promise((res) => { if (!cep) return res("ERR|NOHOST|"); cep.evalScript(src, res); });
+  let modsOK = false;
   async function ensureHost() {
     if (!cep) return;
-    if ((await evalScript("typeof Moraj")) === "object") return;
-    await evalScript(`$.evalFile("${extPath() + "/jsx/host.jsx"}")`);
+    if ((await evalScript("typeof Moraj")) !== "object" || (await evalScript("typeof Moraj.ext")) !== "function") { await evalScript(`$.evalFile("${extPath() + "/jsx/host.jsx"}")`); modsOK = false; }
+    if (modsOK) return;
+    for (const m of ["counter", "fx", "overlay", "device"]) await evalScript(`try { $.evalFile("${extPath() + "/jsx/" + m + ".jsx"}"); "1"; } catch (e) { "0"; }`);
+    modsOK = true;
   }
   function extPath() {
     if (!cep) return "";
@@ -201,15 +214,32 @@
     txtBoxed: [["off", "boxOff"], ["on", "boxOn"]],
     lookPace: [["soft", "soft"], ["medium", "medium"], ["strong", "strong"]],
     locColor: [["mint", "cMint"], ["lav", "cLav"], ["white", "cWhite"], ["indigo", "cIndigo"]],
-    locSize: [["s", "sizeS"], ["m", "sizeM"], ["l", "sizeL"]]
+    locSize: [["s", "sizeS"], ["m", "sizeM"], ["l", "sizeL"]],
+    shW: [["thin", "thin"], ["mid", "mid"], ["bold", "bold"]],
+    shPace: [["soft", "soft"], ["medium", "medium"], ["strong", "strong"]],
+    txtPack: [["pre", "packPre"], ["layer", "packLayer"]],
+    ctDur: [["1", "d1"], ["2", "d2"], ["3", "d3"], ["5", "d5"]],
+    fxCol: [["auto", "fxAuto"], ["own", "fxOwn"]],
+    fxSize: [["s", "sizeS"], ["m", "sizeM"], ["l", "sizeL"]],
+    fxPace: [["soft", "soft"], ["medium", "medium"], ["strong", "strong"]],
+    elSize: [["s", "sizeS"], ["m", "sizeM"], ["l", "sizeL"]],
+    elFlip: [["off", "flipOff"], ["on", "flipOn"]],
+    elLoop: [["off", "loopOff"], ["on", "loopOn"]],
+    ovAmt: [["low", "amtLow"], ["mid", "amtMid"], ["high", "amtHigh"]],
+    ovBlend: [["auto", "blAuto"], ["screen", "blScreen"], ["overlay", "blOverlay"], ["multiply", "blMultiply"]],
+    ovFps: [["8", "f8"], ["12", "f12"], ["24", "f24"]],
+    dvColor: [["night", "dvNight"], ["silver", "dvSilver"], ["white", "dvWhite"]],
+    dvPace: [["slow", "dvSlow"], ["med", "dvMed"], ["fast", "dvFast"]],
+    dvSize: [["s", "sizeS"], ["m", "sizeM"], ["l", "sizeL"]]
   };
   const SW = { mint: "#35D6C8", lav: "#B9A9E8", white: "#F4F2FF", indigo: "#4b51c4" };
+  const DVSW = { night: "#2E3036", silver: "#C9CDD3", white: "#F1F2F4" };
   function renderOpts() {
     $$(".seg[data-opt]").forEach((el) => {
       const key = el.dataset.opt, multi = el.classList.contains("multi");
       el.innerHTML = OPTS[key].map(([v, t]) => {
         const on = multi ? S[v] : String(S[key]) === v;
-        const sw = key === "locColor" ? `<i class="swd" style="background:${SW[v]}"></i>` : "";
+        const sw = key === "locColor" ? `<i class="swd" style="background:${SW[v]}"></i>` : key === "dvColor" ? `<i class="swd" style="background:${DVSW[v]}"></i>` : "";
         return `<button data-v="${v}" class="${on ? "on" : ""}" aria-pressed="${on}" title="${T()[t]}">${sw}<span>${T()[t]}</span></button>`;
       }).join("");
     });
@@ -222,6 +252,7 @@
     const nb = el.querySelector(`button[data-v="${b.dataset.v}"]`); if (nb) nb.classList.add("pop");
     if (key === "locColor") applyVars();
     if (["transPace", "textPace", "camMode", "camSfx", "transSfx", "txtBoxed"].includes(key)) { buildKeyframes(); renderLists(); }
+    if (key === "shPace" || key === "fxPace" || key === "fxCol" || key === "ctDur") renderLists();
   });
 
   function applyVars() {
@@ -236,6 +267,12 @@
     r.setProperty("--g1", S.bgA); r.setProperty("--g2", S.bgB); r.setProperty("--g3", S.bgC);
     $$("[data-pals] button").forEach((b) => { const c = K.palettes.find((x) => x.id === b.dataset.pal).c; b.classList.toggle("on", c[0] === S.bgA && c[1] === S.bgB && c[2] === S.bgC); });
     $$(".cpick").forEach((b) => { $("i", b).style.background = S[b.dataset.k]; });
+    r.setProperty("--sa", S.shA); r.setProperty("--sb", S.shB);
+    r.setProperty("--sw", { thin: 2, mid: 3, bold: 4.6 }[S.shW] || 3); r.setProperty("--shp", K.shapePace[S.shPace] || 1);
+    r.setProperty("--cta", S.ctA); r.setProperty("--cti", S.ctInk); r.setProperty("--fxp", K.shapePace[S.fxPace] || 1);
+    r.setProperty("--fxs", { s: .72, m: 1, l: 1.22 }[S.fxSize] || 1);
+    document.body.classList.toggle("fxown", S.fxCol === "own");
+    document.body.dataset.dvc = S.dvColor; document.body.dataset.dvp = S.dvPace;
   }
 
   // ---------------- Kartlar ----------------
@@ -272,6 +309,10 @@
     if (cat === "loc") return 3600;
     if (cat === "bg" || cat === "look") return 999999;
     if (cat === "sfx") return 999999;
+    if (cat === "shape") return Math.round(2700 * (K.shapePace[S.shPace] || 1)) + 500;
+    if (cat === "counter") return (+S.ctDur || 2) * 1000 + 1600;
+    if (cat === "fx") return Math.round(2300 * (K.shapePace[S.fxPace] || 1)) + 400;
+    if (cat === "device") return 3400;
     return 2600;
   }
   function card(cat, p) {
@@ -287,6 +328,12 @@
     if (cat === "sfx") pv = sfxPV(p);
     if (cat === "bg") pv = bgPV(p);
     if (cat === "look") pv = lookPV(p);
+    if (cat === "shape") pv = shapePV(p);
+    if (cat === "counter") pv = counterPV(p);
+    if (cat === "fx") pv = fxPV(p);
+    if (cat === "el") pv = elPV(p);
+    if (cat === "device") pv = window.dvPV ? window.dvPV(p) : `<div class="pv dvc"></div>`;
+    if (cat === "overlay") pv = (window.ovInner ? `<div class="pv ovl" data-id="${p.id}">${window.ovInner(p.id)}</div>` : `<div class="pv ovl gen"></div>`);
     const tags = [];
     if (p.isNew) tags.push(`<em class="tag new">${t.newTag}</em>`);
     if (cat === "text" && p.sec === "char" && isPR) tags.push(`<em class="tag">${t.clipTag}</em>`);
@@ -297,9 +344,9 @@
     if (cat === "trans" && p.snd && S.transSfx === "on") tags.push(`<em class="tag snd" title="${t.sndTag}">♪</em>`);
     if (cat === "camera" && p.snd && S.camSfx === "on") tags.push(`<em class="tag snd" title="${t.sndTag}">♪</em>`);
     const v = p.vars ? (S.vars[p.id] || p.def) : "";
-    const desc = p.vars ? `<div class="vars">${p.vars.map((x) => `<button data-var="${x}" class="${x === v ? "on" : ""}">${t.vars[x]}</button>`).join("")}</div>` : "", hay = [p.tr, p.en, p.id].join(" ").toLocaleLowerCase("tr");
+    const desc = p.vars ? `<div class="vars">${p.vars.map((x) => `<button data-var="${x}" class="${x === v ? "on" : ""}">${t.vars[x]}</button>`).join("")}</div>` : "", hay = [p.tr, p.en].join(" ").toLocaleLowerCase("tr");
     return `<div class="card" data-q="${hay}" role="button" tabindex="0"${cat === "text" || cat === "loc" ? ` draggable="true" title="${cat === "loc" ? t.dragLoc : t.dragHint}"` : ""} data-cat="${cat}" data-id="${p.id}"${v ? ` data-var="${v}"` : ""} style="--loop:${loopMs(cat, p)};--dur:${dur}ms;--n:${cardN++}">
-      ${pv}<div class="meta"><div class="nm"><b>${main}</b>${sub ? `<small>${sub}</small>` : ""}</div>${tags.join("")}</div>${desc}
+      ${pv}<i class="pvi">${MI[cat] || ""}</i><div class="meta"><i class="mi">${MI[cat] || ""}</i><div class="nm"><b>${main}</b>${sub ? `<small>${sub}</small>` : ""}</div>${tags.join("")}<button class="fav${isFav(cat, p.id) ? " on" : ""}" aria-label="${isFav(cat, p.id) ? t.favDel : t.favAdd}" title="${isFav(cat, p.id) ? t.favDel : t.favAdd}"><svg viewBox="0 0 20 20"><path d="M10 16.6s-6.4-3.8-6.4-8.4A3.4 3.4 0 0 1 10 6.3a3.4 3.4 0 0 1 6.4 1.9c0 4.6-6.4 8.4-6.4 8.4Z"/></svg></button></div>${desc}
       <span class="ok"><svg viewBox="0 0 20 20"><path d="m5 10.5 3 3 7-7"/></svg></span></div>`;
   }
   // Kamera: Giriş / Çıkış / Giriş+Çıkış seçimine göre önizleme
@@ -346,6 +393,7 @@
     const lbAbove = (top) => L && S.locLabel ? `<text class="lb" x="0" y="${top - 3}" text-anchor="middle">${esc(L)}</text>` : "";
     let ov = "";
     const cen = poly.reduce((a, q) => [a[0] + q[0] / 4, a[1] + q[1] / 4], [0, 0]);
+    if (p.ms && window.msLocPV) ov = window.msLocPV(p, { lang: S.lang, label: (S.locLabel || "").trim() });
     switch (p.pv) {
       case "pin": ov = anc(P.b, `${halo}<g class="head"><path class="pinb" d="M0,0C-6,-9 -8,-12 -8,-17A8,8 0 0 1 8,-17C8,-12 6,-9 0,0Z"/><circle class="pind" cx="0" cy="-17" r="3"/></g>${lbAbove(-26)}`); break;
       case "radar": ov = anc(P.b, `<ellipse class="rw r1" rx="8" ry="2.7"/><ellipse class="rw r2" rx="8" ry="2.7"/><ellipse class="rw r3" rx="8" ry="2.7"/>${halo}<g class="head"><circle class="rdot" cx="0" cy="-3" r="3.2"/></g>${lbAbove(-9)}`); break;
@@ -459,13 +507,27 @@
     cardN = 0; $("[data-list=camera]").innerHTML = ["move"].map((s) => section(t.secs[s], by(K.camera, s).map((p) => card("camera", p)).join(""))).join("");
     cardN = 0; $("[data-list=trans]").innerHTML = section(t.secs.dyn, by(K.trans, "dyn").map((p) => card("trans", p)).join("")) + section(t.secs.wipe, by(K.trans, "wipe").map((p) => card("trans", p)).join("")) +
       section(t.secs.tmove, by(K.trans, "move").map((p) => card("trans", p)).join(""));
-    cardN = 0; $("[data-list=loc]").innerHTML = ["point", "text3d", "road", "line"].map((s) => section(t.secs[s], by(K.loc, s).map((p) => card("loc", p)).join(""))).join("");
+    cardN = 0; $("[data-list=loc]").innerHTML = ["point", "measure", "text3d", "road", "line"].map((s) => section(t.secs[s], by(K.loc, s).map((p) => card("loc", p)).join(""))).join("");
     cardN = 0; $("[data-list=bg]").innerHTML = ["soft", "toon", "digi"].map((s) => section(t.secs["b_" + s], by(K.bg, s).map((p) => card("bg", p)).join(""))).join("");
     cardN = 0; $("[data-list=look]").innerHTML = ["retro", "art"].map((s) => section(t.secs["l_" + s], by(K.look, s).map((p) => card("look", p)).join(""))).join("");
     $$("[data-pals]").forEach((el) => { el.innerHTML = K.palettes.map((q) => `<button data-pal="${q.id}" title="${S.lang === "tr" ? q.tr : q.en}">${q.c.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join(""); });
     applyVars();
     cardN = 0; $("[data-list=sfx]").innerHTML = ["camera", "type", "cartoon", "flow", "trans"].map((s) => section(t.secs["s_" + s], by(SFX, s).map((p) => card("sfx", p)).join(""))).join("");
-    const counts = { text: K.text.length, camera: K.camera.length, trans: K.trans.length, loc: K.loc.length, bg: K.bg.length, look: K.look.length, sfx: SFX.length };
+    cardN = 0; $("[data-list=counter]").innerHTML = ["num", "measure", "time"].map((s) => section(t.secs["ct_" + s], by(K.counter, s).map((p) => card("counter", p)).join(""))).join("");
+    cardN = 0; $("[data-list=fx]").innerHTML = ["energy", "fire", "air"].map((s) => section(t.secs["fx_" + s], by(K.fx, s).map((p) => card("fx", p)).join(""))).join("");
+    cardN = 0; $("[data-list=el]").innerHTML = ["fire", "energy", "smoke", "fun"].map((s) => section(t.secs["el_" + s], by(K.el || [], s).map((p) => card("el", p)).join(""))).join("");
+    if (K.overlay) { cardN = 0; $("[data-list=overlay]").innerHTML = ["film", "grunge", "light", "digital"].map((s) => section(t.secs["ov_" + s] || s, by(K.overlay, s).map((p) => card("overlay", p)).join(""))).join(""); }
+    if (K.device) { cardN = 0; $("[data-list=device]").innerHTML = ["phone", "tablet", "laptop", "combo"].map((s) => section(t.secs["dv_" + s] || s, by(K.device, s).map((p) => card("device", p)).join(""))).join(""); }
+    cardN = 0; $("[data-list=shape]").innerHTML = ["arrow", "mark", "ui", "burst"].map((s) => section(t.secs["sh_" + s], by(K.shape, s).map((p) => card("shape", p)).join(""))).join("");
+    // Favoriler + öne çıkanlar + genel arama (Keşfet'te yazınca tüm kütüphane)
+    cardN = 0; $("[data-list=fav]").innerHTML = S.favs.length ? section("", S.favs.map((f) => { const q = f.split(":"), it = find(q[0], q[1]); return it ? card(q[0], it) : ""; }).join("")) : `<p class="fempty">${t.favEmpty}</p>`;
+    cardN = 0; $("[data-list=feat]").innerHTML = section("", FEAT.map((f) => { const it = find(f[0], f[1]); return it ? card(f[0], it) : ""; }).join(""));
+    cardN = 0; $("[data-list=all]").innerHTML = MODS.map((m) => `<div class="msec" data-m="${m}">` + section(t.tabs[m], LIB[m]().map((p) => card(m, p)).join("")) + `</div>`).join("");
+    const total = MODS.reduce((a, m) => a + LIB[m]().length, 0);
+    const counts = { text: K.text.length, camera: K.camera.length, trans: K.trans.length, loc: K.loc.length, shape: K.shape.length, counter: K.counter.length, fx: K.fx.length, el: (K.el || []).length, overlay: (K.overlay || []).length, device: (K.device || []).length, bg: K.bg.length, look: K.look.length, sfx: SFX.length, home: "", lib: "", tools: "", fav: S.favs.length || "" };
+    $("#lcTitle").textContent = t.lcTitle; $("#lcSub").textContent = t.lcSub(total, MODS.length);
+    $("#lcFill").style.width = Math.min(100, Math.round(total / 2.4)) + "%";
+    renderHome();
     $$(".nv").forEach((n) => { $(".cnt", n).textContent = counts[n.dataset.tab]; });
     filter();
     $$(".card").forEach((c) => {
@@ -477,7 +539,12 @@
         b.addEventListener("mouseleave", () => refreshLoc(c));
       });
       c.addEventListener("mousemove", (e) => { const r = c.getBoundingClientRect(); c.style.setProperty("--mx", (e.clientX - r.left) + "px"); c.style.setProperty("--my", (e.clientY - r.top) + "px"); });
-      c.addEventListener("click", (e) => { splash(c, e, true); apply(c); });
+      c.addEventListener("click", (e) => {
+        const fb = e.target.closest(".fav");
+        if (fb) { e.stopPropagation(); toggleFav(c.dataset.cat, c.dataset.id); return; }
+        if (S.clickMode === "now") { splash(c, e, true); apply(c); } else pick(c, e);
+      });
+      c.addEventListener("dblclick", (e) => { if (e.target.closest(".fav, .vars")) return; if (S.clickMode !== "now") { splash(c, e, true); apply(c); } });
       if (c.dataset.cat === "text" || c.dataset.cat === "loc") {
         c.addEventListener("dragstart", (e) => { try { e.dataTransfer.setData("text/plain", c.dataset.cat === "loc" ? (S.locLabel || "FLUX") : (S.tpl || T().tplPh)); e.dataTransfer.effectAllowed = "copy"; } catch (x) { } c.classList.add("dragging"); });
         c.addEventListener("dragend", (e) => {
@@ -488,8 +555,357 @@
         });
       }
       c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); const r = c.getBoundingClientRect(); splash(c, { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }, true); apply(c); } });
+      if (PICK && PICK.cat === c.dataset.cat && PICK.id === c.dataset.id) c.classList.add("picked");
     });
   }
+
+
+  // ---------------- Kütüphane (tüm modüller) ----------------
+  const LIB = { text: () => K.text, camera: () => K.camera, trans: () => K.trans, loc: () => K.loc, shape: () => K.shape, counter: () => K.counter, fx: () => K.fx, el: () => K.el || [], overlay: () => K.overlay || [], device: () => K.device || [], bg: () => K.bg, look: () => K.look, sfx: () => SFX };
+  const find = (cat, id) => (LIB[cat] ? LIB[cat]().find((x) => x.id === id) : null);
+  const FEAT = [["el", "el_fireball"], ["overlay", "ov_dust"], ["el", "el_ring"], ["overlay", "ov_grain"], ["el", "el_puff"], ["fx", "fx_fire"], ["counter", "ct_label"], ["shape", "sh_circle"], ["fx", "fx_lightning"], ["shape", "sh_cursor"], ["counter", "ct_rating"], ["text", (K.text.find((x) => x.cine) || K.text[0]).id], ["shape", "sh_subscribe"], ["loc", (K.loc[0] || {}).id], ["shape", "sh_burst"], ["bg", "bg_aurora"], ["trans", (K.trans.find((x) => x.wipe) || K.trans[0]).id]];
+  // Kart üstü küçük kategori ikonları (Lucide çizgi stili)
+  const nvIcon = (tab) => { const n = document.querySelector(`.nv[data-tab="${tab}"] svg`); return n ? n.outerHTML : ""; };
+  const MI = {};
+  const fillMI = () => { MODS.forEach((m) => { MI[m] = nvIcon(m); }); };
+  const isFav = (cat, id) => S.favs.indexOf(cat + ":" + id) >= 0;
+  function toggleFav(cat, id) {
+    const k = cat + ":" + id, i = S.favs.indexOf(k);
+    if (i >= 0) S.favs.splice(i, 1); else S.favs.unshift(k);
+    save(); const t = T(), on = i < 0;
+    $$(`.card[data-cat="${cat}"][data-id="${id}"] .fav`).forEach((b) => { b.classList.toggle("on", on); b.title = on ? t.favDel : t.favAdd; b.setAttribute("aria-label", b.title); b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); });
+    const nv = $('.nv[data-tab="fav"] .cnt'); if (nv) nv.textContent = S.favs.length || "";
+    if (S.tab === "fav") renderLists();
+  }
+
+  // ---------------- Çizgi Efektler: hazır saydam klipler (webp önizleme, üstüne gelince oynar) ----------------
+  function elPV(p) {
+    const b = "el/pv/" + p.file.replace(/\.mov$/, "");
+    return `<div class="pv elp${p.full ? " full" : ""}"><img class="st" src="${b}.p.webp" alt="" loading="lazy" onerror="this.parentNode.classList.add('miss')"><img class="an" data-src="${b}.webp" alt=""><i class="elx">${MI.el || ""}</i></div>`;
+  }
+  document.addEventListener("mouseover", (e) => { const c = e.target.closest && e.target.closest('.card[data-cat="el"]'); if (!c) return; const a = $(".pv.elp .an", c); if (a && !a.getAttribute("src")) a.setAttribute("src", a.dataset.src); });
+
+  // ---------------- Seç + Ekle: kart seçilir, alttaki çubuktan eklenir ----------------
+  let PICK = null;
+  function pick(c, e) {
+    const was = PICK && PICK.cat === c.dataset.cat && PICK.id === c.dataset.id;
+    $$(".card.picked").forEach((x) => x.classList.remove("picked"));
+    if (was) { PICK = null; renderCTA(); return; }
+    PICK = { cat: c.dataset.cat, id: c.dataset.id };
+    $$(`.card[data-cat="${PICK.cat}"][data-id="${PICK.id}"]`).forEach((x) => x.classList.add("picked"));
+    renderCTA(c);
+  }
+  function renderCTA(from) {
+    const t = T(), bar = $("#cta"), it = PICK ? find(PICK.cat, PICK.id) : null;
+    document.body.classList.toggle("selmode", S.clickMode !== "now");
+    bar.classList.toggle("on", !!it);
+    $("#ctaL").textContent = isPR ? t.ctaPR : t.ctaAE;
+    $("#ctaBtn").disabled = !it;
+    $("#ctaK").textContent = it ? t.tabs[PICK.cat] : t.ctaPick;
+    $("#ctaN").textContent = it ? (S.lang === "tr" ? it.tr : it.en) : t.ctaNone;
+    $("#ctaIc").innerHTML = it ? (MI[PICK.cat] || "") : "";
+    // Seçilen kart çubuğa doğru küçülen bir "hayalet" bırakır: nereden geldiği okunur
+    if (from && it && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const r = from.getBoundingClientRect(), z = parseFloat(document.body.style.zoom) || 1, br = $("#ctaIc").getBoundingClientRect();
+      const g = document.createElement("i"); g.className = "pickghost";
+      Object.assign(g.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+      document.body.appendChild(g);
+      requestAnimationFrame(() => { g.style.transform = `translate(${(br.left - r.left) / 1}px, ${(br.top - r.top) / 1}px) scale(${Math.max(.08, br.width / r.width)}, ${Math.max(.08, br.height / r.height)})`; g.style.opacity = "0"; });
+      setTimeout(() => drop(g), 520); void z;
+      $("#ctaIc").classList.remove("land"); void $("#ctaIc").offsetWidth; $("#ctaIc").classList.add("land");
+    }
+  }
+  $("#ctaBtn").addEventListener("click", () => {
+    if (!PICK) return;
+    const c = $(`.pane.on .card[data-cat="${PICK.cat}"][data-id="${PICK.id}"]`) || $(`.card[data-cat="${PICK.cat}"][data-id="${PICK.id}"]`);
+    const b = $("#ctaBtn"); b.classList.remove("go"); void b.offsetWidth; b.classList.add("go");
+    if (c) apply(c);
+  });
+
+  // ---------------- Üst gezinme (Ana Sayfa / Varlıklar / Araçlar / Favoriler) ----------------
+  const topOf = (tab) => (tab === "home" || tab === "tools" || tab === "fav") ? tab : "lib";
+  function moveTopInk() {
+    const on = $(`#topnav [data-top="${topOf(S.tab)}"]`), ink = $("#tnInk"); if (!on || !ink) return;
+    $$("#topnav button").forEach((b) => { b.classList.toggle("on", b === on); b.setAttribute("aria-selected", b === on); });
+    ink.style.left = on.offsetLeft + "px"; ink.style.width = on.offsetWidth + "px";
+  }
+  $("#topnav").addEventListener("click", (e) => { const b = e.target.closest("[data-top]"); if (b) goTab(b.dataset.top); });
+  $$(".app-r").forEach((r) => { r.classList.toggle("on", r.dataset.app === host); });
+
+  // ---------------- Bildirimler (zil) ----------------
+  function news() {
+    const t = T(), L = [["v43", t.news43], ["el", t.newsEl]];
+    if (K.overlay) L.push(["ov", t.newsOv]);
+    if (window.FLUX_UPD && window.FLUX_UPD.version) L.unshift(["upd" + window.FLUX_UPD.version, t.newsUpd(window.FLUX_UPD.version), "update"]);
+    return L;
+  }
+  function renderBell() {
+    const t = T(), L = news(), unseen = L.filter((x) => S.seen.indexOf(x[0]) < 0);
+    $("#bellDot").hidden = !unseen.length;
+    $("#bpTitle").textContent = t.notif; $("#bpClear").textContent = t.notifClear;
+    $("#bpList").innerHTML = L.length ? L.map((x) => `<button class="bp-i${S.seen.indexOf(x[0]) < 0 ? " new" : ""}" data-nk="${x[0]}"${x[2] ? ` data-tool="${x[2]}"` : ""}><i></i><div><b>${x[1][0]}</b><small>${x[1][1]}</small></div></button>`).join("") : `<p class="bp-e">${t.notifEmpty}</p>`;
+  }
+  const bellOpen = () => { renderBell(); const p = $("#bellPop"), r = $("#bellBtn").getBoundingClientRect(), z = parseFloat(document.body.style.zoom) || 1; p.style.top = (r.bottom / z + 8) + "px"; p.style.right = Math.max(8, (window.innerWidth / z) - r.right / z) + "px"; p.hidden = false; };
+  $("#bellBtn").addEventListener("click", (e) => { e.stopPropagation(); if ($("#bellPop").hidden) bellOpen(); else $("#bellPop").hidden = true; });
+  $("#bpClear").addEventListener("click", (e) => { e.stopPropagation(); news().forEach((x) => { if (S.seen.indexOf(x[0]) < 0) S.seen.push(x[0]); }); save(); renderBell(); });
+  document.addEventListener("click", (e) => {
+    const hb = e.target.closest("[data-bell]"); if (hb) { e.stopPropagation(); bellOpen(); return; }
+    const it = e.target.closest(".bp-i"); if (it) { if (S.seen.indexOf(it.dataset.nk) < 0) { S.seen.push(it.dataset.nk); save(); } renderBell(); if (!it.dataset.tool) { const k = it.dataset.nk; goTab(k === "el" ? "el" : k === "ov" ? "overlay" : "home"); $("#bellPop").hidden = true; } return; }
+    if (!e.target.closest("#bellPop")) $("#bellPop").hidden = true;
+  });
+  window.addEventListener("flux-update", renderBell);
+
+  // ---------------- Keşfet: vitrin, hızlı erişim, araçlar ----------------
+  let heroI = 0, heroT = 0;
+  function heroArt(k) {
+    if (k === "shape") return `<svg class="ha ha-shape" viewBox="0 0 320 200" aria-hidden="true">
+      <text class="hs-t" x="160" y="113" text-anchor="middle">FLUX</text>
+      <path class="hs-c" pathLength="1" d="${scribble(160, 102, 92, 44, 1.12, 7)}"/>
+      <path class="hs-a" pathLength="1" d="M30,178 C40,140 60,128 88,124"/><path class="hs-ah" d="M76,114 L90,124 L76,134"/>
+      <g class="hs-cur"><path d="M0,0 L0,22 L6,16 L10.5,25 L14,23.5 L9.6,14.6 L17.5,14.6 Z"/></g><circle class="hs-rip" cx="246" cy="150" r="10"/>
+      ${many(8, (i) => `<path class="hs-b" style="--i:${i}" pathLength="1" d="M${(270 + 14 * Math.cos(i * Math.PI / 4)).toFixed(1)},${(46 + 14 * Math.sin(i * Math.PI / 4)).toFixed(1)} L${(270 + 30 * Math.cos(i * Math.PI / 4)).toFixed(1)},${(46 + 30 * Math.sin(i * Math.PI / 4)).toFixed(1)}"/>`)}
+    </svg>`;
+    if (k === "el") return `<div class="ha ha-el">${["fireball", "ring", "puff"].map((v, i) => `<img src="el/pv/lic_${v}.webp" style="--i:${i}" alt="" onerror="this.remove()">`).join("")}</div>`;
+    if (k === "fx") return `<div class="ha ha-fx">${["fire", "lightning", "explosion"].map((v) => fxPV(K.fx.find((x) => x.pv === v)).replace('class="pv efx', 'class="pv efx play')).join("")}</div>`;
+    if (k === "text") return `<div class="ha ha-text"><div class="pv txt cine cine-${(K.text.find((x) => x.cine) || {}).cine} play">${textPV(K.text.find((x) => x.cine) || K.text[0])}</div></div>`;
+    return `<div class="ha ha-loc">${locPV(K.loc.find((x) => x.pv === "callout") || K.loc[0]).replace('class="pv loc', 'class="pv loc play')}</div>`;
+  }
+  function renderHero() {
+    const t = T(), H = t.hero, h = H[heroI % H.length];
+    $("#hero").innerHTML = `<div class="hcopy"><em class="eye">${h.eye}</em><h2>${h.t}</h2><p>${h.d}</p>
+      <div class="hbtns"><button class="btn lime hcta" data-go="${h.k}">${h.cta}<svg viewBox="0 0 20 20"><path d="M6 14 14 6M7.5 6H14v6.5"/></svg></button><button class="btn dk" data-bell="1">${t.heroNew}</button></div></div>
+      <div class="hart">${heroRibbon()}${heroArt(h.k)}</div>
+      <div class="hnav"><div class="hdots">${H.map((_, i) => `<i class="${i === heroI % H.length ? "on" : ""}" data-hi="${i}"></i>`).join("")}</div>
+      <button class="icon hprev" aria-label="‹"><svg viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></svg></button><button class="icon hnext" aria-label="›"><svg viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></button></div>`;
+    clearTimeout(heroT); heroT = setTimeout(() => { if (S.tab === "home" && !document.hidden) { heroI++; renderHero(); } else heroT = setTimeout(renderHero, 4000); }, 8000);
+  }
+  // Vitrin zemini: lime kurdele (SVG, yavaşça nefes alır)
+  function heroRibbon() {
+    return `<svg class="ribbon" viewBox="0 0 600 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>
+      <linearGradient id="rbA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a2d2b"/><stop offset=".45" stop-color="#0d0f0f"/><stop offset="1" stop-color="#3a3d3b"/></linearGradient>
+      <linearGradient id="rbB" x1="0" y1="0" x2="1" y2=".4"><stop offset="0" stop-color="#ACDB3C" stop-opacity="0"/><stop offset=".55" stop-color="#ACDB3C"/><stop offset="1" stop-color="#E4F7A6"/></linearGradient>
+      <filter id="rbG"><feGaussianBlur stdDeviation="18"/></filter></defs>
+      <ellipse class="rb-glow" cx="420" cy="170" rx="140" ry="70" fill="#ACDB3C" opacity=".22" filter="url(#rbG)"/>
+      <path class="rb-1" d="M120,330 C220,250 260,90 380,40 C470,5 560,40 640,10 L640,90 C560,110 500,80 430,120 C330,180 300,300 230,340 Z" fill="url(#rbA)"/>
+      <path class="rb-2" d="M250,340 C320,260 360,140 450,110 C520,88 580,110 640,90 L640,140 C590,150 540,140 490,170 C410,220 390,300 340,340 Z" fill="url(#rbB)"/>
+      <path class="rb-3" d="M330,340 C380,280 420,210 500,190 C560,176 600,190 640,180 L640,210 C600,214 560,210 520,226 C460,250 430,300 400,340 Z" fill="url(#rbA)" opacity=".9"/></svg>`;
+  }
+  function tileHTML(m, on) {
+    const t = T(), n = LIB[m]().length;
+    return `<button class="tile${on ? " on" : ""}" data-go="${m}">${nvIcon(m)}<b>${t.tabs[m]}</b><small>${n} ${t.tileSub[m] || ""}</small></button>`;
+  }
+  let featCat = "all";
+  const FEATG = [["all", null], ["text", ["text"]], ["fx", ["fx", "el"]], ["shape", ["shape", "counter"]], ["overlay", ["overlay", "look", "bg"]], ["sfx", ["sfx"]]];
+  function renderHome() {
+    const t = T();
+    renderHero();
+    const first = MODS.indexOf("el") >= 0 ? "el" : MODS[0];
+    const order = [first].concat(MODS.filter((m) => m !== first));
+    $("#tiles").innerHTML = order.map((m, i) => tileHTML(m, i === 0) + `<button class="row" data-go="${m}">${nvIcon(m)}<b>${t.tabs[m]}</b><small>${LIB[m]().length}</small><svg class="chev" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></button>`).join("");
+    $("#libTiles").innerHTML = MODS.map((m) => tileHTML(m, false)).join("");
+    $("#featChips").innerHTML = FEATG.filter((g) => !g[1] || g[1].some((m) => MODS.indexOf(m) >= 0)).map((g) => `<button class="chip${featCat === g[0] ? " on" : ""}" data-fc="${g[0]}">${g[0] === "all" ? t.all : t.tabs[g[0]]}</button>`).join("");
+    $("#libChips").innerHTML = [["all"]].concat(MODS.map((m) => [m])).map((g) => `<button class="chip${libCat === g[0] ? " on" : ""}" data-lc="${g[0]}">${g[0] === "all" ? t.all : t.tabs[g[0]]}</button>`).join("");
+    const T2 = t.toolT, ic = {
+      cust: '<svg viewBox="0 0 20 20"><path d="M4 5h7M15 5h1M4 10h2M10 10h6M4 15h9M17 15h-1"/><circle cx="13" cy="5" r="1.8"/><circle cx="8" cy="10" r="1.8"/><circle cx="15" cy="15" r="1.8"/></svg>',
+      track: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="1.6"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3"/></svg>',
+      newText: '<svg viewBox="0 0 20 20"><path d="M4 5h9M8.5 5v11M13 12h5M15.5 9.5v5"/></svg>',
+      fonts: '<svg viewBox="0 0 20 20"><path d="M3 16 7.5 4h1L13 16M4.8 11.5h6.4M13.5 16v-5.2a2.3 2.3 0 0 1 4.5 0V16M13.5 13.2h4.5"/></svg>',
+      update: '<svg viewBox="0 0 20 20"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.2h-3.2"/></svg>',
+      settings: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.2v2.2M10 15.6v2.2M2.2 10h2.2M15.6 10h2.2M4.5 4.5l1.6 1.6M13.9 13.9l1.6 1.6M4.5 15.5l1.6-1.6M13.9 6.1l1.6-1.6"/><circle cx="10" cy="10" r="5.4"/></svg>',
+      feedback: '<svg viewBox="0 0 20 20"><path d="M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 2.8V14.5H4A1.5 1.5 0 0 1 2.5 13V6A1.5 1.5 0 0 1 4 4.5Z"/></svg>' };
+    $("#toolGrid").innerHTML = Object.keys(ic).filter((k) => !(isPR && k === "track")).map((k) => `<button class="tool" data-tool="${k}"><i class="ti">${ic[k]}</i><div><b>${T2[k][0]}</b><small>${T2[k][1]}</small></div><svg class="chev" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></button>`).join("");
+    featFilter(); libFilter();
+  }
+  function featFilter() {
+    const g = (FEATG.find((x) => x[0] === featCat) || FEATG[0])[1];
+    $$("[data-list=feat] .card").forEach((c) => { c.hidden = !!g && g.indexOf(c.dataset.cat) < 0; });
+  }
+  let libCat = "all";
+  function libFilter() {
+    if (document.body.classList.contains("searching")) return;
+    $$("[data-list=all] .msec").forEach((m) => { m.hidden = libCat !== "all" && m.dataset.m !== libCat; });
+  }
+  document.addEventListener("click", (e) => {
+    const f = e.target.closest("[data-fc]"); if (f) { featCat = f.dataset.fc; $$("#featChips .chip").forEach((x) => x.classList.toggle("on", x === f)); featFilter(); return; }
+    const l = e.target.closest("[data-lc]"); if (l) { libCat = l.dataset.lc; $$("#libChips .chip").forEach((x) => x.classList.toggle("on", x === l)); libFilter(); return; }
+  });
+  const goTab = (tab) => { const n = $(`.nv[data-tab="${tab}"]`); if (n) { n.click(); return; } if (TABS.indexOf(tab) >= 0 && S.tab !== tab) { S.tab = tab; save(); render(true); moveInk(true); $("#main").scrollTop = 0; } };
+  document.addEventListener("click", (e) => {
+    const g = e.target.closest("[data-go]"); if (g) { goTab(g.dataset.go); return; }
+    const d = e.target.closest("[data-hi]"); if (d) { heroI = +d.dataset.hi; renderHero(); return; }
+    if (e.target.closest(".hprev")) { heroI = (heroI + T().hero.length - 1) % T().hero.length; renderHero(); return; }
+    if (e.target.closest(".hnext")) { heroI++; renderHero(); return; }
+    const tl = e.target.closest("[data-tool]"); if (!tl) return;
+    const k = tl.dataset.tool;
+    if (k === "track") { tl.dataset.cat = "track"; tl.dataset.id = "track_camera"; apply(tl); }
+    else if (k === "newText") { tl.dataset.cat = "text"; tl.dataset.id = (K.text.find((x) => x.cine) || K.text[0]).id; apply(tl, { create: true }); }
+    else if (k === "update") { const b = $("#updCheck"); openSet(); if (b) b.click(); }
+    else if (k === "settings") openSet();
+    else if (k === "fonts") { if (window.FluxFonts) window.FluxFonts.open(); }
+    else if (k === "feedback") openFb();
+    else if (k === "cust") $("#custBtn").click();
+  });
+
+  // ---------------- Şekil önizlemeleri (160x90; varsayılan hâl = son kare, üstüne gelince baştan oynar) ----------------
+  function scribble(cx, cy, rx, ry, turns, seed) {
+    const N = Math.round(64 * turns), pts = [];
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, a = -2.2 + u * turns * Math.PI * 2, w = 1 + 0.07 * Math.sin(u * 9 + seed) + 0.05 * Math.sin(u * 23 + seed * 2) + 0.06 * u;
+      pts.push([cx + rx * w * Math.cos(a), cy + ry * w * Math.sin(a) + (u - 0.5) * 3]);
+    }
+    return "M" + pts.map((q) => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" L");
+  }
+  const SUBJ = `<text class="sj" x="80" y="51" text-anchor="middle">FLUX</text>`;
+  const CUR = (x, y, cls) => `<g class="${cls || "cur"}" style="--cx:${x}px;--cy:${y}px"><path d="M0,0 L0,15 L4.2,11 L7.2,17 L9.6,16 L6.7,10 L12,10 Z"/></g>`;
+  function shapeInner(p) {
+    const lab = esc(((S.shLabel || "").trim() || T().btnPh).slice(0, 16));
+    switch (p.pv) {
+      case "arrow": return `<g transform="rotate(-14 80 45)"><path class="dr" pathLength="1" d="M36,45 H118"/><path class="hd" d="M108,36 L121,45 L108,54"/></g>`;
+      case "arrowCurve": return `<path class="dr" pathLength="1" d="M30,66 C52,20 104,18 126,54"/><g transform="translate(126,54) rotate(59)"><path class="hd" d="M-10,-7 L0,0 L-10,7"/></g>`;
+      case "arrowLoop": return `<path class="dr" pathLength="1" d="M22,62 C46,62 60,24 80,30 C98,36 90,60 74,53 C58,46 84,26 110,40 L130,48"/><g transform="translate(130,48) rotate(22)"><path class="hd" d="M-10,-7 L0,0 L-10,7"/></g>`;
+      case "arrowPoint": return `${SUBJ.replace('x="80"', 'x="48"')}<g class="nud"><path class="fl" d="M78,45 L96,30 V39 H128 V51 H96 V60 Z"/></g>`;
+      case "circle": return `${SUBJ}<ellipse class="dr" pathLength="1" cx="80" cy="45" rx="42" ry="22" transform="rotate(-6 80 45)"/>`;
+      case "scribble": return `${SUBJ}<path class="dr" pathLength="1" d="${scribble(80, 45, 42, 21, 1.15, 3)}"/>`;
+      case "box": return `${SUBJ}<rect class="dr" pathLength="1" x="36" y="26" width="88" height="38" rx="4"/>`;
+      case "corners": return `${SUBJ}${[[36, 26, 1, 1], [124, 26, -1, 1], [36, 64, 1, -1], [124, 64, -1, -1]].map((c, i) => `<path class="cn" style="--dx:${-c[2] * 8}px;--dy:${-c[3] * 6}px;--i:${i}" d="M${c[0]},${c[1] + c[3] * 10} V${c[1]} H${c[0] + c[2] * 12}"/>`).join("")}`;
+      case "underline": return `${SUBJ}<path class="dr" pathLength="1" d="M48,58 Q80,63 113,56"/>`;
+      case "cross": return `${SUBJ}<path class="dr" pathLength="1" d="M52,30 L108,60"/><path class="dr d2" pathLength="1" d="M108,30 L52,60"/>`;
+      case "cursor": return `<rect class="ghost" x="44" y="30" width="72" height="30" rx="4"/><circle class="rip" cx="86" cy="48" r="9"/>${CUR(86, 48)}`;
+      case "subscribe": return `<g class="btnw"><rect class="bt" x="40" y="33" width="80" height="22" rx="4"/><rect class="bt2" x="40" y="33" width="80" height="22" rx="4"/>
+        <text class="bl1" x="80" y="47.5" text-anchor="middle">${lab}</text><text class="bl2" x="80" y="47.5" text-anchor="middle">${S.lang === "tr" ? "ABONE OLUNDU" : "SUBSCRIBED"}</text></g><circle class="rip" cx="96" cy="47" r="9"/>${CUR(96, 47)}`;
+      case "like": return `<g class="pop"><path class="fl" d="M80,62 C64,52 56,44 56,35 C56,27 62,23 68,23 C73,23 77,26 80,30 C83,26 87,23 92,23 C98,23 104,27 104,35 C104,44 96,52 80,62 Z"/></g>${many(6, (i) => { const a = -Math.PI / 2 + (i - 2.5) * 0.55; return `<path class="bs" pathLength="1" style="--i:${i}" d="M${(80 + 30 * Math.cos(a)).toFixed(1)},${(42 + 26 * Math.sin(a)).toFixed(1)} L${(80 + 38 * Math.cos(a)).toFixed(1)},${(42 + 33 * Math.sin(a)).toFixed(1)}"/>`; })}`;
+      case "bell": return `<g class="pop"><g class="swing"><path class="fl" d="M80,22 C69,22 64,31 64,40 V49 L59,56 H101 L96,49 V40 C96,31 91,22 80,22 Z"/><circle class="fl" cx="80" cy="60" r="4"/></g><circle class="badge" cx="95" cy="27" r="5"/></g>`;
+      case "check": return `<g class="pop"><circle class="fl" cx="80" cy="45" r="21"/></g><path class="dr ink" pathLength="1" d="M70,45.5 L77,52.5 L91,38"/>`;
+      case "line": return `<path class="dr ln-l" pathLength="1" d="M80,45 H28"/><path class="dr ln-r" pathLength="1" d="M80,45 H132"/>`;
+      case "burst": return many(10, (i) => { const a = i * Math.PI / 5; return `<path class="ray" pathLength="1" style="--i:${i}" d="M${(80 + 10 * Math.cos(a)).toFixed(1)},${(45 + 10 * Math.sin(a)).toFixed(1)} L${(80 + 34 * Math.cos(a)).toFixed(1)},${(45 + 34 * Math.sin(a)).toFixed(1)}"/>`; });
+      case "sparkle": { const st = (x, y, r, i) => `<g class="spk" style="--i:${i};transform-origin:${x}px ${y}px"><path class="fl" d="M${x},${y - r} Q${x + r * 0.18},${y - r * 0.18} ${x + r},${y} Q${x + r * 0.18},${y + r * 0.18} ${x},${y + r} Q${x - r * 0.18},${y + r * 0.18} ${x - r},${y} Q${x - r * 0.18},${y - r * 0.18} ${x},${y - r} Z"/></g>`; return st(80, 45, 20, 0) + st(108, 28, 8, 1) + st(56, 62, 6, 2); }
+      case "ripple": return many(3, (i) => `<circle class="rg" style="--i:${i}" cx="80" cy="45" r="30"/>`) + `<circle class="fl" cx="80" cy="45" r="4"/>`;
+      case "speed": return many(7, (i) => `<path class="sp" style="--i:${i}" pathLength="1" d="M${20 + (i * 23) % 40},${18 + i * 9} H${96 + (i * 31) % 44}"/>`);
+      case "confetti": return many(24, (i) => { const a = i * 2.399, r = 18 + (i * 7) % 26, x = (Math.cos(a) * r * 1.5).toFixed(1), y = (Math.sin(a) * r - 6).toFixed(1); return `<rect class="cf c${i % 3}" style="--x:${x}px;--y:${y}px;--r:${(i * 47) % 360}deg;--i:${i}" x="-2.5" y="-1.5" width="${i % 4 ? 5 : 3.5}" height="${i % 4 ? 3 : 3.5}" rx="${i % 4 ? 0.6 : 1.8}"/>`; });
+    }
+    return "";
+  }
+  function shapePV(p) { return `<div class="pv shp ${p.pv}"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid meet">${shapeInner(p)}</svg></div>`; }
+  function refreshShape(c) {
+    const p = K.shape.find((x) => x.id === c.dataset.id); if (!p) return;
+    const old = $(".pv", c), tmp = document.createElement("div"); tmp.innerHTML = shapePV(p); old.parentNode.replaceChild(tmp.firstElementChild, old);
+  }
+
+  // ---------------- Sayaç önizlemeleri ----------------
+  const fmtN = (v, dec, sep) => { const s0 = Math.abs(v).toFixed(dec), pr = s0.split("."), ip = pr[0].replace(/\B(?=(\d{3})+(?!\d))/g, sep); return (v < 0 ? "-" : "") + ip + (pr[1] ? (sep === "." ? "," : ".") + pr[1] : ""); };
+  const fmtT = (sec, cs) => { sec = Math.max(0, sec); const m = Math.floor(sec / 60), s1 = Math.floor(sec % 60), c2 = Math.floor((sec * 100) % 100); return String(m).padStart(2, "0") + ":" + String(s1).padStart(2, "0") + (cs ? "." + String(c2).padStart(2, "0") : ""); };
+  function ctVals(p) {
+    const en = S.lang === "en", to = parseFloat(String(S.ctTo || "").replace(",", "."));
+    return { from: p.from, to: isNaN(to) ? p.to : to, dec: p.dec || (isNaN(to) ? 0 : (String(to).split(".")[1] || "").length), sep: en ? "," : ".",
+      pre: (en ? p.preEn : p.pre) || "", suf: p.suf || "", label: esc((S.ctLabel || "").trim() || (en ? p.labelEn : p.label) || "") };
+  }
+  function ctText(p, u) {
+    const v = ctVals(p), x = v.from + (v.to - v.from) * u;
+    if (p.pv === "timer") return fmtT(x, true);
+    if (p.pv === "countdown") return fmtT(Math.ceil(x - 1e-6), false);
+    if (p.pv === "progress") return fmtT(Math.ceil(v.to - x - 1e-6), false);
+    return v.pre + fmtN(x, v.dec, v.sep) + v.suf;
+  }
+  function counterPV(p) {
+    const v = ctVals(p), N = `<b class="cn">${ctText(p, 1)}</b>`;
+    if (p.ms && window.msPV) return window.msPV(p, { N, v, dur: +S.ctDur || 2, lang: S.lang });
+    let in_ = "";
+    switch (p.pv) {
+      case "label": in_ = `<div class="cst">${N}<small class="clab">${v.label}</small></div>`; break;
+      case "price": in_ = `<div class="cst"><span class="ctit">${v.label}</span><small class="conly">${S.lang === "en" ? "Only" : "Sadece"}</small>${N}</div>`; break;
+      case "percent": in_ = `<div class="cst row"><svg class="cring" viewBox="0 0 40 40"><circle class="tr" cx="20" cy="20" r="16"/><circle class="fg" cx="20" cy="20" r="16" pathLength="100" style="stroke-dashoffset:${100 - Math.min(100, v.to)}"/></svg>${N}</div>`; break;
+      case "rating": in_ = `<div class="cst row"><svg class="cstar" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>${N}</div>`; break;
+      case "progress": in_ = `<div class="cbar"><span class="cbt"><b class="cn">${ctText(p, 1)}</b> ${v.label}</span><i class="trk"><i class="fil" style="width:100%"></i></i></div>`; break;
+      default: in_ = `<div class="cst">${N}</div>`;
+    }
+    return `<div class="pv ctr ${p.pv}">${in_}</div>`;
+  }
+  const ctRuns = new WeakMap();
+  function countRun(c) {
+    const p = K.counter.find((x) => x.id === c.dataset.id); if (!p) return;
+    cancelAnimationFrame(ctRuns.get(c));
+    const D = (+S.ctDur || 2) * 1000, t0 = performance.now() + 250, v = ctVals(p), lin = /timer|countdown|progress/.test(p.pv);
+    const n = $(".cn", c), ring = $(".cring .fg", c), bar = $(".fil", c);
+    const step = (now) => {
+      const u0 = Math.min(1, Math.max(0, (now - t0) / D)), u = lin ? u0 : 1 - Math.pow(1 - u0, 3);
+      if (n) n.textContent = ctText(p, u);
+      if (ring) ring.style.strokeDashoffset = 100 - Math.min(100, (v.from + (v.to - v.from) * u));
+      if (bar) bar.style.width = (u * 100).toFixed(1) + "%";
+      if (u0 < 1 && c.matches(":hover")) ctRuns.set(c, requestAnimationFrame(step));
+      else if (!c.matches(":hover")) { if (n) n.textContent = ctText(p, 1); if (ring) ring.style.strokeDashoffset = 100 - Math.min(100, v.to); if (bar) bar.style.width = "100%"; }
+    };
+    ctRuns.set(c, requestAnimationFrame(step));
+  }
+
+  // ---------------- 2D element önizlemeleri (160x90) ----------------
+  function jag(x0, y0, x1, y1, n, amp, seed) {
+    const pts = [];
+    for (let i = 0; i <= n; i++) { const u = i / n, r = i === 0 || i === n ? 0 : (Math.sin(seed * 12.9 + i * 78.2) * 43758.5 % 1); pts.push([x0 + (x1 - x0) * u + (y1 - y0 ? r * amp : 0), y0 + (y1 - y0) * u + (y1 - y0 ? 0 : r * amp)]); }
+    return "M" + pts.map((q) => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" L");
+  }
+  function fxInner(p) {
+    switch (p.pv) {
+      case "lightning": return [1, 2, 3].map((k) => `<g class="fl${k}"><path class="glw" d="${jag(30, 45, 130, 45, 16, 12, k)}"/><path class="core" d="${jag(30, 45, 130, 45, 16, 12, k)}"/></g>`).join("");
+      case "bolt": return `<rect class="flash" x="-20" y="-20" width="200" height="130"/><g class="blt"><path class="glw" pathLength="1" d="M88,4 L74,30 L90,33 L68,62 L84,64 L62,88"/><path class="core" pathLength="1" d="M88,4 L74,30 L90,33 L68,62 L84,64 L62,88"/><path class="glw br" pathLength="1" d="M90,33 L104,46 L100,56"/><path class="core br" pathLength="1" d="M90,33 L104,46 L100,56"/></g>`;
+      case "arc": return `<g class="arcg"><path class="fil glwf" d="M34,62 C46,24 104,14 132,40 C104,26 58,32 34,62 Z"/><path class="fil2" d="M40,58 C54,30 100,22 124,40 C100,32 62,36 40,58 Z"/></g>`;
+      case "dash": return many(6, (i) => `<rect class="dsh glwf" style="--i:${i}" x="${30 + (i * 17) % 50}" y="${30 + i * 6}" width="${24 + (i * 13) % 26}" height="3.2" rx="1.6"/>`);
+      case "charge": return many(14, (i) => { const a = i * 2.4, r = 30 + (i * 7) % 12; return `<circle class="pt glwf" style="--x:${(Math.cos(a) * r).toFixed(1)}px;--y:${(Math.sin(a) * r * .8).toFixed(1)}px;--i:${i}" cx="80" cy="45" r="${1 + (i % 3) * .5}"/>`; }) + `<circle class="cring2" cx="80" cy="45" r="12"/><circle class="ccore glwf" cx="80" cy="45" r="6"/>`;
+      case "fire": return `<g class="fire"><path class="f1" d="M80,82 C58,82 54,62 62,50 C64,58 70,58 70,58 C64,40 76,26 86,14 C84,30 100,36 100,54 C104,50 104,44 104,44 C112,58 106,82 80,82 Z"/><path class="f2" d="M80,82 C66,82 64,68 70,60 C72,66 76,66 76,66 C74,54 82,46 88,38 C88,50 98,56 96,66 C100,64 100,60 100,60 C102,72 94,82 80,82 Z"/><path class="f3" d="M80,82 C72,82 72,74 76,70 C78,72 80,72 80,72 C80,66 84,62 86,58 C88,66 92,70 90,76 C90,80 86,82 80,82 Z"/></g>`;
+      case "explosion": return `<g class="exp">${[[80, 48, 18], [64, 52, 13], [96, 52, 13], [72, 36, 12], [90, 36, 12], [80, 28, 10], [58, 40, 9], [102, 40, 9]].map((c, i) => `<circle class="eo" style="--i:${i}" cx="${c[0]}" cy="${c[1]}" r="${c[2] + 3}"/>`).join("")}${[[80, 48, 15], [66, 51, 10], [94, 51, 10], [74, 37, 9], [88, 37, 9]].map((c, i) => `<circle class="ei" style="--i:${i}" cx="${c[0]}" cy="${c[1]}" r="${c[2]}"/>`).join("")}</g>` + many(6, (i) => `<circle class="deb" style="--x:${(Math.cos(i * 1.1) * 40).toFixed(0)}px;--y:${(Math.sin(i * 1.1) * 30 - 6).toFixed(0)}px" cx="80" cy="45" r="1.6"/>`);
+      case "spark": return `<g class="spk2 glwf">${many(10, (i) => { const a = i * Math.PI / 5 + (i % 2) * .15, L = i % 2 ? 22 : 34; return `<path class="ray2" d="M80,45 L${(80 + Math.cos(a - .05) * 6).toFixed(1)},${(45 + Math.sin(a - .05) * 6).toFixed(1)} L${(80 + Math.cos(a) * L).toFixed(1)},${(45 + Math.sin(a) * L).toFixed(1)} L${(80 + Math.cos(a + .05) * 6).toFixed(1)},${(45 + Math.sin(a + .05) * 6).toFixed(1)}Z"/>`; })}</g><circle class="ccore" cx="80" cy="45" r="4"/>`;
+      case "impact": { let d = ""; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? 14 : 30 + (i % 4) * 3; d += (i ? "L" : "M") + (80 + Math.cos(a) * r * 1.3).toFixed(1) + "," + (45 + Math.sin(a) * r).toFixed(1); } return `<g class="imp"><path class="io" d="${d}Z"/><path class="ii" d="${d}Z" transform="translate(80 45) scale(.62) translate(-80 -45)"/></g>`; }
+      case "smoke": return `<g class="smk">${[[80, 54, 14], [66, 58, 10], [94, 58, 10], [72, 44, 10], [90, 46, 9], [82, 36, 8]].map((c, i) => `<circle class="sm" style="--i:${i}" cx="${c[0]}" cy="${c[1]}" r="${c[2]}"/><circle class="sms" style="--i:${i}" cx="${c[0] + c[2] * .3}" cy="${c[1] + c[2] * .3}" r="${c[2] * .6}"/>`).join("")}</g>`;
+      case "dust": return many(8, (i) => { const s = i % 2 ? 1 : -1, k = Math.floor(i / 2); return `<circle class="ds" style="--x:${s * (14 + k * 14)}px;--i:${k}" cx="80" cy="${70 - k * 2}" r="${10 - k * 1.5}"/>`; });
+      case "splash": return `<path class="crown" d="M56,74 C60,62 64,70 68,56 C72,68 76,58 80,50 C84,58 88,68 92,56 C96,70 100,62 104,74 Z"/>` + many(9, (i) => { const a = -Math.PI / 2 + (i - 4) * .3; return `<circle class="drp" style="--x:${(Math.cos(a) * 46).toFixed(0)}px;--y:${(Math.sin(a) * 38).toFixed(0)}px;--i:${i}" cx="80" cy="66" r="${2 + (i % 3) * .7}"/>`; });
+      case "slash": return `<g class="sl"><path class="slo glwf" d="M26,70 C54,30 108,18 140,26 C106,30 62,44 26,70 Z"/><path class="slt" d="M26,70 C54,30 108,18 140,26 C106,30 62,44 26,70 Z"/></g>`;
+    }
+    return "";
+  }
+  function fxPV(p) {
+    const a = S.fxCol === "own" ? S.fxA : p.c, b = S.fxCol === "own" ? S.fxB : (p.pv === "fire" || p.pv === "explosion" ? "#FFE58A" : "#FFFFFF");
+    return `<div class="pv efx ${p.pv}" style="--fa:${a};--fb:${b}"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid meet"><g class="fxsz">${fxInner(p)}</g></svg></div>`;
+  }
+
+  // ---------------- Özelleştir: seçili FLUX katmanının yazıları, renkleri, değerleri ----------------
+  let custData = null; const custT = {};
+  const custOpen = () => { $("#cust").hidden = false; document.body.classList.add("custon"); custLoad(); };
+  const custClose = () => { $("#cust").hidden = true; document.body.classList.remove("custon"); };
+  async function custLoad() {
+    const t = T(), body = $("#custBody");
+    $("#custTitle").textContent = t.custNone; $("#custMsg").textContent = "";
+    if (!cep) { body.innerHTML = `<p class="dhelp">${t.custHelp}</p>`; return; }
+    await ensureHost();
+    const r = String(await evalScript("Moraj.cust('read')") || ""), q = r.split("|");
+    if (q[0] !== "OK") { let m = t.errors[q[1]] || q[1] || r; if (typeof m === "function") m = m(q[2]); body.innerHTML = `<p class="dhelp">${esc(m)}</p><p class="dhelp">${t.custHelp}</p>`; return; }
+    try { custData = JSON.parse(r.slice(3)); } catch (e) { body.innerHTML = `<p class="dhelp">${esc(r)}</p>`; return; }
+    $("#custTitle").textContent = custData.name.replace(/^FLUX\s*/, "") || custData.name;
+    custRender();
+  }
+  function custRender() {
+    const t = T(), F = custData.f, body = $("#custBody");
+    if (!F.length) { body.innerHTML = `<p class="dhelp">${t.custEmpty}</p>`; return; }
+    const grp = (k, title, f) => { const L = F.map((x, i) => [x, i]).filter((z) => z[0].k === k || (k === "s" && z[0].k === "b")); return L.length ? `<h4>${title}</h4>` + L.map((z) => f(z[0], z[1])).join("") : ""; };
+    body.innerHTML = grp("t", t.custTexts, (x, i) => `<label class="cf"><span>${esc(x.n)}</span><textarea data-ci="${i}" rows="${Math.min(4, String(x.v).split("\n").length)}">${esc(x.v)}</textarea></label>`) +
+      grp("c", t.custColors, (x, i) => `<label class="cf row"><span>${esc(x.n)}</span><input type="color" data-ci="${i}" value="${x.v}"><code>${x.v.toUpperCase()}</code></label>`) +
+      grp("s", t.custValues, (x, i) => x.k === "b" ? `<label class="cf row"><span>${esc(x.n)}</span><input type="checkbox" data-ci="${i}" ${x.v ? "checked" : ""}></label>` : `<label class="cf row"><span>${esc(x.n)}</span><input class="inp num" type="number" step="any" data-ci="${i}" value="${x.v}"></label>`);
+  }
+  function custPush(el) {
+    const i = +el.dataset.ci, x = custData && custData.f[i]; if (!x) return;
+    x.v = x.k === "b" ? (el.checked ? 1 : 0) : x.k === "s" ? parseFloat(el.value) || 0 : el.value;
+    if (x.k === "c") { const cd = el.parentNode.querySelector("code"); if (cd) cd.textContent = x.v.toUpperCase(); }
+    clearTimeout(custT[i]);
+    custT[i] = setTimeout(async () => {
+      const W = [{ k: x.k, l: x.l, e: x.e, v: x.v }];
+      const r = String(await evalScript(`Moraj.cust('write', ${JSON.stringify(W)})`) || "");
+      $("#custMsg").textContent = r.indexOf("OK") === 0 ? T().custSaved : r;
+    }, x.k === "t" ? 450 : 120);
+  }
+  $("#custBtn").addEventListener("click", () => { if ($("#cust").hidden) custOpen(); else custClose(); });
+  $("#custClose").addEventListener("click", custClose);
+  $("#custRead").addEventListener("click", custLoad);
+  $("#custBody").addEventListener("input", (e) => { if (e.target.dataset.ci) custPush(e.target); });
+  $("#custBody").addEventListener("change", (e) => { if (e.target.type === "checkbox") custPush(e.target); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") custClose(); });
 
   const timers = new WeakMap();
   // Ses: üstüne gelince çal
@@ -515,7 +931,7 @@
     clearInterval(timers.get(c));
     pv.classList.remove("play");
     if (!on) return;
-    const go = () => { pv.classList.remove("play"); void pv.offsetWidth; pv.classList.add("play"); };
+    const go = () => { pv.classList.remove("play"); void pv.offsetWidth; pv.classList.add("play"); if (c.dataset.cat === "counter") countRun(c); };
     go();
     timers.set(c, setInterval(go, +c.style.getPropertyValue("--loop") || 2500));
   }
@@ -523,7 +939,7 @@
   // ---------------- Uygula ----------------
   function payload(cat, id) {
     if (cat === "text") {
-      const p = K.text.find((x) => x.id === id), P = { cat, id, mode: S.mode, pace: K.textPace[S.textPace], tpl: (S.tpl || "").trim() || T().tplPh, boxed: S.txtBoxed === "on", boxColor: S.txtBox, boxAcc: S.txtAcc };
+      const p = K.text.find((x) => x.id === id), P = { cat, id, pack: S.txtPack, mode: S.mode, pace: K.textPace[S.textPace], tpl: (S.tpl || "").trim() || T().tplPh, boxed: S.txtBoxed === "on", boxColor: S.txtBox, boxAcc: S.txtAcc };
       if (p && p.cine) { const c = K.cine[p.cine]; P.spec = { T: +c.T(P.pace).toFixed(3), tracks: c.tracks, echo: !!c.echo, mblur: !!c.mblur }; }
       return P;
     }
@@ -541,7 +957,20 @@
     }
     if (cat === "track") return { cat, id: "track_camera" };
     if (cat === "bg") return { cat, id, c1: S.bgA, c2: S.bgB, c3: S.bgC };
+    if (cat === "counter") {
+      const p = K.counter.find((x) => x.id === id) || {}, en = S.lang === "en", to = parseFloat(String(S.ctTo || "").replace(",", "."));
+      return { cat, id, color: S.ctA, ink: S.ctInk, from: p.from, to: isNaN(to) ? p.to : to, dur: +S.ctDur || 2, dec: p.dec || (isNaN(to) ? 0 : (String(to).split(".")[1] || "").length),
+        pre: (en ? p.preEn : p.pre) || "", suf: p.suf || "", label: (S.ctLabel || "").trim() || (en ? p.labelEn : p.label) || "", sep: en ? "," : ".", lang: S.lang, pace: 1 };
+    }
+    if (cat === "fx") return { cat, id, color: S.fxCol === "own" ? S.fxA : null, color2: S.fxCol === "own" ? S.fxB : null, size: { s: .6, m: 1, l: 1.6 }[S.fxSize] || 1, pace: K.shapePace[S.fxPace] || 1 };
+    if (cat === "shape") return { cat, id, color: S.shA, color2: S.shB, width: K.shapeWidth[S.shW] || 10, pace: K.shapePace[S.shPace] || 1, label: (S.shLabel || "").trim() || T().btnPh };
     if (cat === "look") return { cat, id, power: K.lookPace[S.lookPace] || 2 };
+    if (cat === "el") {
+      const p = (K.el || []).find((x) => x.id === id) || {};
+      return { cat, id, file: extPath() + "/el/" + p.file, dur: p.dur, full: !!p.full, name: S.lang === "tr" ? p.tr : p.en, size: S.elSize, flip: S.elFlip === "on", loop: S.elLoop === "on" };
+    }
+    if (cat === "overlay") return { cat, id, amt: S.ovAmt, blend: S.ovBlend, fps: +S.ovFps || 12 };
+    if (cat === "device") { const p = (K.device || []).find((x) => x.id === id) || {}; return { cat, id, color: S.dvColor, pace: S.dvPace, size: S.dvSize, orient: p.vars ? (S.vars[id] || p.def) : "port", lang: S.lang }; }
     if (cat === "sfx") {
       const f = SFX.find((x) => x.id === id) || {};
       return { cat, id, file: extPath() + "/sfx/" + f.file, dur: f.dur, name: S.lang === "tr" ? f.tr : f.en };
@@ -549,7 +978,7 @@
     const p = K.loc.find((x) => x.id === id) || {};
     let label = S.locLabel.trim();
     if (!label && p.sec !== "line" && p.sec !== "road" && !/^pin/.test(id)) label = T().defLabel;
-    return { cat: "loc", id, label, sub: S.locSub.trim(), color: S.locAcc, box: S.locBox, ink: S.locInk, dir: p.vars ? (S.vars[id] || p.def) : "", size: K.locSize[S.locSize] || 1 };
+    return { cat: "loc", id, label, sub: S.locSub.trim(), color: S.locAcc, box: S.locBox, ink: S.locInk, dir: p.vars ? (S.vars[id] || p.def) : "", size: 1, lang: S.lang };
   }
   function status(msg, kind) { $("#statusText").textContent = msg; $("#status").className = "status " + (kind || ""); }
   async function apply(c, extra) {
@@ -582,18 +1011,27 @@
 
   // ---------------- Logo (FLUX: dönence halkası + yazı) ----------------
   const LG = window.FLUX_LOGO;
-  const markPaths = (cls) => LG.mark.d.map((d, i) => `<path class="${cls || "mk"} mk${i}" d="${d}" pathLength="1"/>`).join("");
+  // Amblem TEK yol olarak doldurulur (evenodd): ortadaki daire boşluk olarak görünür.
+  // Çizgi (stroke) animasyonu için alt yollar ayrı ayrı çizilir.
+  const markFill = () => `<path class="mkf" fill-rule="evenodd" d="${LG.mark.d.join(" ")}"/>`;
+  const markStroke = (cls) => LG.mark.d.filter((d) => d.length > 30).map((d) => `<path class="${cls || "mks"}" d="${d}" pathLength="1"/>`).join("");
   function logoSVG() {
     if (!LG) return '<span class="wm">FLUX</span>';
     // Amblem 241.71 birim kare, yazı 523.27 x 106.63 (dikeyde ortalı), arada 16.55 boşluk
     const wx = 241.71 + LG.gap, wy = (241.71 - 106.63) / 2;
-    return `<svg class="logo" viewBox="0 0 ${(wx + 523.27).toFixed(2)} 241.71" role="img" aria-label="FLUX"><g class="lmark"><g class="spin">${markPaths()}</g></g><g transform="translate(${wx.toFixed(2)},${wy.toFixed(2)})"><g class="lword"><path d="${LG.word.d}"/></g></g></svg>`;
+    return `<svg class="logo" viewBox="0 0 ${(wx + 523.27).toFixed(2)} 241.71" role="img" aria-label="FLUX"><g class="lmark"><g class="spin">${markFill()}</g></g><g transform="translate(${wx.toFixed(2)},${wy.toFixed(2)})"><g class="lword"><path d="${LG.word.d}"/></g></g></svg>`;
   }
   function iconSVG() {
     if (!LG) return "";
-    return `<svg class="micon" viewBox="${LG.mark.vb}" aria-hidden="true"><g class="spin">${markPaths()}</g></svg>`;
+    return `<svg class="micon" viewBox="${LG.mark.vb}" aria-hidden="true"><g class="spin">${markFill()}</g></svg>`;
   }
-  function renderLogo() { const h = logoSVG(), ic = iconSVG(); $$(".logo-slot").forEach((el) => { el.innerHTML = h; }); $$(".icon-slot").forEach((el) => { el.innerHTML = ic; }); }
+  function renderLogo() {
+    const h = logoSVG(), ic = iconSVG(); $$(".logo-slot").forEach((el) => { el.innerHTML = h; }); $$(".icon-slot").forEach((el) => { el.innerHTML = ic; });
+    // Açılış: büyük amblem (çizgi + dolgu) ve 3 katmanlı yazı (dijital açılma + kayma efekti)
+    const sm = $("#spMark"), sw = $("#spWord"); if (!LG) return;
+    if (sm) sm.innerHTML = `<svg viewBox="${LG.mark.vb}" aria-hidden="true"><g class="spin">${markStroke()}${markFill()}</g></svg>`;
+    if (sw) sw.innerHTML = ["w2", "w3", "w1"].map((k) => `<svg class="${k}" viewBox="${LG.word.vb}" aria-hidden="true"><path d="${LG.word.d}"/></svg>`).join("");
+  }
 
   // ---------------- Tema ----------------
   function applyTheme() { document.documentElement.dataset.theme = S.theme; }
@@ -620,7 +1058,11 @@
     $("#setL1").textContent = u.setScale; $("#setL2").textContent = u.theme;
     $("#setReset").textContent = u.setReset; $("#setClose").textContent = u.setClose;
     $("#setScale").innerHTML = Object.keys(SCALES).map((k) => `<button data-sc="${k}" class="${S.uiScale === k ? "on" : ""}">${u.scales[k]}</button>`).join("");
-    $("#setTheme").innerHTML = ["dark", "light"].map((k) => `<button data-th="${k}" class="${S.theme === k ? "on" : ""}">${u[k]}</button>`).join("");
+    $("#setTheme").innerHTML = ["light", "dark"].map((k) => `<button data-th="${k}" class="${S.theme === k ? "on" : ""}">${u[k]}</button>`).join("");
+    const t = T();
+    $("#setL3").textContent = t.setLang; $("#setL4").textContent = t.setClick; $("#setL5").textContent = t.setFbL; $("#setFb").textContent = t.setFbB;
+    $("#setLang").innerHTML = [["tr", "Türkçe"], ["en", "English"]].map((k) => `<button data-lg="${k[0]}" class="${S.lang === k[0] ? "on" : ""}">${k[1]}</button>`).join("");
+    $("#setClick").innerHTML = [["sel", t.clickSel], ["now", t.clickNow]].map((k) => `<button data-cm="${k[0]}" class="${S.clickMode === k[0] ? "on" : ""}">${k[1]}</button>`).join("");
   }
   const openSet = () => { renderSet(); $("#set").hidden = false; };
   const closeSet = () => { $("#set").hidden = true; };
@@ -631,7 +1073,10 @@
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.sc) S.uiScale = b.dataset.sc;
     else if (b.dataset.th) { S.theme = b.dataset.th; applyTheme(); renderChrome(); }
-    else if (b.id === "setReset") { S.uiScale = "m"; S.theme = "dark"; applyTheme(); renderChrome(); }
+    else if (b.dataset.lg) { S.lang = b.dataset.lg; save(); render(false); }
+    else if (b.dataset.cm) { S.clickMode = b.dataset.cm; if (S.clickMode === "now") { PICK = null; $$(".card.picked").forEach((x) => x.classList.remove("picked")); } renderCTA(); }
+    else if (b.id === "setFb") { closeSet(); openFb(); return; }
+    else if (b.id === "setReset") { S.uiScale = "m"; S.theme = "light"; S.clickMode = "sel"; applyTheme(); renderChrome(); renderCTA(); }
     else return;
     save(); applySettings(); renderSet();
   });
@@ -682,32 +1127,43 @@
     renderChrome();
     $$(".nv").forEach((b) => { $("span", b).textContent = t.tabs[b.dataset.tab]; b.title = t.tabs[b.dataset.tab]; b.classList.toggle("on", b.dataset.tab === S.tab); b.setAttribute("aria-selected", b.dataset.tab === S.tab); });
     $("#paneTitle").textContent = t.tabs[S.tab]; $("#paneSub").textContent = t.tabSub[S.tab];
+    $("#pageHead").hidden = S.tab === "home"; $("#navSec").textContent = t.navSec;
+    $$("#topnav [data-top]").forEach((b) => { b.textContent = t.tabs[b.dataset.top]; });
+    $$(".nv").forEach((b) => { if (MODS.indexOf(b.dataset.tab) < 0 && b.dataset.tab !== "home" && b.dataset.tab !== "fav") b.hidden = true; });
+    $$(".app-r em").forEach((x) => { x.textContent = x.parentNode.classList.contains("on") ? t.appOn : t.appOff; });
+    $("#shLabel").placeholder = t.btnPh; $("#shLabel").value = S.shLabel || "";
+    $("#ctTo").placeholder = t.ctToPh; $("#ctTo").value = S.ctTo || ""; $("#ctLabel").placeholder = t.lblTextPh; $("#ctLabel").value = S.ctLabel || "";
+    $("#custLbl").textContent = t.cust; $("#custRead").textContent = t.custRead; $("#custEye").textContent = t.custEye;
     $("#q").placeholder = t.search; $("#empty").textContent = t.noResult;
     $("#locLabel").placeholder = t.lblTextPh; $("#locSub").placeholder = t.lblSubPh;
     $("#locLabel").value = S.locLabel; $("#locSub").value = S.locSub;
     $("#tplText").placeholder = t.tplPh; $("#tplText").value = S.tpl || "";
     $$(".cpick").forEach((b) => { $("span", b).textContent = t[b.dataset.lbl]; b.title = t.custom; });
-    $("#steps").innerHTML = t.steps.map((s, i) => `<li><em>${i + 1}</em><div><b>${s[0]}</b><p>${s[1]}</p>${i === 0 ? `<button class="btn primary track" id="trackBtn" data-cat="track" data-id="track_camera"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="1.6"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3"/></svg>${t.trackBtn}</button>` : ""}</div></li>`).join("");
+    $("#steps").innerHTML = t.steps.map((s, i) => `<li><em>${i + 1}</em><div><b>${s[0]}</b><p>${s[1]}</p>${i === 0 ? `<button class="btn primary track" id="trackBtn" data-cat="track" data-id="track_camera"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="1.6"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3"/></svg>${t.trackBtn}</button>` : i === 1 ? `<button class="btn track gnd" id="groundBtn" data-cat="loc" data-id="ground"><svg viewBox="0 0 20 20"><path d="M2 14.5 8 11l10 3.5-6 3.5z"/><path d="M8 11V3.5M8 3.5l3 1.6-3 1.6"/></svg>${t.groundBtn}</button>` : ""}</div></li>`).join("");
     $$(".pane").forEach((p) => { p.classList.toggle("on", p.dataset.pane === S.tab); p.classList.toggle("stagger", !!stagger); });
     $$("[data-t]").forEach((el) => { el.textContent = t[el.dataset.t]; });
     $$("[data-hint]").forEach((el) => { const k = el.dataset.hint; el.innerHTML = (k === "text" && isPR ? t.hint.textPR : t.hint[k]); });
     const n = $("#prLoc"); n.hidden = !isPR; n.textContent = t.prLoc;
     $$(".prOnly").forEach((x) => { x.hidden = !isPR; });
-    renderOpts(); renderLists();
+    renderOpts(); renderLists(); renderCTA(); renderBell();
+    requestAnimationFrame(moveTopInk);
     if (!$("#fb").hidden) renderFb();
     status(host ? t.ready : t.noHost, host ? "" : "warn");
     requestAnimationFrame(() => moveInk(false));
   }
   document.addEventListener("keydown", (e) => { const el = e.target; if ((e.key === "Enter" || e.key === " ") && el && el.matches && el.matches(".nv, #langBtn")) { e.preventDefault(); el.click(); } });
+  $("#custBtn2").addEventListener("click", () => $("#custBtn").click());
   $("#langBtn").addEventListener("click", () => { S.lang = S.lang === "tr" ? "en" : "tr"; save(); render(false); });
   $$(".nv").forEach((b) => b.addEventListener("click", () => {
     if (S.tab === b.dataset.tab) return;
     S.tab = b.dataset.tab; save(); render(true); moveInk(true); $("#main").scrollTop = 0;
   }));
   // Takip butonu
-  document.addEventListener("click", (e) => { const b = e.target.closest("#trackBtn"); if (b) apply(b); });
+  document.addEventListener("click", (e) => { const b = e.target.closest("#trackBtn, #groundBtn"); if (b) apply(b); });
   // Etiket alanları (önizlemeler canlı güncellenir)
   $("#tplText").addEventListener("input", (e) => { S.tpl = e.target.value; save(); });
+  ["ctTo", "ctLabel"].forEach((k) => $("#" + k).addEventListener("input", (e) => { S[k] = e.target.value; save(); clearTimeout(lblT); lblT = setTimeout(renderLists, 250); }));
+  $("#shLabel").addEventListener("input", (e) => { S.shLabel = e.target.value; save(); clearTimeout(lblT); lblT = setTimeout(() => $$('.card[data-cat="shape"][data-id="sh_subscribe"]').forEach(refreshShape), 120); });
   ["locLabel", "locSub"].forEach((k) => $("#" + k).addEventListener("input", (e) => {
     S[k] = e.target.value; save();
     clearTimeout(lblT); lblT = setTimeout(() => $$('.card[data-cat="loc"]').forEach(refreshLoc), 120);
@@ -740,7 +1196,10 @@
   // Arama: kartları süz, boş bölümleri gizle
   function filter() {
     const q = ($("#q").value || "").trim().toLocaleLowerCase("tr");
-    const pane = $(`.pane[data-pane="${S.tab}"]`); if (!pane) return;
+    if (q && (S.tab === "home" || S.tab === "fav" || S.tab === "tools")) { S.tab = "lib"; libCat = "all"; render(false); }
+    document.body.classList.toggle("gsearch", !!q && S.tab === "lib");
+    if (q && S.tab === "lib") $$("[data-list=all] .msec").forEach((m) => { m.hidden = false; });
+    const pane = S.tab === "home" ? $("[data-list=feat]") : $(`.pane[data-pane="${S.tab}"]`); if (!pane) return;
     let any = false;
     $$(".grid", pane).forEach((g) => {
       let n = 0;
@@ -748,8 +1207,9 @@
       g.hidden = !n; const h = g.previousElementSibling; if (h && h.classList.contains("sec")) h.hidden = !n;
       if (n) any = true;
     });
-    $("#empty").hidden = any;
+    $("#empty").hidden = any || S.tab === "tools";
     document.body.classList.toggle("searching", !!q);
+    if (!q) { if (S.tab === "lib") libFilter(); if (S.tab === "home") featFilter(); }
   }
   $("#q").addEventListener("input", filter);
   $("#q").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.target.value = ""; filter(); e.target.blur(); } });
@@ -757,21 +1217,24 @@
     const tag = (e.target && e.target.tagName) || "";
     if (e.key === "/" && !/INPUT|TEXTAREA/.test(tag) && $("#fb").hidden) { e.preventDefault(); $("#q").focus(); }
     if (/INPUT|TEXTAREA/.test(tag)) return;
-    const i = "1234567".indexOf(e.key); if (i >= 0 && !e.ctrlKey && !e.metaKey && $("#fb").hidden) $$(".nv")[i].click();
+    const i = "123456789".indexOf(e.key); if (i >= 0 && !e.ctrlKey && !e.metaKey && $("#fb").hidden) $$(".nv")[i].click();
   });
 
-  // ---------------- Teknik arka plan: ızgara + yavaş dönen dev amblem ----------------
+  // ---------------- Arka plan: aurora + dönen amblem ----------------
   function jField() {
     const el = $("#jfield"); if (!el || !LG) return;
-    el.innerHTML = `<div class="fgrid"></div><svg class="fbig" viewBox="${LG.mark.vb}" aria-hidden="true">${markPaths("fb")}</svg>`;
+    // v4.4: ızgara yok — yumuşak aurora + sağa sola dönen kontur amblem (gecikmeli kopyalarla hareket bulanıklığı)
+    const mk = (k) => `<svg class="fbig fb${k}" viewBox="${LG.mark.vb}" aria-hidden="true">${markStroke("fb")}</svg>`;
+    el.innerHTML = `<div class="aur"><i></i><i></i><i></i></div><div class="fspin">${mk(3)}${mk(2)}${mk(1)}${mk(0)}</div>`;
   }
 
   // ---------------- Başlat ----------------
   const hb = $("#hostBadge");
   hb.textContent = { AEFT: "After Effects", PPRO: "Premiere Pro" }[host] || "Preview";
   hb.classList.add(host ? host.toLowerCase() : "none");
+  $("#appAbbr").textContent = { AEFT: "Ae", PPRO: "Pr" }[host] || "Fx"; $("#appChip").classList.add(host ? host.toLowerCase() : "none");
   $("#ver").textContent = "v" + (CFG.version || "");
-  applyTheme(); applySettings(); renderLogo(); jField(); applyVars(); buildKeyframes(); render(true); ensureHost();
+  applyTheme(); applySettings(); renderLogo(); jField(); fillMI(); applyVars(); buildKeyframes(); render(true); ensureHost();
   const sp = $("#splash");
   const hideSplash = () => { if (!sp || sp.classList.contains("out")) return; sp.classList.add("out"); setTimeout(() => drop(sp), 750); moveInk(false); };
   if (sp) {

@@ -1,0 +1,61 @@
+/* FLUX — Ölçüler kart önizlemeleri (js/measure-pv.js) */
+.pv.msp svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pv.msp .mn { font-family: var(--fh); font-weight: 900; fill: var(--cti); letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.pv.msp .mu, .ms3 .mu { fill: var(--cta, #ACDB3C); font-weight: 800; }
+.pv.msp .mc { font-family: var(--fh); font-size: 5.2px; font-weight: 800; letter-spacing: .22em; fill: var(--cta); }
+.pv.msp .ms, .pv.msp .mg, .pv.msp .mh, .pv.msp .mk { fill: none; stroke: var(--cta); stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+.pv.msp .ma { fill: var(--cta); opacity: .07; }
+.pv.msp .mr { fill: none; stroke: var(--cta); stroke-width: .8; opacity: .7; }
+.pv.msp .md { fill: var(--cta); }
+.pv.msp .mb { fill: #0B0D0D; opacity: .9; stroke: rgba(255, 255, 255, .08); stroke-width: .4; }
+.pv.msp .mbar { fill: var(--cta); }
+.pv.msp .mbx .mn { fill: #fff; }
+.mt .tw { fill: rgba(127, 127, 127, .14); stroke: rgba(200, 200, 200, .35); stroke-width: .5; }
+.mt .fl { stroke: rgba(200, 200, 200, .28); stroke-width: .5; }
+.mt .fl.lit { stroke: var(--cta, #ACDB3C); stroke-width: .9; opacity: .9; }
+[data-theme="light"] .pv.msp .mn:not(.mbx .mn) { fill: #111212; }
+[data-theme="light"] .pv.msp .mbx .mn { fill: #fff; }
+[data-theme="light"] .pv.msp .mt .tw { fill: rgba(0, 0, 0, .05); stroke: rgba(0, 0, 0, .25); }
+[data-theme="light"] .pv.msp .mt .fl:not(.lit) { stroke: rgba(0, 0, 0, .18); }
+
+/* Oynatma: countRun ile aynı eğri (ease-out cubic), 0,25 sn gecikme, --md = sayma süresi */
+.pv.msp.play .ms-height .ms, .pv.msp.play.ms-height .ms { transform-box: view-box; transform-origin: 60px 80px; animation: msY var(--md) cubic-bezier(.33, 1, .68, 1) .25s both; }
+.pv.msp.play.ms-height .mup { animation: msUp var(--md) cubic-bezier(.33, 1, .68, 1) .25s both; }
+.pv.msp.play.ms-dist .mx, .pv.msp.play.ms-price .mx { transform-box: view-box; transform-origin: 80px 50%; animation: msX var(--md) cubic-bezier(.33, 1, .68, 1) .25s both; }
+.pv.msp.play.ms-area .mk, .pv.msp.play.ms-area .ma { transform-box: view-box; animation: msIn .6s cubic-bezier(.33, 1, .68, 1) both; }
+.pv.msp.play.ms-area .mk.k0 { --dx: 8px; --dy: 6px; } .pv.msp.play.ms-area .mk.k1 { --dx: -8px; --dy: 6px; }
+.pv.msp.play.ms-area .mk.k2 { --dx: -8px; --dy: -6px; } .pv.msp.play.ms-area .mk.k3 { --dx: 8px; --dy: -6px; }
+.pv.msp.play.ms-area .ma { --dx: 0px; --dy: 0px; }
+.pv.msp.play.ms-floors .ml { stroke-dasharray: 100; animation: msDraw .5s cubic-bezier(.33, 1, .68, 1) .1s both; }
+.pv.msp.play.ms-floors .mbx { animation: msFade .3s ease-out .45s both; }
+.pv.msp.play .fl.lit { animation: msLit calc(var(--md) / 12) steps(1) both; animation-delay: calc(.25s + var(--md) * (var(--i) * var(--i)) / 260); }
+.pv.msp.play .mc { animation: msFade .4s ease-out .2s both; }
+
+@keyframes msY { from { transform: scaleY(0); } }
+@keyframes msUp { from { transform: translateY(68px); } }
+@keyframes msX { from { transform: scaleX(0); } }
+@keyframes msIn { from { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+@keyframes msDraw { from { stroke-dashoffset: 100; } }
+@keyframes msFade { from { opacity: 0; } }
+@keyframes msLit { from { stroke: rgba(200, 200, 200, .28); stroke-width: .5; } }
+
+/* 3D Konum: bina + ölçü (loc sahnesinin üstünde) */
+.ov .ms3 .ms, .ov .ms3 .mg, .ov .ms3 .mh { fill: none; stroke: var(--loc); stroke-width: .9; stroke-linecap: round; stroke-linejoin: round; }
+.ov .ms3 .mz { fill: var(--loc); fill-opacity: .25; stroke: var(--loc); stroke-width: .5; }
+.ov .ms3 .mr { fill: none; stroke: var(--loc); stroke-width: .6; opacity: .75; }
+.ov .ms3 .md { fill: var(--loc); }
+.ov .ms3 .mt .tw { fill: #191c45; stroke: rgba(255, 255, 255, .25); }
+.ov .ms3 .mt .fl.lit { stroke: var(--loc); }
+.ov .ms3 .mb { fill: var(--lbox, #111212); opacity: .92; }
+.ov .ms3 .mbar { fill: var(--loc); }
+.ov .ms3 .mn3 { font-family: var(--fh); font-weight: 900; font-size: 7px; fill: var(--link, #fff); }
+.ov .ms3 .mu { fill: var(--loc); font-size: 4.2px; }
+.ov .ms3 .mc3 { font-family: var(--fh); font-weight: 800; font-size: 2.8px; letter-spacing: .2em; fill: var(--loc); }
+.play.loc .ov .ms3.h .ms { transform-box: view-box; transform-origin: 96px 58px; animation: msY 1.6s cubic-bezier(.33, 1, .68, 1) .5s both; }
+.play.loc .ov .ms3.h .mup { animation: msUp3 1.6s cubic-bezier(.33, 1, .68, 1) .5s both; }
+.play.loc .ov .ms3 .ml { stroke-dasharray: 100; animation: msDraw .6s cubic-bezier(.33, 1, .68, 1) .4s both; }
+.play.loc .ov .ms3 .mbx { animation: msFade .4s ease-out .9s both; }
+.play.loc .ov .ms3 .fl.lit { animation: msLit .12s steps(1) both; animation-delay: calc(.9s + var(--i) * .12s); }
+@keyframes msUp3 { from { transform: translateY(44px); } }
+@media (prefers-reduced-motion: reduce) { .pv.msp.play *, .play.loc .ov .ms3 * { animation: none !important; } }
+.pv.msp .cn { font-size: inherit; font-family: inherit; font-weight: inherit; letter-spacing: inherit; line-height: normal; }

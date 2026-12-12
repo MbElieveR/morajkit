@@ -2,7 +2,7 @@
 Unicode true
 SetCompressor /SOLID lzma
 RequestExecutionLevel user
-!define VERSION "4.0.0"
+!define VERSION "4.4.0"
 !define EXTDIR "$APPDATA\Adobe\CEP\extensions\com.moraj.panel"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\FLUX"
 !define OLDKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Moraj"
