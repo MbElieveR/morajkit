@@ -1,8 +1,8 @@
 {
-  "version": "3.8.0",
-  "ref": "125ff52d7d58c05d58efc559726b119ee4827a2a",
+  "version": "4.4.0",
+  "ref": "c5c0348343adf8fdf13fb9a168f47d879cd92846",
   "notes": {
-    "tr": "Güncellemeler artık anahtarsız. Panel içinden tek düğmeyle güncelleme.",
-    "en": "Updates no longer need a key. One-button updates from inside the panel."
+    "tr": "3D zemin akışı (10 sn takip, Zemin Oluştur, zemine çizim), her boyuta uyan geçişler, Cihazlar, Ölçüler, Fontlar aracı, yeni arka plan.",
+    "en": "3D ground workflow (10 s tracking, Create Ground, drawing on the ground), transitions that fit every aspect ratio, Devices, Measures, Fonts tool, new background."
   }
 }
