@@ -1,0 +1,6 @@
+/* v4.5 Yola yazı / zemin yazısı önizlemeleri: zemin (Çizim Alanı) + harf harf giriş */
+.ov .zgrid { fill: rgba(172, 219, 60, .10); stroke: rgba(172, 219, 60, .55); stroke-width: .5px; stroke-dasharray: 2 1.6; vector-effect: non-scaling-stroke; }
+.ov .rd.pen { stroke: rgba(172, 219, 60, .7); stroke-width: .7; stroke-dasharray: 2 1.6; }
+.play.loc .ov .gtx, .play.loc .ov .rword.chars { animation: none; }
+.play.loc .ov .gtx tspan.ch, .play.loc .ov .rword.chars tspan.ch { animation: rtCh .45s both; animation-delay: calc(.35s + var(--i) * .06s); }
+@keyframes rtCh { from { fill-opacity: 0; stroke-opacity: 0; } to { fill-opacity: 1; stroke-opacity: 1; } }

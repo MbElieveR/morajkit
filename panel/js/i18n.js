@@ -620,3 +620,229 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     }
   }
 })();
+/* v4.5: Yola yazı / zemin yazısı (yeni zemin akışı) */
+(function () {
+  const add = {
+    tr: {
+      warns: {
+        GROUND_MADE: "Seçili null'lardan FLUX Zemin oluşturuldu ve yazı zemine yatırıldı. Ölçek, renk ve opaklık Özelleştir panelinde.",
+        ROADTEXT_2D: "Yol ekrana (2D) çizilmiş: yazı ekranda akar, kamerayla hareket etmez. Zemine yapışması için önce Zemini göster, Çizim Alanı'na kalemle yolu çiz."
+      },
+      errors: {
+        ROADTEXT_DRAW: "Önce Zemini göster, Çizim Alanı'na kalemle (Pen, G) yolu çiz; çizim seçiliyken Yola Yazı'ya tıkla.",
+        GROUND_NEED: "Zemin bulunamadı. Önce Zemini göster (ya da zemindeki 3+ takip null'unu seçip tekrar tıkla)."
+      }
+    },
+    en: {
+      warns: {
+        GROUND_MADE: "FLUX Zemin (ground) was created from the selected nulls and the text was laid on it. Scale, color and opacity are in Customize.",
+        ROADTEXT_2D: "The path was drawn on screen (2D): the text flows on screen and won't move with the camera. To stick it to the ground, show the Ground first and draw the road on the drawing area with the Pen."
+      },
+      errors: {
+        ROADTEXT_DRAW: "Show the Ground first, then draw the road on FLUX Çizim Alanı with the Pen (G); keep the drawing selected and click Text on Road.",
+        GROUND_NEED: "No ground found. Show the Ground first (or select 3+ track nulls on the ground and click again)."
+      }
+    }
+  };
+  for (const l in add) {
+    const t = window.I18N[l], a = add[l];
+    for (const k in a) Object.assign(t[k] || (t[k] = {}), a[k]);
+  }
+})();
+/* v4.5: Katman Düzenleyici + Derin Kompozisyon Kopyası (js/organize.js, jsx/organize.jsx) — yalnız After Effects */
+(function () {
+  const I = window.I18N;
+  I.tr.toolT.organize = ["Katman Düzenleyici", "Türe göre renk, ad, sıra; kullanılmayanları bul"];
+  I.en.toolT.organize = ["Layer Organizer", "Color, name and order by type; find unused layers"];
+  I.tr.toolT.deepdup = ["Derin Kopya", "Kompu iç içe precomp'larıyla bağımsız kopyala"];
+  I.en.toolT.deepdup = ["Deep Duplicate", "Copy a comp with all nested precomps, independent"];
+  Object.assign(I.tr.warns, {
+    ORG_SORT_SEL: "Yalnız seçili katmanlar kendi yerlerinde sıralandı", ORG_MATTE_KEPT: "İz matı çiftinin yarısı seçili olduğu için o katmanlar yerinde bırakıldı",
+    ORG_NO_UNUSED: "Kullanılmayan katman bulunamadı", ORG_NO_FLUX: "FLUX ile oluşturulmuş katman bulunamadı",
+    DD_CYCLE: "Döngüsel precomp bulundu; o bağlantı orijinale bağlı kaldı", DD_REPLACE: "Bir precomp katmanının kaynağı değiştirilemedi",
+    DD_SAME_NAME: "Aynı adlı iki komp var; comp(\"…\") ifadeleri değiştirilmedi"
+  });
+  Object.assign(I.en.warns, {
+    ORG_SORT_SEL: "Only the selected layers were sorted, within their own slots", ORG_MATTE_KEPT: "Half of a track matte pair was selected, so those layers were left in place",
+    ORG_NO_UNUSED: "No unused layers found", ORG_NO_FLUX: "No layers made with FLUX found",
+    DD_CYCLE: "Circular precomp found; that link still points to the original", DD_REPLACE: "Couldn't replace the source of a precomp layer",
+    DD_SAME_NAME: "Two comps share a name; comp(\"…\") expressions were left as they were"
+  });
+  Object.assign(I.tr.errors, { ORG_NOTHING: "Hiçbir işlem seçilmedi.", DD_NONE: "Proje panelinde bir kompozisyon seç ya da bir kompozisyonu aç." });
+  Object.assign(I.en.errors, { ORG_NOTHING: "No action selected.", DD_NONE: "Select a composition in the Project panel or open one." });
+  I.tr.org = {
+    title: "Katman Düzenleyici", sub: "Kalabalık kompozisyonları türlere göre düzenler. Animasyonlar ve bağlantılar korunur; tüm işlem tek adımda geri alınır (Ctrl/Cmd+Z).",
+    dupTitle: "Derin Kompozisyon Kopyası", dupSub: "Kompu, içindeki tüm precomp'larla birlikte bağımsız bir kopyaya çevirir: kopyada yaptığın değişiklik orijinal şablonu etkilemez. Footage kopyalanmaz, paylaşılır.",
+    noHost: "Bu araç After Effects içinde çalışır.", noComp: "Etkin kompozisyon yok: katman işlemleri için bir kompozisyon aç. Proje klasörleme yine çalışır.",
+    scopeAll: (c, n) => c + " · " + n + " katmanın tümü", scopeSel: (c, n) => c + " · " + n + " seçili katman",
+    refresh: "Yenile", apply: "Uygula", close: "Kapat", working: "Çalışıyor…",
+    secTidy: "Düzenle", secFind: "Bul ve seç", secProj: "Proje paneli",
+    label: "Türe göre etiket rengi", labelD: "Metin, şekil, solid, null, kamera, ışık, ses, precomp, video, görsel",
+    prefix: "Türe göre ad öneki", prefixD: "TXT_, SHP_, NUL_, PRE_… (ifadelerdeki katman adları da güncellenir)",
+    pre: "Ön ek", suf: "Son ek", prePh: "ör. ana_", sufPh: "ör. _v2",
+    sort: "Türe göre sırala", sortNone: "Yok", sortSafe: "Güvenli", sortFull: "Tümü",
+    sortSafeD: "Kamera, ışık, null ve ses en üste; görüntü değişmez.", sortFullD: "Tüm katmanlar türe göre gruplanır. Katman sırası görüntüyü değiştirebilir (ayar katmanları, karışım modları).",
+    shy: "Yardımcı null'ları gizle", shyD: "Null katmanları shy yapılır, zaman çizelgesinde gizlenir",
+    unused: "Boş / kullanılmayan katmanlar", unusedD: "Komp dışında, opaklığı 0, gizli ve sessiz, boş yazı / şekil. Silinmez, yalnız seçilir.",
+    flux: "FLUX ile oluşturulanlar", fluxD: "Aynı uygulamadan gelen katmanlar grup olarak seçilir",
+    folders: "Proje dosyalarını klasörle", foldersD: "Kökteki öğeler Comps, Footage, Audio, Images, Solids klasörlerine; mevcut klasörlerine dokunulmaz",
+    found: (n) => n + " bulundu", groups: (n) => n + " grup", rootItems: (n) => n + " öğe kökte",
+    kinds: { text: "Metin", shape: "Şekil", solid: "Solid", null: "Null", camera: "Kamera", light: "Işık", audio: "Ses", precomp: "Precomp", video: "Video", image: "Görsel", adjust: "Ayar", other: "Diğer" },
+    why: { out: "komp dışı", op0: "opaklık 0", off: "gizli", empty: "boş" },
+    rLabeled: (n) => n + " katman renklendi", rRenamed: (n) => n + " katman adlandırıldı", rExpr: (n) => n + " ifade güncellendi", rMoved: (n) => n + " katman taşındı",
+    rShy: (n) => n + " null gizlendi", rUnused: (n) => n + " kullanılmayan katman seçildi", rFlux: (n, g) => g + " FLUX grubu (" + n + " katman) seçildi", rFolders: (n) => n + " öğe klasörlendi",
+    rNone: "Değişiklik gerekmedi", undo: "Geri almak için Ctrl/Cmd+Z",
+    dupRoot: "Kopyalanacak", dupEmpty: "Proje panelinde bir ya da birden çok kompozisyon seç (ya da bir kompozisyonu aç), sonra Yenile.",
+    dupStats: (c, f, s) => c + " komp kopyalanacak · " + f + " footage paylaşılacak" + (s ? " · " + s + " ortak precomp tek kopya" : ""),
+    dupCycle: (n) => n + " döngüsel bağlantı atlanacak", dupMore: (n) => "+ " + n + " komp daha",
+    naming: "Ad", nameSuffix: "Sonek  ·  Ad 02", namePrefix: "Önek", prefixPh: "ör. Müşteri A - ",
+    dupFolder: "Kopyalar yeni bir klasöre konur: \"<Ad> kopya\". comp(\"…\") ifadeleri yeni adlara güncellenir.",
+    dupGo: "Bağımsız kopya oluştur",
+    rDup: (c, n) => c + " komp kopyalandı → " + n, rDupFolder: (f) => "Klasör: " + f
+  };
+  I.en.org = {
+    title: "Layer Organizer", sub: "Tidies busy comps by layer type. Animation and links are kept; everything undoes in one step (Ctrl/Cmd+Z).",
+    dupTitle: "Deep Composition Duplicate", dupSub: "Turns a comp and every precomp inside it into an independent copy: changes to the copy never touch the original template. Footage is shared, not copied.",
+    noHost: "This tool runs inside After Effects.", noComp: "No active composition: open one for layer actions. Project folders still work.",
+    scopeAll: (c, n) => c + " · all " + n + " layers", scopeSel: (c, n) => c + " · " + n + " selected layers",
+    refresh: "Refresh", apply: "Apply", close: "Close", working: "Working…",
+    secTidy: "Tidy", secFind: "Find and select", secProj: "Project panel",
+    label: "Label color by type", labelD: "Text, shape, solid, null, camera, light, audio, precomp, video, image",
+    prefix: "Name prefix by type", prefixD: "TXT_, SHP_, NUL_, PRE_… (layer names in expressions are updated too)",
+    pre: "Prefix", suf: "Suffix", prePh: "e.g. main_", sufPh: "e.g. _v2",
+    sort: "Sort by type", sortNone: "Off", sortSafe: "Safe", sortFull: "All",
+    sortSafeD: "Cameras, lights, nulls and audio go to the top; the picture doesn't change.", sortFullD: "All layers are grouped by type. Layer order can change the picture (adjustment layers, blend modes).",
+    shy: "Hide helper nulls", shyD: "Null layers are set to shy and hidden in the timeline",
+    unused: "Empty / unused layers", unusedD: "Outside the comp, opacity 0, hidden and muted, empty text / shape. Nothing is deleted, only selected.",
+    flux: "Made with FLUX", fluxD: "Layers from the same apply are selected as a group",
+    folders: "Sort project items into folders", foldersD: "Root items go to Comps, Footage, Audio, Images, Solids; your existing folders are left alone",
+    found: (n) => n + " found", groups: (n) => n + (n === 1 ? " group" : " groups"), rootItems: (n) => n + " items at root",
+    kinds: { text: "Text", shape: "Shape", solid: "Solid", null: "Null", camera: "Camera", light: "Light", audio: "Audio", precomp: "Precomp", video: "Video", image: "Image", adjust: "Adjustment", other: "Other" },
+    why: { out: "outside comp", op0: "opacity 0", off: "hidden", empty: "empty" },
+    rLabeled: (n) => n + " layers colored", rRenamed: (n) => n + " layers renamed", rExpr: (n) => n + " expressions updated", rMoved: (n) => n + " layers moved",
+    rShy: (n) => n + " nulls hidden", rUnused: (n) => n + " unused layers selected", rFlux: (n, g) => g + " FLUX groups (" + n + " layers) selected", rFolders: (n) => n + " items filed",
+    rNone: "Nothing needed changing", undo: "Ctrl/Cmd+Z to undo",
+    dupRoot: "Will copy", dupEmpty: "Select one or more compositions in the Project panel (or open one), then Refresh.",
+    dupStats: (c, f, s) => c + " comps will be copied · " + f + " footage shared" + (s ? " · " + s + " shared precomps copied once" : ""),
+    dupCycle: (n) => n + " circular links will be skipped", dupMore: (n) => "+ " + n + " more comps",
+    naming: "Name", nameSuffix: "Suffix  ·  Name 02", namePrefix: "Prefix", prefixPh: "e.g. Client A - ",
+    dupFolder: "Copies go into a new folder: \"<Name> copy\". comp(\"…\") expressions are updated to the new names.",
+    dupGo: "Create independent copy",
+    rDup: (c, n) => c + " comps copied → " + n, rDupFolder: (f) => "Folder: " + f
+  };
+})();
+
+/* ==== İfade Kütüphanesi + Akıllı Keyframe (js/expr.js, js/keys.js, jsx/expr.jsx) — yalnız After Effects ==== */
+(function () {
+  const I = window.I18N;
+  I.tr.toolT.expr = ["İfade Kütüphanesi", "Tek tıkla expression: sallantı, döngü, sayaç, takip…"];
+  I.en.toolT.expr = ["Expression Library", "One-click expressions: wiggle, loops, counters, follow…"];
+  I.tr.toolT.keys = ["Akıllı Keyframe", "Hız eğrileri, aşma, sekme, ters çevir, kademelendir"];
+  I.en.toolT.keys = ["Smart Keyframes", "Speed curves, overshoot, bounce, reverse, stagger"];
+  I.tr.expr = {
+    title: "İfade Kütüphanesi", sub: "Katmanı (ya da Zaman Çizelgesi'nde bir özelliği) seç, ifadeyi aç, Uygula'ya bas. Ayarlar katmana kontrol efekti olarak eklenir; sonradan Özelleştir'den ya da Efekt Denetimleri'nden değiştir.",
+    all: "Tümü", cats: { move: "Hareket", loop: "Döngü", time: "Zaman", link: "Bağlantı", rand: "Rastgele" },
+    target: "Özellik seçili değilse", toText: "Kaynak Metin (yazı katmanı)", to: { pos: "Konum", scale: "Ölçek", rot: "Döndürme", op: "Opaklık" },
+    needKeys: "En az 2 keyframe ister", showCode: "Kodu göster", hideCode: "Kodu gizle", apply: "Uygula", remove: "Seçilidekileri kaldır", above: "üstteki",
+    hint: "Kaldır: seçili özelliklerdeki (özellik seçili değilse katmandaki tüm) FLUX ifadelerini ve kontrollerini siler.",
+    noHost: "İfadeler After Effects içinde uygulanır.",
+    items: {
+      wiggle: ["Sallantı", "Rastgele, sürekli titreşim (wiggle)"], float: ["Süzülme", "Havada yavaşça salınır"], spin: ["Sürekli Dönme", "Saniyede sabit derece döner"],
+      pulse: ["Nabız", "Ritmik büyüyüp küçülür"], drift: ["Sabit Kayma", "Belirli hızla yön boyunca ilerler"], orbit: ["Yörünge", "Kendi konumunun çevresinde daire çizer"],
+      overshoot: ["Atalet", "Keyframe'de durunca hedefi aşıp sönümlenerek oturur"], bounce: ["Zıplama", "Son keyframe'den sonra zemine çarpıp seker"],
+      spring: ["Yaylı Takip", "Kendi animasyonunu yay gibi gecikmeli, esneyerek izler"], shake: ["Darbe Sarsıntısı", "Başta sert sarsılır, giderek durulur"],
+      loop_cycle: ["Döngü: Tekrar", "Keyframe'leri sonsuza dek baştan oynatır"], loop_pingpong: ["Döngü: Gel-Git", "İleri-geri oynatır"],
+      loop_offset: ["Döngü: Birikerek", "Her turda kaldığı yerden devam eder"], loop_in: ["Döngü: Önce", "İlk keyframe'den öncesini de döngüler"], loop_both: ["Döngü: İki Yönlü", "Hem önce hem sonra döngü"],
+      clock: ["Saat / Kronometre", "Yazıyı dakika:saniye sayacına çevirir"], count: ["Sayaç", "Yazıyı başlangıçtan bitişe sayan sayıya çevirir"],
+      type: ["Daktilo", "Yazıyı harf harf yazar, imleç yanıp söner"], words: ["Kelime Kelime", "Yazıyı kelime kelime açar"],
+      steps: ["Kare Atlama", "Hareketi düşük kare hızında, kesik oynatır"], lag: ["Zaman Kaydırma", "Animasyonu birkaç kare geciktirir"], rate: ["Hız Çarpanı", "Keyframe animasyonunu yavaşlatır / hızlandırır"],
+      follow: ["Takip", "Üstteki (ya da seçtiğin) katmanın aynı özelliğini izler; parent gerekmez"], chase: ["Gecikmeli Takip", "Hedefi birkaç kare geriden izler; zincir efekti"],
+      lookat: ["Hedefe Bak", "Döndürmeyi hedef katmana çevirir"], near: ["Yakınlık Tepkisi", "Hedef yaklaştıkça büyür"],
+      flicker: ["Titreyen Işık", "Opaklık rastgele titrer"], jitter: ["Kesik Sallantı", "Stop-motion hissiyle sallanır"], scatter: ["Rastgele Dağıt", "Her katmana sabit, farklı bir ofset"],
+      offset: ["Rastgele Zaman", "Her katman animasyona farklı bir anda başlar"]
+    },
+    params: {
+      freq: "Frekans", amp: "Genlik", seed: "Tohum", speed: "Hız", side: "Yan salınım %", vx: "X hızı", vy: "Y hızı", radius: "Yarıçap", phase: "Faz", decay: "Sönüm",
+      elast: "Esneklik %", grav: "Yerçekimi", count: "Sekme sayısı", stiff: "Sertlik", damp: "Sürtünme", delay: "Gecikme (sn)", nkeys: "Keyframe sayısı (0 = tümü)",
+      start: "Başlangıç (sn)", down: "Geri say", hours: "Saati göster", cs: "Salise", from: "Başlangıç", to: "Bitiş", dur: "Süre (sn)", dec: "Ondalık", sep: "Binlik ayırıcı",
+      cps: "Harf / sn", cursor: "İmleç", wps: "Kelime / sn", fps: "Kare hızı", frames: "Gecikme (kare)", rate: "Hız %", tgt: "Hedef katman (sıra)", mix: "Etki %", keep: "Ofseti koru",
+      offset: "Açı ofseti", near: "Yakın (px)", far: "Uzak (px)", peak: "En büyük %", low: "En düşük %", max: "En fazla (sn)", uni: "Tüm eksen eşit"
+    }
+  };
+  I.en.expr = {
+    title: "Expression Library", sub: "Select a layer (or a property in the Timeline), open an expression and press Apply. Settings are added to the layer as control effects; tweak them later in Customize or Effect Controls.",
+    all: "All", cats: { move: "Motion", loop: "Loop", time: "Time", link: "Link", rand: "Random" },
+    target: "When no property is selected", toText: "Source Text (text layer)", to: { pos: "Position", scale: "Scale", rot: "Rotation", op: "Opacity" },
+    needKeys: "Needs at least 2 keyframes", showCode: "Show code", hideCode: "Hide code", apply: "Apply", remove: "Remove from selection", above: "above",
+    hint: "Remove: deletes FLUX expressions and their controls from the selected properties (or the whole layer when no property is selected).",
+    noHost: "Expressions are applied inside After Effects.",
+    items: {
+      wiggle: ["Wiggle", "Random, continuous jitter"], float: ["Float", "Drifts gently in the air"], spin: ["Constant Spin", "Turns a fixed number of degrees per second"],
+      pulse: ["Pulse", "Rhythmically grows and shrinks"], drift: ["Drift", "Moves steadily in one direction"], orbit: ["Orbit", "Circles around its own position"],
+      overshoot: ["Inertia", "Overshoots when a keyframe lands and settles with damping"], bounce: ["Bounce", "Hits the ground after the last keyframe and bounces"],
+      spring: ["Spring Follow", "Follows its own animation like a spring, with lag and stretch"], shake: ["Impact Shake", "Hard shake at the start that calms down"],
+      loop_cycle: ["Loop: Repeat", "Replays the keyframes forever"], loop_pingpong: ["Loop: Ping-pong", "Plays forward and back"],
+      loop_offset: ["Loop: Accumulate", "Each cycle continues from where it ended"], loop_in: ["Loop: Before", "Loops before the first keyframe too"], loop_both: ["Loop: Both Ways", "Loops before and after"],
+      clock: ["Clock / Stopwatch", "Turns the text into a minutes:seconds timer"], count: ["Counter", "Turns the text into a number counting from start to end"],
+      type: ["Typewriter", "Types the text letter by letter with a blinking cursor"], words: ["Word by Word", "Reveals the text word by word"],
+      steps: ["Stepped Time", "Plays the motion at a low, choppy frame rate"], lag: ["Time Shift", "Delays the animation by a few frames"], rate: ["Speed Multiplier", "Slows down / speeds up the keyframe animation"],
+      follow: ["Follow", "Tracks the same property of the layer above (or any layer); no parenting"], chase: ["Delayed Follow", "Follows the target a few frames behind; chain effect"],
+      lookat: ["Look At", "Rotates to face the target layer"], near: ["Proximity", "Grows as the target gets closer"],
+      flicker: ["Flicker", "Opacity flickers randomly"], jitter: ["Stepped Wiggle", "Wiggles with a stop-motion feel"], scatter: ["Random Scatter", "A fixed, different offset for each layer"],
+      offset: ["Random Time", "Each layer starts the animation at a different moment"]
+    },
+    params: {
+      freq: "Frequency", amp: "Amplitude", seed: "Seed", speed: "Speed", side: "Side sway %", vx: "X speed", vy: "Y speed", radius: "Radius", phase: "Phase", decay: "Decay",
+      elast: "Elasticity %", grav: "Gravity", count: "Bounces", stiff: "Stiffness", damp: "Friction", delay: "Delay (s)", nkeys: "Keyframes (0 = all)",
+      start: "Start (s)", down: "Count down", hours: "Show hours", cs: "Hundredths", from: "From", to: "To", dur: "Duration (s)", dec: "Decimals", sep: "Thousands separator",
+      cps: "Letters / s", cursor: "Cursor", wps: "Words / s", fps: "Frame rate", frames: "Delay (frames)", rate: "Speed %", tgt: "Target layer (index)", mix: "Influence %", keep: "Keep offset",
+      offset: "Angle offset", near: "Near (px)", far: "Far (px)", peak: "Max %", low: "Min %", max: "Max (s)", uni: "Uniform axes"
+    }
+  };
+  I.tr.keys = {
+    title: "Akıllı Keyframe", sub: "Zaman Çizelgesi'nde keyframe'leri seç (yalnız özellik seçiliyse tüm keyframe'leri kullanılır), sonra bir işlem seç. Her şey düzenlenebilir keyframe ve ifade olarak kalır.",
+    curve: "Hız eğrisi", influence: "Etki (çıkış / giriş)", linear: "Doğrusal", hold: "Sabit (Hold)", applyEase: "Eğriyi uygula",
+    curves: { soft: "Yumuşak", strong: "Güçlü", out: "Hızlı çıkış", in: "Hızlanarak", glide: "Süzül", snap: "Keskin", back: "Geri çekil", over: "Aş" },
+    character: "Hareket karakteri", kinds: { smooth: "Yumuşak", overshoot: "Aşma", elastic: "Elastik", bounce: "Sekme" },
+    amt: "Yoğunluk", dur: "Süre", delay: "Gecikme", mExpr: "İfade ile", mKeys: "Keyframe ekle", applyChar: "Karakteri uygula",
+    noteSmooth: "Seçili keyframe'lerin giriş ve çıkışını yoğunluğa göre yumuşatır.",
+    noteExpr: "Keyframe eklemez: son keyframe'den sonraki aşma / sekme ifadeyle hesaplanır, ayarları katmanda kontrol olarak kalır.",
+    noteKeys: "Son keyframe'in ardına aşma / sekme keyframe'leri ekler; tek tek düzenleyebilirsin.",
+    timing: "Zamanlama", reverse: "Ters çevir", spread: "Eşit dağıt", align: "Kafaya hizala", scale: "Aralığı ölçekle",
+    stagger: "Katmanları kademelendir", frames: "kare", oSel: "Seçim", oTop: "Üstten", oRev: "Ters", go: "Uygula",
+    hint: "Geri almak için Ctrl/Cmd+Z: her işlem tek adımdır."
+  };
+  I.en.keys = {
+    title: "Smart Keyframes", sub: "Select keyframes in the Timeline (if only a property is selected, all of its keyframes are used), then pick an action. Everything stays as editable keyframes and expressions.",
+    curve: "Speed curve", influence: "Influence (out / in)", linear: "Linear", hold: "Hold", applyEase: "Apply curve",
+    curves: { soft: "Soft", strong: "Strong", out: "Fast out", in: "Speed up", glide: "Glide", snap: "Snap", back: "Anticipate", over: "Overshoot" },
+    character: "Motion character", kinds: { smooth: "Smooth", overshoot: "Overshoot", elastic: "Elastic", bounce: "Bounce" },
+    amt: "Intensity", dur: "Duration", delay: "Delay", mExpr: "Expression", mKeys: "Add keyframes", applyChar: "Apply character",
+    noteSmooth: "Eases the in and out of the selected keyframes by the intensity.",
+    noteExpr: "Adds no keyframes: the overshoot / bounce after the last keyframe is computed by an expression; its settings stay on the layer as controls.",
+    noteKeys: "Adds overshoot / bounce keyframes after the last keyframe; you can edit each one.",
+    timing: "Timing", reverse: "Reverse", spread: "Distribute evenly", align: "Align to playhead", scale: "Scale span",
+    stagger: "Stagger layers", frames: "frames", oSel: "Selection", oTop: "Top down", oRev: "Reverse", go: "Apply",
+    hint: "Undo with Ctrl/Cmd+Z: every action is a single step."
+  };
+  Object.assign(I.tr.errors, {
+    KEY_NONE: "Önce Zaman Çizelgesi'nde keyframe'leri (ya da keyframe'li bir özelliği) seç.", KEY_TWO: "Bu işlem için en az 2 keyframe seç.", KEY_THREE: "Eşit dağıtmak için en az 3 keyframe seç.",
+    KEY_LAYERS: "Kademelendirmek için en az 2 katman seç.", EX_NONE: "Uygun özellik bulunamadı. Bir katman ya da özellik seç.", EX_NOTEXT: "Bu ifade yalnız yazı katmanlarında çalışır: bir yazı katmanı seç.",
+    EX_NOFLUX: "Seçimde FLUX ifadesi yok.", EX_NOFX: "Bu katmana kontrol efekti eklenemiyor.", EX_OP: "Bilinmeyen işlem."
+  });
+  Object.assign(I.en.errors, {
+    KEY_NONE: "Select keyframes (or a keyframed property) in the Timeline first.", KEY_TWO: "Select at least 2 keyframes for this action.", KEY_THREE: "Select at least 3 keyframes to distribute.",
+    KEY_LAYERS: "Select at least 2 layers to stagger.", EX_NONE: "No suitable property found. Select a layer or a property.", EX_NOTEXT: "This expression works on text layers only: select a text layer.",
+    EX_NOFLUX: "No FLUX expression in the selection.", EX_NOFX: "Control effects can't be added to this layer.", EX_OP: "Unknown action."
+  });
+  Object.assign(I.tr.warns, {
+    EX_SKIP: "İfade alamayan özellik atlandı", EX_DIM: "Boyutu uymayan özellik yerine varsayılan kullanıldı", EX_TEXTONLY: "Yazı olmayan katman atlandı",
+    EX_ERR: "After Effects ifadede hata bildirdi: ifadeyi kontrol et", KEY_SPATIAL: "Konum yolunda geri hız olamaz: sıfırlandı", KEY_SKIP: "Bazı keyframe'ler değiştirilemedi",
+    KEY_SHORT: "Az keyframe'li özellik atlandı", KEY_LOCKED: "Kilitli katman atlandı", KEY_TWO_W: "Tek keyframe'li özellik atlandı", KEY_TAIL_SHORT: "Sonraki keyframe yakın: süre kısaltıldı"
+  });
+  Object.assign(I.en.warns, {
+    EX_SKIP: "Skipped a property that can't take expressions", EX_DIM: "Used the default property where dimensions didn't match", EX_TEXTONLY: "Skipped non-text layer",
+    EX_ERR: "After Effects reported an expression error: check the expression", KEY_SPATIAL: "Motion paths can't have negative speed: set to 0", KEY_SKIP: "Some keyframes couldn't be changed",
+    KEY_SHORT: "Skipped a property with too few keyframes", KEY_LOCKED: "Skipped locked layer", KEY_TWO_W: "Skipped a property with a single keyframe", KEY_TAIL_SHORT: "Next keyframe is close: duration shortened"
+  });
+})();

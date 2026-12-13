@@ -1,4 +1,4 @@
-/* FLUX v4.4 - panel (eski adı Moraj) */
+/* FLUX v4.5 - panel (eski adı Moraj) */
 (function () {
   "use strict";
   const cep = window.__adobe_cep__;
@@ -47,9 +47,11 @@
     if (!cep) return;
     if ((await evalScript("typeof Moraj")) !== "object" || (await evalScript("typeof Moraj.ext")) !== "function") { await evalScript(`$.evalFile("${extPath() + "/jsx/host.jsx"}")`); modsOK = false; }
     if (modsOK) return;
-    for (const m of ["counter", "fx", "overlay", "device"]) await evalScript(`try { $.evalFile("${extPath() + "/jsx/" + m + ".jsx"}"); "1"; } catch (e) { "0"; }`);
+    for (const m of ["counter", "fx", "overlay", "device", "organize", "expr"]) await evalScript(`try { $.evalFile("${extPath() + "/jsx/" + m + ".jsx"}"); "1"; } catch (e) { "0"; }`);
     modsOK = true;
   }
+  // İfade Kütüphanesi / Akıllı Keyframe (js/expr.js, js/keys.js) aynı köprüyü kullanır
+  window.FluxHost = { cep: !!cep, evalScript: (s) => evalScript(s), ensureHost: () => ensureHost() };
   function extPath() {
     if (!cep) return "";
     let p = decodeURIComponent(cep.getSystemPath("extension") || "").replace(/^file:\/{2,3}/, "");
@@ -373,9 +375,11 @@
   const ROAD = "M4,86 C30,80 44,66 70,66 S108,74 126,64 S148,52 160,50", RA = [4, 86], RB = [158, 50.5], RM = [84, 68];
   // Yol boyunca kıvrılarak zemine yatan yazı (önizleme: SVG textPath)
   let rwN = 0;
-  function roadWords(st) {
-    const id = "rw" + (rwN++), str = esc((S.locLabel || "").trim().slice(0, 26) || T().defRoad);
-    return `<defs><path id="${id}" d="${ROAD}"/></defs><text class="rword ${st}" dy="2.2"><textPath href="#${id}" xlink:href="#${id}" startOffset="50%" text-anchor="middle">${str}</textPath></text>`;
+  // v4.5: harf harf giriş (AE'deki "FLUX Giriş" animatörü gibi)
+  const perChar = (raw) => [...raw].map((ch, i) => `<tspan class="ch" style="--i:${i}">${esc(ch)}</tspan>`).join("");
+  function roadWords(st, chars) {
+    const id = "rw" + (rwN++), raw = (S.locLabel || "").trim().slice(0, 26) || T().defRoad, str = chars ? perChar(raw) : esc(raw);
+    return `<defs><path id="${id}" d="${ROAD}"/></defs><text class="rword ${st}${chars ? " chars" : ""}" dy="2.2"><textPath href="#${id}" xlink:href="#${id}" startOffset="50%" text-anchor="middle">${str}</textPath></text>`;
   }
   const tw = (str, fs) => Math.max(10, str.length * fs * 0.58);
   function box(x, y, str, fs, o) {
@@ -447,11 +451,12 @@
         if (nm) ov += roadWords("fill");
         break;
       }
-      case "roadtext": ov = `<path class="rd faint" d="${ROAD}"/>` + roadWords(S.vars[p.id] || p.def); break;
+      case "roadtext": ov = `<path class="rd faint" d="${ROAD}"/><path class="rd pen" pathLength="100" d="${ROAD}"/>` + roadWords(S.vars[p.id] || p.def, true); break;
       case "groundtext": {
-        const str = esc((S.locLabel || "").trim().slice(0, 18) || T().defLabel), st = S.vars[p.id] || p.def;
-        ov = poly.map((q) => `<circle class="vx sm" cx="${q[0]}" cy="${q[1]}" r="1.3"/>`).join("") +
-          `<g class="gtx ${st}" transform="translate(${cen[0]},${cen[1] + 2}) scale(1,0.42) skewX(-28)"><text text-anchor="middle" y="5">${str}</text></g>`;
+        // v4.5: FLUX Zemin üzerinde düz yatan yazı, harf harf belirir
+        const raw = (S.locLabel || "").trim().slice(0, 18) || T().defLabel, st = S.vars[p.id] || p.def;
+        ov = `<path class="zgrid" d="${path(poly)}Z"/>` +
+          `<g class="gtx ${st}" transform="translate(${cen[0]},${cen[1] + 2}) scale(1,0.42) skewX(-28)"><text text-anchor="middle" y="5">${perChar(raw)}</text></g>`;
         break;
       }
       case "standtext": {
@@ -705,15 +710,19 @@
     $("#libTiles").innerHTML = MODS.map((m) => tileHTML(m, false)).join("");
     $("#featChips").innerHTML = FEATG.filter((g) => !g[1] || g[1].some((m) => MODS.indexOf(m) >= 0)).map((g) => `<button class="chip${featCat === g[0] ? " on" : ""}" data-fc="${g[0]}">${g[0] === "all" ? t.all : t.tabs[g[0]]}</button>`).join("");
     $("#libChips").innerHTML = [["all"]].concat(MODS.map((m) => [m])).map((g) => `<button class="chip${libCat === g[0] ? " on" : ""}" data-lc="${g[0]}">${g[0] === "all" ? t.all : t.tabs[g[0]]}</button>`).join("");
-    const T2 = t.toolT, ic = {
+    const T2 = t.toolT, AE_ONLY = ["track", "organize", "deepdup", "expr", "keys"], ic = {
       cust: '<svg viewBox="0 0 20 20"><path d="M4 5h7M15 5h1M4 10h2M10 10h6M4 15h9M17 15h-1"/><circle cx="13" cy="5" r="1.8"/><circle cx="8" cy="10" r="1.8"/><circle cx="15" cy="15" r="1.8"/></svg>',
       track: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="1.6"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3"/></svg>',
       newText: '<svg viewBox="0 0 20 20"><path d="M4 5h9M8.5 5v11M13 12h5M15.5 9.5v5"/></svg>',
+      organize: '<svg viewBox="0 0 20 20"><rect x="3" y="3.5" width="14" height="3.4" rx="1"/><rect x="3" y="8.3" width="14" height="3.4" rx="1"/><rect x="3" y="13.1" width="14" height="3.4" rx="1"/><path d="M5.6 3.5v3.4M5.6 8.3v3.4M5.6 13.1v3.4"/></svg>',
+      deepdup: '<svg viewBox="0 0 20 20"><rect x="2.5" y="6.5" width="9" height="9" rx="1.8"/><path d="M6.5 6.5V4.3c0-1 .8-1.8 1.8-1.8h7.4c1 0 1.8.8 1.8 1.8v7.4c0 1-.8 1.8-1.8 1.8h-4.2"/><rect x="5" y="10" width="4" height="3" rx=".6"/></svg>',
+      expr: '<svg viewBox="0 0 20 20"><path d="M7 4.5c-2 0-2 1.2-2 2.7s-.6 2.3-2 2.8c1.4.5 2 1.3 2 2.8s0 2.7 2 2.7M13 4.5c2 0 2 1.2 2 2.7s.6 2.3 2 2.8c-1.4.5-2 1.3-2 2.8s0 2.7-2 2.7"/><circle cx="10" cy="10" r="1"/></svg>',
+      keys: '<svg viewBox="0 0 20 20"><path d="M3 15.5c4.5 0 5-11 14-11"/><path d="m5.5 13 2 2-2 2-2-2zM14.5 2.5l2 2-2 2-2-2z"/></svg>',
       fonts: '<svg viewBox="0 0 20 20"><path d="M3 16 7.5 4h1L13 16M4.8 11.5h6.4M13.5 16v-5.2a2.3 2.3 0 0 1 4.5 0V16M13.5 13.2h4.5"/></svg>',
       update: '<svg viewBox="0 0 20 20"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.2h-3.2"/></svg>',
       settings: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.2v2.2M10 15.6v2.2M2.2 10h2.2M15.6 10h2.2M4.5 4.5l1.6 1.6M13.9 13.9l1.6 1.6M4.5 15.5l1.6-1.6M13.9 6.1l1.6-1.6"/><circle cx="10" cy="10" r="5.4"/></svg>',
       feedback: '<svg viewBox="0 0 20 20"><path d="M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 2.8V14.5H4A1.5 1.5 0 0 1 2.5 13V6A1.5 1.5 0 0 1 4 4.5Z"/></svg>' };
-    $("#toolGrid").innerHTML = Object.keys(ic).filter((k) => !(isPR && k === "track")).map((k) => `<button class="tool" data-tool="${k}"><i class="ti">${ic[k]}</i><div><b>${T2[k][0]}</b><small>${T2[k][1]}</small></div><svg class="chev" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></button>`).join("");
+    $("#toolGrid").innerHTML = Object.keys(ic).filter((k) => !(isPR && AE_ONLY.indexOf(k) >= 0)).map((k) => `<button class="tool" data-tool="${k}"><i class="ti">${ic[k]}</i><div><b>${T2[k][0]}</b><small>${T2[k][1]}</small></div><svg class="chev" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></button>`).join("");
     featFilter(); libFilter();
   }
   function featFilter() {
@@ -742,6 +751,9 @@
     else if (k === "update") { const b = $("#updCheck"); openSet(); if (b) b.click(); }
     else if (k === "settings") openSet();
     else if (k === "fonts") { if (window.FluxFonts) window.FluxFonts.open(); }
+    else if (k === "organize" || k === "deepdup") { if (window.FluxOrganize) window.FluxOrganize.open(k); }
+    else if (k === "expr") { if (window.FluxExpr) window.FluxExpr.open(); }
+    else if (k === "keys") { if (window.FluxKeys) window.FluxKeys.open(); }
     else if (k === "feedback") openFb();
     else if (k === "cust") $("#custBtn").click();
   });
