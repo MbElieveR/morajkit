@@ -1,0 +1,54 @@
+/* FLUX v4.6 — Ana sayfa: hero "Şekil Öğeleri" yazısı + "Araçlar" vitrini (js/home-tools.js) */
+/* Hero zemini her temada koyu: arkadaki FLUX yazısı açık renkte olmalı (açık temada --tx koyu kalıyordu) */
+.ha-shape .hs-t, html[data-theme="light"] .ha-shape .hs-t { fill: #F2F4EE; }
+
+#homeTools { margin: 18px 0 4px; }
+#homeTools .hsec { display: flex; align-items: baseline; gap: 10px; }
+#homeTools .ht-sub { text-align: left; font-size: 12px; color: var(--mut); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.htools { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 12px; margin-top: 10px; }
+.htool { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 176px; padding: 12px 14px 14px; border-radius: 16px;
+  border: 1px solid var(--ln); background: var(--cd); color: var(--tx); font: inherit; text-align: left; cursor: pointer; overflow: hidden;
+  transition: transform .22s var(--e43, ease), box-shadow .22s, border-color .2s, background .2s; animation: htIn .5s calc(var(--i) * 50ms) var(--e43, ease) both; }
+.htool:hover, .htool:focus-visible { transform: translateY(-3px); box-shadow: var(--sh1); border-color: var(--lime); background: var(--cd2); outline: none; }
+.htool.hero1 { background: radial-gradient(90% 120% at 100% 0%, rgba(172, 219, 60, .22), transparent 60%), var(--cd); }
+@keyframes htIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.ht-art { display: block; width: 100%; height: 64px; border-radius: 10px; background: #0E1010; border: 1px solid #1E2122; overflow: hidden; }
+.ht-art svg { display: block; width: 100%; height: 100%; }
+.ht-top { display: flex; align-items: center; gap: 9px; margin-top: 4px; }
+.ht-top b { font-size: 14px; font-weight: 800; }
+.ht-ic { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--pg); border: 1px solid var(--ln); transition: background .2s, color .2s; }
+.ht-ic svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.htool:hover .ht-ic { background: var(--lime); border-color: var(--lime); color: #0B0C0C; }
+.htool small { font-size: 11.5px; line-height: 1.4; color: var(--mut); flex: 1; }
+.ht-go { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--tx2); }
+.ht-go svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s; }
+.htool:hover .ht-go { color: var(--tx); } .htool:hover .ht-go svg { transform: translate(2px, -2px); }
+
+/* Çizimler (koyu zemin) */
+.ht-art .a-bg { fill: #151818; stroke: #232727; }
+.ht-art .a-code { font: 600 9.5px ui-monospace, "SF Mono", Menlo, Consolas, monospace; fill: #DDE3D6; }
+.ht-art .a-k { fill: #ACDB3C; } .ht-art .a-dim { fill: #7E857A; }
+.ht-art .a-cur { fill: #ACDB3C; animation: htBlink 1s steps(1) infinite; }
+.ht-art .a-ax { fill: none; stroke: #2E3333; stroke-width: 1; }
+.ht-art .a-crv { fill: none; stroke: #ACDB3C; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 140; stroke-dashoffset: 0; }
+.ht-art .a-kf { fill: #ACDB3C; } .ht-art .a-dot { fill: #fff; }
+.ht-art .a-row { fill: #1A1E1E; } .ht-art .a-txt { fill: #3B4240; }
+.ht-art .a-box { fill: #1A1E1E; stroke: #ACDB3C; stroke-width: 1.4; } .ht-art .a-in { fill: none; stroke: #6F7A6A; stroke-width: 1.2; stroke-dasharray: 3 2; }
+.ht-art .a-arr { fill: none; stroke: #DDE3D6; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ht-art .a-tp { stroke: #ACDB3C; stroke-width: 1.4; stroke-linecap: round; }
+.ht-art .a-tgt { fill: none; stroke: #fff; stroke-width: 1.2; stroke-dasharray: 4 3; }
+.ht-art .a-aa { font: 900 34px var(--fh, sans-serif); fill: #ACDB3C; } .ht-art .a-f1 { font: 900 13px var(--fh, sans-serif); fill: #F2F4EE; letter-spacing: .08em; } .ht-art .a-f2 { font: 700 12px Georgia, serif; fill: #9AA294; }
+/* Üstüne gelince küçük hareketler */
+.htool:hover .a-crv { animation: htDraw 1s var(--e43, ease) both; }
+.htool:hover .a-row { animation: htRow .5s var(--d) var(--e43, ease) both; }
+.htool:hover .a-copy { animation: htCopy .7s var(--e43, ease) both; }
+.htool:hover .a-tp { animation: htPop .6s var(--d) ease-out both; }
+.htool:hover .a-tgt { transform-box: fill-box; transform-origin: center; animation: htSpin 2.4s linear infinite; }
+@keyframes htBlink { 50% { opacity: 0; } }
+@keyframes htDraw { from { stroke-dashoffset: 140; } to { stroke-dashoffset: 0; } }
+@keyframes htRow { from { transform: translateX(-8px); opacity: .3; } to { transform: none; opacity: 1; } }
+@keyframes htCopy { from { transform: translateX(-26px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes htPop { 0% { opacity: 0; } 60% { opacity: 1; } 100% { opacity: 1; } }
+@keyframes htSpin { to { transform: rotate(360deg); } }
+@media (max-width: 520px) { .htools { grid-template-columns: 1fr 1fr; } .htool { min-height: 150px; } .ht-art { height: 48px; } #homeTools .ht-sub { display: none; } }
+@media (prefers-reduced-motion: reduce) { .htool, .htool * { animation: none !important; } }

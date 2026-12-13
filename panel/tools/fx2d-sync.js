@@ -1,0 +1,35 @@
+// FLUX — js/fx2d-lib.js'i jsx/fx.jsx içine (AE ifadelerinin kullandığı FZLIB parçaları) aynen kopyalar.
+// Kullanım (depo kökünde): node tools/fx2d-sync.js        Denetim: node tools/fx2d-sync.js --check
+// Kod üst düzey ifadelere bölünür; her parçanın anahtarı: yalnız tek bir öğenin kullandığı parça için o öğenin
+// id'si (fx_fire ...), ortak parçalar için "". AE ifadesine yalnız ortak parçalar + o öğenin parçaları konur (kısa ifade).
+// Yorum satırları ve girinti atılır; kod birebir aynıdır.
+const fs = require("fs"), path = require("path");
+const root = path.join(__dirname, "..");
+const lib = fs.readFileSync(path.join(root, "js/fx2d-lib.js"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const jsxPath = path.join(root, "jsx/fx.jsx");
+const jsx = fs.readFileSync(jsxPath, "utf8");
+const parts = [];
+for (const line of lib.split(/\r?\n/)) {
+  const tl = line.trim();
+  if (!tl || tl.startsWith("//")) continue;
+  if (/^[^\s})\]]/.test(line) || !parts.length) parts.push({ key: "", fn: "", lines: [] });
+  parts[parts.length - 1].lines.push(tl);
+}
+for (const p of parts) {
+  const m = /^fzE\.(fx_\w+)\s*=/.exec(p.lines[0]); if (m) p.key = m[1];
+  const f = /^function (\w+)/.exec(p.lines[0]); if (f) p.fn = f[1];
+}
+for (const p of parts) {
+  if (!p.fn) continue;
+  const users = parts.filter((q) => q !== p && q.lines.join("\n").indexOf(p.fn + "(") >= 0);
+  if (users.length === 1 && users[0].key) p.key = users[0].key;
+}
+const B = "    // @FZLIB-BEGIN (tools/fx2d-sync.js üretir — elle değiştirmeyin; kaynak: js/fx2d-lib.js)\n";
+const E = "    // @FZLIB-END\n";
+const block = B + "    var FZPARTS = [\n" + parts.map((p) => "        [" + JSON.stringify(p.key) + ",\n" + p.lines.map((l) => "            " + JSON.stringify(l)).join(",\n") + "]").join(",\n") +
+  "\n    ];\n" + E;
+const i = jsx.indexOf(B), j = jsx.indexOf(E);
+if (i < 0 || j < 0) { console.error("işaretler bulunamadı: " + jsxPath); process.exit(2); }
+const out = jsx.slice(0, i) + block + jsx.slice(j + E.length);
+if (process.argv.includes("--check")) { if (out !== jsx) { console.error("jsx/fx.jsx FZLIB güncel değil: node tools/fx2d-sync.js"); process.exit(1); } console.log("FZLIB güncel"); }
+else { fs.writeFileSync(jsxPath, out); console.log("FZLIB yazıldı: " + parts.length + " parça, " + parts.filter((p) => p.key).map((p) => p.key + (p.fn ? "/" + p.fn : "")).join(" ")); }

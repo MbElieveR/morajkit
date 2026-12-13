@@ -5194,6 +5194,8 @@ var Moraj = (function () {
         if (src && src instanceof CompItem) {
             out.name = src.name;
             for (i = 1; i <= src.numLayers; i++) { out.ls.push(src.layer(i)); }
+            // v4.6: ön-kompozisyon katmanının kendi kontrolleri (İfade Kütüphanesi bunları dış katmana ekler)
+            out.ls.push(L);
         } else { out.ls.push(L); }
         return out;
     };
@@ -5268,5 +5270,5 @@ var Moraj = (function () {
             return "ERR|EX|" + String(e) + (e.line ? " (line " + e.line + ")" : "");
         }
     }
-    return { run: run, cust: cust, ext: ext, ping: function () { return APP; }, version: "4.5.0" };
+    return { run: run, cust: cust, ext: ext, ping: function () { return APP; }, version: "4.6.0" };
 })();

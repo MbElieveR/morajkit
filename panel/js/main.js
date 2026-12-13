@@ -1,4 +1,4 @@
-/* FLUX v4.5 - panel (eski adı Moraj) */
+/* FLUX v4.6 - panel (eski adı Moraj) */
 (function () {
   "use strict";
   const cep = window.__adobe_cep__;
@@ -47,7 +47,7 @@
     if (!cep) return;
     if ((await evalScript("typeof Moraj")) !== "object" || (await evalScript("typeof Moraj.ext")) !== "function") { await evalScript(`$.evalFile("${extPath() + "/jsx/host.jsx"}")`); modsOK = false; }
     if (modsOK) return;
-    for (const m of ["counter", "fx", "overlay", "device", "organize", "expr"]) await evalScript(`try { $.evalFile("${extPath() + "/jsx/" + m + ".jsx"}"); "1"; } catch (e) { "0"; }`);
+    for (const m of ["counter", "fx", "overlay", "device", "organize", "expr", "keys"]) await evalScript(`try { $.evalFile("${extPath() + "/jsx/" + m + ".jsx"}"); "1"; } catch (e) { "0"; }`);
     modsOK = true;
   }
   // İfade Kütüphanesi / Akıllı Keyframe (js/expr.js, js/keys.js) aynı köprüyü kullanır
@@ -723,6 +723,7 @@
       settings: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.2v2.2M10 15.6v2.2M2.2 10h2.2M15.6 10h2.2M4.5 4.5l1.6 1.6M13.9 13.9l1.6 1.6M4.5 15.5l1.6-1.6M13.9 6.1l1.6-1.6"/><circle cx="10" cy="10" r="5.4"/></svg>',
       feedback: '<svg viewBox="0 0 20 20"><path d="M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 2.8V14.5H4A1.5 1.5 0 0 1 2.5 13V6A1.5 1.5 0 0 1 4 4.5Z"/></svg>' };
     $("#toolGrid").innerHTML = Object.keys(ic).filter((k) => !(isPR && AE_ONLY.indexOf(k) >= 0)).map((k) => `<button class="tool" data-tool="${k}"><i class="ti">${ic[k]}</i><div><b>${T2[k][0]}</b><small>${T2[k][1]}</small></div><svg class="chev" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></button>`).join("");
+    if (window.FluxHomeTools) window.FluxHomeTools.render(t); // v4.6: ana sayfa Araçlar vitrini (js/home-tools.js)
     featFilter(); libFilter();
   }
   function featFilter() {
@@ -875,6 +876,7 @@
   }
   function fxPV(p) {
     const a = S.fxCol === "own" ? S.fxA : p.c, b = S.fxCol === "own" ? S.fxB : (p.pv === "fire" || p.pv === "explosion" ? "#FFE58A" : "#FFFFFF");
+    if (window.fx2dPV) return window.fx2dPV(p, a, b);
     return `<div class="pv efx ${p.pv}" style="--fa:${a};--fb:${b}"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid meet"><g class="fxsz">${fxInner(p)}</g></svg></div>`;
   }
 
@@ -1191,7 +1193,7 @@
     const r = btn.getBoundingClientRect();
     pop.style.left = Math.min(window.innerWidth - 196, r.left) + "px"; pop.style.top = (r.bottom + 6) + "px"; pop.hidden = false;
   }
-  const setCol = (c) => { if (!/^#[0-9a-fA-F]{6}$/.test(c)) return; S[popK] = c.toUpperCase(); save(); applyVars(); $$('.card[data-cat="loc"]').forEach(refreshLoc); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === S[popK])); };
+  const setCol = (c) => { if (!/^#[0-9a-fA-F]{6}$/.test(c)) return; S[popK] = c.toUpperCase(); save(); applyVars(); $$('.card[data-cat="loc"]').forEach(refreshLoc); if (window.fx2dRecolor && S.fxCol === "own" && (popK === "fxA" || popK === "fxB")) window.fx2dRecolor(S.fxA, S.fxB); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === S[popK])); };
   document.addEventListener("click", (e) => {
     const b = e.target.closest(".cpick"); if (b) { e.stopPropagation(); if (!$("#cpop").hidden && popK === b.dataset.k) $("#cpop").hidden = true; else openPop(b); return; }
     const sw = e.target.closest("#cpop .pal button"); if (sw) { setCol(sw.dataset.c); $("#hexIn").value = S[popK]; return; }

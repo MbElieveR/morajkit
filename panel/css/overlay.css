@@ -32,10 +32,17 @@
 .ov-ph.ov-flk { animation: ov-flk .9s steps(1) infinite; }
 @keyframes ov-flk { 0% { filter: brightness(1); transform: translate(0, 0); } 11% { filter: brightness(1.12); transform: translate(.4px, -.4px); } 22% { filter: brightness(.93); } 33% { filter: brightness(1.06); transform: translate(-.4px, .3px); } 44% { filter: brightness(.78); } 55% { filter: brightness(1.1); transform: translate(0, -.5px); } 66% { filter: brightness(.97); } 77% { filter: brightness(1.15); transform: translate(.3px, .4px); } 88% { filter: brightness(.9); } }
 .ov-flkv { background: radial-gradient(ellipse at center, transparent 55%, rgba(20, 12, 6, .45) 100%); }
-.ov-burn { background: radial-gradient(ellipse 78% 82% at 50% 50%, transparent 48%, rgba(150, 62, 22, .55) 70%, #4A1606 88%, #230802 100%); mix-blend-mode: multiply; transform-origin: 50% 50%; animation: ov-burn 1.5s steps(1) infinite; }
-.ov-ember { background: radial-gradient(ellipse 74% 78% at 46% 54%, transparent 62%, rgba(255, 138, 42, .55) 76%, transparent 92%); mix-blend-mode: screen; animation: ov-ember .75s steps(1) infinite; }
-@keyframes ov-burn { 0% { transform: scale(1) rotate(0); } 17% { transform: scale(1.03, .98) rotate(.6deg); } 33% { transform: scale(.98, 1.03) rotate(-.4deg); } 50% { transform: scale(1.02) rotate(.3deg); } 67% { transform: scale(.97, 1) rotate(-.7deg); } 83% { transform: scale(1.04, 1.01); } }
-@keyframes ov-ember { 0% { opacity: .75; } 25% { opacity: .45; } 50% { opacity: .9; transform: translate(3px, -2px); } 75% { opacity: .55; transform: translate(-2px, 1px); } }
+/* Kenar yanığı (v4.6): koyu kenar (Çarp) + kenarda akan sıcak ışık (Ekran) + kenardan doğan parlama; hepsi yumuşak, basamaksız */
+.ov-burn { background: radial-gradient(ellipse 82% 86% at 50% 50%, transparent 58%, rgba(150, 62, 22, .45) 78%, #4A1606 94%, #230802 100%); mix-blend-mode: multiply; transform-origin: 50% 50%; animation: ov-burn 5s ease-in-out infinite alternate; }
+@keyframes ov-burn { from { transform: scale(1) rotate(0); } 50% { transform: scale(1.025, .99) rotate(.4deg); } to { transform: scale(.985, 1.02) rotate(-.3deg); } }
+.ov-bglow { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.018' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='3 0 0 0 -.95 2 0 0 0 -.85 .8 0 0 0 -.35 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px; mix-blend-mode: screen;
+  -webkit-mask-image: radial-gradient(ellipse 80% 84% at 50% 50%, transparent 52%, rgba(0, 0, 0, .55) 72%, #000 92%); mask-image: radial-gradient(ellipse 80% 84% at 50% 50%, transparent 52%, rgba(0, 0, 0, .55) 72%, #000 92%);
+  animation: ov-bflow 6s linear infinite, ov-bpulse 1.9s ease-in-out infinite alternate; }
+@keyframes ov-bflow { from { background-position: 0 0; } to { background-position: 30px -160px; } }
+@keyframes ov-bpulse { from { opacity: .6; filter: brightness(1); } 45% { opacity: .95; filter: brightness(1.25); } to { opacity: .75; filter: brightness(1.05); } }
+.pv.ovl .ov-bflash { inset: auto; width: 120%; height: 150%; left: -60%; top: -50%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 214, 160, .95), rgba(255, 138, 42, .45) 45%, rgba(255, 138, 42, 0)); mix-blend-mode: screen; opacity: 0; animation: ov-bflash 5.6s ease-in-out infinite; }
+@keyframes ov-bflash { 0% { opacity: 0; transform: translate(0, 0); } 12% { opacity: .85; } 25% { opacity: 0; transform: translate(0, 0); } 26% { transform: translate(105%, 70%); } 37% { opacity: .7; } 50% { opacity: 0; transform: translate(105%, 70%); } 51% { transform: translate(15%, 85%); } 62% { opacity: .6; } 75% { opacity: 0; transform: translate(15%, 85%); } 76% { transform: translate(110%, 0); } 87% { opacity: .8; } 100% { opacity: 0; transform: translate(110%, 0); } }
 
 /* ---- Grunge ---- */
 .ov-grunge { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='240'%3E%3Cfilter id='n' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.028' numOctaves='6' seed='9'/%3E%3CfeColorMatrix type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E %3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='3.4' intercept='-1.2'/%3E%3CfeFuncG type='linear' slope='3.4' intercept='-1.2'/%3E%3CfeFuncB type='linear' slope='3.4' intercept='-1.2'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='400' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); background-size: 200% auto; mix-blend-mode: overlay; animation: ov-pulse 1s steps(12) infinite, ov-j3 2s steps(1) infinite; }
@@ -87,3 +94,41 @@
 @keyframes ov-j1 { 0.0% { background-position: 0px 0px; } 12.5% { background-position: -37px -61px; } 25.0% { background-position: -83px -19px; } 37.5% { background-position: -12px -97px; } 50.0% { background-position: -66px -44px; } 62.5% { background-position: -101px -77px; } 75.0% { background-position: -29px -33px; } 87.5% { background-position: -74px -110px; } }
 @keyframes ov-j2 { 0.0% { background-position: 0px 0px; } 12.5% { background-position: -91px -37px; } 25.0% { background-position: -23px -128px; } 37.5% { background-position: -150px -66px; } 50.0% { background-position: -58px -171px; } 62.5% { background-position: -119px -12px; } 75.0% { background-position: -187px -95px; } 87.5% { background-position: -34px -59px; } }
 @keyframes ov-j3 { 0% { background-position: 0 0; } 25% { background-position: 80% 60%; } 50% { background-position: 30% 100%; } 75% { background-position: 100% 20%; } }
+
+/* ---- v4.6 ışık kaplamaları (Ekran; siyah alan yok; yumuşak döngü) ---- */
+.ov-anam { mix-blend-mode: screen; overflow: hidden; }
+.ov-anam .src { position: absolute; top: 36%; left: -12%; width: 0; height: 0; animation: ov-an-x 4.4s cubic-bezier(.45, 0, .55, 1) -1.6s infinite, ov-an-e 4.4s ease-in-out -1.6s infinite; }
+.ov-anam .src b { position: absolute; display: block; }
+.ov-anam .ln { left: -180px; width: 360px; top: -1px; height: 2px; background: linear-gradient(90deg, rgba(79, 182, 255, 0), #4FB6FF 35%, #EAF6FF 50%, #4FB6FF 65%, rgba(79, 182, 255, 0)); }
+.ov-anam .lh { left: -200px; width: 400px; top: -6px; height: 12px; background: linear-gradient(90deg, rgba(79, 182, 255, 0), rgba(79, 182, 255, .45) 40%, rgba(79, 182, 255, .45) 60%, rgba(79, 182, 255, 0)); filter: blur(4px); }
+.ov-anam .core { left: -32px; top: -32px; width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(closest-side, #fff, rgba(234, 246, 255, .7) 30%, rgba(79, 182, 255, 0)); }
+.ov-anam .gh { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(79, 182, 255, .05), rgba(79, 182, 255, .35) 80%, rgba(79, 182, 255, 0)); animation: ov-an-g 4.4s cubic-bezier(.45, 0, .55, 1) -1.6s infinite, ov-an-e 4.4s ease-in-out -1.6s infinite; }
+.ov-anam .g1 { width: 14px; height: 14px; top: 58%; } .ov-anam .g2 { width: 26px; height: 26px; top: 66%; animation-delay: -1.75s; } .ov-anam .g3 { width: 9px; height: 9px; top: 74%; animation-delay: -1.9s; background: radial-gradient(closest-side, rgba(234, 246, 255, .6), rgba(234, 246, 255, 0)); }
+@keyframes ov-an-x { from { left: -12%; } to { left: 112%; } }
+@keyframes ov-an-g { from { left: 100%; } to { left: -6%; } }
+@keyframes ov-an-e { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+.ov-prism { mix-blend-mode: screen; overflow: hidden; }
+.ov-prism .mv { position: absolute; inset: 0; filter: blur(4px); animation: ov-pr-x 7s ease-in-out -2s infinite alternate; }
+.ov-prism b { position: absolute; display: block; top: -45%; bottom: -45%; left: 40%; width: 9%; transform: rotate(24deg); animation: ov-pr-o 2.6s ease-in-out infinite alternate; }
+.ov-prism b:nth-child(1) { margin-left: -11%; background: rgba(255, 79, 123, .75); }
+.ov-prism b:nth-child(2) { background: rgba(255, 224, 102, .7); animation-delay: -.9s; }
+.ov-prism b:nth-child(3) { margin-left: 11%; background: rgba(63, 208, 255, .75); animation-delay: -1.7s; }
+.ov-prism i { position: absolute; display: block; width: 70%; height: 90%; left: 25%; top: -45%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 246, 236, .5), rgba(255, 246, 236, 0)); animation: ov-pr-x 7s ease-in-out -2s infinite alternate; }
+@keyframes ov-pr-x { from { transform: translateX(-30%); } to { transform: translateX(32%); } }
+@keyframes ov-pr-o { from { opacity: .45; } to { opacity: 1; } }
+.ov-bokeh { mix-blend-mode: screen; overflow: hidden; }
+.ov-bokeh b { position: absolute; display: block; left: var(--x); top: 110%; width: var(--s); height: var(--s); border-radius: 50%;
+  background: radial-gradient(circle closest-side, rgba(var(--c), .28) 0, rgba(var(--c), .38) 78%, rgba(var(--c), .85) 90%, rgba(var(--c), 0) 100%); filter: blur(var(--bl));
+  animation: ov-bk-y var(--d) linear var(--dl) infinite, ov-bk-o calc(var(--d) / 3) ease-in-out var(--dl) infinite alternate; }
+@keyframes ov-bk-y { from { top: 110%; transform: translateX(0); } 50% { transform: translateX(6px); } to { top: -45%; transform: translateX(0); } }
+@keyframes ov-bk-o { from { opacity: .45; } to { opacity: 1; } }
+.ov-rays { mix-blend-mode: screen; filter: blur(1.4px); }
+.ov-rays .sway { transform-origin: 30px -12px; animation: ov-ry-s 6s ease-in-out -2s infinite alternate; }
+.ov-rays polygon { animation: ov-ry-o 3s ease-in-out infinite alternate; }
+@keyframes ov-ry-s { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+@keyframes ov-ry-o { from { opacity: .25; } to { opacity: 1; } }
+.pv.ovl .ov-rsrc { inset: auto; left: -20%; top: -70%; width: 80%; height: 130%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 230, 176, .75), rgba(255, 230, 176, 0)); mix-blend-mode: screen; animation: ov-pr-o 3.4s ease-in-out infinite alternate; }
+.ov-spk { mix-blend-mode: screen; }
+.ov-spk path { fill: #fff; transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 4px rgba(255, 213, 138, .8)); animation: ov-spk 2s ease-in-out infinite; }
+.ov-spk path.w { fill: #FFD58A; }
+@keyframes ov-spk { 0%, 100% { transform: scale(0) rotate(-35deg); opacity: 0; } 50% { transform: scale(1) rotate(10deg); opacity: 1; } }

@@ -114,11 +114,9 @@ Moraj.ext("expr", function (AE, H) {
         while ((m = re.exec(src)) !== null) { var nm = m[1].replace(/\\(.)/g, "$1"); if (!H.inArr(out, nm)) { out.push(nm); } }
         return out;
     }
-    // Özelliğin FLUX ifadesini ve (başka ifade kullanmıyorsa) bağlı kontrolleri sil
-    function cleanProp(L, p) {
-        var names = refNames(p.expression), path = pathArr(p), i, k;
-        try { p.expression = ""; } catch (e) { return false; }
-        var rest = layerExprs(L), used = {};
+    // Adları verilen kontrollerden artık hiçbir ifadenin kullanmadıklarını sil (yalnız FLUX'un eklediği türler)
+    function purge(L, names) {
+        var rest = layerExprs(L), used = {}, i, k;
         for (i = 0; i < rest.length; i++) { var rn = refNames(rest[i].expression); for (k = 0; k < rn.length; k++) { used[rn[k]] = true; } }
         for (i = 0; i < names.length; i++) {
             if (used[names[i]]) { continue; }
@@ -131,6 +129,12 @@ Moraj.ext("expr", function (AE, H) {
                 }
             }
         }
+    }
+    // Özelliğin FLUX ifadesini ve (başka ifade kullanmıyorsa) bağlı kontrolleri sil
+    function cleanProp(L, p) {
+        var names = refNames(p.expression), path = pathArr(p);
+        try { p.expression = ""; } catch (e) { return false; }
+        purge(L, names);
         return resolve(L, path) || true;
     }
 
@@ -233,14 +237,265 @@ Moraj.ext("expr", function (AE, H) {
         if (n === 0) { throw new Fail(P.text ? "EX_NOTEXT" : "EX_NONE"); }
         return n;
     }
-    function removeExpr(list, warns) {
-        if (!list.length) { throw new Fail("NO_LAYER"); }
-        var n = 0, i, j;
-        for (i = 0; i < list.length; i++) {
-            var L = list[i], T = [], sel = selLeaves(L);
+    // ---------------- v4.6: hedefe göre uygulama (katman seç -> uygula; keyframe / özellik seçimi gerekmez) ----------------
+    var ANIM = "FLUX · ";                                   // FLUX'un eklediği yazı animatörü / Trim Paths adı öneki
+    var TO_MN = { pos: "ADBE Position", scale: "ADBE Scale", rot: "ADBE Rotate Z", rotY: "ADBE Rotate Y", op: "ADBE Opacity" };
+    function srcComp(L) { var s = null; try { s = L.source; } catch (e) { s = null; } return (s && s instanceof CompItem) ? s : null; }
+    function isAV(L) {
+        try { if (!(L instanceof AVLayer)) { return false; } } catch (e) { return false; }
+        try { if (L.nullLayer || L.adjustmentLayer) { return false; } } catch (e2) { }
+        return true;
+    }
+    function isText(L) { try { return L instanceof TextLayer; } catch (e) { return false; } }
+    function isShape(L) { try { return L instanceof ShapeLayer; } catch (e) { return false; } }
+    function fixV(p, v) { try { return AE.fix ? AE.fix(p, v) : v; } catch (e) { return v; } }
+    function vAt(p, t) { try { return p.valueAtTime(t, false); } catch (e) { try { return p.value; } catch (e2) { return null; } } }
+    // Katmanın görünen merkezinin kompozisyondaki yeri (ön-kompozisyonun dönme / ölçek merkezi buraya konur)
+    function centerOf(comp, L) {
+        var t = comp.time;
+        if (!(t >= L.inPoint && t < L.outPoint)) { t = L.inPoint; }
+        var G = L.property("ADBE Transform Group");
+        var pos = vAt(G.property("ADBE Position"), t), ap = vAt(G.property("ADBE Anchor Point"), t), sc = vAt(G.property("ADBE Scale"), t), rz = vAt(G.property("ADBE Rotate Z"), t);
+        if (!pos || typeof pos.length !== "number") { return null; }
+        var a0 = (ap && ap.length) ? ap[0] : 0, a1 = (ap && ap.length) ? ap[1] : 0, c = [a0, a1];
+        try { var r = L.sourceRectAtTime(t, false); if (r && r.width > 0 && r.height > 0) { c = [r.left + r.width / 2, r.top + r.height / 2]; } } catch (eR) { }
+        var dx = (c[0] - a0) * ((sc && sc.length) ? sc[0] : 100) / 100, dy = (c[1] - a1) * ((sc && sc.length) ? sc[1] : 100) / 100;
+        var a = (typeof rz === "number" ? rz : 0) * Math.PI / 180;
+        var out = [pos[0] + dx * Math.cos(a) - dy * Math.sin(a), pos[1] + dx * Math.sin(a) + dy * Math.cos(a)];
+        return (isNaN(out[0]) || isNaN(out[1])) ? null : out;
+    }
+    // Seçili katmanı ön-kompozisyona al: yeni katman aynı yerde, aynı zaman aralığında; dönme / ölçek merkezi içeriğin ortası
+    function prep(comp, L, P, warns) {
+        if (!P.pre || srcComp(L) || !isAV(L)) { return L; }
+        try { if (L.parent) { warns.push("EX_PARENT"); return L; } } catch (e0) { }
+        try { if (L.threeDLayer) { warns.push("EX_3D"); return L; } } catch (e1) { }
+        var c = null;
+        try { c = centerOf(comp, L); } catch (e2) { c = null; }
+        var a0 = L.inPoint, b0 = L.outPoint, idx = L.index, O = null, C = null;
+        try { C = comp.layers.precompose([idx], "FLUX · " + L.name, true); O = comp.layer(idx); } catch (e3) { O = null; }
+        if (!O) { warns.push("EX_NOPRE"); return L; }
+        try { var fo = AE.fluxFolder ? AE.fluxFolder() : null; if (fo && C) { C.parentFolder = fo; } } catch (eF) { }
+        // vektör logo / şekil büyürken keskin kalsın
+        try { O.collapseTransformation = true; } catch (eK) { }
+        try { O.outPoint = b0; } catch (e4) { }
+        try { O.inPoint = a0; } catch (e5) { }
+        if (c) {
+            try {
+                var G = O.property("ADBE Transform Group"), ap = G.property("ADBE Anchor Point"), ps = G.property("ADBE Position");
+                ap.setValue(fixV(ap, [c[0], c[1]]));
+                G = O.property("ADBE Transform Group"); ps = G.property("ADBE Position");
+                ps.setValue(fixV(ps, [c[0], c[1]]));
+            } catch (e6) { }
+        }
+        try { O.selected = true; } catch (e7) { }
+        return O;
+    }
+    function joinDims(p) {
+        var sep = false;
+        try { sep = !!p.dimensionsSeparated; } catch (e) { sep = false; }
+        if (!sep) { return true; }
+        for (var i = 0; i < 3; i++) {
+            var f = null;
+            try { f = p.getSeparationFollower(i); } catch (e2) { f = null; }
+            try { if (f && (f.numKeys > 0 || f.expression)) { return false; } } catch (e3) { }
+        }
+        try { p.dimensionsSeparated = false; return true; } catch (e4) { return false; }
+    }
+    // Efektin kendisinin seçtiği özellik
+    function propFor(L, to, warns) {
+        if (to === "text") { return textProp(L); }
+        if (to === "time") {
+            try {
+                if (!L.timeRemapEnabled) {
+                    if (L.canSetTimeRemapEnabled) { L.timeRemapEnabled = true; } else { warns.push("EX_NOREMAP"); return null; }
+                }
+                return L.property("ADBE Time Remapping");
+            } catch (eT) { warns.push("EX_NOREMAP"); return null; }
+        }
+        if (!TO_MN[to]) { return null; }
+        if (to === "rotY") { try { if (!L.threeDLayer) { L.threeDLayer = true; } } catch (e3) { warns.push("EX_SKIP"); return null; } }
+        var p = null;
+        try { p = L.property("ADBE Transform Group").property(TO_MN[to]); } catch (e) { p = null; }
+        if (!p) { warns.push("EX_SKIP"); return null; }
+        if (to === "pos" && !joinDims(p)) { warns.push("EX_SEP"); return null; }
+        if (!canExpr(p)) { warns.push("EX_SKIP"); return null; }
+        return p;
+    }
+    function animGroup(L) { try { return L.property("ADBE Text Properties").property("ADBE Text Animators"); } catch (e) { return null; } }
+    function vecGroup(L) { try { return L.property("ADBE Root Vectors Group"); } catch (e) { return null; } }
+    function exprsIn(g) { var out = []; walkExprs(g, 0, out); var n = []; for (var i = 0; i < out.length; i++) { n = n.concat(refNames(out[i].expression)); } return n; }
+    // FLUX'un eklediği animatör / Trim Paths gruplarını sil (ad öneki ANIM; nm verilirse yalnız o ad). Dönüş: kullandıkları kontrol adları
+    function dropGroups(G, nm) {
+        var names = [], j;
+        if (!G) { return names; }
+        for (j = G.numProperties; j >= 1; j--) {
+            var g = null, gn = "";
+            try { g = G.property(j); gn = String(g.name); } catch (e) { g = null; }
+            if (!g || gn.indexOf(ANIM) !== 0 || (nm && gn !== nm)) { continue; }
+            names = names.concat(exprsIn(g));
+            try { g.remove(); } catch (e2) { }
+        }
+        return names;
+    }
+    function addCtl(L, base, ctl, ord, P, rep) {
+        for (var i = 0; i < ctl.length; i++) {
+            var c = ctl[i], nm = base + SEP + c.n, E = fxParade(L);
+            if (!E) { throw new Fail("EX_NOFX"); }
+            var fx = E.addProperty(c.t === "b" ? "ADBE Checkbox Control" : "ADBE Slider Control");
+            try { fx.name = nm; } catch (eN) { }
+            var v = c.t === "b" ? (num(c.v, 0) ? 1 : 0) : num(c.v, 0);
+            if (c.k === "delay" && ord > 0) { v = Math.round((v + ord * num(P.stag, 0)) * 1000) / 1000; }
+            try { fx.property(1).setValue(v); } catch (eV) { }
+            rep.push(["{{" + c.k + "}}", "effect(" + AE.q(nm) + ")(1)"]);
+        }
+    }
+    function subst(code, rep) {
+        var s = String(code || "");
+        for (var i = 0; i < rep.length; i++) { s = s.split(rep[i][0]).join(rep[i][1]); }
+        return s;
+    }
+    function setExpr(p, P, code, warns) {
+        p.expression = MARK + P.key + " — " + String(P.title || P.key) + "\n" + code;
+        try { p.expressionEnabled = true; } catch (eE) { }
+        try { if (p.expressionError) { warns.push("EX_ERR"); } } catch (eR) { }
+    }
+    // Bir katmana bir efekt (S: {ctl, fx, anim}) — ord: seçimdeki sıra (giriş gecikmesi kademelenir); lead: zincirde izlenen katmanın adı
+    function applySpec(L, S, P, ord, lead, warns) {
+        var title = String(P.title || P.key), fxs = S.fx || [], i, paths = [], names = [];
+        // 1) hedef özellikler ve aynı efektin eski kopyası (yeniden uygulamada kontroller birikmez)
+        for (i = 0; i < fxs.length; i++) {
+            if (fxs[i].to === "trim") { paths.push(null); continue; }
+            var p = propFor(L, fxs[i].to, warns);
+            if (p && isFlux(p)) { names = names.concat(refNames(p.expression)); try { p.expression = ""; } catch (eC) { } }
+            paths.push(p ? pathArr(p) : null);
+        }
+        if (S.anim) { names = names.concat(dropGroups(animGroup(L), ANIM + title)); }
+        for (i = 0; i < fxs.length; i++) { if (fxs[i].to === "trim") { names = names.concat(dropGroups(vecGroup(L), ANIM + title)); } }
+        purge(L, names);
+        var any = !!S.anim;
+        for (i = 0; i < paths.length; i++) { if (paths[i] || fxs[i].to === "trim") { any = true; } }
+        if (!any) { return 0; }
+        // 2) kontroller
+        var ctl = S.ctl || [], rep = [];
+        addCtl(L, uniqBase(L, title, ctl), ctl, ord, P, rep);
+        if (lead !== undefined && lead !== null) { rep.push(["$LEAD", AE.q(lead)]); }
+        // 3) ifadeler (efekt eklemek eski başvuruları geçersiz kılabilir: her hedef yeniden çözülür)
+        var n = 0;
+        for (i = 0; i < fxs.length; i++) {
+            if (fxs[i].to === "trim") { if (addTrim(L, title, subst(fxs[i].code, rep), P, warns)) { n++; } continue; }
+            if (!paths[i]) { continue; }
+            var q = resolve(L, paths[i]);
+            if (!q) { warns.push("EX_SKIP"); continue; }
+            setExpr(q, P, subst(fxs[i].code, rep), warns);
+            n++;
+        }
+        if (S.anim && addAnim(L, title, S.anim, rep, P, warns)) { n++; }
+        return n ? 1 : 0;
+    }
+    // Yazı animatörü: özellikler + Expression Selector (kelime / harf sırası ifadede)
+    function addAnim(L, title, A, rep, P, warns) {
+        var G = animGroup(L);
+        if (!G) { warns.push("EX_SKIP"); return false; }
+        var a = G.addProperty("ADBE Text Animator"), ai = a.propertyIndex, i;
+        try { a.name = ANIM + title; } catch (eN) { }
+        for (i = 0; i < A.props.length; i++) {
+            try { animGroup(L).property(ai).property("ADBE Text Animator Properties").addProperty(A.props[i][0]); } catch (eA) { warns.push("EX_SKIP"); }
+        }
+        for (i = 0; i < A.props.length; i++) {
+            var pp = null;
+            try { pp = animGroup(L).property(ai).property("ADBE Text Animator Properties").property(A.props[i][0]); } catch (eP) { pp = null; }
+            if (!pp) { continue; }
+            try { pp.setValue(fixV(pp, A.props[i][1])); } catch (eV) { }
+            if (A.props[i][2]) { try { setExpr(pp, P, subst(A.props[i][2], rep), warns); } catch (eX) { warns.push("EX_SKIP"); } }
+        }
+        var SG = animGroup(L).property(ai).property("ADBE Text Selectors");
+        SG.addProperty("ADBE Text Expressible Selector");
+        var sel = animGroup(L).property(ai).property("ADBE Text Selectors").property(SG.numProperties);
+        try { if (A.based) { sel.property("ADBE Text Range Type2").setValue(A.based); } } catch (eB) { }
+        setExpr(sel.property("ADBE Text Expressible Amount"), P, subst(A.sel, rep), warns);
+        return true;
+    }
+    // Şekil çizimi: Trim Paths (Bitiş ifadeyle 0 -> 100)
+    function addTrim(L, title, code, P, warns) {
+        var V = vecGroup(L);
+        if (!V) { warns.push("EX_SKIP"); return false; }
+        var t = V.addProperty("ADBE Vector Filter - Trim"), ti = t.propertyIndex;
+        try { t.name = ANIM + title; } catch (eN) { }
+        var end = vecGroup(L).property(ti).property("ADBE Vector Trim End");
+        setExpr(end, P, code, warns);
+        return true;
+    }
+    // Ön-kompozisyonun içindeki uygun katmanlar (yazı / şekil efektleri için)
+    function innerOf(L, test) {
+        var out = [], C = srcComp(L), i;
+        if (test(L)) { return [L]; }
+        if (!C) { return out; }
+        for (i = 1; i <= C.numLayers; i++) { var X = C.layer(i); if (test(X) && !X.locked) { out.push(X); } }
+        return out;
+    }
+    // Zincirde izlenen katman adla bulunur: ad çakışıyorsa (sıradaki seçili katmanlar hariç) sonuna numara eklenir
+    function uniqName(comp, L, later) {
+        var nm = String(L.name), k = 2, i, clash = function (s) {
+            for (i = 1; i <= comp.numLayers; i++) { var X = comp.layer(i); if (X !== L && !H.inArr(later, X) && X.name === s) { return true; } }
+            return false;
+        };
+        if (!clash(nm)) { return nm; }
+        while (clash(nm + " " + k) && k < 500) { k++; }
+        try { L.name = nm + " " + k; } catch (e) { }
+        return String(L.name);
+    }
+    function applyLib(comp, list, P, warns) {
+        var mode = P.mode, i, j, n = 0, live = [];
+        if (!list.length) { throw new Fail(mode === "text" ? "EX_PICKTEXT" : "EX_PICK"); }
+        for (i = 0; i < list.length; i++) { if (list[i].locked) { warns.push("KEY_LOCKED"); } else { live.push(list[i]); } }
+        if (!live.length) { throw new Fail("EX_PICK"); }
+        var S = { ctl: P.ctl || [], fx: P.fx || [], anim: P.anim || null };
+        if (mode === "text" || mode === "shape") {
+            var test = mode === "text" ? isText : isShape, ord = 0;
+            for (i = 0; i < live.length; i++) {
+                var T = innerOf(live[i], test);
+                if (!T.length) { warns.push(mode === "text" ? "EX_TEXTONLY" : "EX_SHAPEONLY"); continue; }
+                for (j = 0; j < T.length; j++) { n += applySpec(T[j], S, P, ord, null, warns); ord++; }
+            }
+            if (!n) { throw new Fail(mode === "text" ? "EX_NOTEXT" : "EX_NOSHAPE"); }
+            return n;
+        }
+        if (P.multi === "chain" && live.length < 2) { throw new Fail("EX_TWO"); }
+        var O = [];
+        for (i = 0; i < live.length; i++) { O.push(prep(comp, live[i], P, warns)); }
+        if (P.multi === "chain") {
+            var names = [];
+            for (i = 0; i < O.length; i++) { names.push(uniqName(comp, O[i], O.slice(i + 1))); }
+            n += applySpec(O[0], P.lead || S, P, 0, null, warns);
+            for (i = 1; i < O.length; i++) { n += applySpec(O[i], S, P, i, names[i - 1], warns); }
+        } else {
+            for (i = 0; i < O.length; i++) { n += applySpec(O[i], S, P, i, null, warns); }
+        }
+        if (!n) { throw new Fail("EX_NONE"); }
+        return n;
+    }
+    // Kaldır: seçili özelliklerdeki (özellik seçili değilse katmandaki ve ön-kompozisyonun içindeki) FLUX ifadeleri, animatörleri, Trim Paths'leri
+    function removeFrom(L, sel) {
+        var n = 0, j, T = [], names = [];
+        if (sel.length) {
             for (j = 0; j < sel.length; j++) { var ex = expand(sel[j]); for (var q = 0; q < ex.length; q++) { if (isFlux(ex[q])) { T.push(pathArr(ex[q])); } } }
-            if (!sel.length) { var all = layerExprs(L); for (j = 0; j < all.length; j++) { if (isFlux(all[j])) { T.push(pathArr(all[j])); } } }
-            for (j = 0; j < T.length; j++) { var p = resolve(L, T[j]); if (p && isFlux(p)) { cleanProp(L, p); n++; } }
+        } else {
+            var g1 = dropGroups(animGroup(L), ""), g2 = dropGroups(vecGroup(L), "");
+            if (g1.length || g2.length) { n++; names = g1.concat(g2); purge(L, names); }
+            var all = layerExprs(L);
+            for (j = 0; j < all.length; j++) { if (isFlux(all[j])) { T.push(pathArr(all[j])); } }
+        }
+        for (j = 0; j < T.length; j++) { var p = resolve(L, T[j]); if (p && isFlux(p)) { cleanProp(L, p); n++; } }
+        return n;
+    }
+    function removeExpr(list, warns) {
+        if (!list.length) { throw new Fail("EX_PICK"); }
+        var n = 0, i, k;
+        for (i = 0; i < list.length; i++) {
+            var L = list[i], sel = selLeaves(L);
+            n += removeFrom(L, sel);
+            var C = sel.length ? null : srcComp(L);
+            if (C) { for (k = 1; k <= C.numLayers; k++) { n += removeFrom(C.layer(k), []); } }
         }
         if (n === 0) { throw new Fail("EX_NOFLUX"); }
         return n;
@@ -494,7 +749,7 @@ Moraj.ext("expr", function (AE, H) {
 
     return function (comp, P, warns, list) {
         var op = P.op || "apply";
-        if (op === "apply") { return applyExpr(list, P, warns); }
+        if (op === "apply") { return (P.mode === "text" || P.mode === "obj" || P.mode === "shape") ? applyLib(comp, list, P, warns) : applyExpr(list, P, warns); }
         if (op === "remove") { return removeExpr(list, warns); }
         if (op === "stagger") { return staggerLayers(comp, list, P, warns); }
         if (op === "char") { return charKeys(comp, list, P, warns); }

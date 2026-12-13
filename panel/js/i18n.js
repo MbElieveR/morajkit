@@ -491,7 +491,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
       ovFps: "Kare hızı", ovFpsHint: "Toz, gren, çizik ve parazitin kaç fps ile titreyeceği. 12 fps eski film hissi verir; 24 daha akıcıdır. Işık Sızıntısı ve Işık Süzmesi'nde Hız, akış hızıdır (%).",
       fps8: "8 fps", fps12: "12 fps", fps24: "24 fps",
       ovAdj: "Ayar katmanı", ovPre: "Prekomp",
-      ovCtl: { "Opaklık": "Opaklık", "Yoğunluk": "Yoğunluk", "Hız": "Hız (fps)", "Ölçek": "Doku ölçeği", "Renk 1": "Renk", "Renk 2": "İkinci renk", "Vuruş": "Vuruş (BPM)", "Sallanma": "Kapı sallanması (px)", "Titreşim": "Titreşim (%)" },
+      ovCtl: { "Opaklık": "Opaklık", "Yoğunluk": "Yoğunluk", "Hız": "Hız", "Ölçek": "Doku ölçeği", "Renk 1": "Renk", "Renk 2": "İkinci renk", "Vuruş": "Vuruş (BPM)", "Sallanma": "Kapı sallanması (px)", "Titreşim": "Titreşim (%)" },
       ovItems: {
         ov_grain: "Film Greni", ov_dust: "Toz ve Kıl", ov_scratch: "Film Çizikleri", ov_flicker: "Işık Titremesi", ov_burn: "Kenar Yanığı",
         ov_grunge: "Grunge Vuruş", ov_paper: "Kağıt Dokusu", ov_ink: "Mürekkep Kenar", ov_leak: "Işık Sızıntısı", ov_flare: "Işık Süzmesi",
@@ -519,7 +519,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
       ovFps: "Frame rate", ovFpsHint: "How many fps dust, grain, scratches and static jitter at. 12 fps feels like old film; 24 is smoother. For Light Leak and Glow Sweep, Speed is the drift speed (%).",
       fps8: "8 fps", fps12: "12 fps", fps24: "24 fps",
       ovAdj: "Adjustment layer", ovPre: "Precomp",
-      ovCtl: { "Opaklık": "Opacity", "Yoğunluk": "Amount", "Hız": "Speed (fps)", "Ölçek": "Texture scale", "Renk 1": "Color", "Renk 2": "Second color", "Vuruş": "Beat (BPM)", "Sallanma": "Gate weave (px)", "Titreşim": "Jitter (%)" },
+      ovCtl: { "Opaklık": "Opacity", "Yoğunluk": "Amount", "Hız": "Speed", "Ölçek": "Texture scale", "Renk 1": "Color", "Renk 2": "Second color", "Vuruş": "Beat (BPM)", "Sallanma": "Gate weave (px)", "Titreşim": "Jitter (%)" },
       ovItems: {
         ov_grain: "Film Grain", ov_dust: "Dust & Hair", ov_scratch: "Film Scratches", ov_flicker: "Film Flicker", ov_burn: "Edge Burn",
         ov_grunge: "Grunge Pulse", ov_paper: "Paper Texture", ov_ink: "Ink Bleed Edges", ov_leak: "Light Leak", ov_flare: "Glow Sweep",
@@ -652,10 +652,6 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
 /* v4.5: Katman Düzenleyici + Derin Kompozisyon Kopyası (js/organize.js, jsx/organize.jsx) — yalnız After Effects */
 (function () {
   const I = window.I18N;
-  I.tr.toolT.organize = ["Katman Düzenleyici", "Türe göre renk, ad, sıra; kullanılmayanları bul"];
-  I.en.toolT.organize = ["Layer Organizer", "Color, name and order by type; find unused layers"];
-  I.tr.toolT.deepdup = ["Derin Kopya", "Kompu iç içe precomp'larıyla bağımsız kopyala"];
-  I.en.toolT.deepdup = ["Deep Duplicate", "Copy a comp with all nested precomps, independent"];
   Object.assign(I.tr.warns, {
     ORG_SORT_SEL: "Yalnız seçili katmanlar kendi yerlerinde sıralandı", ORG_MATTE_KEPT: "İz matı çiftinin yarısı seçili olduğu için o katmanlar yerinde bırakıldı",
     ORG_NO_UNUSED: "Kullanılmayan katman bulunamadı", ORG_NO_FLUX: "FLUX ile oluşturulmuş katman bulunamadı",
@@ -670,65 +666,76 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
   });
   Object.assign(I.tr.errors, { ORG_NOTHING: "Hiçbir işlem seçilmedi.", DD_NONE: "Proje panelinde bir kompozisyon seç ya da bir kompozisyonu aç." });
   Object.assign(I.en.errors, { ORG_NOTHING: "No action selected.", DD_NONE: "Select a composition in the Project panel or open one." });
+  // v4.6: sade arayüz — her eylem tek düğme, anında uygulanır
+  I.tr.toolT.organize = ["Katman Düzenleyici", "Tek tıkla renklendir, adlandır, sırala, temizle"];
+  I.en.toolT.organize = ["Layer Organizer", "One click to color, name, sort and clean up layers"];
+  I.tr.toolT.deepdup = ["Derin Kopya", "Kompu precomp'larıyla bağımsız şablon kopyası yap"];
+  I.en.toolT.deepdup = ["Deep Duplicate", "Make an independent template copy, precomps included"];
+  Object.assign(I.tr.errors, { DD_NONE: "Kopyalanacak kompozisyon bulunamadı. Proje panelinde bir kompozisyon seç ya da bir kompozisyonu aç." });
+  Object.assign(I.en.errors, { DD_NONE: "No composition to copy. Select one in the Project panel or open one." });
   I.tr.org = {
-    title: "Katman Düzenleyici", sub: "Kalabalık kompozisyonları türlere göre düzenler. Animasyonlar ve bağlantılar korunur; tüm işlem tek adımda geri alınır (Ctrl/Cmd+Z).",
-    dupTitle: "Derin Kompozisyon Kopyası", dupSub: "Kompu, içindeki tüm precomp'larla birlikte bağımsız bir kopyaya çevirir: kopyada yaptığın değişiklik orijinal şablonu etkilemez. Footage kopyalanmaz, paylaşılır.",
-    noHost: "Bu araç After Effects içinde çalışır.", noComp: "Etkin kompozisyon yok: katman işlemleri için bir kompozisyon aç. Proje klasörleme yine çalışır.",
-    scopeAll: (c, n) => c + " · " + n + " katmanın tümü", scopeSel: (c, n) => c + " · " + n + " seçili katman",
-    refresh: "Yenile", apply: "Uygula", close: "Kapat", working: "Çalışıyor…",
-    secTidy: "Düzenle", secFind: "Bul ve seç", secProj: "Proje paneli",
-    label: "Türe göre etiket rengi", labelD: "Metin, şekil, solid, null, kamera, ışık, ses, precomp, video, görsel",
-    prefix: "Türe göre ad öneki", prefixD: "TXT_, SHP_, NUL_, PRE_… (ifadelerdeki katman adları da güncellenir)",
-    pre: "Ön ek", suf: "Son ek", prePh: "ör. ana_", sufPh: "ör. _v2",
-    sort: "Türe göre sırala", sortNone: "Yok", sortSafe: "Güvenli", sortFull: "Tümü",
-    sortSafeD: "Kamera, ışık, null ve ses en üste; görüntü değişmez.", sortFullD: "Tüm katmanlar türe göre gruplanır. Katman sırası görüntüyü değiştirebilir (ayar katmanları, karışım modları).",
-    shy: "Yardımcı null'ları gizle", shyD: "Null katmanları shy yapılır, zaman çizelgesinde gizlenir",
-    unused: "Boş / kullanılmayan katmanlar", unusedD: "Komp dışında, opaklığı 0, gizli ve sessiz, boş yazı / şekil. Silinmez, yalnız seçilir.",
-    flux: "FLUX ile oluşturulanlar", fluxD: "Aynı uygulamadan gelen katmanlar grup olarak seçilir",
-    folders: "Proje dosyalarını klasörle", foldersD: "Kökteki öğeler Comps, Footage, Audio, Images, Solids klasörlerine; mevcut klasörlerine dokunulmaz",
-    found: (n) => n + " bulundu", groups: (n) => n + " grup", rootItems: (n) => n + " öğe kökte",
-    kinds: { text: "Metin", shape: "Şekil", solid: "Solid", null: "Null", camera: "Kamera", light: "Işık", audio: "Ses", precomp: "Precomp", video: "Video", image: "Görsel", adjust: "Ayar", other: "Diğer" },
-    why: { out: "komp dışı", op0: "opaklık 0", off: "gizli", empty: "boş" },
+    title: "Katman Düzenleyici", sub: "Bir eyleme bas, hemen uygulanır. Ctrl/Cmd+Z ile geri alırsın.",
+    dupTitle: "Derin Kopya", dupSub: "Seçili kompu, içindeki precomp'larla birlikte bağımsız bir kopyaya çevirir. Footage kopyalanmaz, paylaşılır.",
+    noHost: "Bu araç After Effects içinde çalışır.", close: "Kapat", working: "Uygulanıyor…",
+    target: (c, n, s) => "Aktif komp: " + c + " · " + n + " katman" + (s ? " (seçili: " + s + ")" : ""),
+    noComp: "Aktif komp yok: bir kompozisyon aç.", selNote: "Seçili katman varsa yalnız onlara uygulanır.", live: "Seçimin otomatik izleniyor",
+    acts: {
+      label: ["Renklendir", "Her katman türüne göre etiket rengi alır"],
+      name: ["Adlandır", "Türe göre önek: TXT_, SHP_, NUL_… İfadeler de güncellenir"],
+      sort: ["Sırala", "Kamera, ışık, null ve ses en üste; görüntü değişmez"],
+      clean: ["Temizle", "Yardımcı null'ları gizler, kullanılmayan katmanları seçer (silmez)"],
+      folders: ["Proje klasörle", "Proje panelini Comps, Footage, Audio… klasörlerine ayırır"]
+    },
+    adv: "Gelişmiş",
+    sortAll: ["Tümünü türe göre sırala", "Görüntü değişebilir (ayar katmanı, karışım modu)"],
+    flux: ["FLUX katmanlarını seç", "FLUX ile eklenen katmanları bulur"],
+    affix: "Ön ek / son ek ekle", pre: "Ön ek", suf: "Son ek", prePh: "ör. ana_", sufPh: "ör. _v2", add: "Ekle",
     rLabeled: (n) => n + " katman renklendi", rRenamed: (n) => n + " katman adlandırıldı", rExpr: (n) => n + " ifade güncellendi", rMoved: (n) => n + " katman taşındı",
     rShy: (n) => n + " null gizlendi", rUnused: (n) => n + " kullanılmayan katman seçildi", rFlux: (n, g) => g + " FLUX grubu (" + n + " katman) seçildi", rFolders: (n) => n + " öğe klasörlendi",
-    rNone: "Değişiklik gerekmedi", undo: "Geri almak için Ctrl/Cmd+Z",
-    dupRoot: "Kopyalanacak", dupEmpty: "Proje panelinde bir ya da birden çok kompozisyon seç (ya da bir kompozisyonu aç), sonra Yenile.",
-    dupStats: (c, f, s) => c + " komp kopyalanacak · " + f + " footage paylaşılacak" + (s ? " · " + s + " ortak precomp tek kopya" : ""),
-    dupCycle: (n) => n + " döngüsel bağlantı atlanacak", dupMore: (n) => "+ " + n + " komp daha",
-    naming: "Ad", nameSuffix: "Sonek  ·  Ad 02", namePrefix: "Önek", prefixPh: "ör. Müşteri A - ",
-    dupFolder: "Kopyalar yeni bir klasöre konur: \"<Ad> kopya\". comp(\"…\") ifadeleri yeni adlara güncellenir.",
+    rNone: "Zaten düzenli, değişiklik gerekmedi", rCleanNone: "Gizlenecek null ya da kullanılmayan katman yok",
+    src: { project: "Proje panelinde seçili", layer: "Komptaki seçili precomp", active: "Açık kompozisyon" },
+    source: "Kaynak", dupEmpty: "Proje panelinde bir kompozisyon seç ya da kompu aç. Seçim otomatik algılanır.",
+    dupStats: (c, f) => c + " kompozisyon kopyalanır · " + f + " footage paylaşılır", dupMore: (n) => "+ " + n + " komp daha", dupCycle: (n) => n + " döngüsel bağlantı atlanır",
+    newName: "Yeni ad", autoNames: "Her komp için otomatik (… 02)",
     dupGo: "Bağımsız kopya oluştur",
-    rDup: (c, n) => c + " komp kopyalandı → " + n, rDupFolder: (f) => "Klasör: " + f
+    rDup: (c, f) => c + " kompozisyon kopyalandı" + (f ? ", footage paylaşıldı" : ""), rOpened: (n) => "“" + n + "” açıldı · aynı adlı klasörde",
+    err: {
+      load: "FLUX modülü yüklenemedi", loadHint: "Paneli kapatıp açmayı ya da FLUX'u yeniden kurmayı dene.",
+      ex: "After Effects işlemi tamamlayamadı.", empty: "After Effects yanıt vermedi. Açık bir iletişim kutusu varsa kapatıp yeniden dene.",
+      unknown: "Beklenmeyen bir hata oluştu.", detail: "Ayrıntı"
+    }
   };
   I.en.org = {
-    title: "Layer Organizer", sub: "Tidies busy comps by layer type. Animation and links are kept; everything undoes in one step (Ctrl/Cmd+Z).",
-    dupTitle: "Deep Composition Duplicate", dupSub: "Turns a comp and every precomp inside it into an independent copy: changes to the copy never touch the original template. Footage is shared, not copied.",
-    noHost: "This tool runs inside After Effects.", noComp: "No active composition: open one for layer actions. Project folders still work.",
-    scopeAll: (c, n) => c + " · all " + n + " layers", scopeSel: (c, n) => c + " · " + n + " selected layers",
-    refresh: "Refresh", apply: "Apply", close: "Close", working: "Working…",
-    secTidy: "Tidy", secFind: "Find and select", secProj: "Project panel",
-    label: "Label color by type", labelD: "Text, shape, solid, null, camera, light, audio, precomp, video, image",
-    prefix: "Name prefix by type", prefixD: "TXT_, SHP_, NUL_, PRE_… (layer names in expressions are updated too)",
-    pre: "Prefix", suf: "Suffix", prePh: "e.g. main_", sufPh: "e.g. _v2",
-    sort: "Sort by type", sortNone: "Off", sortSafe: "Safe", sortFull: "All",
-    sortSafeD: "Cameras, lights, nulls and audio go to the top; the picture doesn't change.", sortFullD: "All layers are grouped by type. Layer order can change the picture (adjustment layers, blend modes).",
-    shy: "Hide helper nulls", shyD: "Null layers are set to shy and hidden in the timeline",
-    unused: "Empty / unused layers", unusedD: "Outside the comp, opacity 0, hidden and muted, empty text / shape. Nothing is deleted, only selected.",
-    flux: "Made with FLUX", fluxD: "Layers from the same apply are selected as a group",
-    folders: "Sort project items into folders", foldersD: "Root items go to Comps, Footage, Audio, Images, Solids; your existing folders are left alone",
-    found: (n) => n + " found", groups: (n) => n + (n === 1 ? " group" : " groups"), rootItems: (n) => n + " items at root",
-    kinds: { text: "Text", shape: "Shape", solid: "Solid", null: "Null", camera: "Camera", light: "Light", audio: "Audio", precomp: "Precomp", video: "Video", image: "Image", adjust: "Adjustment", other: "Other" },
-    why: { out: "outside comp", op0: "opacity 0", off: "hidden", empty: "empty" },
+    title: "Layer Organizer", sub: "Press an action and it's applied right away. Ctrl/Cmd+Z undoes it.",
+    dupTitle: "Deep Duplicate", dupSub: "Turns the selected comp and every precomp inside it into an independent copy. Footage is shared, not copied.",
+    noHost: "This tool runs inside After Effects.", close: "Close", working: "Applying…",
+    target: (c, n, s) => "Active comp: " + c + " · " + n + " layers" + (s ? " (selected: " + s + ")" : ""),
+    noComp: "No active comp: open a composition.", selNote: "If layers are selected, only they are changed.", live: "Following your selection",
+    acts: {
+      label: ["Color", "Each layer gets a label color by type"],
+      name: ["Name", "Type prefix: TXT_, SHP_, NUL_… Expressions are updated too"],
+      sort: ["Sort", "Cameras, lights, nulls and audio to the top; picture unchanged"],
+      clean: ["Clean up", "Hides helper nulls, selects unused layers (nothing is deleted)"],
+      folders: ["Project folders", "Files the Project panel into Comps, Footage, Audio… folders"]
+    },
+    adv: "Advanced",
+    sortAll: ["Sort all by type", "The picture may change (adjustment layers, blend modes)"],
+    flux: ["Select FLUX layers", "Finds layers added with FLUX"],
+    affix: "Add prefix / suffix", pre: "Prefix", suf: "Suffix", prePh: "e.g. main_", sufPh: "e.g. _v2", add: "Add",
     rLabeled: (n) => n + " layers colored", rRenamed: (n) => n + " layers renamed", rExpr: (n) => n + " expressions updated", rMoved: (n) => n + " layers moved",
     rShy: (n) => n + " nulls hidden", rUnused: (n) => n + " unused layers selected", rFlux: (n, g) => g + " FLUX groups (" + n + " layers) selected", rFolders: (n) => n + " items filed",
-    rNone: "Nothing needed changing", undo: "Ctrl/Cmd+Z to undo",
-    dupRoot: "Will copy", dupEmpty: "Select one or more compositions in the Project panel (or open one), then Refresh.",
-    dupStats: (c, f, s) => c + " comps will be copied · " + f + " footage shared" + (s ? " · " + s + " shared precomps copied once" : ""),
-    dupCycle: (n) => n + " circular links will be skipped", dupMore: (n) => "+ " + n + " more comps",
-    naming: "Name", nameSuffix: "Suffix  ·  Name 02", namePrefix: "Prefix", prefixPh: "e.g. Client A - ",
-    dupFolder: "Copies go into a new folder: \"<Name> copy\". comp(\"…\") expressions are updated to the new names.",
+    rNone: "Already tidy, nothing changed", rCleanNone: "No helper nulls or unused layers found",
+    src: { project: "Selected in the Project panel", layer: "Selected precomp in the comp", active: "Open composition" },
+    source: "Source", dupEmpty: "Select a composition in the Project panel or open one. The selection is picked up automatically.",
+    dupStats: (c, f) => c + " comps will be copied · " + f + " footage shared", dupMore: (n) => "+ " + n + " more comps", dupCycle: (n) => n + " circular links skipped",
+    newName: "New name", autoNames: "Automatic for each comp (… 02)",
     dupGo: "Create independent copy",
-    rDup: (c, n) => c + " comps copied → " + n, rDupFolder: (f) => "Folder: " + f
+    rDup: (c, f) => c + " comps copied" + (f ? ", footage shared" : ""), rOpened: (n) => "“" + n + "” opened · in a folder of the same name",
+    err: {
+      load: "FLUX module couldn't be loaded", loadHint: "Try closing and reopening the panel, or reinstall FLUX.",
+      ex: "After Effects couldn't finish the action.", empty: "After Effects didn't respond. If a dialog is open, close it and try again.",
+      unknown: "Something unexpected went wrong.", detail: "Details"
+    }
   };
 })();
 
@@ -844,5 +851,259 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     EX_SKIP: "Skipped a property that can't take expressions", EX_DIM: "Used the default property where dimensions didn't match", EX_TEXTONLY: "Skipped non-text layer",
     EX_ERR: "After Effects reported an expression error: check the expression", KEY_SPATIAL: "Motion paths can't have negative speed: set to 0", KEY_SKIP: "Some keyframes couldn't be changed",
     KEY_SHORT: "Skipped a property with too few keyframes", KEY_LOCKED: "Skipped locked layer", KEY_TWO_W: "Skipped a property with a single keyframe", KEY_TAIL_SHORT: "Next keyframe is close: duration shortened"
+  });
+})();
+
+/* ==== v4.6 Kaplamalar (ovl2): yeni ışık kaplamaları + ana sayfa "Araçlar" vitrini ==== */
+(function () {
+  const I = window.I18N;
+  if (!I || !I.tr || !I.en) return;
+  const put = (l, k, o) => { I[l][k] = Object.assign(I[l][k] || {}, o); };
+  put("tr", "ovItems", { ov_anam: "Anamorfik Flare", ov_prism: "Prizma Işığı", ov_bokeh: "Bokeh Süzülmesi", ov_rays: "Işık Huzmeleri", ov_sparkle: "Işıltı" });
+  put("en", "ovItems", { ov_anam: "Anamorphic Flare", ov_prism: "Prism Light", ov_bokeh: "Bokeh Drift", ov_rays: "Light Rays", ov_sparkle: "Sparkle Glints" });
+  put("tr", "ovDesc", {
+    ov_burn: "Kenarlarda akan, parlayan sıcak ışık yanığı ve kenardan doğan parlamalar",
+    ov_leak: "Kenarlardan süzülen yumuşak, siyahsız ışık lekeleri",
+    ov_anam: "Kadrajı yatay geçen ışık, uzun mavi anamorfik çizgi ve hayalet halkalar",
+    ov_prism: "Kromatik ayrışmış üç renkli prizma ışığı bantları",
+    ov_bokeh: "Yükselen, salınan odak dışı ışık diskleri (iki derinlik)",
+    ov_rays: "Köşeden yelpaze gibi açılan, salınan ışık huzmeleri",
+    ov_sparkle: "Rastgele yerlerde doğup dönerek sönen yıldız parıltıları"
+  });
+  put("en", "ovDesc", {
+    ov_burn: "Flowing, glowing warm light burn on the edges with flashes from the sides",
+    ov_leak: "Soft light blobs drifting in from the edges, no black areas",
+    ov_anam: "Light crossing the frame with a long blue anamorphic streak and ghosts",
+    ov_prism: "Chromatic three-color prism light bands",
+    ov_bokeh: "Rising, swaying out-of-focus light discs (two depths)",
+    ov_rays: "Light rays fanning out from a corner, gently swaying",
+    ov_sparkle: "Star glints popping up, spinning and fading at random spots"
+  });
+  put("tr", "ovCtl", { "Renk 3": "Üçüncü renk" });
+  put("en", "ovCtl", { "Renk 3": "Third color" });
+  I.tr.ovFpsHint = "Toz, gren, çizik ve parazitin kaç fps ile titreyeceği. 12 fps eski film hissi verir; 24 daha akıcıdır. Işık kaplamalarında (yanık, sızıntı, flare, bokeh, huzme, ışıltı) Hız, akış hızıdır (%) ve hareket hep yumuşaktır.";
+  I.en.ovFpsHint = "How many fps dust, grain, scratches and static jitter at. 12 fps feels like old film; 24 is smoother. For the light overlays (burn, leak, flare, bokeh, rays, glints) Speed is the drift speed (%) and motion is always smooth.";
+  I.tr.ovBlendHint = "Kaplamanın görüntüyle nasıl birleşeceği. Otomatik: her kaplama kendi en iyi modunda gelir (ışıklar ve toz Ekran, gren ve grunge Bindirme, kağıt ve mürekkep Çarp).";
+  I.en.ovBlendHint = "How the overlay mixes with your footage. Auto: each overlay uses its best mode (lights and dust Screen, grain and grunge Overlay, paper and ink Multiply).";
+  // Ana sayfa: amiral araçlar vitrini (js/home-tools.js)
+  I.tr.homeTools = { h: "Araçlar", sub: "FLUX'un güçlü yardımcıları: tek tıkla aç", open: "Aç", aeOnly: "AE",
+    d: { expr: "Yazı, logo, şekil, kamera: 33 hazır hareket, tek tıkla, kontrolleriyle", keys: "Hız eğrisi, aşma, sekme, kademelendirme; keyframe'lere tek tık",
+      organize: "Katmanları türe göre renklendir, adlandır, sırala; kullanılmayanları bul", deepdup: "Kompu iç içe precomp'larıyla birlikte bağımsız kopyala",
+      track: "Videoyu 3D takip et, kamerayı ve hedef null'ı oluştur", fonts: "FLUX fontlarını sistemine kur, şablonlar eksiksiz görünsün" } };
+  I.en.homeTools = { h: "Tools", sub: "FLUX's power helpers: open in one click", open: "Open", aeOnly: "AE",
+    d: { expr: "Text, logo, shape, camera: 33 ready motions, one click, with controls", keys: "Speed curves, overshoot, bounce, stagger; one click on your keys",
+      organize: "Color, name and sort layers by type; find unused ones", deepdup: "Duplicate a comp with all nested precomps, fully independent",
+      track: "3D-track the footage, build the camera and a target null", fonts: "Install the FLUX fonts so templates look right" } };
+})();
+/* ---- v4.6: Elementler 2D FX dili (el2d) — ipucu + uyarı ---- */
+(function () {
+  const I = window.I18N;
+  I.tr.hint.fx = "Karta tıkla: element, oynatma imlecinde <b>kendi prekompozisyonunda</b> gelir (katman seçiliyse onun üstüne). Kare kare çizilmiş gibi <b>12 fps</b> oynar; ana renk, çekirdek ve gölge tonlarıyla. Renk <b>Otomatik</b> iken her element kendi paletinde gelir. Renkleri, gölge rengini, boyutu, parlaklığı ve <b>hızı</b> sonradan <b>Özelleştir</b> ile değiştirebilirsin (Ateş döngüdür: katmanı uzatabilirsin).";
+  I.en.hint.fx = "Click a card: the element arrives at the playhead in its <b>own precomp</b> (on top of the selected layer, if any). It plays like hand-drawn FX at <b>12 fps</b>, with main, core and shadow tones. With color set to <b>Auto</b> each element keeps its own palette. Change colors, shadow color, size, glow and <b>speed</b> later with <b>Customize</b> (Fire loops: extend the layer as needed).";
+  Object.assign(I.tr.warns, { FX_SPEED: "Hız kontrolü bağlanamadı (Time Remap): element normal hızda oynar" });
+  Object.assign(I.en.warns, { FX_SPEED: "Couldn't link the Speed control (Time Remap): the element plays at normal speed" });
+
+})();
+/* ==== İfade Kütüphanesi v4.6 — hedefe göre sınıflar, kendi kendine hareket eden ifadeler (js/expr.js, jsx/expr.jsx) ==== */
+(function () {
+  const I = window.I18N;
+  I.tr.toolT.expr = ["İfade Kütüphanesi", "Logoya, yazıya, şekle tek tıkla hareket: süzülme, sayaç, daktilo…"];
+  I.en.toolT.expr = ["Expression Library", "One-click motion for logos, text and shapes: float, counter, typewriter…"];
+  Object.assign(I.tr.expr, {
+    sub: "Zaman Çizelgesi'nde katmanı seç, efekte tıkla, Uygula'ya bas. Hareket hemen başlar; ayarlar katmanda kontrol olarak kalır ve Özelleştir'de görünür.",
+    cats: { text: "Yazı", logo: "Logo ve Obje", shape: "Şekil ve Elementler", cam: "Kamera / Sahne", media: "Görüntü / Video" },
+    catSub: {
+      text: "Yazı katmanını seç: efekt doğrudan yazıya uygulanır.",
+      logo: "Logoyu ya da objeyi seç: önce ön-kompozisyona alınır, hareket onun üzerine eklenir.",
+      shape: "Şekil, ikon ya da çizgi katmanlarını seç; birden çok seçersen sırayla hareket ederler.",
+      cam: "Sahnenin tamamı için: sahneyi (ya da arka planı) seç.",
+      media: "Fotoğraf ya da video katmanını seç."
+    },
+    how: {
+      text: "Seçili yazı katmanına uygulanır (yazı bir ön-kompozisyonun içindeyse oradaki yazıya).",
+      obj: "Birden çok katman seçersen her biri ayrı uygulanır; giriş efektleri sırayla gecikir.",
+      shape: "Şekil katmanına Trim Paths eklenir: çizgi kendiliğinden çizilir.",
+      chain: "En az 2 katman seç: ilk seçilen lider olur ve kendi kendine gezinir, diğerleri bir öncekini birkaç kare geriden izler."
+    },
+    pre: "Önce ön-kompozisyon yap", preSub: "Konumu sonra özgürce değiştir: içerideki logo / yazı yerinden oynatılabilir, hareket dış katmanda kalır.",
+    remove: "Seçilidekileri kaldır",
+    hint: "Kaldır: seçili katmandaki (ve ön-kompozisyonun içindeki) FLUX ifadelerini, animatörlerini ve kontrollerini siler.",
+    doneApply: (n, pre) => n + " katmana uygulandı" + (pre ? " (ön-kompozisyon katmanı seçili: ayarlar Özelleştir'de)" : " · ayarlar Özelleştir'de")
+  });
+  Object.assign(I.tr.expr.items, {
+    count: ["Sayaç", "Sayı başlangıçtan bitişe yumuşakça sayar"], clock: ["Saat / Kronometre", "Dakika:saniye(:salise) sayacı"],
+    type: ["Daktilo", "Harf harf yazılır, imleç yanıp söner"], words: ["Kelime Kelime", "Kelimeler sırayla yükselip esneyerek girer"],
+    chars_pop: ["Harf Harf Zıplama", "Her harf küçükten büyüyüp zıplayarak gelir"], blur_in: ["Bulanıktan Netleşme", "Harfler bulanıktan sırayla netleşir"],
+    tracking: ["Açılan Harf Aralığı", "Geniş aralıktan toplanarak belirir"], chars_wave: ["Dalga", "Harfler sürekli dalgalanır"],
+    scramble: ["Şifre Çözme", "Rastgele karakterler soldan sağa gerçek yazıya döner"],
+    pop_in: ["Esnek Giriş", "Sıfırdan büyüyüp hafifçe aşarak yerine oturur"], float: ["Süzülme", "Havada yavaşça salınır"],
+    pulse: ["Nabız", "Ritmik büyüyüp küçülür"], wiggle: ["Sallantı", "Rastgele, sürekli titreşim"], spin: ["Sürekli Dönme", "Kendi merkezinde döner"],
+    swing: ["Sallanma", "Sağa sola yumuşakça yatar"], flip3d: ["3B Takla", "Belli aralıklarla Y ekseninde döner"],
+    drop: ["Zıplayarak Düşme", "Yukarıdan düşer, sekerek yerine oturur"], slide_in: ["Kayarak Giriş", "Seçtiğin yönden kayıp hafif aşarak durur"],
+    orbit: ["Yörünge", "Küçük bir daire çizer"], shake: ["Sarsıntı", "Aralıklarla sertçe sarsılıp durulur"],
+    chain: ["Takip Zinciri", "2+ katman: lider gezinir, diğerleri gecikmeli izler"],
+    draw: ["Çizerek Belirme", "Çizgi / şekil kendiliğinden çizilir"], scatter_in: ["Dağınıktan Toplanma", "Rastgele yerlerden dönerek toplanır"],
+    wave: ["Sıralı Dalga", "Elementler sırayla dalga gibi inip kalkar"], jitter: ["Elle Çizim Titremesi", "Stop-motion hissiyle kesik titrer"],
+    flicker: ["Yanıp Sönme", "Opaklık rastgele titrer"],
+    handheld: ["El Kamerası", "Hafif, doğal kamera sallantısı"], dolly: ["Yavaş Yakınlaşma", "Sahneye yumuşakça yaklaşır"],
+    beat: ["Ritim Zoom", "Her vuruşta (BPM) küçük bir zoom darbesi"], impact: ["Darbe", "Tek sert vuruş: sarsıntı + zoom, sonra durulur"],
+    ken_burns: ["Ken Burns", "Fotoğrafta yavaş zoom ve kaydırma"], stop_motion: ["Kare Atlama", "Videoyu düşük kare hızında, kesik oynatır"],
+    film: ["Eski Film", "Işık titremesi ve hafif kare oynaması"]
+  });
+  Object.assign(I.tr.expr.params, {
+    stag: "Sıra aralığı (sn)", rise: "Yükseklik", scale: "Başlangıç ölçeği %", bounce: "Esneklik", blur: "Bulanıklık", track: "Harf aralığı",
+    tilt: "Eğilme (°)", rot: "Dönme (°)", angle: "Açı (°)", every: "Tekrar (sn)", height: "Yükseklik", dist: "Mesafe", spin: "Dönüş (°)",
+    lag: "Gecikme (kare)", zoom: "Zoom %", bpm: "BPM", punch: "Zoom darbesi %", panx: "Yatay kayma", pany: "Dikey kayma", flick: "Titreme %", jit: "Oynama",
+    amp: "Genlik", speed: "Hız", freq: "Frekans", radius: "Yarıçap", fps: "Kare hızı", low: "En düşük %", rate: "Hız"
+  });
+  Object.assign(I.en.expr, {
+    sub: "Select the layer in the Timeline, click an effect and press Apply. Motion starts right away; settings stay on the layer as controls and show up in Customize.",
+    cats: { text: "Text", logo: "Logo & Object", shape: "Shapes & Elements", cam: "Camera / Scene", media: "Photo / Video" },
+    catSub: {
+      text: "Select a text layer: the effect is applied to the text itself.",
+      logo: "Select the logo or object: it is precomposed first and the motion is added on top.",
+      shape: "Select shape, icon or line layers; select several and they move in sequence.",
+      cam: "For the whole scene: select the scene (or background).",
+      media: "Select a photo or video layer."
+    },
+    how: {
+      text: "Applied to the selected text layer (or to the text inside a precomp).",
+      obj: "With several layers selected each gets its own copy; intro effects are staggered.",
+      shape: "Adds Trim Paths to the shape layer: the line draws itself.",
+      chain: "Select at least 2 layers: the first one leads and wanders on its own, each other follows the previous one a few frames behind."
+    },
+    pre: "Precompose first", preSub: "Move it freely later: the logo / text inside can be repositioned, the motion stays on the outer layer.",
+    remove: "Remove from selection",
+    hint: "Remove: deletes FLUX expressions, animators and controls from the selected layer (and inside its precomp).",
+    doneApply: (n, pre) => "Applied to " + n + " layer" + (n === 1 ? "" : "s") + (pre ? " (precomp layer selected: settings in Customize)" : " · settings in Customize")
+  });
+  Object.assign(I.en.expr.items, {
+    count: ["Counter", "Counts smoothly from start to end"], clock: ["Clock / Stopwatch", "Minutes:seconds(:hundredths) timer"],
+    type: ["Typewriter", "Types letter by letter with a blinking cursor"], words: ["Word by Word", "Words rise in one by one with a springy pop"],
+    chars_pop: ["Letter Pop", "Each letter grows from nothing and bounces in"], blur_in: ["Blur to Focus", "Letters come into focus one by one"],
+    tracking: ["Tracking In", "Appears by closing in from wide spacing"], chars_wave: ["Wave", "Letters wave continuously"],
+    scramble: ["Decode", "Random characters resolve into the text left to right"],
+    pop_in: ["Pop In", "Grows from zero and settles with a slight overshoot"], float: ["Float", "Drifts gently in the air"],
+    pulse: ["Pulse", "Rhythmically grows and shrinks"], wiggle: ["Wiggle", "Random, continuous jitter"], spin: ["Constant Spin", "Turns around its own center"],
+    swing: ["Swing", "Rocks gently left and right"], flip3d: ["3D Flip", "Flips around the Y axis at intervals"],
+    drop: ["Bounce Drop", "Falls from above and bounces into place"], slide_in: ["Slide In", "Slides in from a direction with a slight overshoot"],
+    orbit: ["Orbit", "Draws a small circle"], shake: ["Shake", "Shakes hard at intervals, then calms down"],
+    chain: ["Follow Chain", "2+ layers: the leader wanders, the others follow with a delay"],
+    draw: ["Draw On", "The line / shape draws itself"], scatter_in: ["Gather", "Spins in from random places"],
+    wave: ["Sequential Wave", "Elements rise and fall in a wave"], jitter: ["Hand-drawn Boil", "Choppy, stop-motion jitter"],
+    flicker: ["Flicker", "Opacity flickers randomly"],
+    handheld: ["Handheld Camera", "Subtle, natural camera shake"], dolly: ["Slow Push-in", "Moves gently into the scene"],
+    beat: ["Beat Zoom", "A small zoom kick on every beat (BPM)"], impact: ["Impact", "One hard hit: shake + zoom, then settles"],
+    ken_burns: ["Ken Burns", "Slow zoom and pan on a photo"], stop_motion: ["Stop Motion", "Plays the video at a low, choppy frame rate"],
+    film: ["Old Film", "Light flicker and slight gate weave"]
+  });
+  Object.assign(I.en.expr.params, {
+    stag: "Stagger (s)", rise: "Rise", scale: "Start scale %", bounce: "Bounce", blur: "Blur", track: "Tracking",
+    tilt: "Tilt (°)", rot: "Rotation (°)", angle: "Angle (°)", every: "Repeat (s)", height: "Height", dist: "Distance", spin: "Spin (°)",
+    lag: "Delay (frames)", zoom: "Zoom %", bpm: "BPM", punch: "Zoom kick %", panx: "Pan X", pany: "Pan Y", flick: "Flicker %", jit: "Weave",
+    amp: "Amplitude", speed: "Speed", freq: "Frequency", radius: "Radius", fps: "Frame rate", low: "Min %", rate: "Rate"
+  });
+  Object.assign(I.tr.errors, {
+    EX_PICK: "Önce bir katman seç: Zaman Çizelgesi'nde hareket vermek istediğin logoya, objeye ya da şekle tıkla.",
+    EX_PICKTEXT: "Önce bir yazı katmanı seç: Zaman Çizelgesi'nde yazıya tıkla.",
+    EX_TWO: "Takip Zinciri için en az 2 katman seç: ilk seçtiğin lider olur.",
+    EX_NOSHAPE: "Bu efekt şekil katmanlarında çalışır: bir şekil (Shape) katmanı seç."
+  });
+  Object.assign(I.en.errors, {
+    EX_PICK: "Select a layer first: click the logo, object or shape you want to animate in the Timeline.",
+    EX_PICKTEXT: "Select a text layer first: click the text in the Timeline.",
+    EX_TWO: "Select at least 2 layers for Follow Chain: the first one you select leads.",
+    EX_NOSHAPE: "This effect works on shape layers: select a Shape layer."
+  });
+  Object.assign(I.tr.warns, {
+    EX_PARENT: "Ebeveyni olan katman ön-kompozisyona alınmadı, doğrudan uygulandı", EX_3D: "3B katman ön-kompozisyona alınmadı (kamera bağlantısı korunsun diye)",
+    EX_NOPRE: "Ön-kompozisyon yapılamadı, doğrudan uygulandı", EX_NOREMAP: "Bu katmanda zaman yeniden eşleme açılamıyor: ön-kompozisyonu aç",
+    EX_SEP: "Konum boyutları ayrık ve animasyonlu: konum atlandı", EX_SHAPEONLY: "Şekil olmayan katman atlandı"
+  });
+  Object.assign(I.en.warns, {
+    EX_PARENT: "Parented layer wasn't precomposed, applied directly", EX_3D: "3D layer wasn't precomposed (to keep it working with the camera)",
+    EX_NOPRE: "Couldn't precompose, applied directly", EX_NOREMAP: "Time remapping can't be enabled on this layer: turn on precompose",
+    EX_SEP: "Position has separated, animated dimensions: position skipped", EX_SHAPEONLY: "Skipped non-shape layer"
+  });
+})();
+/* ==== Keyframe Animasyonları v4.6 (js/keys.js, jsx/keys.jsx) — yalnız After Effects ==== */
+(function () {
+  const I = window.I18N;
+  I.tr.toolT.keys = ["Keyframe Animasyonları", "Giriş, çıkış, vurgu: kay, büyü, zıpla, elastik, perde… tek tıkla"];
+  I.en.toolT.keys = ["Keyframe Animations", "In, out, emphasis: slide, pop, bounce, elastic, wipe… in one click"];
+  const curvesTr = { soft: "Yumuşak", strong: "Güçlü", out: "Hızlı çıkış", in: "Hızlanarak", glide: "Süzül", snap: "Keskin", back: "Geri çekil", over: "Aş", lin: "Doğrusal" };
+  const curvesEn = { soft: "Soft", strong: "Strong", out: "Fast out", in: "Speed up", glide: "Glide", snap: "Snap", back: "Anticipate", over: "Overshoot", lin: "Linear" };
+  if (I.tr.keys && I.tr.keys.curves) { I.tr.keys.curves.lin = curvesTr.lin; I.en.keys.curves.lin = curvesEn.lin; }
+  I.tr.keys2 = {
+    title: "Keyframe Animasyonları",
+    sub: "Zaman Çizelgesi'nde katmanı seç (yazı, logo, şekil, video…), bir efekt seç, Uygula'ya bas. Keyframe'leri FLUX oluşturur; sonra istediğin gibi düzenleyebilirsin.",
+    tabs: { in: "Giriş", em: "Vurgu", out: "Çıkış" },
+    mode: "Uygula", modes: { in: "Giriş", both: "Giriş + Çıkış", out: "Çıkış" },
+    dur: "Süre", dist: "Mesafe", pow: "Şiddet", curve: "Hız eğrisi", def: "Bu efektin varsayılanı",
+    pre: "Önce precompose et (önerilir)", preHint: "Animasyon dış katmanda olur: içerideki logoyu / yazıyı sonra serbestçe taşıyabilir, değiştirebilirsin.",
+    group: "Seçilenlerin hepsi tek precomp", stag: "Kademe", frames: "kare",
+    apply: "Uygula",
+    ioHint: "Giriş katmanın başına, çıkış sonuna eklenir. Yeniden uygulamak önceki FLUX animasyonunu değiştirir; geri almak için Ctrl/Cmd+Z.",
+    hint: "Geri almak için Ctrl/Cmd+Z: her uygulama tek adımdır.",
+    emHint: "Vurgu, oynatma kafasının olduğu anda oynar (kafa katmanın dışındaysa katmanın ortasında).",
+    noHost: "Animasyonlar After Effects içinde uygulanır.",
+    names: {
+      fade: ["Belir", "Kaybol"], up: ["Yukarı kay", "Yukarı kay"], down: ["Aşağı kay", "Aşağı kay"], left: ["Soldan kay", "Sağa kay"], right: ["Sağdan kay", "Sola kay"],
+      pop: ["Büyüyerek", "Küçülerek"], shrink: ["Küçülerek gel", "Büyüyerek git"], bounce: ["Zıplayarak", "Zıplayarak çık"], elastic: ["Elastik", "Elastik çık"],
+      spin: ["Dönerek", "Dönerek çık"], blur: ["Bulanıktan net", "Bulanıklaş"], drop: ["Düşerek", "Düşüp git"], swing: ["Salınarak", "Salınıp git"],
+      wipe: ["Perde açılışı", "Perde kapanışı"], pulse: "Nabız", shake: "Sallan", jump: "Zıpla", jitter: "Titre"
+    },
+    curves: curvesTr,
+    adv: "Gelişmiş: seçili keyframe'ler", advSub: "Zaman Çizelgesi'nde kendi keyframe'lerini seç (yalnız özellik seçiliyse tümü kullanılır); yalnız hız eğrisini ya da zamanlamayı değiştir.",
+    influence: "Etki (çıkış / giriş)", linear: "Doğrusal", hold: "Sabit (Hold)", applyEase: "Eğriyi uygula",
+    reverse: "Ters çevir", spread: "Eşit dağıt", stagger: "Katmanları kademelendir", go: "Uygula"
+  };
+  I.en.keys2 = {
+    title: "Keyframe Animations",
+    sub: "Select a layer in the Timeline (text, logo, shape, video…), pick an effect and press Apply. FLUX creates the keyframes; edit them freely afterwards.",
+    tabs: { in: "In", em: "Emphasis", out: "Out" },
+    mode: "Apply to", modes: { in: "In", both: "In + Out", out: "Out" },
+    dur: "Duration", dist: "Distance", pow: "Strength", curve: "Speed curve", def: "This effect's default",
+    pre: "Precompose first (recommended)", preHint: "The animation lives on the outer layer: you can move or replace the logo / text inside later.",
+    group: "All selected in one precomp", stag: "Stagger", frames: "frames",
+    apply: "Apply",
+    ioHint: "In is added at the layer's start, out at its end. Applying again replaces the previous FLUX animation; undo with Ctrl/Cmd+Z.",
+    hint: "Undo with Ctrl/Cmd+Z: every apply is a single step.",
+    emHint: "Emphasis plays at the playhead (or in the middle of the layer when the playhead is outside it).",
+    noHost: "Animations are applied inside After Effects.",
+    names: {
+      fade: ["Fade in", "Fade out"], up: ["Slide up", "Slide up"], down: ["Slide down", "Slide down"], left: ["From left", "To right"], right: ["From right", "To left"],
+      pop: ["Pop in", "Pop out"], shrink: ["Shrink in", "Grow out"], bounce: ["Bounce in", "Bounce out"], elastic: ["Elastic", "Elastic out"],
+      spin: ["Spin in", "Spin out"], blur: ["Blur in", "Blur out"], drop: ["Drop in", "Drop out"], swing: ["Swing in", "Swing out"],
+      wipe: ["Wipe on", "Wipe off"], pulse: "Pulse", shake: "Shake", jump: "Jump", jitter: "Jitter"
+    },
+    curves: curvesEn,
+    adv: "Advanced: selected keyframes", advSub: "Select your own keyframes in the Timeline (if only a property is selected, all of its keys are used); change just the speed curve or timing.",
+    influence: "Influence (out / in)", linear: "Linear", hold: "Hold", applyEase: "Apply curve",
+    reverse: "Reverse", spread: "Distribute evenly", stagger: "Stagger layers", go: "Apply"
+  };
+  Object.assign(I.tr.errors, {
+    ANIM_NOSEL: "Hiçbir katman seçili değil. Zaman Çizelgesi'nde animasyon vermek istediğin yazı, logo ya da video katmanına tıkla, sonra Uygula'ya bas.",
+    ANIM_NONE: "Seçimde animasyon verilebilecek katman yok (kilitli, kamera, ışık ve yalnız ses katmanları atlanır).",
+    KEY_NONE: "Önce Zaman Çizelgesi'nde keyframe'leri (ya da keyframe'li bir özelliği) seç.", KEY_TWO: "Bu işlem için en az 2 keyframe seç.", KEY_THREE: "Eşit dağıtmak için en az 3 keyframe seç.",
+    KEY_LAYERS: "Kademelendirmek için en az 2 katman seç.", EX_NOFX: "Bu katmana efekt eklenemiyor.", EX_OP: "Bilinmeyen işlem."
+  });
+  Object.assign(I.en.errors, {
+    ANIM_NOSEL: "No layer selected. Click the text, logo or video layer you want to animate in the Timeline, then press Apply.",
+    ANIM_NONE: "Nothing in the selection can be animated (locked, camera, light and audio-only layers are skipped).",
+    KEY_NONE: "Select keyframes (or a keyframed property) in the Timeline first.", KEY_TWO: "Select at least 2 keyframes for this action.", KEY_THREE: "Select at least 3 keyframes to distribute.",
+    KEY_LAYERS: "Select at least 2 layers to stagger.", EX_NOFX: "Effects can't be added to this layer.", EX_OP: "Unknown action."
+  });
+  Object.assign(I.tr.warns, {
+    ANIM_PRECOMP: "Precompose edildi: içeriği çift tıklayıp düzenleyebilirsin", ANIM_PRE_FAIL: "Precompose yapılamadı: katmana doğrudan uygulandı",
+    ANIM_SHORT: "Katman kısa: süre kısaltıldı", ANIM_STAG: "Kademe katman süresine sığmadı: kısaltıldı", ANIM_SKIP: "Kamera / ışık / ses katmanı atlandı",
+    ANIM_REPLACED: "Önceki FLUX animasyonu değiştirildi", ANIM_NOREC: "Katman yorumu dolu: yeniden uygulamada eski keyframe'ler kendiliğinden silinemez",
+    KEY_SPATIAL: "Konum yolunda geri hız olamaz: sıfırlandı", KEY_SKIP: "Bazı keyframe'ler değiştirilemedi", KEY_SHORT: "Az keyframe'li özellik atlandı", KEY_LOCKED: "Kilitli katman atlandı"
+  });
+  Object.assign(I.en.warns, {
+    ANIM_PRECOMP: "Precomposed: double-click to edit its contents", ANIM_PRE_FAIL: "Couldn't precompose: applied to the layer directly",
+    ANIM_SHORT: "Layer is short: duration shortened", ANIM_STAG: "Stagger didn't fit the layer: shortened", ANIM_SKIP: "Skipped camera / light / audio layer",
+    ANIM_REPLACED: "Replaced the previous FLUX animation", ANIM_NOREC: "Layer comment is in use: old keyframes can't be removed automatically on re-apply",
+    KEY_SPATIAL: "Motion paths can't have negative speed: set to 0", KEY_SKIP: "Some keyframes couldn't be changed", KEY_SHORT: "Skipped a property with too few keyframes", KEY_LOCKED: "Skipped locked layer"
   });
 })();

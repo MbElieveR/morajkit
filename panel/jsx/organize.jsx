@@ -1,6 +1,7 @@
 /* FLUX — Katman Düzenleyici + Derin Kompozisyon Kopyalayıcı (yalnız After Effects)
  * Moraj.ext("organize", ...) — host.jsx'ten sonra yüklenir. ES3.
- * Panel girişi: Moraj.org({ op: "scan" | "layers" | "group" | "dupScan" | "dup", ... })
+ * Panel girişi: Moraj.org({ op: "peek" | "scan" | "layers" | "group" | "dupScan" | "dup", ... })
+ *   peek: hafif durum (aktif komp, katman / seçim sayısı, derin kopya hedefi) — panel açıkken yoklanır
  *   -> "OK|<json>"  veya  "ERR|<KOD>|<detay>"
  * Etkin kompozisyon gerekmeyen işler (proje klasörleme, Proje panelindeki seçimden derin kopya) da
  * Moraj.run'ın "etkin komp" koşuluna takılmasın diye kendi giriş noktası vardır.
@@ -16,9 +17,12 @@
  *   folders: Proje panelinde kökteki öğeleri türe göre klasörle (Comps, Footage, Audio, Images, Solids)
  *   Katman adları değişince aynı komptaki ve diğer kompların comp("...").layer("...") ifadeleri güncellenir.
  *
- * Derin kopya (op "dup"): seçili komp(lar) ve içindeki tüm iç içe precomp'lar kopyalanır; kopyalar
+ * Derin kopya (op "dup"): hedef komp(lar) ve içindeki tüm iç içe precomp'lar kopyalanır; kopyalar
  * birbirini kullanır (layer.replaceSource). Aynı precomp bir kez kopyalanır. Footage paylaşılır.
- * Kopyalardaki ifadelerde comp("eski ad") -> comp("yeni ad"). Döngü korumalı.
+ * Hedef: Proje panelinde seçili kompler; yoksa / aktif kompta precomp katmanı seçiliyse onların kaynağı;
+ * yoksa aktif komp. Precomp katman adları yeni kaynağın adını alır (elle verilmiş özel ad korunur);
+ * kopyalardaki ifadelerde comp("eski") -> comp("yeni") ve layer("eski katman adı") -> layer("yeni") güncellenir.
+ * P.name: tek kökte yeni kök adı (boşsa "<Ad> 02"). Bitince yeni kök görüntüleyicide açılır. Döngü korumalı.
  */
 Moraj.ext("organize", function (AE, H) {
     var Fail = H.Fail, inArr = H.inArr;
@@ -56,11 +60,11 @@ Moraj.ext("organize", function (AE, H) {
     // 1 Kırmızı 2 Sarı 3 Su 4 Pembe 5 Lavanta 6 Şeftali 7 Deniz Köpüğü 8 Mavi 9 Yeşil 10 Mor 11 Turuncu
     // 12 Kahve 13 Fuşya 14 Camgöbeği 15 Kumtaşı 16 Koyu Yeşil
     var KINDS = ["camera", "light", "null", "adjust", "audio", "text", "shape", "precomp", "video", "image", "solid", "other"];
-    var LABEL = { text: 2, shape: 8, solid: 15, null: 10, camera: 14, light: 6, audio: 9, precomp: 11, video: 3, image: 7, adjust: 5, other: 0 };
-    var PFX = { text: "TXT_", shape: "SHP_", solid: "SOL_", null: "NUL_", camera: "CAM_", light: "LGT_", audio: "AUD_", precomp: "PRE_", video: "VID_", image: "IMG_", adjust: "ADJ_", other: "" };
+    var LABEL = { text: 2, shape: 8, solid: 15, "null": 10, camera: 14, light: 6, audio: 9, precomp: 11, video: 3, image: 7, adjust: 5, other: 0 };
+    var PFX = { text: "TXT_", shape: "SHP_", solid: "SOL_", "null": "NUL_", camera: "CAM_", light: "LGT_", audio: "AUD_", precomp: "PRE_", video: "VID_", image: "IMG_", adjust: "ADJ_", other: "" };
     var PFX_RE = /^(TXT|SHP|SOL|NUL|CAM|LGT|AUD|PRE|VID|IMG|ADJ)_/;
     // görüntü üretmeyen türler: sıraları değişse de kare değişmez
-    var NONVIS = { camera: 1, light: 1, null: 1, audio: 1 };
+    var NONVIS = { camera: 1, light: 1, "null": 1, audio: 1 };
 
     function kindOf(L) {
         if (L instanceof TextLayer) { return "text"; }
@@ -128,11 +132,11 @@ Moraj.ext("organize", function (AE, H) {
     // Katman adı değişimleri -> ifadeler. map: eskiAd -> yeniAd (tek komp)
     // Aynı komp: layer("eski")  — thisComp.layer / layer() / comp("X").layer() (X bu komp ise)
     // Diğer kompler: comp("bu komp").layer("eski")
-    function fixLayerRefs(comp, ren) {
+    function fixLayerRefs(comp, ren, scope) {
         var olds = [], k, n = 0;
         for (k in ren) { if (has(ren, k)) { olds.push(k); } }
         if (!olds.length) { return 0; }
-        var comps = compsOf(), ci;
+        var comps = scope || compsOf(), ci;
         for (ci = 0; ci < comps.length; ci++) {
             var C = comps[ci], same = C === comp;
             exprOfComp(C, function (p, ex) {
@@ -464,11 +468,29 @@ Moraj.ext("organize", function (AE, H) {
     }
 
     // ---------------- Derin kopya ----------------
-    function dupRoots() {
-        var sel = [], i, r = [];
+    // Aktif kompta seçili precomp katmanlarının kaynakları (tekil)
+    function selPrecomps(comp) {
+        var r = [], sel = [], i, s;
+        if (!comp) { return r; }
+        try { sel = comp.selectedLayers || []; } catch (e) { sel = []; }
+        for (i = 0; i < sel.length; i++) { s = srcOf(sel[i]); if (isComp(s) && !inArr(r, s)) { r.push(s); } }
+        return r;
+    }
+    // Derin kopya hedefi. src: "project" (Proje panelinde seçili) | "layer" (komptaki seçili precomp) | "active" (açık komp)
+    // Proje panelindeki seçim yalnız açık kompun kendisiyse ve o kompta precomp katmanı seçiliyse kullanıcı
+    // zaman çizelgesinde precomp'u seçmiştir (ör. pre-compose sonrası): hedef o precomp olur.
+    function dupTarget() {
+        var sel = [], i, r = [], a = activeComp(), pc = selPrecomps(a), src = "";
         try { sel = app.project.selection || []; } catch (e) { sel = []; }
-        for (i = 0; i < sel.length; i++) { if (isComp(sel[i])) { r.push(sel[i]); } }
-        if (!r.length) { var a = activeComp(); if (a) { r.push(a); } }
+        for (i = 0; i < sel.length; i++) { if (isComp(sel[i]) && !inArr(r, sel[i])) { r.push(sel[i]); } }
+        if (pc.length && (!r.length || (r.length === 1 && r[0] === a))) { r = pc; src = "layer"; }
+        else if (r.length) { src = "project"; }
+        else if (a) { r.push(a); src = "active"; }
+        return { roots: pruneRoots(r), src: src };
+    }
+    function dupRoots() { return dupTarget().roots; }
+    function pruneRoots(r) {
+        var i;
         // başka bir seçili kompun içinde zaten bulunan kök ayrıca kopyalanmaz (o ağaçla birlikte gelir)
         var out = [], j, inside;
         for (i = 0; i < r.length; i++) {
@@ -511,11 +533,33 @@ Moraj.ext("organize", function (AE, H) {
         return { comps: comps, footage: nFoot, cycles: cycles, shared: shared };
     }
     function dupPlan() {
-        var roots = dupRoots();
+        var T = dupTarget(), roots = T.roots;
         if (!roots.length) { return null; }
-        var S = scanTree(roots), names = [], i;
+        var S = scanTree(roots), names = [], rn = [], i;
         for (i = 0; i < S.comps.length && i < 40; i++) { names.push({ n: S.comps[i].c.name, d: S.comps[i].d }); }
-        return { roots: roots.length, comps: S.comps.length, precomps: S.comps.length - roots.length, footage: S.footage, shared: S.shared, cycles: S.cycles, list: names };
+        for (i = 0; i < roots.length; i++) { rn.push(roots[i].name); }
+        return { roots: roots.length, rootNames: rn, src: T.src, sug: newName(roots[0].name, {}, {}), key: rootsKey(roots),
+            comps: S.comps.length, precomps: S.comps.length - roots.length, footage: S.footage, shared: S.shared, cycles: S.cycles, list: names };
+    }
+    function rootsKey(roots) {
+        var a = [], i;
+        for (i = 0; i < roots.length; i++) { a.push((idOf(roots[i]) || "") + ":" + roots[i].name + ":" + roots[i].numLayers); }
+        return a.join("/");
+    }
+    // Hafif durum: panel açıkken ~1.5 sn'de bir çağrılır (ağaç taraması / ifade gezintisi yok)
+    function opPeek() {
+        var comp = activeComp(), res = { comp: null, total: 0, sel: 0, dup: null }, T;
+        if (comp) {
+            res.comp = comp.name; res.total = comp.numLayers;
+            try { res.sel = (comp.selectedLayers || []).length; } catch (e) { res.sel = 0; }
+        }
+        T = dupTarget();
+        if (T.roots.length) {
+            var rn = [], i;
+            for (i = 0; i < T.roots.length; i++) { rn.push(T.roots[i].name); }
+            res.dup = { key: T.src + "|" + rootsKey(T.roots), src: T.src, rootNames: rn };
+        }
+        return res;
     }
     function nameTaken(n) {
         var a = projItems(), i;
@@ -523,7 +567,8 @@ Moraj.ext("organize", function (AE, H) {
         return false;
     }
     function pad2(n) { return n < 10 ? "0" + n : String(n); }
-    // "Ana" -> "Ana 02"; "Ana 02" -> "Ana 03" (boş olan ilk numara); önekte: "<önek>Ana" (çakışırsa numara)
+    // "Ana" -> "Ana 02"; "Ana 02" -> "Ana 03" (boş olan ilk numara); "Pre-comp 1" -> "Pre-comp 1 02" (tek haneli son sayı
+    // AE'nin kendi adıdır, kopya numarası sayılmaz); önekte: "<önek>Ana" (çakışırsa numara)
     function newName(old, P, taken) {
         var base = String(old), n = 2, m, cand;
         function free(x) { return !taken[x] && !nameTaken(x); }
@@ -532,10 +577,10 @@ Moraj.ext("organize", function (AE, H) {
             cand = base.indexOf(String(P.prefix)) === 0 ? base : String(P.prefix) + base;
             if (free(cand)) { return cand; }
             base = cand;
-            m = /^(.*\S)\s+(\d{1,3})$/.exec(base);
+            m = /^(.*\S)\s+(\d{2,3})$/.exec(base);
             if (m) { base = m[1]; n = Math.max(2, parseInt(m[2], 10) + 1); }
         } else {
-            m = /^(.*\S)\s+(\d{1,3})$/.exec(base);
+            m = /^(.*\S)\s+(\d{2,3})$/.exec(base);
             if (m) { base = m[1]; n = Math.max(2, parseInt(m[2], 10) + 1); }
         }
         for (; n < 1000; n++) { cand = base + " " + pad2(n); if (free(cand)) { return cand; } }
@@ -568,42 +613,57 @@ Moraj.ext("organize", function (AE, H) {
         });
         return n;
     }
+    // Kullanıcının verdiği kök adı: boşsa / alınmışsa otomatik numara
+    function rootName(c, P, taken) {
+        var want = String(P.name || "").replace(/^\s+|\s+$/g, "");
+        if (!want) { return newName(c.name, P, taken); }
+        if (!taken[want] && !nameTaken(want)) { return want; }
+        return newName(want, {}, taken);
+    }
     function opDup(P, warns) {
         var roots = dupRoots();
         if (!roots.length) { throw new Fail("DD_NONE"); }
-        var map = {}, stack = {}, made = [], byName = {}, taken = {}, folders = [], res = { roots: 0, comps: 0, replaced: 0, exprFixed: 0, cycles: 0, footage: 0, names: [] };
-        var tr = P.lang === "en" ? " copy" : " kopya", folder = null, i;
+        var map = {}, stack = {}, made = [], byName = {}, taken = {}, folders = [], lren = [], res = { roots: 0, comps: 0, replaced: 0, exprFixed: 0, cycles: 0, footage: 0, renamed: 0, names: [], opened: "" };
+        var folder = null, i, preNm = {}, custom = roots.length === 1 && !!P.name;
         function key(c) { return idOf(c) || ("n" + c.name); }
         function dup(c) {
             var k = key(c);
             if (stack[k]) { res.cycles++; return null; }   // döngü: özgün kalır
             if (has(map, k)) { return map[k]; }
             stack[k] = true;
-            var nm = newName(c.name, P, taken), nc = c.duplicate();
+            var nm = has(preNm, k) ? preNm[k] : newName(c.name, P, taken), nc = c.duplicate();
             taken[nm] = true;
             nc.name = nm;
             try { nc.parentFolder = folder; } catch (eF) { }
             map[k] = nc; made.push(nc); res.comps++;
             // aynı adlı iki farklı komp kopyalandıysa comp("ad") belirsiz: ifadeye dokunma
             if (has(byName, "@" + c.name)) { byName["@" + c.name] = null; warns.push("DD_SAME_NAME"); } else { byName["@" + c.name] = nm; }
-            for (var j = 1; j <= nc.numLayers; j++) {
+            // katman adı değişimleri (ifadeler için): aynı adı taşıyan birden çok katman varsa o ad belirsizdir
+            var ren = {}, cnt = {}, j;
+            for (j = 1; j <= nc.numLayers; j++) { cnt[nc.layer(j).name] = (cnt[nc.layer(j).name] || 0) + 1; }
+            lren.push({ c: nc, ren: ren });
+            for (j = 1; j <= nc.numLayers; j++) {
                 var L = nc.layer(j), s = srcOf(L);
                 if (s && isFootage(s)) { res.footage++; continue; }
                 if (!isComp(s)) { continue; }
                 var ch = dup(s);
                 if (!ch || ch === s) { continue; }
-                (function (Lx, newSrc) {
+                (function (Lx, oldSrc, newSrc) {
                     var setNm = true, oldNm = Lx.name;
                     try { setNm = Lx.isNameSet !== false; } catch (eN) { setNm = true; }
                     try {
                         unlocked(Lx, function () {
                             Lx.replaceSource(newSrc, false);
-                            // adı kaynaktan gelen katmanın adı değişmesin: layer("ad") ifadeleri bozulmaz
-                            if (!setNm && Lx.name !== oldNm) { try { Lx.name = oldNm; } catch (eR) { } }
+                            // şablon mantığı: katman adı yeni kaynağın adını alır. Elle verilmiş özel ad korunur.
+                            if (setNm && oldNm === oldSrc.name && Lx.name !== newSrc.name) { try { Lx.name = newSrc.name; } catch (eR) { } }
                         });
                         res.replaced++;
+                        if (Lx.name !== oldNm) {
+                            res.renamed++;
+                            if (cnt[oldNm] === 1) { ren[oldNm] = Lx.name; }
+                        }
                     } catch (eS) { warns.push("DD_REPLACE"); }
-                })(L, ch);
+                })(L, s, ch);
             }
             stack[k] = false;
             return nc;
@@ -615,12 +675,17 @@ Moraj.ext("organize", function (AE, H) {
                 if (has(map, key(R))) { continue; } // başka bir kökün içinde zaten kopyalandı
                 var par = app.project.rootFolder;
                 try { if (R.parentFolder) { par = R.parentFolder; } } catch (eP) { }
-                folder = uniqFolder(R.name + tr, par);
+                // kökün yeni adı önce belirlenir; klasör de bu adı taşır ("Ana 02")
+                var rn = custom ? rootName(R, P, taken) : newName(R.name, P, taken);
+                taken[rn] = true; preNm[key(R)] = rn;
+                folder = uniqFolder(rn, par);
                 folders.push(folder);
                 var nr = dup(R);
                 if (nr) { res.roots++; res.names.push(nr.name); }
             }
             for (i = 0; i < made.length; i++) { res.exprFixed += fixCompRefs(made[i], byName); }
+            // precomp katmanlarının yeni adları -> yalnız kopyalardaki layer("...") ifadeleri
+            for (i = 0; i < lren.length; i++) { res.exprFixed += fixLayerRefs(lren[i].c, lren[i].ren, made); }
             // yeni kökleri Proje panelinde seç
             try {
                 var sel = app.project.selection || [];
@@ -628,6 +693,9 @@ Moraj.ext("organize", function (AE, H) {
                 for (i = 0; i < roots.length; i++) { var m = map[key(roots[i])]; if (m) { try { m.selected = true; } catch (eSel) { } } }
             } catch (eS2) { }
         } finally { app.endUndoGroup(); }
+        // yeni kökü görüntüleyicide aç (geri alma adımı değil)
+        var first = map[key(roots[0])];
+        if (first) { try { first.openInViewer(); res.opened = first.name; } catch (eO) { } }
         if (res.cycles) { warns.push("DD_CYCLE"); }
         res.folder = folders.length ? folders[0].name : "";
         res.folders = folders.length;
@@ -640,7 +708,8 @@ Moraj.ext("organize", function (AE, H) {
         try {
             if (BridgeTalk.appName !== "aftereffects") { return "ERR|AE_ONLY|"; }
             P = P || {};
-            if (P.op === "scan") { r = opScan(); }
+            if (P.op === "peek") { r = opPeek(); }
+            else if (P.op === "scan") { r = opScan(); }
             else if (P.op === "dupScan") { r = dupPlan(); if (!r) { throw new Fail("DD_NONE"); } }
             else if (P.op === "group") { r = opGroup(P); }
             else if (P.op === "dup") { r = opDup(P, warns); }

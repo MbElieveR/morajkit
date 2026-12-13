@@ -16,7 +16,8 @@ Moraj.ext("overlay", function (AE, H) {
         ov_grain: "Film Greni", ov_dust: "Toz ve Kıl", ov_scratch: "Film Çizikleri", ov_flicker: "Işık Titremesi", ov_burn: "Kenar Yanığı",
         ov_grunge: "Grunge Vuruş", ov_paper: "Kağıt Dokusu", ov_ink: "Mürekkep Kenar",
         ov_leak: "Işık Sızıntısı", ov_flare: "Işık Süzmesi",
-        ov_vhs: "VHS Bant", ov_static: "TV Paraziti", ov_rgb: "RGB Ayrışma"
+        ov_vhs: "VHS Bant", ov_static: "TV Paraziti", ov_rgb: "RGB Ayrışma",
+        ov_anam: "Anamorfik Flare", ov_prism: "Prizma Işığı", ov_bokeh: "Bokeh Süzülmesi", ov_rays: "Işık Huzmeleri", ov_sparkle: "Işıltı"
     };
     // kind: "pc" prekomp | "adj" ayar katmanı; bm: otomatik karışım modu; op: varsayılan Opaklık
     // spd: Hız = akış hızı (%) (yumuşak ışıklar); yoksa Hız = kare hızı (fps, titrek film hissi)
@@ -26,7 +27,7 @@ Moraj.ext("overlay", function (AE, H) {
         ov_dust:    { kind: "pc", bm: "SCREEN", op: 100, c1: "#F4EFE4" },
         ov_scratch: { kind: "pc", bm: "SCREEN", op: 85, c1: "#F7F3EA" },
         ov_flicker: { kind: "adj", op: 100, ex: [["Sallanma", 3]] },
-        ov_burn:    { kind: "pc", bm: "MULTIPLY", op: 100, c1: "#7A2E0E", c2: "#FF8A2A" },
+        ov_burn:    { kind: "pc", bm: "SCREEN", op: 100, spd: true, c1: "#7A2E0E", c2: "#FF8A2A" },
         ov_grunge:  { kind: "pc", bm: "OVERLAY", op: 85, ex: [["Vuruş", 120]] },
         ov_paper:   { kind: "pc", bm: "MULTIPLY", op: 80, c1: "#F1E6CF" },
         ov_ink:     { kind: "pc", bm: "MULTIPLY", op: 100, c1: "#15130F" },
@@ -34,7 +35,12 @@ Moraj.ext("overlay", function (AE, H) {
         ov_flare:   { kind: "pc", bm: "SCREEN", op: 90, spd: true, c1: "#FFE2B8" },
         ov_vhs:     { kind: "pc", bm: "SCREEN", op: 100 },
         ov_static:  { kind: "pc", bm: "OVERLAY", op: 100 },
-        ov_rgb:     { kind: "adj", op: 100, ex: [["Titreşim", 30]] }
+        ov_rgb:     { kind: "adj", op: 100, ex: [["Titreşim", 30]] },
+        ov_anam:    { kind: "pc", bm: "SCREEN", op: 100, spd: true, c1: "#4FB6FF", c2: "#EAF6FF" },
+        ov_prism:   { kind: "pc", bm: "SCREEN", op: 90, spd: true, c1: "#FF4F7B", c2: "#3FD0FF", c3: "#FFE066" },
+        ov_bokeh:   { kind: "pc", bm: "SCREEN", op: 100, spd: true, c1: "#FFC46B", c2: "#8FD8FF" },
+        ov_rays:    { kind: "pc", bm: "SCREEN", op: 90, spd: true, c1: "#FFE6B0" },
+        ov_sparkle: { kind: "pc", bm: "SCREEN", op: 100, spd: true, c1: "#FFFFFF", c2: "#FFD58A" }
     };
     var AMT = { low: 35, mid: 60, high: 85 };
     var BMS = { screen: "SCREEN", overlay: "OVERLAY", multiply: "MULTIPLY", add: "ADD", soft: "SOFT_LIGHT", softlight: "SOFT_LIGHT", soft_light: "SOFT_LIGHT", lighten: "LIGHTEN" };
@@ -108,7 +114,11 @@ Moraj.ext("overlay", function (AE, H) {
         blur: /^(blurriness|bulanıklık)$/i, rep: /repeat edge|kenar piksel/i, bRad: /^(blur radius|bulanıklık yarıçapı)$/i, iter: /^(iterations|yinelemeler|yineleme)$/i,
         bDim: /^(blur dimensions|bulanıklık boyutları)$/i, amount: /^(amount|miktar)$/i, size: /^(size|boyut)$/i, displ: /^(displacement|yer değiştirme)$/i,
         tBlack: /black|siyah/i, tWhite: /white|beyaz/i, tAmt: /amount|miktar/i, legacy: /legacy|eski/i,
-        fps: /frame|kare/i, pos: /^(position|konum)$/i, tScale: /^(scale|scale height|ölçek|ölçek yüksekliği)$/i
+        fps: /frame|kare/i, pos: /^(position|konum)$/i, tScale: /^(scale|scale height|ölçek|ölçek yüksekliği)$/i,
+        rShape: /^(ramp shape|rampa şekli|degrade şekli)$/i, rStart: /^(start of ramp|rampa başlangıcı|degrade başlangıcı)$/i,
+        rStartC: /^(start colou?r|başlangıç rengi)$/i, rEnd: /^(end of ramp|rampa sonu|degrade sonu)$/i, rEndC: /^(end colou?r|bitiş rengi)$/i,
+        rScatter: /^(ramp scatter|rampa dağılımı|degrade dağılımı)$/i, fCol: /^(colou?r|renk)$/i,
+        hi: /^(highlights|vurgular|parlak alanlar)$/i, mid: /^(midtones|orta tonlar)$/i, sh: /^(shadows|gölgeler)$/i
     };
     function posterize(L, B) {
         addFx(L, "ADBE Posterize Time", "FLUX Kare Hızı", [["ADBE Posterize Time-0001", RE.fps, B.fps, "Math.max(1, " + B.R("Hız") + ")"]]);
@@ -151,6 +161,51 @@ Moraj.ext("overlay", function (AE, H) {
         if (o.evoEx) { s.push(["ADBE Fractal Noise-0024", RE.evo, 0, o.evoEx]); }
         if (o.seedEx) { s.push(["ADBE Fractal Noise-0028", RE.seed, 0, o.seedEx]); }
         return addFx(L, "ADBE Fractal Noise", nm, s);
+    }
+    // Tam kare katmanlar için bulanıklık (kenar pikselleri tekrarlanır: kadraj kenarı kararmaz)
+    function gblurR(L, nm, v, ex) {
+        return addFx(L, "ADBE Gaussian Blur 2", nm, [["ADBE Gaussian Blur 2-0003", RE.rep, 1], ["ADBE Gaussian Blur 2-0001", RE.blur, Math.min(v, 2500), ex]]);
+    }
+    // İki rengin karışımı (ifade); t: 0 = a, 1 = b. b yoksa beyaza doğru açar.
+    function mixEx(a, b, t) {
+        return "var a = " + a + ", b = " + (b || "[1, 1, 1, 1]") + ";\n[a[0] + (b[0] - a[0]) * " + N(t) + ", a[1] + (b[1] - a[1]) * " + N(t) + ", a[2] + (b[2] - a[2]) * " + N(t) + ", 1]";
+    }
+    function mixV(a, b, t) { b = b || [1, 1, 1]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+    // Yumuşak ışık lekesi: siyah katı + radyal Gradient Ramp (merkez renk -> siyah). Ekran / Topla modunda siyah tamamen
+    // görünmez: kenarı olmayan, yalnız ışığın kendisi. code: P (merkez [x, y]) ve r (yarıçap) değişkenlerini tanımlayan ifade.
+    function glowSolid(B, nm, col, colEx, code, opEx, main) {
+        var S = solid(B, nm, [0, 0, 0]), c0 = [B.W / 2, B.H / 2];
+        addFx(S, "ADBE Ramp", "FLUX Işık", [["ADBE Ramp-0005", RE.rShape, 2],
+            ["ADBE Ramp-0001", RE.rStart, c0, code + "P"],
+            ["ADBE Ramp-0002", RE.rStartC, AE.c4(col), colEx],
+            ["ADBE Ramp-0003", RE.rEnd, [c0[0] + B.H * 0.4, c0[1]], code + "[P[0] + Math.max(1, r), P[1]]"],
+            ["ADBE Ramp-0004", RE.rEndC, [0, 0, 0, 1]],
+            ["ADBE Ramp-0006", RE.rScatter, 0]]);
+        // doğrusal düşüşün tepesini ve dış kenarını yuvarlar
+        gblurR(S, "FLUX Yumuşatma", 0.06 * B.H, N(0.06 * B.H) + " * " + X(B).SC);
+        opac(S, opEx);
+        mode(B, S, "SCREEN", main);
+        return S;
+    }
+    // Elips ifadesi (createPath, 4 nokta + teğet): cx, cy, rx, ry değişkenleri tanımlı olmalı
+    var ELL = "var q = 0.5523;\ncreatePath([[cx, cy - ry], [cx + rx, cy], [cx, cy + ry], [cx - rx, cy]], " +
+        "[[-rx * q, 0], [0, -ry * q], [rx * q, 0], [0, ry * q]], [[rx * q, 0], [0, ry * q], [-rx * q, 0], [0, -ry * q]], true)";
+    // Yumuşak kenarlı elips maske. sub: true -> çıkar (ortası boşalır, yalnız kenarlar kalır). code: cx, cy, rx, ry tanımlar.
+    function softMask(L, B, code, fth, sub) {
+        try {
+            var M = L.property("ADBE Mask Parade").addProperty("ADBE Mask Atom");
+            try { M.maskMode = sub ? MaskMode.SUBTRACT : MaskMode.ADD; } catch (e1) { }
+            M.property("ADBE Mask Shape").expression = code + ELL;
+            try { M.property("ADBE Mask Feather").setValue([fth * B.H, fth * B.H]); } catch (e2) { }
+            try { M.property("ADBE Mask Feather").expression = "var f = thisComp.height * " + N(fth) + " * " + X(B).SC + ";\n[f, f]"; } catch (e3) { }
+        } catch (e0) { }
+    }
+    // Kadraj kenarı halkası: ortadaki elips çıkarılır, yavaşça nefes alır (akış hızı s ile)
+    function edgeMask(L, B, g0, fth, wob) {
+        var x = X(B);
+        softMask(L, B, x.ST + "var Wc = thisComp.width, Hc = thisComp.height, g = " + N(g0) + " - " + x.YO + " * 0.24;\n" +
+            "var rx = Wc / 2 * (g + Math.sin(s * 1.3 + 1) * " + N(wob) + "), ry = Hc / 2 * (g + Math.sin(s * 1.1 + 2) * " + N(wob) + ");\n" +
+            "var cx = Wc / 2 + Math.sin(s * 0.7) * Wc * " + N(wob * 0.4) + ", cy = Hc / 2 + Math.sin(s * 0.6 + 3) * Hc * " + N(wob * 0.4) + ";\n", fth, true);
     }
 
     // ------------------------------------------------------------------
@@ -235,27 +290,34 @@ Moraj.ext("overlay", function (AE, H) {
         mode(B, S, "SCREEN", true);
     };
 
-    // ---- Kenar yanığı: sıcak renkli, kenarları dalgalanan vinyet + kor parıltısı ----
+    // ---- Kenar yanığı (ışık yanığı): kenarlarda akan, parlayan sıcak ışık + koyu yanık kenar + ara sıra ışık parlaması.
+    // Hepsi akış hızıyla (s) yumuşak; kare basamaklaması yok. Işık katmanları Ekran: siyah alan görünmez.
     BUILD.ov_burn = function (B) {
-        var x = X(B), R = x.R, k = B.k, W = B.W, Hh = B.H;
-        function ring(nm, sw, sx, col, ref, blurF) {
-            var S = flat(B, nm), g = AE.grp(S, "Halka");
-            var ei = AE.sEllipse(S, g, [W * 1.2, Hh * 1.3], [W / 2, Hh / 2]);
-            try {
-                AE.gi(S, g, ei).property("ADBE Vector Ellipse Size").expression = "var y = " + x.YO + ";\n[" + N(W) + " * (" + N(sx) + " - y * 0.5), " + N(Hh) + " * (" + N(sx + 0.1) + " - y * 0.5)]";
-            } catch (e0) { }
-            strokeX(S, g, col, sw, R(ref));
-            gblur(S, "FLUX Yumuşatma", blurF * Hh, N(blurF * Hh) + " * " + x.SC);
-            turb(S, "FLUX Dalgalanma", 80 * k, N(80 * k) + " * (0.5 + " + x.YO + ")", 300 * k, N(300 * k) + " * " + x.SC, 2, x.PT + "time * 40");
-            return S;
-        }
-        var A = ring("Yanık", W * 0.5, 1.5, B.c1, "Renk 1", 0.12);
-        noise(A, "FLUX Kumlanma", 5, null, false);
-        opac(A, x.OP("1"));
-        mode(B, A, "MULTIPLY", true);
-        var E = ring("Kor", W * 0.06, 1.34, B.c2, "Renk 2", 0.05);
-        opac(E, x.PT + "seedRandom(f * 5 + 9, true);\n" + x.OP("(0.35 + random(0, 0.35)) * (0.4 + " + x.YO + ")"));
-        mode(B, E, "SCREEN", false);
+        var x = X(B), R = x.R, k = B.k, Hh = B.H;
+        // 1) Koyu yanık kenar (Çarp): renkli katı, ortası yumuşak elipsle boşaltılmış, kenarı yavaşça dalgalanır
+        var A = solid(B, "Yanık", [1, 1, 1]);
+        addFx(A, "ADBE Fill", "FLUX Renk", [["ADBE Fill-0002", RE.fCol, AE.c4(B.c1), R("Renk 1")]]);
+        edgeMask(A, B, 1.08, 0.3, 0.025);
+        turb(A, "FLUX Dalgalanma", 70 * k, N(70 * k) + " * (0.5 + " + x.YO + ")", 320 * k, N(320 * k) + " * " + x.SC, 2, x.ST + "s * 24");
+        opac(A, x.OP("(0.25 + " + x.YO + " * 0.75)"));
+        mode(B, A, "MULTIPLY", false);
+        // 2) Yanık ışığı (Ekran): akan fraktal alev dokusu, üç tonlu sıcak renk, yalnız kenarlarda
+        var G = solid(B, "Yanık Işığı", [0, 0, 0]);
+        fractal(G, "FLUX Alev", { contrast: 170, bright: -12, brightEx: "-40 + " + R("Yoğunluk") + " * 0.45", scale: 520 * k,
+            scaleEx: "Math.max(10, " + N(520 * k) + " * " + x.SC + ")", cplx: 4, subI: 60, subS: 55, evoEx: x.ST + "s * 60",
+            offEx: x.ST + "[thisComp.width / 2 + s * " + N(25 * k) + ", thisComp.height / 2 - s * " + N(110 * k) + "]" });
+        addFx(G, "ADBE Tritone", "FLUX Ton", [["ADBE Tritone-0001", RE.hi, AE.c4(mixV(B.c2, null, 0.7)), mixEx(R("Renk 2"), null, 0.7)],
+            ["ADBE Tritone-0002", RE.mid, AE.c4(B.c2), R("Renk 2")], ["ADBE Tritone-0003", RE.sh, [0, 0, 0, 1]]]);
+        edgeMask(G, B, 1.0, 0.2, 0.035);
+        turb(G, "FLUX Akış", 40 * k, null, 220 * k, N(220 * k) + " * " + x.SC, 2, x.ST + "s * 40");
+        opac(G, x.ST + x.OP("(0.62 + 0.22 * Math.sin(s * 3.7) + 0.16 * Math.sin(s * 9.1 + 1.3)) * (0.45 + " + x.YO + " * 0.9)"));
+        mode(B, G, "SCREEN", true);
+        // 3) Işık parlaması: her çevrimde kenarın başka bir yerinden doğup sönen sıcak parlama (çevrim sonunda sıfır -> dikişsiz)
+        var fl = x.ST + "var per = 2.8, v = s + 0.9, c = Math.floor(v / per), u = v / per - c;\nseedRandom(c * 13 + 5, true);\n" +
+            "var env = Math.pow(Math.sin(Math.PI * u), 2) * (0.88 + 0.12 * Math.sin(s * 37));\nvar sd = Math.floor(random(0, 4)), t = random(0.1, 0.9), pw = random(0.45, 1);\n" +
+            "var Wc = thisComp.width, Hc = thisComp.height;\nvar P = sd < 1 ? [t * Wc, 0] : sd < 2 ? [Wc, t * Hc] : sd < 3 ? [t * Wc, Hc] : [0, t * Hc];\n";
+        glowSolid(B, "Işık Parlaması", mixV(B.c2, null, 0.35), mixEx(R("Renk 2"), null, 0.35),
+            fl + "var r = Hc * (0.45 + 0.35 * pw) * " + x.SC + ";\n", fl + x.OP("env * pw * (0.3 + " + x.YO + " * 0.9)"), false);
     };
 
     // ---- Grunge vuruş: kirli doku vuruşla (BPM) parlayıp söner, her vuruşta yeni doku ----
@@ -314,10 +376,10 @@ Moraj.ext("overlay", function (AE, H) {
         mode(B, S, "MULTIPLY", true);
     };
 
-    // ---- Işık sızıntısı: kenarlardan süzülen sıcak, yumuşak ışık lekeleri ----
+    // ---- Işık sızıntısı: kenarlardan süzülen sıcak, yumuşak ışık lekeleri. Her leke radyal ışık (renk -> siyah),
+    // Ekran modunda: siyah alan ya da keskin kenar (yumurta biçimli maske) yok, yalnız ışık kayar.
     BUILD.ov_leak = function (B) {
-        var x = X(B), R = x.R, k = B.k, W = B.W, Hh = B.H, i;
-        var S = flat(B, "Işık Sızıntısı");
+        var x = X(B), R = x.R, W = B.W, Hh = B.H, i;
         var BL = [
             { c: 1, x: 0.02, y: 0.3, r: 0.62, ax: 0.08, ay: 0.2, f1: 0.37, f2: 0.29, ph: 0.3 },
             { c: 2, x: 0.97, y: 0.78, r: 0.7, ax: 0.07, ay: 0.16, f1: 0.31, f2: 0.41, ph: 2.1 },
@@ -325,43 +387,165 @@ Moraj.ext("overlay", function (AE, H) {
             { c: 1, x: 0.86, y: 0.04, r: 0.42, ax: 0.1, ay: 0.08, f1: 0.27, f2: 0.53, ph: 5.4 }
         ];
         for (i = 0; i < BL.length; i++) {
-            var o = BL[i], g = AE.grp(S, "Işık " + (i + 1));
-            AE.sEllipse(S, g, [W * o.r, W * o.r * 0.78]);
+            var o = BL[i];
             var col = o.c === 3 ? H.lerp(B.c1, B.c2, 0.5) : (o.c === 1 ? B.c1 : B.c2);
-            var cx = o.c === 3 ? "var a = " + R("Renk 1") + ", b = " + R("Renk 2") + ";\n[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 1]" : R("Renk " + o.c);
-            fillX(S, g, col, cx);
-            AE.gt(S, g, "ADBE Vector Position").setValue([W * o.x, Hh * o.y]);
-            gx(S, g, "ADBE Vector Position", x.ST + "[" + N(W * o.x) + " + Math.sin(s * " + N(o.f1) + " + " + N(o.ph) + ") * " + N(W * o.ax) + ", " +
-                N(Hh * o.y) + " + Math.sin(s * " + N(o.f2) + " + " + N(o.ph * 1.7) + ") * " + N(Hh * o.ay) + "]");
-            gx(S, g, "ADBE Vector Scale", x.ST + "var m = (0.85 + 0.18 * Math.sin(s * " + N(o.f2 * 1.9) + " + " + N(o.ph) + ")) * 100 * " + x.SC + ";\n[m, m]");
-            gx(S, g, "ADBE Vector Group Opacity", x.ST + "var a = 0.55 + 0.27 * Math.sin(s * " + N(0.8 + o.f1) + " + " + N(o.ph) + ") + 0.18 * Math.sin(s * " + N(2.1 + o.f2) + " + " + N(o.ph * 2) + ");\n" +
-                "Math.max(0, Math.min(100, a * " + x.YO + " * 150))");
+            var cx = o.c === 3 ? mixEx(R("Renk 1"), R("Renk 2"), 0.5) : R("Renk " + o.c);
+            var code = x.ST + "var P = [" + N(W * o.x) + " + Math.sin(s * " + N(o.f1) + " + " + N(o.ph) + ") * " + N(W * o.ax) + ", " +
+                N(Hh * o.y) + " + Math.sin(s * " + N(o.f2) + " + " + N(o.ph * 1.7) + ") * " + N(Hh * o.ay) + "];\n" +
+                "var r = " + N(W * o.r * 0.6) + " * (0.85 + 0.18 * Math.sin(s * " + N(o.f2 * 1.9) + " + " + N(o.ph) + ")) * " + x.SC + ";\n";
+            glowSolid(B, "Işık " + (i + 1), col, cx, code,
+                x.ST + "var a = 0.55 + 0.27 * Math.sin(s * " + N(0.8 + o.f1) + " + " + N(o.ph) + ") + 0.18 * Math.sin(s * " + N(2.1 + o.f2) + " + " + N(o.ph * 2) + ");\n" +
+                x.OP("a * " + x.YO + " * 1.5"), true);
         }
-        gblur(S, "FLUX Yumuşatma", 0.2 * Hh, N(0.2 * Hh) + " * " + x.SC);
-        turb(S, "FLUX Akış", 140 * k, null, 420 * k, N(420 * k) + " * " + x.SC, 1.5, x.ST + "s * 25");
-        opac(S, x.OP("1"));
-        mode(B, S, "SCREEN", true);
     };
 
-    // ---- Işık süzmesi: kadrajdan geçen yumuşak çapraz ışık huzmesi + hale ----
+    // ---- Işık süzmesi: kadrajdan geçen yumuşak çapraz ışık huzmesi + radyal hale (siyah/keskin kenar yok) ----
     BUILD.ov_flare = function (B) {
         var x = X(B), R = x.R, W = B.W, Hh = B.H;
-        var cyc = x.ST + "var per = 3.4, u = (s % per) / per, v = Math.min(1, u / 0.8), e = 0.5 - 0.5 * Math.cos(Math.PI * v);\n";
+        var cyc = x.ST + "var per = 3.4, u = ((s % per) + per) % per / per, v = Math.min(1, u / 0.8), e = 0.5 - 0.5 * Math.cos(Math.PI * v);\n";
         var S = flat(B, "Işık Süzmesi");
         var g = AE.grp(S, "Huzme");
-        var ri = AE.sRect(S, g, [W * 0.16, Hh * 2.4], [0, 0]);
-        try { AE.gi(S, g, ri).property("ADBE Vector Rect Size").expression = "[" + N(W * 0.16) + " * " + x.SC + ", " + N(Hh * 2.4) + "]"; } catch (e0) { }
+        var ri = AE.sRect(S, g, [W * 0.14, Hh * 2.4], [0, 0]);
+        try { AE.gi(S, g, ri).property("ADBE Vector Rect Size").expression = "[" + N(W * 0.14) + " * " + x.SC + ", " + N(Hh * 2.4) + "]"; } catch (e0) { }
         fillX(S, g, B.c1, R("Renk 1"));
         try { AE.gt(S, g, "ADBE Vector Rotation").setValue(22); } catch (e1) { }
         gx(S, g, "ADBE Vector Position", cyc + "[" + N(-0.35 * W) + " + " + N(1.7 * W) + " * e, " + N(Hh / 2) + "]");
         gx(S, g, "ADBE Vector Group Opacity", cyc + "Math.max(0, Math.min(100, Math.sin(Math.PI * v) * " + x.YO + " * 110))");
-        var h = AE.grp(S, "Hale");
-        AE.sEllipse(S, h, [W * 0.55, W * 0.4]);
-        fillX(S, h, B.c1, R("Renk 1"));
-        gx(S, h, "ADBE Vector Position", cyc + "[" + N(-0.1 * W) + " + " + N(1.2 * W) + " * e, " + N(Hh * 0.22) + " + " + N(Hh * 0.18) + " * e]");
-        gx(S, h, "ADBE Vector Group Opacity", cyc + "Math.max(0, Math.min(100, (0.25 + 0.45 * Math.sin(Math.PI * v)) * " + x.YO + " * 80))");
-        gx(S, h, "ADBE Vector Scale", "var m = 100 * " + x.SC + ";\n[m, m]");
-        gblur(S, "FLUX Yumuşatma", 0.07 * W, N(0.07 * W) + " * " + x.SC);
+        gblurR(S, "FLUX Yumuşatma", 0.09 * W, N(0.09 * W) + " * " + x.SC);
+        opac(S, x.OP("1"));
+        mode(B, S, "SCREEN", true);
+        glowSolid(B, "Hale", B.c1, R("Renk 1"),
+            cyc + "var P = [" + N(-0.1 * W) + " + " + N(1.2 * W) + " * e, " + N(Hh * 0.22) + " + " + N(Hh * 0.18) + " * e], r = " + N(W * 0.36) + " * " + x.SC + ";\n",
+            cyc + x.OP("(0.25 + 0.45 * Math.sin(Math.PI * v)) * " + x.YO + " * 0.9"), true);
+    };
+
+    // ---- Anamorfik flare: yatayda süzülen ışık kaynağı, uzun mavi yatay çizgi + çekirdek + hayalet halkalar ----
+    BUILD.ov_anam = function (B) {
+        var x = X(B), R = x.R, k = B.k, W = B.W, Hh = B.H, i;
+        var src = x.ST + "var per = 5.5, u = ((s % per) + per) % per / per, e = 0.5 - 0.5 * Math.cos(Math.PI * u);\n" +
+            "var env = Math.pow(Math.sin(Math.PI * u), 1.5);\nvar P = [thisComp.width * (-0.12 + 1.24 * e), thisComp.height * (0.36 + 0.06 * Math.sin(s * 0.8))];\n";
+        var S = flat(B, "Anamorfik Çizgi");
+        var LN = [["Çizgi", 5, 100], ["Çizgi Halesi", 44, 35]];
+        for (i = 0; i < LN.length; i++) {
+            var g = AE.grp(S, LN[i][0]);
+            var ri = AE.sRect(S, g, [W * 2.2, LN[i][1] * k], [0, 0]);
+            try { AE.gi(S, g, ri).property("ADBE Vector Rect Size").expression = "[thisComp.width * 2.2, Math.max(1, " + N(LN[i][1] * k) + " * " + x.SC + ")]"; } catch (e0) { }
+            fillX(S, g, B.c1, R("Renk 1"), LN[i][2]);
+            gx(S, g, "ADBE Vector Position", src + "P");
+            gx(S, g, "ADBE Vector Group Opacity", src + "Math.max(0, Math.min(100, env * 100))");
+        }
+        gblurR(S, "FLUX Yumuşatma", 8 * k, N(8 * k) + " * " + x.SC);
+        opac(S, x.OP("Math.min(1, 0.35 + " + x.YO + ")"));
+        mode(B, S, "SCREEN", true);
+        // Hayaletler: kaynağın kadraj merkezine göre aynası boyunca dizilen yumuşak diskler
+        var G = flat(B, "Hayaletler"), GH = [[0.35, 70, 40], [0.8, 150, 26], [1.25, 46, 45], [-0.45, 110, 22]];
+        for (i = 0; i < GH.length; i++) {
+            var h = AE.grp(G, "Hayalet " + (i + 1));
+            AE.sEllipse(G, h, [GH[i][1] * k, GH[i][1] * k]);
+            fillX(G, h, i % 2 ? B.c2 : B.c1, R(i % 2 ? "Renk 2" : "Renk 1"), GH[i][2]);
+            gx(G, h, "ADBE Vector Position", src + "var Cc = [thisComp.width / 2, thisComp.height / 2];\n[Cc[0] + (Cc[0] - P[0]) * " + N(GH[i][0]) + ", Cc[1] + (Cc[1] - P[1]) * " + N(GH[i][0]) + "]");
+            gx(G, h, "ADBE Vector Scale", "var m = 100 * " + x.SC + ";\n[m, m]");
+            gx(G, h, "ADBE Vector Group Opacity", src + "Math.max(0, Math.min(100, env * 100))");
+        }
+        gblurR(G, "FLUX Yumuşatma", 3 * k, N(3 * k) + " * " + x.SC);
+        opac(G, x.OP(x.YO + " * 0.9"));
+        mode(B, G, "SCREEN", false);
+        glowSolid(B, "Çekirdek", B.c2, R("Renk 2"), src + "var r = thisComp.height * 0.3 * " + x.SC + " * (0.6 + 0.4 * env);\n",
+            src + x.OP("env * (0.45 + " + x.YO + " * 0.7)"), true);
+    };
+
+    // ---- Prizma ışığı: üç renkli, kromatik ayrışmış çapraz ışık bantları; yavaşça kayar ve nefes alır ----
+    BUILD.ov_prism = function (B) {
+        var x = X(B), R = x.R, W = B.W, Hh = B.H, i;
+        var mv = x.ST + "var cx = thisComp.width * (0.5 + 0.34 * Math.sin(s * 0.33)), cy = thisComp.height / 2, sp = thisComp.width * 0.05 * (0.6 + " + x.YO + ") * " + x.SC + ";\n";
+        var S = flat(B, "Prizma"), cols = [B.c1, B.c3, B.c2], refs = ["Renk 1", "Renk 3", "Renk 2"];
+        for (i = 0; i < 3; i++) {
+            var g = AE.grp(S, "Bant " + (i + 1));
+            var ri = AE.sRect(S, g, [W * 0.075, Hh * 2.8], [0, 0]);
+            try { AE.gi(S, g, ri).property("ADBE Vector Rect Size").expression = "[" + N(W * 0.075) + " * " + x.SC + ", thisComp.height * 2.8]"; } catch (e0) { }
+            fillX(S, g, cols[i], R(refs[i]));
+            try { AE.gt(S, g, "ADBE Vector Rotation").setValue(-24); } catch (e1) { }
+            gx(S, g, "ADBE Vector Position", mv + "[cx + " + (i - 1) + " * sp * 0.9135, cy - " + (i - 1) + " * sp * 0.4067]");
+            gx(S, g, "ADBE Vector Group Opacity", x.ST + "var a = 0.55 + 0.25 * Math.sin(s * 1.3 + " + N(i * 1.7) + ") + 0.2 * Math.sin(s * 2.9 + " + N(i * 2.3) + ");\n" +
+                "Math.max(0, Math.min(100, a * " + x.YO + " * 140))");
+        }
+        gblurR(S, "FLUX Yumuşatma", 0.03 * W, N(0.03 * W) + " * " + x.SC);
+        opac(S, x.OP("1"));
+        mode(B, S, "SCREEN", true);
+        var avg = "var a = " + R("Renk 1") + ", b = " + R("Renk 2") + ", c = " + R("Renk 3") + ";\n[(a[0] + b[0] + c[0]) / 3 * 0.5 + 0.5, (a[1] + b[1] + c[1]) / 3 * 0.5 + 0.5, (a[2] + b[2] + c[2]) / 3 * 0.5 + 0.5, 1]";
+        glowSolid(B, "Parıltı", [1, 0.95, 0.9], avg, mv + "var P = [cx + thisComp.height * 0.2, thisComp.height * 0.12], r = thisComp.height * 0.5 * " + x.SC + ";\n",
+            x.ST + x.OP("(0.4 + 0.2 * Math.sin(s * 0.9)) * " + x.YO), false);
+    };
+
+    // ---- Bokeh süzülmesi: odak dışı ışık diskleri (parlak kenarlı) yavaşça yükselir, salınır, nefes alır; iki derinlik ----
+    BUILD.ov_bokeh = function (B) {
+        var x = X(B), R = x.R, k = B.k, i, j;
+        var LY = [{ nm: "Bokeh Uzak", n: 12, d0: 40, d1: 110, v0: 0.025, bl: 2, sd: 3 }, { nm: "Bokeh Yakın", n: 6, d0: 130, d1: 260, v0: 0.05, bl: 9, sd: 41 }];
+        for (j = 0; j < LY.length; j++) {
+            var o = LY[j], S = flat(B, o.nm);
+            for (i = 0; i < o.n; i++) {
+                var r1 = AE.rnd(i, o.sd), r2 = AE.rnd(i, o.sd + 1), r3 = AE.rnd(i, o.sd + 2), r4 = AE.rnd(i, o.sd + 3);
+                var d = (o.d0 + (o.d1 - o.d0) * r3) * k, warm = AE.rnd(i, o.sd + 4) < 0.62, idx = j ? i * 2 + 1 : i;
+                var g = AE.grp(S, "Disk " + (i + 1));
+                AE.sEllipse(S, g, [d, d]);
+                fillX(S, g, warm ? B.c1 : B.c2, R(warm ? "Renk 1" : "Renk 2"), 34);
+                strokeX(S, g, warm ? B.c1 : B.c2, 2.5 * k, R(warm ? "Renk 1" : "Renk 2"), 70);
+                gx(S, g, "ADBE Vector Position", x.ST + "var Wc = thisComp.width, Hc = thisComp.height, m = Hc * 1.4;\n" +
+                    "var y = ((" + N(r2) + " * m - s * " + N(o.v0 + r4 * o.v0) + " * Hc) % m + m) % m - Hc * 0.2;\n" +
+                    "[" + N(r1) + " * Wc + Math.sin(s * " + N(0.3 + r4 * 0.4) + " + " + N(r1 * 6) + ") * Wc * 0.025, y]");
+                gx(S, g, "ADBE Vector Scale", x.ST + "var m = (0.92 + 0.08 * Math.sin(s * " + N(0.5 + r3) + " + " + N(r2 * 6) + ")) * 100 * " + x.SC + ";\n[m, m]");
+                gx(S, g, "ADBE Vector Group Opacity", x.ST + "var on = Math.max(0, Math.min(1, 4 + " + x.YO + " * 15 - " + idx + "));\n" +
+                    "Math.max(0, Math.min(100, on * (0.55 + 0.45 * Math.sin(s * " + N(0.6 + r1 * 0.8) + " + " + N(r4 * 6) + ")) * 100))");
+            }
+            gblurR(S, "FLUX Yumuşatma", o.bl * k, N(o.bl * k) + " * " + x.SC);
+            opac(S, x.OP("Math.min(1, 0.4 + " + x.YO + ")"));
+            mode(B, S, "SCREEN", true);
+        }
+    };
+
+    // ---- Işık huzmeleri: üst köşedeki kaynaktan yelpaze gibi açılan, salınan, uzaklaştıkça sönen ışık şeritleri ----
+    BUILD.ov_rays = function (B) {
+        var x = X(B), R = x.R, k = B.k, i;
+        var src = x.ST + "var Wc = thisComp.width, Hc = thisComp.height, P = [Wc * (0.2 + 0.08 * Math.sin(s * 0.21)), -Hc * 0.12];\n";
+        var S = flat(B, "Huzmeler");
+        for (i = 0; i < 7; i++) {
+            var r1 = AE.rnd(i, 91), r2 = AE.rnd(i, 93), g = AE.grp(S, "Huzme " + (i + 1));
+            var a0 = 30 + i * 13 + r1 * 6, w = 1.1 + r2 * 2.2;
+            AE.sPath(S, g, null, null, null, true, src + "var a = (" + N(a0) + " + 4 * Math.sin(s * " + N(0.35 + r2 * 0.3) + " + " + N(i * 1.9) + ")) * Math.PI / 180;\n" +
+                "var w = " + N(w) + " * (0.7 + " + x.YO + " * 0.6) * Math.PI / 180, L = Math.sqrt(Wc * Wc + Hc * Hc) * 1.4;\n" +
+                "createPath([P, [P[0] + Math.cos(a - w) * L, P[1] + Math.sin(a - w) * L], [P[0] + Math.cos(a + w) * L, P[1] + Math.sin(a + w) * L]], [], [], true)");
+            fillX(S, g, B.c1, R("Renk 1"));
+            gx(S, g, "ADBE Vector Group Opacity", x.ST + "var a = 0.4 + 0.35 * Math.sin(s * " + N(0.5 + r1 * 0.6) + " + " + N(i * 2.1) + ") + 0.25 * Math.sin(s * " + N(1.3 + r2) + " + " + N(i * 0.7) + ");\n" +
+                "Math.max(0, Math.min(100, a * " + N(55 + r2 * 40) + "))");
+        }
+        // kaynaktan uzaklaştıkça sönsün: büyük, çok yumuşak elips maske
+        softMask(S, B, src + "var cx = P[0], cy = P[1], rx = Hc * 1.05, ry = Hc * 1.05;\n", 0.6, false);
+        gblurR(S, "FLUX Yumuşatma", 14 * k, N(14 * k) + " * " + x.SC);
+        opac(S, x.OP("Math.min(1, " + x.YO + " * 1.3)"));
+        mode(B, S, "SCREEN", true);
+        glowSolid(B, "Kaynak", B.c1, R("Renk 1"), src + "var r = Hc * 0.75 * " + x.SC + ";\n",
+            x.ST + x.OP("(0.5 + 0.15 * Math.sin(s * 0.8)) * " + x.YO + " * 1.2"), false);
+    };
+
+    // ---- Işıltı: rastgele yerlerde doğup dönerek sönen dört köşeli yıldız parıltıları (yumuşak çevrim, parlama ile) ----
+    BUILD.ov_sparkle = function (B) {
+        var x = X(B), R = x.R, k = B.k, i, Rr = 34 * k, r = Rr * 0.14;
+        var S = flat(B, "Işıltılar");
+        var star = [[0, -Rr], [r, -r], [Rr, 0], [r, r], [0, Rr], [-r, r], [-Rr, 0], [-r, -r]];
+        for (i = 0; i < 14; i++) {
+            var r1 = AE.rnd(i, 51), r2 = AE.rnd(i, 53), sd = 7 + i * 19, g = AE.grp(S, "Işıltı " + (i + 1)), c2 = i % 3 === 1;
+            AE.sPath(S, g, star, null, null, true);
+            fillX(S, g, c2 ? B.c2 : B.c1, R(c2 ? "Renk 2" : "Renk 1"));
+            AE.sEllipse(S, g, [Rr * 0.55, Rr * 0.55]);
+            fillX(S, g, c2 ? B.c2 : B.c1, R(c2 ? "Renk 2" : "Renk 1"), 22);
+            var cyc = x.ST + "var per = " + N(1.5 + r1 * 1.3) + ", v = s + " + N(r2 * 3) + ", c = Math.floor(v / per), u = v / per - c;\nseedRandom(c * 37 + " + sd + ", true);\n" +
+                "var env = Math.pow(Math.sin(Math.PI * u), 2);\n";
+            gx(S, g, "ADBE Vector Position", cyc + "[random(0.05, 0.95) * thisComp.width, random(0.05, 0.95) * thisComp.height]");
+            gx(S, g, "ADBE Vector Scale", cyc + "random(); random();\nvar m = env * random(0.45, 1.25) * 100 * " + x.SC + ";\n[m, m]");
+            gx(S, g, "ADBE Vector Rotation", cyc + "u * 70 - 35");
+            gx(S, g, "ADBE Vector Group Opacity", cyc + "var on = Math.max(0, Math.min(1, 4 + " + x.YO + " * 12 - " + i + "));\nMath.max(0, Math.min(100, env * on * 100))");
+        }
+        try { AE.glow(S, 22 * k, 1.2); } catch (e0) { }
         opac(S, x.OP("1"));
         mode(B, S, "SCREEN", true);
     };
@@ -492,6 +676,7 @@ Moraj.ext("overlay", function (AE, H) {
         if (D.kind !== "adj") { sl("Ölçek", 100); }
         if (D.c1) { AE.colorCtl(L, "Renk 1", B.c1); names.push("Renk 1"); }
         if (D.c2) { AE.colorCtl(L, "Renk 2", B.c2); names.push("Renk 2"); }
+        if (D.c3) { AE.colorCtl(L, "Renk 3", B.c3); names.push("Renk 3"); }
         for (i = 0; D.ex && i < D.ex.length; i++) { sl(D.ex[i][0], D.ex[i][1]); }
         return names;
     }
@@ -523,7 +708,7 @@ Moraj.ext("overlay", function (AE, H) {
         fps = fps > 0 ? clamp(Math.round(fps), 1, 60) : 12;
         var over = BMS[String(P.blend || "auto").toLowerCase()] || null;
         var B = { comp: comp, P: P, D: D, W: W, H: Hh, k: k, pa: pa, fr: fr, yo: yo, fps: fps, over: over, warns: warns, mainLs: [],
-            c1: AE.rgb(P.color, AE.rgb(D.c1, [1, 1, 1])), c2: AE.rgb(P.color2, AE.rgb(D.c2, [1, 1, 1])) };
+            c1: AE.rgb(P.color, AE.rgb(D.c1, [1, 1, 1])), c2: AE.rgb(P.color2, AE.rgb(D.c2, [1, 1, 1])), c3: AE.rgb(P.color3, AE.rgb(D.c3, [1, 1, 1])) };
         B.span = function (L) {
             try { L.outPoint = t1; } catch (e) { }
             try { L.inPoint = t0; } catch (e3) { }

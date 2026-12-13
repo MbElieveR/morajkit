@@ -1,7 +1,11 @@
-/* FLUX — Efekt modülü (After Effects)
- * 2D çizgi film / anime tarzı efekt elementleri (yeşil ekran elementleri gibi), tamamen
- * shape katmanlarıyla prosedürel üretilir. Her öğe tek bir ön-kompozisyon (precomp)
- * olarak eklenir; içindeki "Kontrol" null'ında: Renk 1, Renk 2, Parlaklık, Boyut.
+/* FLUX — Efekt modülü (After Effects): "Elementler" sekmesi
+ * 2D efekt animasyonu (çizgi film / anime FX) dilinde, tamamen shape katmanlarıyla prosedürel öğeler.
+ * Çizim js/fx2d-lib.js'te (panel önizlemesiyle aynı kod; aşağıdaki FZPARTS dizisi tools/fx2d-sync.js ile kopyalanır):
+ *  - 12 fps kare kare çizim ("boil"): her yol ifadesi zamanı 1/12 sn adımlarına yuvarlar, her karede yeni çizim
+ *  - sivrilen (tapered) formlar dolgu çokgeni olarak; 3 tonlu cel gölge: Gölge / Ana / Çekirdek grupları
+ *  - hazırlık -> patlama -> dağılma zamanlaması, smear kareleri, ikincil parçacıklar, parçalanarak kaybolma
+ * Her öğe tek ön-kompozisyon; içindeki "Kontrol" null'ında Renk 1 (ana), Renk 2 (çekirdek), Gölge Rengi,
+ * Parlaklık, Boyut, Hız. Hız dış katmanın Time Remap ifadesiyle uygulanır (ateş döngüsü uzatılabilir).
  * Moraj.ext("fx", ...) — host.jsx'ten sonra yüklenir. ES3.
  */
 Moraj.ext("fx", function (AE, H) {
@@ -9,559 +13,645 @@ Moraj.ext("fx", function (AE, H) {
     var KX = "thisComp.layer(\"Kontrol\")";
     var N = function (v) { return AE.n(v); };
 
+    // @FZLIB-BEGIN (tools/fx2d-sync.js üretir — elle değiştirmeyin; kaynak: js/fx2d-lib.js)
+    var FZPARTS = [
+        ["",
+            "function fzH(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }"],
+        ["",
+            "function fzS(n) { return fzH(n) * 2 - 1; }"],
+        ["",
+            "function fzN(x, s) { var i = Math.floor(x), f = x - i; f = f * f * (3 - 2 * f); return fzH(i + s * 57.31) * (1 - f) + fzH(i + 1 + s * 57.31) * f; }"],
+        ["",
+            "function fzC(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }"],
+        ["",
+            "function fzEo(x) { x = fzC(x); return 1 - (1 - x) * (1 - x) * (1 - x); }"],
+        ["",
+            "function fzEi(x) { x = fzC(x); return x * x * x; }"],
+        ["",
+            "function fzSg(t, a, b) { return fzC((t - a) / (b - a)); }"],
+        ["",
+            "function fzL(a, b, u) { return a + (b - a) * u; }"],
+        ["",
+            "function fzP(v, k, c) { return { v: v, k: k || null, c: c !== false }; }"],
+        ["",
+            "function fzTan(g) {",
+            "var v = g.v, n = v.length, I = [], O = [], i, p, q, tx, ty;",
+            "for (i = 0; i < n; i++) {",
+            "if ((g.k && g.k[i]) || (!g.c && (i === 0 || i === n - 1))) { I.push([0, 0]); O.push([0, 0]); continue; }",
+            "p = v[(i - 1 + n) % n]; q = v[(i + 1) % n];",
+            "tx = (q[0] - p[0]) * 0.2; ty = (q[1] - p[1]) * 0.2;",
+            "I.push([-tx, -ty]); O.push([tx, ty]);",
+            "}",
+            "return [I, O];",
+            "}"],
+        ["",
+            "function fzBlob(cx, cy, r, sd, F, lump, n, sq) {",
+            "var v = [], i, a, rr;",
+            "for (i = 0; i < n; i++) {",
+            "a = (i + fzS(sd + i) * 0.2) / n * 6.2832;",
+            "rr = r * (1 + lump * fzS(sd * 3 + i * 7) + 0.04 * fzS(sd + i * 13 + F * 31));",
+            "v.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * (sq || 1)]);",
+            "}",
+            "return fzP(v, null, true);",
+            "}"],
+        ["",
+            "function fzPuff(cx, cy, r, sd, F, m, sq) {",
+            "var v = [], k = [], j, a, b, w, pr;",
+            "for (j = 0; j < m; j++) {",
+            "w = 0.035 * fzS(sd + j * 5 + F * 17);",
+            "a = (j + fzS(sd + j) * 0.15) / m * 6.2832;",
+            "b = (j + 0.5 + fzS(sd + j * 3) * 0.15) / m * 6.2832;",
+            "v.push([cx + Math.cos(a) * r * (0.82 + w), cy + Math.sin(a) * r * (0.82 + w) * (sq || 1)]); k.push(1);",
+            "pr = r * (1.02 + 0.14 * fzH(sd * 7 + j) + w);",
+            "v.push([cx + Math.cos(b) * pr, cy + Math.sin(b) * pr * (sq || 1)]); k.push(0);",
+            "}",
+            "return fzP(v, k, true);",
+            "}"],
+        ["",
+            "function fzStar(cx, cy, r, n, sd, F, inr, sx, sy, rot) {",
+            "var v = [], k = [], i, a, rr;",
+            "for (i = 0; i < n * 2; i++) {",
+            "a = (i + fzS(sd + i * 3 + F * 0.37) * 0.22) / (n * 2) * 6.2832 + (rot || 0);",
+            "rr = i % 2 ? r * inr * (0.85 + 0.3 * fzH(sd + i)) : r * (0.55 + 0.45 * fzH(sd * 5 + i * 11)) * (1 + 0.05 * fzS(F * 13 + i));",
+            "v.push([cx + Math.cos(a) * rr * (sx || 1), cy + Math.sin(a) * rr * (sy || 1)]); k.push(i % 2 ? 0 : 1);",
+            "}",
+            "return fzP(v, k, true);",
+            "}"],
+        ["",
+            "function fzDrop(cx, cy, r, a, L) {",
+            "var v = [], k = [], i, b, ca = Math.cos(a), sa = Math.sin(a);",
+            "v.push([cx + ca * (r + L), cy + sa * (r + L)]); k.push(1);",
+            "for (i = 1; i < 7; i++) { b = a + 0.9 + i / 7 * 4.5; v.push([cx + Math.cos(b) * r, cy + Math.sin(b) * r]); k.push(0); }",
+            "return fzP(v, k, true);",
+            "}"],
+        ["",
+            "function fzTaper(C, W, sharp) {",
+            "var n = C.length, L = [], R = [], i, a, b, dx, dy, d, v = [], k = [];",
+            "if (n < 2) { return null; }",
+            "for (i = 0; i < n; i++) {",
+            "a = C[i > 0 ? i - 1 : 0]; b = C[i < n - 1 ? i + 1 : n - 1];",
+            "dx = b[0] - a[0]; dy = b[1] - a[1]; d = Math.sqrt(dx * dx + dy * dy) || 1;",
+            "L.push([C[i][0] - dy / d * W[i], C[i][1] + dx / d * W[i]]);",
+            "R.push([C[i][0] + dy / d * W[i], C[i][1] - dx / d * W[i]]);",
+            "}",
+            "for (i = 0; i < n; i++) { v.push(R[i]); k.push(sharp || i === 0 || i === n - 1 ? 1 : 0); }",
+            "for (i = n - 1; i >= 0; i--) { v.push(L[i]); k.push(sharp || i === 0 || i === n - 1 ? 1 : 0); }",
+            "return fzP(v, k, true);",
+            "}"],
+        ["",
+            "function fzWp(n, w, a, b) {",
+            "var W = [], i, u, m = Math.pow(a / (a + b), a) * Math.pow(b / (a + b), b);",
+            "for (i = 0; i < n; i++) { u = i / (n - 1); W.push(w * Math.pow(u, a) * Math.pow(1 - u, b) / m); }",
+            "return W;",
+            "}"],
+        ["",
+            "function fzMulW(W, m) { var r = [], i; for (i = 0; i < W.length; i++) { r.push(W[i] * m); } return r; }"],
+        ["",
+            "function fzMove(C, dx, dy) { var r = [], i; for (i = 0; i < C.length; i++) { r.push([C[i][0] + dx, C[i][1] + dy]); } return r; }"],
+        ["",
+            "function fzPieces(Z, tone, C, W, nch, drop, sd, sharp) {",
+            "var n = C.length, per = Math.max(2, Math.ceil(n / nch)), c, i, s, e, CC, WW, u;",
+            "for (c = 0; c * per < n - 1; c++) {",
+            "if (drop > 0 && fzH(sd + c * 7.7) < drop) { continue; }",
+            "s = c * per; e = Math.min(n - 1, s + per); CC = []; WW = [];",
+            "for (i = s; i <= e; i++) { u = (i - s) / (e - s); CC.push(C[i]); WW.push(W[i] * (drop > 0 ? Math.pow(Math.sin(Math.PI * u), 0.5) * (1 - drop * 0.5) : 1)); }",
+            "if (CC.length > 1) { Z[tone].push(fzTaper(CC, WW, sharp)); }",
+            "}",
+            "}"],
+        ["",
+            "function fzArcC(R, a0, a1, n, wob, sd, F) {",
+            "var C = [], i, a, r;",
+            "for (i = 0; i < n; i++) { a = fzL(a0, a1, i / (n - 1)); r = R + wob * fzS(sd + i * 3 + F * 7); C.push([Math.cos(a) * r, Math.sin(a) * r]); }",
+            "return C;",
+            "}"],
+        ["",
+            "function fzBal(tau, x, y, vx, vy, g, dr) {",
+            "var e = dr > 0 ? (1 - Math.exp(-tau * dr)) / dr : tau;",
+            "return [x + vx * e, y + vy * e + g * 0.5 * tau * tau];",
+            "}"],
+        ["",
+            "function fzStreak(Z, t0, t, x, y, vx, vy, g, dr, len, w, life, sd) {",
+            "var tau = t - t0, C = [], i, q, W, age;",
+            "if (tau <= 0 || tau > life) { return; }",
+            "age = tau / life;",
+            "for (i = 0; i < 5; i++) { q = fzBal(Math.max(0, tau - len * (1 - i / 4)), x, y, vx, vy, g, dr); C.push(q); }",
+            "W = [0, w * 0.35, w * 0.7, w, 0];",
+            "W = fzMulW(W, 1 - age * 0.7);",
+            "Z[age > 0.72 ? 0 : 1].push(fzTaper(C, W, false));",
+            "if (age < 0.55) { Z[2].push(fzTaper(C, fzMulW(W, 0.42), false)); }",
+            "}"],
+        ["",
+            "function fzCel(Z, cx, cy, r, sd, F, m, sq, hl) {",
+            "if (r < 2) { return; }",
+            "Z[0].push(fzPuff(cx + r * 0.1, cy + r * 0.14, r, sd, F, m, sq));",
+            "Z[1].push(fzPuff(cx - r * 0.05, cy - r * 0.07, r * 0.88, sd + 1, F, m, sq));",
+            "if (hl) { Z[2].push(fzBlob(cx - r * 0.34, cy - r * 0.36 * (sq || 1), r * 0.3 * hl, sd + 2, F, 0.18, 7, 0.8)); }",
+            "}"],
+        ["",
+            "var fzDur = { fx_lightning: 1.3, fx_bolt: 1.0, fx_arc: 0.85, fx_dash: 1.0, fx_charge: 1.45, fx_fire: 4, fx_explosion: 1.6, fx_spark: 0.8,",
+            "fx_impact: 1.0, fx_smoke: 1.6, fx_dust: 1.5, fx_splash: 1.4, fx_slash: 0.65 };"],
+        ["",
+            "var fzPoster = { fx_lightning: 0.5, fx_bolt: 0.28, fx_arc: 0.2, fx_dash: 0.34, fx_charge: 0.7, fx_fire: 1.25, fx_explosion: 0.24, fx_spark: 0.13,",
+            "fx_impact: 0.3, fx_smoke: 0.42, fx_dust: 0.4, fx_splash: 0.3, fx_slash: 0.12 };"],
+        ["",
+            "var fzE = {};"],
+        ["fx_lightning",
+            "fzE.fx_lightning = function (t, F, Z) {",
+            "var x0 = -410, x1 = 410, n = 17, i, u, C = [], W = [], pr = fzEo(fzSg(t, 0.06, 0.2)), br = fzSg(t, 0.95, 1.3), m, fl, j, s;",
+            "if (t < 0.1) { Z[1].push(fzStar(x0, 0, 70 * fzEo(t / 0.06), 4, 3, F, 0.3)); Z[2].push(fzStar(x0, 0, 34 * fzEo(t / 0.06), 4, 4, F, 0.3)); }",
+            "if (t < 0.06 || br >= 1) { return; }",
+            "var bend = fzS(F * 0.7 + 3) * 70;",
+            "for (i = 0; i < n; i++) {",
+            "u = i / (n - 1); if (u > pr + 0.001) { break; }",
+            "var e = Math.pow(Math.sin(Math.PI * u), 0.7);",
+            "C.push([fzL(x0, x1, u) + fzS(F * 11 + i * 5) * 16 * e, (fzS(F * 7.3 + i * 2.1) * 120 + bend) * e]);",
+            "W.push((12 + 34 * e) * (0.75 + 0.5 * fzH(F * 3 + i)));",
+            "}",
+            "if (C.length < 2) { return; }",
+            "fl = t > 0.25 && fzH(F * 3.1 + 1) < 0.16 ? 0.45 : 1;",
+            "m = (1 - br * 0.6) * fl;",
+            "fzPieces(Z, 0, C, fzMulW(W, 1.0 * m), br > 0 ? 6 : 1, br, F * 0.1 + 9, true);",
+            "fzPieces(Z, 1, C, fzMulW(W, 0.62 * m), br > 0 ? 6 : 1, br, F * 0.1 + 9, true);",
+            "fzPieces(Z, 2, C, fzMulW(W, 0.24 * m), br > 0 ? 6 : 1, br, F * 0.1 + 9, true);",
+            "for (j = 0; j < 2; j++) {",
+            "s = 2 + Math.floor(fzH(F * 5 + j * 9) * (C.length - 4)); if (s >= C.length - 1 || br > 0.5) { continue; }",
+            "var D = [C[s]], dd = j ? 1 : -1, k;",
+            "for (k = 1; k < 5; k++) { D.push([C[s][0] + k * 30 + fzS(F + k * 3 + j) * 14, C[s][1] + dd * k * (22 + fzH(F * 2 + k) * 16)]); }",
+            "var BW = fzWp(5, 16, 0.2, 1.1);",
+            "Z[0].push(fzTaper(D, BW, true)); Z[1].push(fzTaper(D, fzMulW(BW, 0.55), true));",
+            "}",
+            "if (br < 0.4) {",
+            "Z[1].push(fzStar(x0, 0, 58, 5, 11 + (F % 3), F, 0.35)); Z[2].push(fzStar(x0, 0, 26, 4, 12, F, 0.4));",
+            "if (pr >= 1) { Z[1].push(fzStar(x1, 0, 64, 5, 13 + (F % 3), F, 0.35)); Z[2].push(fzStar(x1, 0, 28, 4, 14, F, 0.4)); }",
+            "}",
+            "for (j = 0; j < 3; j++) {",
+            "var b0 = Math.floor((F + j * 2) / 4), age = ((F + j * 2) % 4) / 4, q = C[Math.floor(fzH(b0 * 3 + j) * (C.length - 1))], an = fzH(b0 * 7 + j) * 6.28;",
+            "if (!q || br > 0.6) { continue; }",
+            "var P0 = [q[0] + Math.cos(an) * (20 + age * 120), q[1] + Math.sin(an) * (20 + age * 120)], P1 = [q[0] + Math.cos(an) * (60 + age * 150), q[1] + Math.sin(an) * (60 + age * 150)];",
+            "Z[2].push(fzTaper([P0, [(P0[0] + P1[0]) / 2, (P0[1] + P1[1]) / 2], P1], [0, 6 * (1 - age), 0], true));",
+            "}",
+            "};"],
+        ["fx_bolt",
+            "fzE.fx_bolt = function (t, F, Z) {",
+            "var y0 = -470, y1 = 420, n = 8, i, C = [], W = [], b2 = Math.floor(F / 2) % 2, j;",
+            "for (i = 0; i <= n; i++) {",
+            "var u = i / n, x = i === 0 ? -20 : (i === n ? 30 : (i % 2 ? 1 : -1) * (55 + 55 * fzH(i * 4.1)) + fzS(b2 * 9 + i) * 10);",
+            "C.push([x, fzL(y0, y1, u) + fzS(i * 6.3) * 22]);",
+            "W.push(i === n ? 0 : 48 * Math.pow(1 - u, 0.55) + 6);",
+            "}",
+            "var tip = C[n];",
+            "if (t < 0.14) {",
+            "var a = fzEo(t / 0.1), pl = [];",
+            "for (i = 0; i <= 3; i++) { pl.push([C[i][0] * 0.6 + fzS(F * 3 + i) * 18, fzL(y0, fzL(y0, C[3][1], a), i / 3)]); }",
+            "if (F % 2 === 0) { Z[1].push(fzTaper(pl, [8, 6, 4, 0], true)); Z[2].push(fzTaper(pl, [3, 2.5, 1.5, 0], true)); }",
+            "Z[1].push(fzStar(C[0][0], y0, 60 + 40 * a, 5, 21 + F % 2, F, 0.35));",
+            "return;",
+            "}",
+            "var br = fzSg(t, 0.55, 0.88);",
+            "if (t < 0.2) {",
+            "var S = [C[0], [C[n][0] * 0.5, 0], tip];",
+            "Z[1].push(fzTaper(S, [10, 16, 0], true)); Z[2].push(fzTaper(S, [4, 7, 0], true));",
+            "} else if (br < 1) {",
+            "var fl = t > 0.3 && t < 0.36 ? 0.35 : 1, cut = Math.floor(br * n), CC = [], WW = [];",
+            "for (i = cut; i <= n; i++) { CC.push(C[i]); WW.push(W[i] * (1 - br * 0.5) * fl); }",
+            "if (CC.length > 1) {",
+            "fzPieces(Z, 0, fzMove(CC, 6, 6), fzMulW(WW, 1.28), br > 0 ? 4 : 1, br * 0.6, 31, true);",
+            "fzPieces(Z, 1, CC, WW, br > 0 ? 4 : 1, br * 0.6, 31, true);",
+            "fzPieces(Z, 2, fzMove(CC, -5, -3), fzMulW(WW, 0.4), br > 0 ? 4 : 1, br * 0.6, 31, true);",
+            "}",
+            "for (j = 0; j < 2; j++) {",
+            "var s0 = C[2 + j * 3]; if (br > 0.3) { continue; }",
+            "var D = [s0, [s0[0] + (j ? -1 : 1) * 70, s0[1] + 60], [s0[0] + (j ? -1 : 1) * 95, s0[1] + 140]];",
+            "Z[1].push(fzTaper(D, [14, 8, 0], true)); Z[2].push(fzTaper(D, [5, 3, 0], true));",
+            "}",
+            "}",
+            "var hi = fzSg(t, 0.16, 0.26), ho = fzSg(t, 0.3, 0.62);",
+            "if (hi > 0 && ho < 1) {",
+            "var R = 230 * fzEo(hi) * (1 - fzEi(ho));",
+            "Z[0].push(fzStar(tip[0], tip[1], R * 1.12, 7, 41 + b2, F, 0.42, 1.25, 0.7));",
+            "Z[1].push(fzStar(tip[0], tip[1], R, 7, 41 + b2, F, 0.42, 1.25, 0.7));",
+            "Z[2].push(fzStar(tip[0], tip[1], R * 0.5, 6, 43 + b2, F, 0.45, 1.2, 0.7));",
+            "}",
+            "for (j = 0; j < 7; j++) {",
+            "var an = -Math.PI / 2 + fzS(j * 3.3) * 1.3, sp = 900 + fzH(j * 5.1) * 700;",
+            "fzStreak(Z, 0.18 + fzH(j) * 0.05, t, tip[0], tip[1] - 10, Math.cos(an) * sp, Math.sin(an) * sp, 2400, 1.5, 0.05, 11, 0.55, j);",
+            "}",
+            "};"],
+        ["fx_arc",
+            "fzE.fx_arc = function (t, F, Z) { fzArc(t, F, Z); fzShift(Z, 0, 140); };"],
+        ["fx_arc",
+            "function fzArc(t, F, Z) {",
+            "var A0 = 2.75, A1 = 6.4, rot = -0.35 + 0.5 * fzEo(t / 0.85), h = fzEo(fzSg(t, 0, 0.22)), s = fzEo(fzSg(t, 0.2, 0.72));",
+            "var ha = fzL(A0, A1, h) + rot, ta = fzL(A0, A1, s) + rot, n = 22, i, R = 360, j;",
+            "if (t > 0.8 || ha - ta < 0.04) { return; }",
+            "var sm = t < 0.09 ? 1 : 0, C = fzArcC(R + (sm ? 30 : 0), ta - (sm ? 0.7 : 0), ha, n, 7, 3, Math.floor(F / 2)), W = fzWp(n, sm ? 50 : 100, 1.6, 0.35);",
+            "var br = fzSg(t, 0.45, 0.8);",
+            "fzPieces(Z, 0, C, fzMulW(W, 1.22), br > 0 ? 5 : 1, br * 0.7, 51, false);",
+            "fzPieces(Z, 1, fzArcC(R - 8, ta - (sm ? 0.7 : 0), ha, n, 6, 4, Math.floor(F / 2)), fzMulW(W, 0.92), br > 0 ? 5 : 1, br * 0.7, 51, false);",
+            "fzPieces(Z, 2, fzArcC(R - 30, ta + (ha - ta) * 0.15, ha - 0.02, n, 4, 5, F), fzMulW(W, 0.38), br > 0 ? 5 : 1, br * 0.7, 51, false);",
+            "if (sm) {",
+            "for (j = 1; j <= 2; j++) { var S = fzArcC(R - 60 * j, ta - 0.4, ha - 0.25 * j, 8, 0, 0, 0); Z[1].push(fzTaper(S, fzWp(8, 9 - j * 2, 1.2, 0.6), false)); }",
+            "}",
+            "for (j = 0; j < 6; j++) {",
+            "var t0 = 0.08 + j * 0.06, a = fzL(A0, A1, fzEo(fzSg(t0, 0, 0.2))) + rot, px = Math.cos(a) * R, py = Math.sin(a) * R;",
+            "fzStreak(Z, t0, t, px, py, -Math.sin(a) * 700 + Math.cos(a) * 300, Math.cos(a) * 700 + Math.sin(a) * 300, 0, 3, 0.05, 9, 0.35, j);",
+            "}",
+            "};"],
+        ["fx_dash",
+            "fzE.fx_dash = function (t, F, Z) {",
+            "var i, j;",
+            "for (i = 0; i < 6; i++) {",
+            "var y = -230 + i * 92 + fzS(i * 3) * 24, ti = [0.12, 0, 0.2, 0.06, 0.26, 0.1][i], d = 0.3 + fzH(i * 5) * 0.08, wm = 0.65 + fzH(i * 7) * 0.55;",
+            "var hd = fzL(-560, 560, fzEo(fzSg(t, ti, ti + d))), tl = fzL(-560, 560, Math.pow(fzSg(t, ti + 0.05, ti + d + 0.3), 0.8));",
+            "if (hd - tl < 8) { continue; }",
+            "var n = 10, C = [], k;",
+            "for (k = 0; k < n; k++) { var x = fzL(tl, hd, k / (n - 1)); C.push([x, y + Math.sin(x * 0.012 + i) * 8 + fzS(F * 3 + k + i * 9) * 3]); }",
+            "var W = fzWp(n, 17 * wm, 2.2, 0.25), br = fzSg(t, ti + d + 0.05, ti + d + 0.3);",
+            "fzPieces(Z, 0, fzMove(C, 0, 5), fzMulW(W, 1.3), br > 0 ? 4 : 1, br * 0.8, i * 13, false);",
+            "fzPieces(Z, 1, C, W, br > 0 ? 4 : 1, br * 0.8, i * 13, false);",
+            "fzPieces(Z, 2, fzMove(C, 6, -3), fzMulW(W, 0.38), br > 0 ? 4 : 1, br * 0.8, i * 13, false);",
+            "if (br > 0 && br < 0.8) { for (j = 0; j < 2; j++) { Z[2].push(fzBlob(tl - 30 - j * 50 - br * 60, y + fzS(i + j) * 20, 7 * (1 - br), i + j, F, 0.2, 5, 1)); } }",
+            "}",
+            "};"],
+        ["fx_charge",
+            "fzE.fx_charge = function (t, F, Z) {",
+            "var i, pop = 0.86, R = 18 + 74 * fzEo(fzSg(t, 0.05, 0.8));",
+            "if (t > pop - 0.08 && t < pop) { R *= 0.72; }",
+            "for (i = 0; i < 16; i++) {",
+            "var a = fzH(i * 2.3) * 6.28 + fzS(i) * 0.2, t0 = fzH(i * 3.7) * 0.4, u = fzEi(fzSg(t, t0, t0 + 0.42));",
+            "if (t < t0 || u >= 1) { continue; }",
+            "var r0 = fzL(470 + fzH(i) * 80, 40, u), L = 40 + 150 * u, ca = Math.cos(a), sa = Math.sin(a);",
+            "var C = [[ca * (r0 + L), sa * (r0 + L)], [ca * (r0 + L * 0.5), sa * (r0 + L * 0.5)], [ca * r0, sa * r0]];",
+            "Z[1].push(fzTaper(C, [0, 7, 12], false)); Z[2].push(fzTaper(C, [0, 3, 5], false));",
+            "}",
+            "if (t < pop) {",
+            "Z[0].push(fzBlob(7, 9, R * 1.2, 61, F, 0.1, 9));",
+            "Z[1].push(fzBlob(0, 0, R, 62, F, 0.08, 9));",
+            "Z[2].push(fzBlob(-R * 0.2, -R * 0.22, R * 0.5, 63, F, 0.12, 7));",
+            "for (i = 0; i < 2; i++) {",
+            "var b = t * 9 + i * 3.14, C2 = fzArcC(R * 1.55, b, b + 1.6, 9, 3, i, F);",
+            "Z[1].push(fzTaper(C2, fzWp(9, 7, 0.8, 0.8), false));",
+            "}",
+            "return;",
+            "}",
+            "var e = fzEo(fzSg(t, pop, pop + 0.36)), o = fzSg(t, pop + 0.15, 1.45);",
+            "if (t < pop + 0.09) { Z[2].push(fzStar(0, 0, 330, 8, 71 + F % 2, F, 0.35)); Z[1].push(fzStar(0, 0, 420, 8, 72, F, 0.3)); }",
+            "var rr = 100 + 380 * e;",
+            "for (i = 0; i < 7; i++) {",
+            "var a0 = i / 7 * 6.28 + 0.3, C3 = fzArcC(rr, a0, a0 + 0.7 * (1 - o * 0.6), 7, 6, i * 3, F);",
+            "if (fzH(i * 9.1) < o) { continue; }",
+            "Z[1].push(fzTaper(C3, fzWp(7, 26 * (1 - e * 0.7), 0.9, 0.9), false)); Z[2].push(fzTaper(C3, fzWp(7, 9 * (1 - e * 0.7), 0.9, 0.9), false));",
+            "}",
+            "if (o < 0.6) { Z[0].push(fzBlob(0, 0, 70 * (1 - fzEo(o / 0.6)), 64, F, 0.2, 7)); Z[2].push(fzBlob(0, 0, 40 * (1 - fzEo(o / 0.6)), 65, F, 0.2, 6)); }",
+            "for (i = 0; i < 9; i++) { var an = i / 9 * 6.28 + fzS(i) * 0.3, sp = 1300 + fzH(i * 4) * 600; fzStreak(Z, pop + 0.02, t, Math.cos(an) * 60, Math.sin(an) * 60, Math.cos(an) * sp, Math.sin(an) * sp, 0, 3.5, 0.06, 13, 0.5, i); }",
+            "};"],
+        ["fx_fire",
+            "function fzFlame(W, H, base, t, F, sd, m) {",
+            "var v = [], k = [], j, x, h, hv, sw, b2 = Math.floor(F / 2);",
+            "v.push([W * 0.5, base - W * 0.12]); k.push(0);",
+            "v.push([W * 0.2, base + W * 0.08]); k.push(0);",
+            "v.push([-W * 0.2, base + W * 0.08]); k.push(0);",
+            "v.push([-W * 0.5, base - W * 0.12]); k.push(0);",
+            "for (j = 0; j < m; j++) {",
+            "x = fzL(-W * 0.42, W * 0.42, j / (m - 1));",
+            "h = H * (1 - 0.6 * Math.abs(x) / (W * 0.5)) * (0.62 + 0.5 * fzN(t * 3.4 + j * 1.7, sd + j));",
+            "sw = (fzN(t * 2.3 + j * 3.1, sd + 9) - 0.5) * W * 0.35;",
+            "if (j > 0) { hv = H * (0.22 + 0.18 * fzN(t * 4 + j, sd + 20)) * (1 - 0.5 * Math.abs(x) / W); v.push([x - W * 0.42 / (m - 1) + fzS(b2 + j) * 6, base - hv]); k.push(0); }",
+            "v.push([x + sw + fzS(b2 * 3 + j) * 8, base - h]); k.push(1);",
+            "}",
+            "return fzP(v, k, true);",
+            "}"],
+        ["fx_fire",
+            "fzE.fx_fire = function (t, F, Z) {",
+            "var g = fzEo(t / 0.45), i, base = 400;",
+            "if (g <= 0) { return; }",
+            "Z[0].push(fzFlame(540 * (0.6 + 0.4 * g), 720 * g, base, t, F, 1, 5));",
+            "Z[1].push(fzFlame(420 * (0.6 + 0.4 * g), 540 * g, base + 8, t + 0.37, F, 2, 4));",
+            "Z[2].push(fzFlame(260 * (0.6 + 0.4 * g), 320 * g, base + 14, t + 0.71, F, 3, 3));",
+            "for (i = 0; i < 6; i++) {",
+            "var per = 0.6 + fzH(i * 2.7) * 0.45, c = ((t + fzH(i * 4.1) * per) % per) / per, x = fzS(i * 3.3) * 120 + Math.sin(c * 5 + i) * 40;",
+            "var y = base - 330 - c * 330 * (0.8 + fzH(i) * 0.5), r = (26 + fzH(i * 5) * 16) * (1 - c * 0.85) * g;",
+            "if (r < 3) { continue; }",
+            "var d = fzDrop(x, y, r, -Math.PI / 2 + Math.sin(c * 6 + i) * 0.3, r * 1.6);",
+            "Z[c > 0.55 ? 0 : 1].push(d);",
+            "if (c < 0.3) { Z[2].push(fzDrop(x, y + r * 0.15, r * 0.5, -Math.PI / 2, r * 0.8)); }",
+            "}",
+            "for (i = 0; i < 7; i++) {",
+            "var p2 = 0.9 + fzH(i * 6.1) * 0.6, c2 = ((t + fzH(i * 1.3) * p2) % p2) / p2;",
+            "Z[c2 > 0.6 ? 0 : 2].push(fzBlob(fzS(i * 2.2) * 170 + Math.sin(c2 * 9 + i) * 34, base - 120 - c2 * 640, (6 + fzH(i) * 6) * (1 - c2 * 0.6) * g, i * 7, F, 0.25, 5));",
+            "}",
+            "};"],
+        ["fx_explosion",
+            "fzE.fx_explosion = function (t, F, Z) {",
+            "var i, b2 = Math.floor(F / 2);",
+            "if (t < 0.05) { Z[2].push(fzBlob(0, 0, 60 - 600 * t, 1, F, 0.15, 6)); return; }",
+            "if (t < 0.13) { Z[1].push(fzStar(0, 0, 430, 9, 2 + F % 2, F, 0.4)); Z[2].push(fzStar(0, 0, 300, 8, 3 + F % 2, F, 0.45)); }",
+            "var rise = 170 * fzEo(fzSg(t, 0.25, 1.6)), core = 1 - fzSg(t, 0.22, 0.6), smk = t > 0.62;",
+            "for (i = 0; i < 8; i++) {",
+            "var a = fzH(i * 3.1) * 6.28, d = i === 0 ? 0 : 90 + fzH(i * 1.7) * 110, t0 = 0.05 + (i === 0 ? 0 : fzH(i * 2.9) * 0.08);",
+            "var grow = fzEo(fzSg(t, t0, t0 + 0.22)), die = fzEi(fzSg(t, 0.62 + fzH(i * 5) * 0.4, 1.55));",
+            "var r = (i === 0 ? 210 : 120 + fzH(i * 4.4) * 70) * (0.25 + 0.75 * grow) * (1 - die);",
+            "var cx = Math.cos(a) * d * (0.5 + 0.6 * grow), cy = Math.sin(a) * d * 0.8 * (0.5 + 0.6 * grow) - rise * (0.7 + 0.5 * fzH(i));",
+            "if (r < 4) { continue; }",
+            "if (smk) { Z[0].push(fzPuff(cx, cy, r, i * 11 + 5, b2, 6, 1)); if (die < 0.3 && i % 3 === 0) { Z[1].push(fzBlob(cx - r * 0.3, cy - r * 0.3, r * 0.3, i, b2, 0.2, 6)); } }",
+            "else { fzCel(Z, cx, cy, r, i * 11 + 5, b2, 6, 1, 0); if (core > 0) { Z[2].push(fzPuff(cx - r * 0.12, cy - r * 0.16, r * 0.62 * core, i * 11 + 7, b2, 5, 1)); } }",
+            "}",
+            "for (i = 0; i < 9; i++) {",
+            "var an = -Math.PI / 2 + fzS(i * 3.7) * 2.6, sp = 1100 + fzH(i * 6.1) * 900;",
+            "fzStreak(Z, 0.07, t, 0, 0, Math.cos(an) * sp, Math.sin(an) * sp, 1500, 2.2, 0.06, 14, 0.75 + fzH(i) * 0.2, i);",
+            "}",
+            "};"],
+        ["fx_spark",
+            "fzE.fx_spark = function (t, F, Z) {",
+            "var i;",
+            "if (t < 0.04) { Z[2].push(fzBlob(0, 0, 18, 1, F, 0.2, 5)); return; }",
+            "var e = fzEo(fzSg(t, 0.04, 0.12)), o = fzSg(t, 0.18, 0.4);",
+            "if (o < 1) {",
+            "var R = 330 * e * (1 - fzEi(o)), rot = F * 0.13;",
+            "Z[1].push(fzStar(0, 0, R, 5, 7 + F % 3, F, 0.22, 1.15, 0.9, rot));",
+            "Z[2].push(fzStar(0, 0, R * 0.5, 4, 9 + F % 3, F, 0.25, 1.1, 0.9, rot + 0.4));",
+            "}",
+            "for (i = 0; i < 11; i++) {",
+            "var an = fzH(i * 2.9) * 6.28, sp = 1300 + fzH(i * 4.3) * 1300;",
+            "fzStreak(Z, 0.04, t, 0, 0, Math.cos(an) * sp, Math.sin(an) * sp, 900, 5, 0.07, 16 + fzH(i) * 8, 0.45 + fzH(i * 7) * 0.3, i);",
+            "}",
+            "for (i = 0; i < 6; i++) {",
+            "var a2 = fzH(i * 8.1) * 6.28, tau = t - 0.08, q;",
+            "if (tau < 0 || tau > 0.6) { continue; }",
+            "q = fzBal(tau, 0, 0, Math.cos(a2) * 700, Math.sin(a2) * 700, 1200, 3);",
+            "Z[tau > 0.4 ? 0 : 2].push(fzBlob(q[0], q[1], 8 * (1 - tau), i * 5, F, 0.3, 5));",
+            "}",
+            "};"],
+        ["fx_impact",
+            "fzE.fx_impact = function (t, F, Z) {",
+            "var i, b2 = Math.floor(F / 2) % 2, s, sx = 1, sy = 1;",
+            "if (t < 0.05) { s = 0.3 * t / 0.05; }",
+            "else if (t < 0.1) { s = 1.2; sx = 1.3; sy = 0.82; }",
+            "else { s = fzL(0.92, 1, fzEo(fzSg(t, 0.1, 0.22))); }",
+            "var br = fzSg(t, 0.55, 0.85), shk = t > 0.08 && t < 0.4 ? 14 * (1 - fzSg(t, 0.08, 0.4)) : 0;",
+            "var ox = fzS(F * 3.3) * shk, oy = fzS(F * 4.1) * shk, R = 380 * s;",
+            "if (br <= 0) {",
+            "Z[0].push(fzStar(ox + 8, oy + 10, R * 1.08, 11, 5 + b2, 0, 0.52, sx, sy));",
+            "Z[1].push(fzStar(ox, oy, R, 11, 5 + b2, 0, 0.52, sx, sy));",
+            "Z[2].push(fzStar(ox - 6, oy - 8, R * 0.52, 8, 9 + b2, 0, 0.55, sx, sy));",
+            "} else {",
+            "var st = fzStar(0, 0, R, 11, 5, 0, 0.52, 1, 1), v = st.v, n = v.length;",
+            "for (i = 0; i < n; i += 2) {",
+            "var a = v[(i - 1 + n) % n], tp = v[i], b = v[(i + 1) % n], d = Math.sqrt(tp[0] * tp[0] + tp[1] * tp[1]) || 1;",
+            "var mv = 260 * fzEi(br) + 120 * br, k2 = (1 - br) * (0.85 + 0.3 * fzH(i)), dx = tp[0] / d * mv, dy = tp[1] / d * mv + 300 * br * br;",
+            "var cxx = (a[0] + tp[0] + b[0]) / 3, cyy = (a[1] + tp[1] + b[1]) / 3;",
+            "var tri = [[cxx + (a[0] - cxx) * k2 + dx, cyy + (a[1] - cyy) * k2 + dy], [cxx + (tp[0] - cxx) * k2 + dx, cyy + (tp[1] - cyy) * k2 + dy], [cxx + (b[0] - cxx) * k2 + dx, cyy + (b[1] - cyy) * k2 + dy]];",
+            "Z[i % 4 ? 0 : 1].push(fzP(tri, [1, 1, 1], true));",
+            "}",
+            "if (br < 0.5) { Z[2].push(fzStar(0, 0, R * 0.5 * (1 - br * 2), 8, 9, F, 0.55)); }",
+            "}",
+            "if (t > 0.05 && t < 0.4) {",
+            "var u = fzEo(fzSg(t, 0.05, 0.4));",
+            "for (i = 0; i < 12; i++) {",
+            "var an = i / 12 * 6.28 + fzS(i * 2) * 0.18, r1 = 430 + 120 * u + fzH(i) * 40, r2 = r1 + (150 - 110 * u) * (0.6 + fzH(i * 3) * 0.6);",
+            "var C = [[Math.cos(an) * r1, Math.sin(an) * r1], [Math.cos(an) * (r1 + r2) / 2, Math.sin(an) * (r1 + r2) / 2], [Math.cos(an) * r2, Math.sin(an) * r2]];",
+            "Z[2].push(fzTaper(C, [0, 11 * (1 - u * 0.6), 0], true));",
+            "}",
+            "}",
+            "};"],
+        ["fx_smoke",
+            "fzE.fx_smoke = function (t, F, Z) {",
+            "var i, j, b2 = Math.floor(F / 2), n = 7;",
+            "for (i = 0; i < n; i++) {",
+            "var a = -Math.PI / 2 + (i - 3) / 3 * 1.5 + fzS(i * 8) * 0.2, R = i === 3 ? 20 : 130 + fzH(i * 2) * 120, r0 = i === 3 ? 190 : 110 + fzH(i * 3) * 60;",
+            "var t0 = fzH(i * 4) * 0.08, out = fzEo(fzSg(t, t0, t0 + 0.38)), up = 160 * fzSg(t, 0.2, 1.6), die = fzSg(t, 0.75 + fzH(i * 6) * 0.2, 1.55);",
+            "var cx = Math.cos(a) * R * (0.2 + 0.8 * out) * (1 + 0.15 * die), cy = Math.sin(a) * R * 0.7 * (0.2 + 0.8 * out) + 70 - up;",
+            "var r = r0 * fzEo(fzSg(t, t0, t0 + 0.24)) * (1 - 0.25 * fzSg(t, 0.4, 0.8));",
+            "if (die <= 0) { fzCel(Z, cx, cy, r, i * 9 + 1, b2, 6, 1, r > 150 || i === 1 ? 1 : 0); continue; }",
+            "for (j = 0; j < 3; j++) {",
+            "var aj = j * 2.1 + i, rr = r * 0.62 * (1 - fzEi(die)) * (0.8 + 0.3 * fzH(i * 3 + j)), sep = r * 0.45 * (0.6 + die);",
+            "fzCel(Z, cx + Math.cos(aj) * sep, cy + Math.sin(aj) * sep * 0.8 - die * 40, rr, i * 9 + j * 3 + 2, b2, 5, 1, 0);",
+            "}",
+            "}",
+            "for (i = 0; i < 3; i++) {",
+            "var u0 = fzSg(t, 0.12 + i * 0.08, 0.8 + i * 0.1), u1 = fzSg(t, 0.3 + i * 0.08, 1.0 + i * 0.1);",
+            "if (u0 <= 0 || u1 >= 1) { continue; }",
+            "var C = [], k, sgn = i === 1 ? 1 : -1;",
+            "for (k = 0; k < 7; k++) { var uu = fzL(u1, u0, k / 6); C.push([sgn * (160 + 140 * uu) + Math.sin(uu * 7 + i) * 40, 40 - 420 * uu + (i - 1) * 60]); }",
+            "Z[1].push(fzTaper(C, fzWp(7, 14, 1, 1), false));",
+            "}",
+            "};"],
+        ["fx_dust",
+            "fzE.fx_dust = function (t, F, Z) {",
+            "var i, b2 = Math.floor(F / 2), by = 300;",
+            "for (i = 0; i < 10; i++) {",
+            "var s = i % 2 ? 1 : -1, rk = Math.floor(i / 2), t0 = rk * 0.035, out = fzEo(fzSg(t, t0, t0 + 0.55)), die = fzSg(t, 0.75 + rk * 0.04, 1.45);",
+            "var r = (150 - rk * 18 + fzH(i * 3) * 30) * fzEo(fzSg(t, t0, t0 + 0.25)) * (1 - fzEi(die)), x = s * (30 + (60 + rk * 95) * out + 60 * die), y = by - r * 0.55 - 70 * fzSg(t, 0.15, 1.4) - rk * 10;",
+            "if (die > 0.4 && fzH(i * 7.7) < die - 0.3) { r *= 0.6; fzCel(Z, x + s * r * 0.8, y - r * 0.4, r * 0.6, i * 5 + 3, b2, 5, 0.85, 0); }",
+            "fzCel(Z, x, y, r, i * 5 + 1, b2, 6, 0.82, rk < 2 ? 0.9 : 0);",
+            "}",
+            "for (i = 0; i < 8; i++) {",
+            "var a = -Math.PI / 2 + fzS(i * 2.1) * 1.2, sp = 600 + fzH(i * 5) * 500, tau = t - 0.04, q;",
+            "if (tau < 0 || tau > 0.9) { continue; }",
+            "q = fzBal(tau, fzS(i) * 60, by - 20, Math.cos(a) * sp, Math.sin(a) * sp, 2600, 0.5);",
+            "if (q[1] > by + 10) { continue; }",
+            "var rr = 9 + fzH(i * 3) * 9, pts = [], k;",
+            "for (k = 0; k < 4; k++) { var an = k * 1.57 + fzH(i + k) * 0.8 + tau * 9; pts.push([q[0] + Math.cos(an) * rr, q[1] + Math.sin(an) * rr]); }",
+            "Z[0].push(fzP(pts, [1, 1, 1, 1], true));",
+            "}",
+            "for (i = 0; i < 4; i++) {",
+            "var u = fzEo(fzSg(t, 0.02, 0.4)), sg = i % 2 ? 1 : -1, w = fzSg(t, 0.25, 0.5);",
+            "if (w >= 1) { continue; }",
+            "var x1 = sg * (80 + 420 * u + i * 20), x0 = sg * (60 + 420 * Math.max(0, u - 0.35) + i * 20), yy = by + 18 + i * 10;",
+            "Z[2].push(fzTaper([[x0, yy], [(x0 + x1) / 2, yy], [x1, yy]], [0, 6 * (1 - w), 0], true));",
+            "}",
+            "};"],
+        ["fx_splash",
+            "fzE.fx_splash = function (t, F, Z) {",
+            "var i, by = 270, b2 = Math.floor(F / 2);",
+            "var pr = fzEo(fzSg(t, 0, 0.35)), pd = fzSg(t, 0.75, 1.35), rx = (120 + 260 * pr) * (1 - fzEi(pd));",
+            "if (rx > 6) {",
+            "Z[0].push(fzBlob(0, by + 8, rx * 1.04, 3, b2, 0.06, 12, 0.26));",
+            "Z[1].push(fzBlob(0, by, rx * 0.92, 4, b2, 0.06, 12, 0.22));",
+            "Z[2].push(fzTaper([[-rx * 0.55, by - rx * 0.08], [-rx * 0.2, by - rx * 0.13], [rx * 0.2, by - rx * 0.12]], [0, rx * 0.035, 0], false));",
+            "}",
+            "var up = fzEo(fzSg(t, 0.03, 0.24)), dn = fzEi(fzSg(t, 0.26, 0.62));",
+            "for (i = 0; i < 7; i++) {",
+            "var u = (i - 3) / 3, H = (170 + fzH(i * 3.3) * 150) * (1 - Math.abs(u) * 0.45) * up * (1 - dn), lean = u * 0.55;",
+            "if (H < 8) { continue; }",
+            "var x0 = u * 150, C = [[x0, by], [x0 + lean * H * 0.4, by - H * 0.5], [x0 + lean * H, by - H]];",
+            "var W = [26 - Math.abs(u) * 6, 13, 3];",
+            "Z[0].push(fzTaper(fzMove(C, 5, 4), fzMulW(W, 1.15), false));",
+            "Z[1].push(fzTaper(C, W, false));",
+            "Z[2].push(fzTaper(fzMove(C, -5, -2), fzMulW(W, 0.32), false));",
+            "}",
+            "for (i = 0; i < 12; i++) {",
+            "var uu = (i % 7 - 3) / 3, a = -Math.PI / 2 + uu * 0.75 + fzS(i * 2) * 0.2, sp = 1100 + fzH(i * 5.5) * 600, t0 = 0.16 + fzH(i * 4) * 0.12, tau = t - t0;",
+            "if (tau < 0 || tau > 0.95) { continue; }",
+            "var vx = Math.cos(a) * sp, vy = Math.sin(a) * sp, q = fzBal(tau, uu * 150, by - 220, vx, vy, 2900, 0), vy2 = vy + 2900 * tau;",
+            "if (q[1] > by + 30) { continue; }",
+            "var r = (14 + fzH(i * 9) * 14) * (1 - 0.4 * fzSg(tau, 0.5, 0.95)), sv = Math.min(2.4, Math.sqrt(vx * vx + vy2 * vy2) / 700);",
+            "var ang = Math.atan2(vy2, vx) + Math.PI;",
+            "Z[0].push(fzDrop(q[0] + 3, q[1] + 4, r, ang, r * sv));",
+            "Z[1].push(fzDrop(q[0], q[1], r * 0.86, ang, r * sv * 0.9));",
+            "Z[2].push(fzBlob(q[0] - r * 0.3, q[1] - r * 0.3, r * 0.24, i, 0, 0.1, 5));",
+            "}",
+            "var rg = fzSg(t, 0.35, 1.3);",
+            "if (rg > 0 && rg < 1) {",
+            "var C2 = [], k, RX = 200 + 300 * fzEo(rg);",
+            "for (k = 0; k < 9; k++) { var aa = fzL(0.25, 2.9, k / 8); C2.push([Math.cos(aa) * RX, by + 30 + Math.sin(aa) * RX * 0.18]); }",
+            "fzPieces(Z, 1, C2, fzWp(9, 9 * (1 - rg), 0.8, 0.8), 3, rg * 0.6, 77, false);",
+            "}",
+            "};"],
+        ["fx_slash",
+            "fzE.fx_slash = function (t, F, Z) { fzSlash(t, F, Z); fzShift(Z, 0, 280); };"],
+        ["fx_slash",
+            "function fzSlash(t, F, Z) {",
+            "var A0 = 3.45, A1 = 6.0, h = fzEo(fzSg(t, 0, 0.1)), s = fzEo(fzSg(t, 0.12, 0.48)), ha = fzL(A0, A1, h), ta = fzL(A0, A1, s), R = 420, n = 22, j;",
+            "if (t < 0.58 && ha - ta > 0.03) {",
+            "var sm = t < 0.07, br = fzSg(t, 0.3, 0.58), C = fzArcC(R, ta - (sm ? 0.5 : 0), ha, n, 3, 1, F), W = fzWp(n, sm ? 30 : 56, 1.8, 0.3);",
+            "fzPieces(Z, 0, fzArcC(R + 10, ta - (sm ? 0.5 : 0), ha, n, 3, 1, F), fzMulW(W, 1.3), br > 0 ? 5 : 1, br * 0.7, 3, false);",
+            "fzPieces(Z, 1, C, W, br > 0 ? 5 : 1, br * 0.7, 3, false);",
+            "fzPieces(Z, 2, fzArcC(R - 12, ta + (ha - ta) * 0.2, ha, n, 2, 2, F), fzMulW(W, 0.35), br > 0 ? 5 : 1, br * 0.7, 3, false);",
+            "if (t < 0.16) {",
+            "for (j = 1; j <= 3; j++) { var S = fzArcC(R - 45 * j, ta - 0.3 + j * 0.1, ha - 0.2 * j, 8, 0, 0, 0); Z[1].push(fzTaper(S, fzWp(8, 8 - j * 2, 1.4, 0.5), false)); }",
+            "}",
+            "}",
+            "if (t > 0.06 && t < 0.32) {",
+            "var k = fzSg(t, 0.06, 0.32), hx = Math.cos(A1) * R, hy = Math.sin(A1) * R, r2 = 90 * Math.sin(Math.PI * k);",
+            "Z[1].push(fzStar(hx, hy, r2, 4, 3 + F % 2, F, 0.18)); Z[2].push(fzStar(hx, hy, r2 * 0.5, 4, 5, F, 0.2));",
+            "}",
+            "for (j = 0; j < 6; j++) {",
+            "var a = fzL(A0, A1, 0.3 + j * 0.12), t0 = 0.05 + j * 0.025;",
+            "fzStreak(Z, t0, t, Math.cos(a) * R, Math.sin(a) * R, -Math.sin(a) * 600 + Math.cos(a) * 250, Math.cos(a) * 600 + Math.sin(a) * 250, 600, 3, 0.04, 7, 0.32, j);",
+            "}",
+            "};"],
+        ["",
+            "function fzShift(Z, dx, dy) {",
+            "var i, j, k, g;",
+            "for (i = 0; i < 3; i++) { for (j = 0; j < Z[i].length; j++) { g = Z[i][j]; if (!g) { continue; } for (k = 0; k < g.v.length; k++) { g.v[k] = [g.v[k][0] + dx, g.v[k][1] + dy]; } } }",
+            "}"],
+        ["",
+            "function fzEl(id, t, F) {",
+            "var Z = [[], [], []], i, j, R = [[], [], []];",
+            "if (fzE[id] && t >= 0) { fzE[id](t, F, Z); }",
+            "for (i = 0; i < 3; i++) { for (j = 0; j < Z[i].length; j++) { if (Z[i][j] && Z[i][j].v.length > 1) { R[i].push(Z[i][j]); } } }",
+            "return R;",
+            "}"]
+    ];
+    // @FZLIB-END
+
     var NAMES = { fx_lightning: "Elektrik", fx_bolt: "Şimşek", fx_arc: "Enerji Yayı", fx_dash: "Enerji Çizgileri", fx_charge: "Enerji Toplama",
         fx_fire: "Ateş", fx_explosion: "Patlama", fx_spark: "Kıvılcım", fx_impact: "Darbe",
         fx_smoke: "Duman Pufu", fx_dust: "Toz Bulutu", fx_splash: "Sıvı Sıçrama", fx_slash: "Kılıç İzi" };
-    // c1: ana renk (presets.js "c"), c2: çekirdek / ikincil renk, gc: parlamanın rengi (1/2),
-    // gr: parlama yarıçapı (1080p px), gi: parlama yoğunluğu, hm: kutu yüksekliği çarpanı
+    // c1: ana renk (presets.js "c"), c2: çekirdek, dk: gölge tonu hedefi (gölge = Renk 1 -> Gölge Rengi %62),
+    // gr: parlama yarıçapı (1080p px, 0 = parlama yok), gi: parlama yoğunluğu, hm: kutu yüksekliği çarpanı
+    // (dk değerleri js/fx2d-pv.js DK ile aynı)
     var DEF = {
-        fx_lightning: { c1: "#7FD8FF", c2: "#FFFFFF", gc: 1, gr: 46, gi: 1.4 },
-        fx_bolt:      { c1: "#BFEFFF", c2: "#FFFFFF", gc: 1, gr: 50, gi: 1.3 },
-        fx_arc:       { c1: "#7FD8FF", c2: "#FFFFFF", gc: 1, gr: 44, gi: 1.1 },
-        fx_dash:      { c1: "#7FD8FF", c2: "#FFFFFF", gc: 1, gr: 36, gi: 1.2 },
-        fx_charge:    { c1: "#ACDB3C", c2: "#F4FFD9", gc: 1, gr: 40, gi: 1.1 },
-        fx_fire:      { c1: "#FFB21E", c2: "#FFE14D", gc: 1, gr: 50, gi: 0.7, hm: 1.3 },
-        fx_explosion: { c1: "#FF6A1E", c2: "#FFE14D", gc: 1, gr: 44, gi: 0.55, hm: 1.2 },
-        fx_spark:     { c1: "#FF9A2E", c2: "#FFF6C9", gc: 1, gr: 38, gi: 1.2 },
-        fx_impact:    { c1: "#FFE14D", c2: "#FFFFFF", gc: 1, gr: 30, gi: 0.4 },
-        fx_smoke:     { c1: "#E6E8E3", c2: "#FFFFFF", gc: 1, gr: 24, gi: 0.15 },
-        fx_dust:      { c1: "#D9D3C7", c2: "#F3EEE4", gc: 1, gr: 22, gi: 0.12 },
-        fx_splash:    { c1: "#4FB6FF", c2: "#D6F0FF", gc: 1, gr: 26, gi: 0.35 },
-        fx_slash:     { c1: "#FFFFFF", c2: "#BFEFFF", gc: 2, gr: 40, gi: 1.2 }
+        fx_lightning: { c1: "#7FD8FF", c2: "#FFFFFF", dk: "#4B2BB0", gr: 30, gi: 0.7 },
+        fx_bolt:      { c1: "#BFEFFF", c2: "#FFFFFF", dk: "#4B2BB0", gr: 34, gi: 0.7 },
+        fx_arc:       { c1: "#7FD8FF", c2: "#FFFFFF", dk: "#3F2FA8", gr: 28, gi: 0.55 },
+        fx_dash:      { c1: "#7FD8FF", c2: "#FFFFFF", dk: "#3A3AA6", gr: 24, gi: 0.55 },
+        fx_charge:    { c1: "#ACDB3C", c2: "#FFFFFF", dk: "#1F6B2A", gr: 30, gi: 0.6 },
+        fx_fire:      { c1: "#FFB21E", c2: "#FFE58A", dk: "#B0160C", gr: 36, gi: 0.3, hm: 1.3 },
+        fx_explosion: { c1: "#FF6A1E", c2: "#FFE58A", dk: "#7A1208", gr: 30, gi: 0.25, hm: 1.2 },
+        fx_spark:     { c1: "#FF9A2E", c2: "#FFFFFF", dk: "#B3260A", gr: 26, gi: 0.6 },
+        fx_impact:    { c1: "#FFE14D", c2: "#FFFFFF", dk: "#C2410C", gr: 0, gi: 0 },
+        fx_smoke:     { c1: "#E6E8E3", c2: "#FFFFFF", dk: "#5F5A78", gr: 0, gi: 0 },
+        fx_dust:      { c1: "#D9D3C7", c2: "#FFFFFF", dk: "#6B5A45", gr: 0, gi: 0 },
+        fx_splash:    { c1: "#4FB6FF", c2: "#FFFFFF", dk: "#0D3A8A", gr: 0, gi: 0 },
+        fx_slash:     { c1: "#FFFFFF", c2: "#FFFFFF", dk: "#3B4FA8", gr: 26, gi: 0.6 }
     };
+    var DKMIX = 0.62;
+    // Ton grupları: üstten alta (AE'de üstteki grup önde çizilir)
+    var TONES = [{ k: 2, nm: "Çekirdek" }, { k: 1, nm: "Ana" }, { k: 0, nm: "Gölge" }];
 
     // ------------------------------------------------------------------
-    // Renk: n = 1 | 2 | "mix"; m > 0 beyaza doğru açar, m < 0 koyulaştırır
+    // Renk: 1 = Renk 1, 2 = Renk 2, "dk" = Renk 1 -> Gölge Rengi karışımı
     // ------------------------------------------------------------------
-    function cRef(n) { return KX + ".effect(\"Renk " + n + "\")(1)"; }
-    function colExpr(n, m) {
-        var base = n === "mix" ? "var a = " + cRef(1) + ", b = " + cRef(2) + ";\nvar c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];\n"
-            : "var c = " + cRef(n) + ";\n";
-        if (!m && n !== "mix") { return cRef(n); }
-        if (!m) { return base + "[c[0], c[1], c[2], 1]"; }
-        if (m > 0) { return base + "[c[0] + (1 - c[0]) * " + N(m) + ", c[1] + (1 - c[1]) * " + N(m) + ", c[2] + (1 - c[2]) * " + N(m) + ", 1]"; }
-        return base + "[c[0] * " + N(1 + m) + ", c[1] * " + N(1 + m) + ", c[2] * " + N(1 + m) + ", 1]";
-    }
-    function colVal(B, n, m) {
-        var c = n === "mix" ? H.lerp(B.col[1], B.col[2], 0.5) : B.col[n], r = [], i;
-        for (i = 0; i < 3; i++) {
-            var v = c[i];
-            if (m > 0) { v = v + (1 - v) * m; } else if (m < 0) { v = v * (1 + m); }
-            r.push(clamp(v, 0, 1));
+    function cRef(nm) { return KX + ".effect(\"" + nm + "\")(1)"; }
+    function colExpr(n) {
+        if (n === "dk") {
+            return "var a = " + cRef("Renk 1") + ", b = " + cRef("Gölge Rengi") + ", m = " + N(DKMIX) + ";\n" +
+                "[a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m, a[2] + (b[2] - a[2]) * m, 1]";
         }
-        return r;
+        return cRef("Renk " + n);
     }
-    function fillC(B, g, n, m, op) {
-        var S = B.S, ii = AE.sFill(S, g, colVal(B, n, m), op);
-        try { AE.gi(S, g, ii).property("ADBE Vector Fill Color").expression = colExpr(n, m); } catch (e) { }
-        return ii;
+    function colVal(B, n) {
+        return n === "dk" ? H.lerp(B.col[1], B.col[3], DKMIX) : B.col[n];
     }
-    function strokeC(B, g, n, m, w, op) {
-        var S = B.S, ii = AE.sStroke(S, g, colVal(B, n, m), w, op);
-        try { AE.gi(S, g, ii).property("ADBE Vector Stroke Color").expression = colExpr(n, m); } catch (e) { }
+    function fillC(B, g, n) {
+        var S = B.S, ii = AE.sFill(S, g, colVal(B, n));
+        try { AE.gi(S, g, ii).property("ADBE Vector Fill Color").expression = colExpr(n); } catch (e) { }
+        try { AE.gi(S, g, ii).property("ADBE Vector Fill Rule").setValue(1); } catch (e2) { } // Non-Zero: aynı yönlü çokgenler birleşir
         return ii;
     }
 
     // ------------------------------------------------------------------
-    // Şekil yardımcıları
+    // Kütüphane (ExtendScript içinde de çalışır: çokgen sayılarını önceden ölçmek için)
     // ------------------------------------------------------------------
-    function grp(B, nm) { return AE.grp(B.S, nm); }
-    function gt(B, g, mn) { return AE.gt(B.S, g, mn); }
-    function keysAll(B, gs, mn, pts, e) { for (var i = 0; i < gs.length; i++) { AE.keys(gt(B, gs[i], mn), pts, e); } }
-    function exprAll(B, gs, mn, ex) { for (var i = 0; i < gs.length; i++) { try { gt(B, gs[i], mn).expression = ex; } catch (e) { } } }
-    function poly(B, g, pts, closed) { return AE.shPoly(B.S, g, pts, closed); }
-    function at(B, g, anchor, pos) {
-        gt(B, g, "ADBE Vector Anchor").setValue(anchor);
-        gt(B, g, "ADBE Vector Position").setValue(pos);
+    // libSrc(id): ortak parçalar + yalnız o öğenin parçaları (ifade metni kısa kalsın); id yoksa tümü
+    function libSrc(id) {
+        var out = [], i, pt;
+        for (i = 0; i < FZPARTS.length; i++) {
+            pt = FZPARTS[i];
+            if (!id || pt[0] === "" || pt[0] === id) { out.push(pt.slice(1).join("\n")); }
+        }
+        return out.join("\n");
     }
-    // Yol ifadesiyle (statik yedek yol + ifade)
-    function exprPath(B, g, ex, closed) {
-        return AE.sPath(B.S, g, [[0, 0], [1, 0], [1, 1]], null, null, closed, ex);
+    var LIB = null;
+    function lib() {
+        if (!LIB) { LIB = (new Function(libSrc("") + "\nreturn { el: fzEl, dur: fzDur };"))(); }
+        return LIB;
     }
-    // Wiggle Paths ("ADBE Vector Filter - Roughen"); pts: 1 köşe, 2 yumuşak
-    function wiggle(B, g, size, detail, freq, pts) {
-        try {
-            var ii = AE.gadd(B.S, g, "ADBE Vector Filter - Roughen"), w = AE.gi(B.S, g, ii);
-            try { w.property("ADBE Vector Roughen Size").setValue(size); } catch (e1) { }
-            try { w.property("ADBE Vector Roughen Detail").setValue(detail); } catch (e2) { }
-            try { w.property("ADBE Vector Roughen Points").setValue(pts || 2); } catch (e3) { }
-            try { w.property("ADBE Vector Temporal Freq").setValue(freq); } catch (e4) { }
-            return ii;
-        } catch (e) { return 0; }
-    }
-    // Offset Paths; anahtarlar [[t, miktar], ...]
-    function offsetP(B, g, pts, e) {
-        try {
-            var ii = AE.gadd(B.S, g, "ADBE Vector Filter - Offset"), o = AE.gi(B.S, g, ii);
-            try { o.property("ADBE Vector Offset Line Join").setValue(2); } catch (e1) { }
-            AE.keys(o.property("ADBE Vector Offset Amount"), pts, e || "kin");
-            return ii;
-        } catch (x) { return 0; }
-    }
-    function trim(B, g, end, start, e1, e2) {
-        var ii = AE.sTrim(B.S, g);
-        if (end) { AE.keys(AE.trimP(B.S, g, ii, "end"), end, e1 || "decel"); }
-        if (start) { AE.keys(AE.trimP(B.S, g, ii, "start"), start, e2 || "kin"); }
-        return ii;
-    }
-    function ell(B, g, d, pos) { return AE.sEllipse(B.S, g, [d[0], d[1]], pos); }
-    // Kare kare titreyen opaklık: zarf (giriş, bitiş) * rastgele
-    function flickerExpr(seed, a0, a1, f0, f1, lo, chance) {
-        return "var f = Math.floor(time / thisComp.frameDuration);\nseedRandom(f * 3 + " + seed + ", true);\n" +
-            "var env = linear(time, " + N(a0) + ", " + N(a1) + ", 0, 1) * linear(time, " + N(f0) + ", " + N(f1) + ", 1, 0);\n" +
-            "100 * env * (random() < " + N(chance) + " ? " + N(lo) + " : random(0.8, 1))";
-    }
-    // Balistik hareket (sürtünme dr, yerçekimi g): konum, dönüş vb. için ortak giriş
-    function balT(t0, p) { return "var tau = Math.max(0, time - " + N(t0) + ") / " + N(p) + ";\n"; }
-    function balPos(o) {
-        var e = o.dr > 0 ? "var e = (1 - Math.exp(-tau * " + N(o.dr) + ")) / " + N(o.dr) + ";\n" : "var e = tau;\n";
-        return balT(o.t0, o.p) + e + "[" + N(o.x) + " + " + N(o.vx) + " * e, " + N(o.y) + " + " + N(o.vy) + " * e + " + N(o.g / 2) + " * tau * tau]";
-    }
-
-    // Damla / alev biçimi (uç yukarıda (0,-h), alt (0,b))
-    function flame(B, g, w, h, b) {
-        var v = [[0, -h], [w / 2, 0], [0, b], [-w / 2, 0]];
-        var I = [[-w * 0.06, h * 0.3], [0, -h * 0.42], [w * 0.3, 0], [0, b * 0.58]];
-        var O = [[w * 0.06, h * 0.3], [0, b * 0.58], [-w * 0.3, 0], [0, -h * 0.42]];
-        return AE.sPath(B.S, g, v, I, O, true);
-    }
-    // Hilal: tail..head açı aralığı yay boyunca büyür (ifade); uç tarafı kalın
-    function crescentExpr(o) {
-        return "function eo(x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); }\n" +
-            "var t = time - " + N(o.lag || 0) + ";\n" +
-            "var h = eo((t - " + N(o.h0) + ") / " + N(o.h1 - o.h0) + "), s = eo((t - " + N(o.s0) + ") / " + N(o.s1 - o.s0) + ");\n" +
-            "var A0 = " + N(o.a0 * Math.PI / 180) + ", A1 = " + N(o.a1 * Math.PI / 180) + ";\n" +
-            "var ha = A0 + (A1 - A0) * h, ta = A0 + (A1 - A0) * s, th = " + N(o.th) + " * Math.min(1, Math.max(0, h - s) / 0.35);\n" +
-            "var n = " + (o.n || 30) + ", R = " + N(o.R) + ", p = [], i, u, a, r;\n" +
-            "for (i = 0; i <= n; i++) { u = i / n; a = ta + (ha - ta) * u; p.push([Math.cos(a) * R, Math.sin(a) * R]); }\n" +
-            "for (i = n - 1; i >= 1; i--) { u = i / n; a = ta + (ha - ta) * u; r = R - th * Math.sin(Math.PI * Math.pow(u, 1.7)); p.push([Math.cos(a) * r, Math.sin(a) * r]); }\n" +
-            "createPath(p, [], [], true)";
-    }
-    // Zikzak elektrik çizgisi: her 2 karede yeniden rastgele; br verilirse ana çizginin j. noktasından dal çıkar
-    function jagExpr(o) {
-        var s = "posterizeTime(1 / thisComp.frameDuration / 2);\n" +
-            "var f = Math.floor(time / thisComp.frameDuration / 2);\nseedRandom(f * 7 + " + o.seed + ", true);\n" +
-            "var n = " + o.n + ", p = [], i, u, e;\n" +
-            "for (i = 0; i < n; i++) { u = i / (n - 1); e = Math.sin(Math.PI * u);\n" +
-            "  p.push([" + N(o.x0) + " + " + N(o.x1 - o.x0) + " * u + random(-1, 1) * " + N(o.jx) + " * e, random(-1, 1) * " + N(o.amp) + " * e]); }\n";
-        if (!o.br) { return s + "createPath(p, [], [], false)"; }
-        var b = o.br;
-        return s + "var s0 = p[" + b.j + "], q = [s0];\nseedRandom(f * 13 + " + b.seed + ", true);\n" +
-            "for (i = 1; i < " + b.n + "; i++) { u = i / " + (b.n - 1) + ";\n" +
-            "  q.push([s0[0] + " + N(b.dx) + " * u + random(-1, 1) * " + N(b.amp) + ", s0[1] + " + N(b.dy) + " * u + random(-1, 1) * " + N(b.amp) + "]); }\n" +
-            "createPath(q, [], [], false)";
-    }
-
-    // ------------------------------------------------------------------
-    // Öğeler: FX[id](B) -> öğe süresi (saniye, tempo dahil). Koordinatlar 1080p * k.
-    // ------------------------------------------------------------------
-    var FX = {};
-
-    FX.fx_lightning = function (B) {
-        var u = B.k, p = B.p, i, end = 1.2 * p;
-        var main = { seed: 1, n: 16, x0: -300 * u, x1: 300 * u, jx: 10 * u, amp: 62 * u };
-        var brs = [{ j: 5, seed: 3, n: 6, dx: 120 * u, dy: 95 * u, amp: 18 * u }, { j: 10, seed: 5, n: 5, dx: 110 * u, dy: -85 * u, amp: 16 * u }];
-        var defs = [], gs = [];
-        for (i = 0; i < brs.length; i++) { defs.push({ nm: "Dal " + (i + 1), o: { seed: 1, n: 16, x0: main.x0, x1: main.x1, jx: main.jx, amp: main.amp, br: brs[i] }, w: 0.55, fs: 21 + i * 4 }); }
-        defs.push({ nm: "Elektrik", o: main, w: 1, fs: 11 });
-        for (i = 0; i < defs.length; i++) {
-            var g = grp(B, defs[i].nm);
-            exprPath(B, g, jagExpr(defs[i].o), false);
-            strokeC(B, g, 2, 0, 5 * u * defs[i].w);              // çekirdek (üstte)
-            strokeC(B, g, 1, 0, 17 * u * defs[i].w, 85);          // renkli dış
-            gt(B, g, "ADBE Vector Group Opacity").expression = flickerExpr(defs[i].fs, 0, 0.05 * p, 0.85 * p, end, i < brs.length ? 0 : 0.3, i < brs.length ? 0.45 : 0.18);
-            gs.push(g);
-        }
-        // Uçlarda küçük parlama noktaları
-        var d = grp(B, "Uç Işıkları");
-        ell(B, d, [34 * u, 34 * u], [main.x0, 0]);
-        ell(B, d, [34 * u, 34 * u], [main.x1, 0]);
-        fillC(B, d, 2, 0);
-        gt(B, d, "ADBE Vector Group Opacity").expression = flickerExpr(17, 0, 0.05 * p, 0.85 * p, end, 0.4, 0.3);
-        return end;
-    };
-
-    FX.fx_bolt = function (B) {
-        var u = B.k, p = B.p, i, pts = [], n = 9, y0 = -430 * u, y1 = 400 * u;
-        for (i = 0; i <= n; i++) {
-            var x = (i === 0 || i === n) ? 0 : (i % 2 ? 1 : -1) * (35 + 55 * AE.rnd(i, 4)) * u;
-            pts.push([x + (i === n ? 10 * u : 0), y0 + (y1 - y0) * i / n + (AE.rnd(i, 6) - 0.5) * 30 * u]);
-        }
-        var tip = pts[n], strike = 0.1 * p;
-        // Flaş (çarpma noktasında)
-        var f = grp(B, "Flaş");
-        ell(B, f, [100 * u, 100 * u], [0, 0]);
-        fillC(B, f, 2, 0);
-        at(B, f, [0, 0], tip);
-        AE.keys(gt(B, f, "ADBE Vector Scale"), [[strike, [0, 0]], [strike + 0.08 * p, [300, 300]], [strike + 0.5 * p, [380, 260]]], "decel");
-        AE.keys(gt(B, f, "ADBE Vector Group Opacity"), [[strike, 0], [strike + 0.03 * p, 100], [strike + 0.5 * p, 0]], "decel");
-        var defs = [{ nm: "Şimşek", pts: pts, w: 1, t: 0, d: strike }];
-        var bj = [3, 6], bs = [1, -1];
-        for (i = 0; i < bj.length; i++) {
-            var s0 = pts[bj[i]], q = [s0], j;
-            for (j = 1; j <= 3; j++) { q.push([s0[0] + bs[i] * (45 + 10 * j) * j * u, s0[1] + (55 + 20 * AE.rnd(j, i + 9)) * j * u]); }
-            defs.unshift({ nm: "Dal " + (i + 1), pts: q, w: 0.5, t: strike * bj[i] / n, d: 0.08 * p });
-        }
-        var gs = [];
-        for (i = 0; i < defs.length; i++) {
-            var g = grp(B, defs[i].nm);
-            poly(B, g, defs[i].pts, false);
-            trim(B, g, [[defs[i].t, 0], [defs[i].t + defs[i].d, 100]], null, "decel");
-            wiggle(B, g, 5 * u, 3, 14, 1);
-            strokeC(B, g, 2, 0, 8 * u * defs[i].w);
-            strokeC(B, g, 1, 0, 24 * u * defs[i].w, 90);
-            gs.push(g);
-        }
-        // Çift çakma, sonra sönme
-        keysAll(B, gs, "ADBE Vector Group Opacity", [[0, 100], [0.2 * p, 100], [0.24 * p, 20], [0.29 * p, 100], [0.55 * p, 100], [0.9 * p, 0]], "linear");
-        return 0.9 * p;
-    };
-
-    FX.fx_arc = function (B) {
-        var u = B.k, p = B.p;
-        var base = { R: 330 * u, th: 96 * u, a0: 165, a1: 375, h0: 0, h1: 0.32 * p, s0: 0.1 * p, s1: 0.62 * p, n: 34 };
-        var c = grp(B, "Çekirdek");
-        exprPath(B, c, crescentExpr({ R: base.R - 14 * u, th: base.th * 0.42, a0: base.a0, a1: base.a1, h0: base.h0, h1: base.h1, s0: base.s0 + 0.03 * p, s1: base.s1, n: base.n }), true);
-        fillC(B, c, 2, 0);
-        var g = grp(B, "Yay");
-        exprPath(B, g, crescentExpr(base), true);
-        fillC(B, g, 1, 0);
-        var o = grp(B, "Dış Yay");
-        exprPath(B, o, crescentExpr({ R: base.R + 16 * u, th: base.th + 30 * u, a0: base.a0, a1: base.a1, h0: base.h0, h1: base.h1, s0: base.s0 - 0.04 * p, s1: base.s1, n: base.n, lag: 0.02 * p }), true);
-        fillC(B, o, 1, -0.25, 45);
-        keysAll(B, [c, g, o], "ADBE Vector Scale", [[0, [82, 82]], [0.4 * p, [104, 104]], [0.75 * p, [108, 108]]], "decel");
-        AE.keys(AE.tf(B.S, "ADBE Rotate Z"), [[0, -28], [0.75 * p, 12]], "decel");
-        return 0.75 * p;
-    };
-
-    FX.fx_dash = function (B) {
-        var u = B.k, p = B.p, n = 6, i, last = 0;
-        var order = [2, 0, 4, 1, 5, 3];
-        for (i = 0; i < n; i++) {
-            var y = (-230 + 460 * i / (n - 1) + (AE.rnd(i, 3) - 0.5) * 50) * u, x0 = (-470 + AE.rnd(i, 5) * 90) * u, x1 = (470 - AE.rnd(i, 7) * 90) * u;
-            var t = order[i] * 0.06 * p, d = (0.26 + AE.rnd(i, 11) * 0.08) * p, w = 0.7 + AE.rnd(i, 13) * 0.55;
-            var g = grp(B, "Çizgi " + (i + 1));
-            poly(B, g, [[x0, y], [x1, y]], false);
-            trim(B, g, [[t, 0], [t + d, 100]], [[t + d * 0.3, 0], [t + d * 1.3, 100]], "decel", "kin");
-            strokeC(B, g, 2, 0, 8 * u * w);
-            strokeC(B, g, 1, 0, 24 * u * w, 90);
-            last = Math.max(last, t + d * 1.3);
-        }
-        return last;
-    };
-
-    FX.fx_charge = function (B) {
-        var u = B.k, p = B.p, i, pop = 0.8 * p;
-        var fl = grp(B, "Flaş");
-        ell(B, fl, [460 * u, 460 * u]);
-        fillC(B, fl, 2, 0);
-        AE.keys(gt(B, fl, "ADBE Vector Scale"), [[pop, [0, 0]], [pop + 0.12 * p, [100, 100]]], "decel");
-        AE.keys(gt(B, fl, "ADBE Vector Group Opacity"), [[pop, 100], [pop + 0.28 * p, 0]], "decel");
-        var r = grp(B, "Halka"), ri = ell(B, r, [0, 0]);
-        AE.keys(AE.gi(B.S, r, ri).property("ADBE Vector Ellipse Size"), [[pop, [0, 0]], [pop + 0.38 * p, [760 * u, 760 * u]]], "decel");
-        var si = strokeC(B, r, 1, 0, 44 * u);
-        AE.keys(AE.gi(B.S, r, si).property("ADBE Vector Stroke Width"), [[pop, 44 * u], [pop + 0.38 * p, 2 * u]], "decel");
-        AE.keys(gt(B, r, "ADBE Vector Group Opacity"), [[pop, 100], [pop + 0.38 * p, 0]], "easy");
-        var c = grp(B, "Çekirdek");
-        ell(B, c, [80 * u, 80 * u]);
-        fillC(B, c, 2, 0);
-        ell(B, c, [130 * u, 130 * u]);
-        fillC(B, c, 1, 0, 70);
-        AE.keys(gt(B, c, "ADBE Vector Scale"), [[0.1 * p, [0, 0]], [0.74 * p, [100, 100]], [pop, [160, 160]], [pop + 0.2 * p, [0, 0]]], "easy");
-        gt(B, c, "ADBE Vector Rotation").setValue(0);
-        // Merkeze toplanan parçacıklar
-        for (i = 0; i < 18; i++) {
-            var a = AE.rnd(i, 1) * Math.PI * 2, R0 = (360 + AE.rnd(i, 2) * 110) * u, t = AE.rnd(i, 3) * 0.34 * p, d = 0.42 * p, sz = (12 + AE.rnd(i, 4) * 14) * u;
-            var g = grp(B, "Parçacık " + (i + 1));
-            ell(B, g, [sz, sz]);
-            fillC(B, g, i % 3 ? 1 : 2, 0);
-            AE.keys(gt(B, g, "ADBE Vector Position"), [[t, [Math.cos(a) * R0, Math.sin(a) * R0]], [t + d, [0, 0]]], "accel");
-            AE.keys(gt(B, g, "ADBE Vector Scale"), [[t, [40, 40]], [t + 0.12 * p, [110, 110]], [t + d, [50, 50]]], "easy");
-            AE.keys(gt(B, g, "ADBE Vector Group Opacity"), [[t, 0], [t + 0.08 * p, 100], [t + d * 0.9, 100], [t + d, 0]], "linear");
-        }
-        return pop + 0.5 * p;
-    };
-
-    FX.fx_fire = function (B) {
-        var u = B.k, p = B.p, i, gin = "Math.min(1, time / " + N(0.3 * p) + ")";
-        // Kıvılcımlar ve yükselen alev dilleri (döngü)
-        for (i = 0; i < 6; i++) {
-            var e = grp(B, "Kor " + (i + 1)), per = (0.9 + AE.rnd(i, 21) * 0.5) * p, off = AE.rnd(i, 22) * per, x0 = (AE.rnd(i, 23) - 0.5) * 220 * u;
-            ell(B, e, [(9 + AE.rnd(i, 24) * 8) * u, (9 + AE.rnd(i, 24) * 8) * u]);
-            fillC(B, e, 2, 0.3);
-            var C = "var c = ((time + " + N(off) + ") % " + N(per) + ") / " + N(per) + ";\n";
-            gt(B, e, "ADBE Vector Position").expression = C + "[" + N(x0) + " + Math.sin(c * 9 + " + N(i * 1.7) + ") * " + N(30 * u) + ", " + N(60 * u) + " - c * " + N(560 * u) + "]";
-            gt(B, e, "ADBE Vector Group Opacity").expression = C + "100 * " + gin + " * (1 - c) * (Math.sin(time * 40 + " + i + ") > -0.6 ? 1 : 0.3)";
-        }
-        for (i = 0; i < 4; i++) {
-            var t = grp(B, "Alev Dili " + (i + 1)), pr = (0.7 + AE.rnd(i, 31) * 0.3) * p, of = AE.rnd(i, 32) * pr, tx = (AE.rnd(i, 33) - 0.5) * 160 * u;
-            flame(B, t, 70 * u, 110 * u, 40 * u);
-            fillC(B, t, i % 2 ? 2 : 1, 0);
-            var D = "var c = ((time + " + N(of) + ") % " + N(pr) + ") / " + N(pr) + ";\n";
-            gt(B, t, "ADBE Vector Position").expression = D + "[" + N(tx) + " + Math.sin(c * 5 + " + i + ") * " + N(25 * u) + ", " + N(-60 * u) + " - c * " + N(330 * u) + "]";
-            gt(B, t, "ADBE Vector Scale").expression = D + "var s = 100 * (1 - c) * " + gin + ";\n[s * 0.9, s]";
-        }
-        // 3 katman alev: iç (soluk), orta (Renk 2), dış (Renk 1)
-        var L = [{ nm: "İç Alev", w: 170, h: 230, b: 120, n: 2, m: 0.65, wg: 9, f: 3.6 },
-                 { nm: "Orta Alev", w: 290, h: 390, b: 165, n: 2, m: 0, wg: 14, f: 3.0 },
-                 { nm: "Dış Alev", w: 410, h: 540, b: 200, n: 1, m: 0, wg: 20, f: 2.4 }];
-        for (i = 0; i < L.length; i++) {
-            var g = grp(B, L[i].nm), bb = L[i].b * u;
-            flame(B, g, L[i].w * u, L[i].h * u, bb);
-            wiggle(B, g, L[i].wg * u, 3, L[i].f, 2);
-            fillC(B, g, L[i].n, L[i].m);
-            at(B, g, [0, bb], [0, 230 * u]);
-            gt(B, g, "ADBE Vector Scale").expression = "var g = " + gin + ", s = Math.sin(time * " + N(11 + i * 3) + " + " + i + ") * 4 + Math.sin(time * " + N(23 - i * 2) + " + " + N(i * 0.7) + ") * 3;\n" +
-                "[(100 - s * 0.5) * g, (100 + s) * g]";
-            gt(B, g, "ADBE Vector Skew").expression = "Math.sin(time * " + N(3.1 + i) + " + " + i + ") * 6";
-            gt(B, g, "ADBE Vector Skew Axis").setValue(90);
-        }
-        // Turbulent Displace: yükselen dalgalanma
-        try {
-            var nm = AE.addFx(B.S, "ADBE Turbulent Displace", "FLUX Dalgalanma");
-            try { AE.fxp(B.S, nm, "ADBE Turbulent Displace-0002", /amount|miktar/i).setValue(28); } catch (e1) { }
-            var sz = null;
-            try { sz = AE.fxp(B.S, nm, "ADBE Turbulent Displace-0003", /size|boyut/i); sz.setValue(60 * u * B.size); sz.expression = N(60 * u) + " * " + KX + ".effect(\"Boyut\")(1) / 100"; } catch (e2) { }
-            try { AE.fxp(B.S, nm, "ADBE Turbulent Displace-0005", /complexity|karmaşıklık/i).setValue(1.5); } catch (e3) { }
-            try { AE.fxp(B.S, nm, "ADBE Turbulent Displace-0006", /evolution|evrim/i).expression = "time * 220"; } catch (e4) { }
-            try { AE.fxp(B.S, nm, "ADBE Turbulent Displace-0004", /offset|kaydır|ofset/i).expression = "[thisComp.width / 2, thisComp.height / 2 + time * " + N(300 * u) + " * " + KX + ".effect(\"Boyut\")(1) / 100]"; } catch (e5) { }
-        } catch (x) { B.warns.push("FX_TURB"); }
-        return B.len;
-    };
-
-    FX.fx_explosion = function (B) {
-        var u = B.k, p = B.p, i, n = 9, C = [];
-        for (i = 0; i < n; i++) {
-            var a = AE.rnd(i, 41) * Math.PI * 2, r = (i === 0 ? 0 : 60 + AE.rnd(i, 42) * 110) * u;
-            C.push({ x: Math.cos(a) * r, y: Math.sin(a) * r * 0.85, d: (210 + AE.rnd(i, 43) * 120 - (i === 0 ? 0 : r / u * 0.4)) * u, t: (i === 0 ? 0 : AE.rnd(i, 44) * 0.12) * p });
-        }
-        var fl = grp(B, "Flaş");
-        ell(B, fl, [440 * u, 440 * u]);
-        fillC(B, fl, 2, 0.6);
-        AE.keys(gt(B, fl, "ADBE Vector Scale"), [[0, [0, 0]], [0.08 * p, [100, 100]]], "decel");
-        AE.keys(gt(B, fl, "ADBE Vector Group Opacity"), [[0, 100], [0.2 * p, 0]], "decel");
-        // Çekirdek (sarı), Ateş (Renk 1), Kenar (koyu turuncu): önce çekirdek aşınır
-        var layers = [{ nm: "Çekirdek", n: 2, m: 0, sc: 0.6, sh: 0.5, er: [[0.32 * p, 0], [0.8 * p, -140 * u]] },
-                      { nm: "Ateş", n: 1, m: 0, sc: 1, sh: 0, er: [[0.5 * p, 0], [1.15 * p, -180 * u]] },
-                      { nm: "Kenar", n: 1, m: -0.45, sc: 1.16, sh: 0, er: [[0.68 * p, 0], [1.4 * p, -210 * u]] }];
-        var gs = [], j;
-        for (j = 0; j < layers.length; j++) {
-            var g = grp(B, layers[j].nm), Ly = layers[j];
-            for (i = 0; i < n; i++) {
-                var ii = ell(B, g, [0, 0], [C[i].x * (1 - Ly.sh), C[i].y * (1 - Ly.sh) - (Ly.sh ? 30 * u : 0)]), D = C[i].d * Ly.sc;
-                AE.keys(AE.gi(B.S, g, ii).property("ADBE Vector Ellipse Size"), [[C[i].t, [0, 0]], [C[i].t + 0.2 * p, [D * 1.08, D * 1.08]], [C[i].t + 0.42 * p, [D, D]]], "decel");
-            }
-            wiggle(B, g, 9 * u, 2, 1.5, 2);
-            offsetP(B, g, Ly.er, "accel");
-            fillC(B, g, Ly.n, Ly.m);
-            gs.push(g);
-        }
-        keysAll(B, gs, "ADBE Vector Position", [[0, [0, 0]], [1.45 * p, [0, -110 * u]]], "decel");
-        keysAll(B, gs, "ADBE Vector Group Opacity", [[1.1 * p, 100], [1.45 * p, 0]], "easy");
-        // Kıymıklar
-        for (i = 0; i < 8; i++) {
-            var b = grp(B, "Kıymık " + (i + 1)), an = -Math.PI / 2 + (AE.rnd(i, 51) - 0.5) * Math.PI * 1.7, sp = (900 + AE.rnd(i, 52) * 700) * u, s = (10 + AE.rnd(i, 53) * 10) * u;
-            poly(B, b, [[-s, -s * 0.6], [s, -s * 0.2], [-s * 0.2, s]], true);
-            fillC(B, b, 1, -0.55);
-            var o = { t0: 0.03 * p, p: p, x: 0, y: 0, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, dr: 2.6, g: 900 * u };
-            gt(B, b, "ADBE Vector Position").expression = balPos(o);
-            gt(B, b, "ADBE Vector Rotation").expression = balT(o.t0, p) + "tau * " + N((AE.rnd(i, 54) - 0.5) * 1400);
-            gt(B, b, "ADBE Vector Group Opacity").expression = balT(o.t0, p) + "time < " + N(o.t0) + " ? 0 : linear(tau, 0.75, 1.1, 100, 0)";
-        }
-        return 1.45 * p;
-    };
-
-    FX.fx_spark = function (B) {
-        var u = B.k, p = B.p, i, n = 12, rays = [];
-        for (i = 0; i < n; i++) {
-            var a = (i * 360 / n + (AE.rnd(i, 61) - 0.5) * 14) * Math.PI / 180, r2 = (230 + AE.rnd(i, 62) * 110) * (i % 2 ? 0.72 : 1) * u, w = 15 * u;
-            rays.push({ a: a, r2: r2, w: w });
-        }
-        function kite(g, R, sc, wm) {
-            for (var q = 0; q < R.length; q++) {
-                var c = Math.cos(R[q].a), s = Math.sin(R[q].a), r1 = 26 * u, L = R[q].r2 * sc, m = r1 + (L - r1) * 0.22, w = R[q].w * wm;
-                poly(B, g, [[c * r1, s * r1], [c * m - s * w, s * m + c * w], [c * L, s * L], [c * m + s * w, s * m - c * w]], true);
+    // Öğenin her tonunda aynı anda en çok kaç çokgen olur (12 fps örnekleme + pay)
+    function maxCounts(id, dur, p) {
+        var L = lib(), mx = [0, 0, 0], f, t, R, k, n = Math.ceil(dur * 12) + 2, off;
+        for (off = 0; off < 2; off++) {
+            for (f = 0; f <= n; f++) {
+                t = f / 12;
+                R = L.el(id, t, Math.round(t * p * 12) + off);
+                for (k = 0; k < 3; k++) { mx[k] = Math.max(mx[k], R[k].length); }
             }
         }
-        var c = grp(B, "Çekirdek");
-        kite(c, rays, 0.62, 0.45);
-        ell(B, c, [84 * u, 84 * u]);
-        fillC(B, c, 2, 0);
-        var g = grp(B, "Işınlar");
-        kite(g, rays, 1, 1);
-        ell(B, g, [120 * u, 120 * u]);
-        fillC(B, g, 1, 0);
-        keysAll(B, [c, g], "ADBE Vector Scale", [[0, [0, 0]], [0.1 * p, [118, 118]], [0.22 * p, [94, 94]], [0.5 * p, [100, 100]], [0.72 * p, [0, 0]]], "easy");
-        keysAll(B, [c, g], "ADBE Vector Rotation", [[0, -12], [0.72 * p, 22]], "decel");
-        exprAll(B, [c, g], "ADBE Vector Group Opacity", "seedRandom(Math.floor(time / thisComp.frameDuration) + 5, true);\ntime < " + N(0.14 * p) + " ? 100 : (random() < 0.3 ? 35 : 100)");
-        // Korlar
-        for (i = 0; i < 12; i++) {
-            var e = grp(B, "Kor " + (i + 1)), an = AE.rnd(i, 63) * Math.PI * 2, sp = (700 + AE.rnd(i, 64) * 900) * u, d = (10 + AE.rnd(i, 65) * 10) * u;
-            ell(B, e, [d, d]);
-            fillC(B, e, i % 2 ? 2 : 1, 0);
-            var o = { t0: 0.02 * p, p: p, x: 0, y: 0, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, dr: 4, g: 500 * u };
-            gt(B, e, "ADBE Vector Position").expression = balPos(o);
-            gt(B, e, "ADBE Vector Scale").expression = balT(o.t0, p) + "var s = linear(tau, 0, 1, 100, 20);\n[s, s]";
-            gt(B, e, "ADBE Vector Group Opacity").expression = balT(o.t0, p) + "seedRandom(Math.floor(time / thisComp.frameDuration) + " + (i * 7) + ", true);\n" +
-                "time < " + N(o.t0) + " ? 0 : linear(tau, 0.6, 1, 100, 0) * (random() < 0.25 ? 0.3 : 1)";
+        for (k = 0; k < 3; k++) { if (mx[k] > 0) { mx[k] += 2; } }
+        return mx;
+    }
+    // Yol ifadesi: ton k'nin j. çokgeni. Zaman 12 fps'e yuvarlanır (Hız'dan bağımsız olarak gerçek 12 kare/sn)
+    function pathExpr(id, k, j, p, u) {
+        return libSrc(id) + "\n" +
+            "var c = 1;\ntry { c = Math.max(0.1, " + cRef("Hız") + " / 100); } catch (err) { c = 1; }\n" +
+            "var F = Math.floor(time / c * 12 + 0.001), tq = F * c / 12, U = " + N(u) + ";\n" +
+            "var G = fzEl(\"" + id + "\", tq / " + N(p) + ", F)[" + k + "][" + j + "], out;\n" +
+            "if (G) {\n" +
+            "  var T = fzTan(G), v = [], I = [], O = [], i;\n" +
+            "  for (i = 0; i < G.v.length; i++) { v.push([G.v[i][0] * U, G.v[i][1] * U]); I.push([T[0][i][0] * U, T[0][i][1] * U]); O.push([T[1][i][0] * U, T[1][i][1] * U]); }\n" +
+            "  out = createPath(v, I, O, G.c);\n" +
+            "} else { out = createPath([[0, 0], [0, 0.01]], [], [], false); }\n" +
+            "out";
+    }
+    function build(B, id) {
+        var L = lib(), dur = L.dur[id], cnt = maxCounts(id, id === "fx_fire" ? 4 : dur, B.p), q, j, g;
+        for (q = 0; q < TONES.length; q++) {
+            var k = TONES[q].k;
+            if (!cnt[k]) { continue; }
+            g = AE.grp(B.S, TONES[q].nm);
+            for (j = 0; j < cnt[k]; j++) {
+                AE.sPath(B.S, g, [[0, 0], [0, 0.01]], null, null, false, pathExpr(id, k, j, B.p, B.k));
+            }
+            fillC(B, g, k === 0 ? "dk" : (k === 1 ? 1 : 2));
         }
-        return p;
-    };
-
-    FX.fx_impact = function (B) {
-        var u = B.k, p = B.p, i, n = 14, pts = [], inner = [];
-        for (i = 0; i < n * 2; i++) {
-            var a = (i * 180 / n + (AE.rnd(i, 71) - 0.5) * 8 - 90) * Math.PI / 180;
-            var r = (i % 2 ? 150 + AE.rnd(i, 72) * 45 : 290 + AE.rnd(i, 73) * 100) * u;
-            pts.push([Math.cos(a) * r, Math.sin(a) * r]);
-            inner.push([Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55]);
-        }
-        var shake = "var t = time - " + N(0.1 * p) + ", a = t < 0 ? 0 : Math.max(0, 1 - t / " + N(0.45 * p) + ");\n" +
-            "seedRandom(Math.floor(time / thisComp.frameDuration), true);\n[value[0] + random(-1, 1) * " + N(22 * u) + " * a, value[1] + random(-1, 1) * " + N(22 * u) + " * a]";
-        var ic = grp(B, "İç Yıldız");
-        poly(B, ic, inner, true);
-        fillC(B, ic, 2, 0);
-        var g = grp(B, "Patlama");
-        poly(B, g, pts, true);
-        strokeC(B, g, 1, -0.55, 12 * u);
-        fillC(B, g, 1, 0);
-        AE.keys(gt(B, ic, "ADBE Vector Scale"), [[0.03 * p, [0, 0]], [0.14 * p, [130, 130]], [0.24 * p, [92, 92]], [0.34 * p, [100, 100]], [0.8 * p, [100, 100]], [0.98 * p, [0, 0]]], "easy");
-        AE.keys(gt(B, g, "ADBE Vector Scale"), [[0, [0, 0]], [0.1 * p, [125, 125]], [0.2 * p, [95, 95]], [0.3 * p, [100, 100]], [0.82 * p, [100, 100]], [1.0 * p, [0, 0]]], "easy");
-        exprAll(B, [ic, g], "ADBE Vector Position", shake);
-        // Hız ışınları
-        var r = grp(B, "Hız Işınları");
-        for (i = 0; i < 16; i++) {
-            var b = (i * 22.5 + (AE.rnd(i, 74) - 0.5) * 10) * Math.PI / 180, r1 = (370 + AE.rnd(i, 75) * 40) * u, r2 = r1 + (70 + AE.rnd(i, 76) * 70) * u;
-            poly(B, r, [[Math.cos(b) * r1, Math.sin(b) * r1], [Math.cos(b) * r2, Math.sin(b) * r2]], false);
-        }
-        trim(B, r, [[0.06 * p, 0], [0.26 * p, 100]], [[0.18 * p, 0], [0.5 * p, 100]], "decel", "kin");
-        strokeC(B, r, 1, 0, 10 * u);
-        AE.keys(gt(B, r, "ADBE Vector Scale"), [[0.06 * p, [80, 80]], [0.5 * p, [115, 115]]], "decel");
-        return 1.05 * p;
-    };
-
-    // İki tonlu çizgi film pufları: alt gölge (koyu), üstte açık ton, bazılarında Renk 2 parlak nokta
-    function puffs(B, P) {
-        var u = B.k, i, j, hl = [], lt = [];
-        for (i = 0; i < P.length; i++) { if (P[i].hl) { hl.push(i); } }
-        var mk = function (i, kind) {
-            var q = P[i], d = q.d, g = grp(B, (kind === 2 ? "Parlak " : kind === 1 ? "Puf Işık " : "Puf ") + (i + 1));
-            if (kind === 2) { ell(B, g, [d * 0.22, d * 0.16], [-d * 0.2, -d * 0.24]); fillC(B, g, 2, 0, 80); }
-            else if (kind === 1) { ell(B, g, [d * 0.84, d * 0.84], [-d * 0.07, -d * 0.08]); wiggle(B, g, 5 * u, 2, 0.8, 2); fillC(B, g, 1, 0); }
-            else { ell(B, g, [d, d]); wiggle(B, g, 6 * u, 2, 0.8, 2); fillC(B, g, 1, -0.2); }
-            return g;
-        };
-        for (j = 0; j < hl.length; j++) { lt.push([hl[j], mk(hl[j], 2)]); }
-        for (i = 0; i < P.length; i++) { lt.push([i, mk(i, 1)]); }
-        for (i = 0; i < P.length; i++) { lt.push([i, mk(i, 0)]); }
-        for (j = 0; j < lt.length; j++) {
-            var q = P[lt[j][0]], g = lt[j][1];
-            AE.keys(gt(B, g, "ADBE Vector Position"), [[q.t, q.p0], [q.t + q.d1, q.p1], [q.end, q.p2]], "decel");
-            AE.keys(gt(B, g, "ADBE Vector Scale"), [[q.t, [q.s0, q.s0]], [q.t + q.d1 * 0.6, [110, 110]], [q.t + q.d1, [100, 100]], [q.t + q.d1 + (q.end - q.t - q.d1) * 0.5, [92, 92]], [q.end, [q.s1, q.s1]]], "easy");
-            AE.keys(gt(B, g, "ADBE Vector Group Opacity"), [[q.f0, 100], [q.end, 0]], "easy");
-        }
-        return lt.length;
+        return id === "fx_fire" ? 4 * B.p : dur * B.p;
     }
 
-    FX.fx_smoke = function (B) {
-        var u = B.k, p = B.p, P = [], i, n = 7, end = 1.7 * p;
-        for (i = 0; i < n; i++) {
-            var a = -Math.PI / 2 + (i - (n - 1) / 2) / ((n - 1) / 2) * 1.6 + (AE.rnd(i, 81) - 0.5) * 0.3, R = (i === 3 ? 30 : 120 + AE.rnd(i, 82) * 130) * u;
-            var d = (i === 3 ? 300 : 170 + AE.rnd(i, 83) * 90) * u, t = AE.rnd(i, 84) * 0.12 * p;
-            var p1 = [Math.cos(a) * R, Math.sin(a) * R * 0.7 + 40 * u];
-            P.push({ d: d, t: t, d1: 0.38 * p, end: end - (AE.rnd(i, 85) * 0.2 * p), f0: 1.15 * p, s0: 0, s1: 10, hl: d > 230 * u || i === 1,
-                p0: [p1[0] * 0.15, p1[1] * 0.15 + 60 * u], p1: p1, p2: [p1[0] * 1.15, p1[1] - 150 * u] });
-        }
-        puffs(B, P);
-        return end;
-    };
-
-    FX.fx_dust = function (B) {
-        var u = B.k, p = B.p, P = [], i, n = 10, end = 1.6 * p, by = 260 * u;
-        for (i = 0; i < n; i++) {
-            var s = i % 2 ? 1 : -1, rank = Math.floor(i / 2), X = (60 + rank * 85 + AE.rnd(i, 91) * 40) * u, d = (230 - rank * 30 + AE.rnd(i, 92) * 40) * u;
-            var t = rank * 0.04 * p, p1 = [s * X, by - d * 0.35 - AE.rnd(i, 93) * 40 * u];
-            P.push({ d: d, t: t, d1: 0.5 * p, end: end - rank * 0.05 * p, f0: 0.85 * p, s0: 20, s1: 45, hl: rank < 2,
-                p0: [s * 20 * u, by], p1: p1, p2: [p1[0] + s * 50 * u, p1[1] - 50 * u] });
-        }
-        puffs(B, P);
-        return end;
-    };
-
-    FX.fx_splash = function (B) {
-        var u = B.k, p = B.p, i, by = 210 * u;
-        // Damlalar (yerçekimiyle yay çizer)
-        for (i = 0; i < 14; i++) {
-            var g = grp(B, "Damla " + (i + 1)), an = -Math.PI / 2 + (AE.rnd(i, 101) - 0.5) * 2.1, sp = (1050 + AE.rnd(i, 102) * 450) * u, w = (18 + AE.rnd(i, 103) * 18) * u;
-            var o = { t0: AE.rnd(i, 104) * 0.08 * p, p: p, x: (AE.rnd(i, 105) - 0.5) * 120 * u, y: by - 20 * u, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, dr: 0, g: 2800 * u };
-            ell(B, g, [w * 0.36, w * 0.5], [-w * 0.18, -w * 0.3]);
-            fillC(B, g, 2, 0.4);
-            ell(B, g, [w, w * 1.6]);
-            fillC(B, g, i % 3 ? 1 : "mix", 0);
-            gt(B, g, "ADBE Vector Position").expression = balPos(o);
-            gt(B, g, "ADBE Vector Rotation").expression = balT(o.t0, p) + "Math.atan2(" + N(o.vy) + " + " + N(o.g) + " * tau, " + N(o.vx) + ") * 180 / Math.PI - 90";
-            gt(B, g, "ADBE Vector Scale").expression = balT(o.t0, p) + "var s = time < " + N(o.t0) + " ? 0 : Math.min(1, tau / 0.06) * linear(tau, 0.3, 1, 100, 55);\n[s, s]";
-            gt(B, g, "ADBE Vector Group Opacity").expression = balT(o.t0, p) + "linear(tau, 0.75, 0.95, 100, 0)";
-        }
-        // Taç
-        var cr = [[-210, 0]], k, K = 7;
-        for (k = 0; k < K; k++) {
-            var x = -180 + 360 * (k + 0.5) / K, hgt = 120 + AE.rnd(k, 106) * 110 * Math.sin(Math.PI * (k + 0.5) / K);
-            cr.push([x - 22, -40 - AE.rnd(k, 107) * 10]);
-            cr.push([x, -hgt]);
-            cr.push([x + 22, -40 - AE.rnd(k, 108) * 10]);
-        }
-        cr.push([210, 0]); cr.push([120, 34]); cr.push([0, 42]); cr.push([-120, 34]);
-        var cp = [];
-        for (k = 0; k < cr.length; k++) { cp.push([cr[k][0] * u, cr[k][1] * u]); }
-        var ci = grp(B, "Taç İç");
-        poly(B, ci, cp, true);
-        fillC(B, ci, 2, 0);
-        at(B, ci, [0, 40 * u], [0, by + 6 * u]);
-        AE.keys(gt(B, ci, "ADBE Vector Scale"), [[0.04 * p, [30, 0]], [0.2 * p, [62, 70]], [0.45 * p, [72, 55]], [0.78 * p, [80, 0]]], "easy");
-        var c = grp(B, "Taç");
-        poly(B, c, cp, true);
-        wiggle(B, c, 6 * u, 2, 2, 1);
-        fillC(B, c, 1, 0);
-        at(B, c, [0, 40 * u], [0, by + 40 * u]);
-        AE.keys(gt(B, c, "ADBE Vector Scale"), [[0, [40, 0]], [0.18 * p, [100, 112]], [0.45 * p, [116, 88]], [0.8 * p, [126, 0]]], "easy");
-        keysAll(B, [ci, c], "ADBE Vector Group Opacity", [[0.62 * p, 100], [0.82 * p, 0]], "easy");
-        // Zemin halkası
-        var r = grp(B, "Halka"), ri = ell(B, r, [0, 0], [0, by + 40 * u]);
-        AE.keys(AE.gi(B.S, r, ri).property("ADBE Vector Ellipse Size"), [[0, [0, 0]], [0.65 * p, [620 * u, 120 * u]]], "decel");
-        var si = strokeC(B, r, 1, 0, 18 * u);
-        AE.keys(AE.gi(B.S, r, si).property("ADBE Vector Stroke Width"), [[0, 18 * u], [0.65 * p, 2 * u]], "decel");
-        AE.keys(gt(B, r, "ADBE Vector Group Opacity"), [[0, 100], [0.65 * p, 0]], "easy");
-        return 1.3 * p;
-    };
-
-    FX.fx_slash = function (B) {
-        var u = B.k, p = B.p, i;
-        var base = { R: 390 * u, th: 40 * u, a0: 195, a1: 352, h0: 0, h1: 0.13 * p, s0: 0.05 * p, s1: 0.32 * p, n: 34 };
-        var g = grp(B, "Kılıç İzi");
-        exprPath(B, g, crescentExpr(base), true);
-        fillC(B, g, 1, 0);
-        var tr = [[0.03, 0.965, 0.75, 55], [0.06, 0.93, 0.55, 28]];
-        for (i = 0; i < tr.length; i++) {
-            var t = grp(B, "İz " + (i + 1));
-            exprPath(B, t, crescentExpr({ R: base.R * tr[i][1], th: base.th * tr[i][2], a0: base.a0, a1: base.a1, h0: base.h0, h1: base.h1, s0: base.s0, s1: base.s1, n: base.n, lag: tr[i][0] * p }), true);
-            fillC(B, t, 2, 0, tr[i][3]);
-        }
-        AE.keys(AE.tf(B.S, "ADBE Rotate Z"), [[0, -32], [0.45 * p, -18]], "decel");
-        return 0.6 * p;
-    };
-
     // ------------------------------------------------------------------
-    // Parlama (Glow): yoğunluk "Parlaklık"tan, yarıçap "Boyut"tan, renk A/B Renk n'den
+    // Parlama (Glow): yoğunluk "Parlaklık"tan, yarıçap "Boyut"tan, renk A/B Renk 1'den
     // ------------------------------------------------------------------
     function glow(B, D) {
+        if (!(D.gr > 0)) { return; }
         var L = B.S, rad = D.gr * B.k * B.size, nm;
         try { nm = AE.glow(L, rad, D.gi); } catch (e) { B.warns.push("FX_GLOW"); return; }
+        try { AE.fxp(L, nm, "ADBE Glo2-0002", /threshold|eşik/i).setValue(55); } catch (e0) { }
         try { AE.fxp(L, nm, "ADBE Glo2-0003", /radius|yarıçap/i).expression = N(D.gr * B.k) + " * " + KX + ".effect(\"Boyut\")(1) / 100"; } catch (e1) { }
         try { AE.fxp(L, nm, "ADBE Glo2-0004", /intensity|yoğunluk/i).expression = N(D.gi) + " * " + KX + ".effect(\"Parlaklık\")(1) / 100"; } catch (e2) { }
         try { AE.fxp(L, nm, "ADBE Glo2-0007", /glow colou?rs|parlama renk/i).setValue(2); } catch (e3) { }
-        try { var A = AE.fxp(L, nm, "ADBE Glo2-0012", /colou?r a|renk a/i); A.setValue(AE.c4(colVal(B, D.gc, 0.5))); A.expression = colExpr(D.gc, 0.5); } catch (e4) { }
-        try { var C = AE.fxp(L, nm, "ADBE Glo2-0013", /colou?r b|renk b/i); C.setValue(AE.c4(colVal(B, D.gc, 0))); C.expression = colExpr(D.gc, 0); } catch (e5) { }
+        try { var A = AE.fxp(L, nm, "ADBE Glo2-0012", /colou?r a|renk a/i); A.setValue(AE.c4(colVal(B, 1))); A.expression = colExpr(1); } catch (e4) { }
+        try { var C = AE.fxp(L, nm, "ADBE Glo2-0013", /colou?r b|renk b/i); C.setValue(AE.c4(colVal(B, "dk"))); C.expression = colExpr("dk"); } catch (e5) { }
     }
 
     // ---- Proje klasörü "FLUX" / benzersiz öğe adı ----
@@ -586,20 +676,26 @@ Moraj.ext("fx", function (AE, H) {
         } catch (e) { }
         return nm;
     }
+    // Dış katman: Hız (Kontrol) -> Time Remap. Ateş döngüdür: katman uzatılınca dönmeye devam eder.
+    function remapExpr(loop) {
+        return "var c = 1;\ntry { c = Math.max(0.1, thisLayer.source.layer(\"Kontrol\").effect(\"Hız\")(1) / 100); } catch (err) { c = 1; }\n" +
+            "var t = Math.max(0, (time - thisLayer.startTime) * c), D = Math.max(0.1, thisLayer.source.duration - thisLayer.source.frameDuration);\n" +
+            (loop ? "t < D ? t : 0.5 + (t - 0.5) % (D - 0.5)" : "Math.min(t, D)");
+    }
 
     return function (comp, P, warns, list) {
         var id = String(P.id || "");
-        if (!FX[id]) { throw new Fail("UNKNOWN", P.id); }
+        if (!DEF[id] || !lib().dur[id]) { throw new Fail("UNKNOWN", P.id); }
         var D = DEF[id], t0 = comp.time, i;
         var p = Number(P.pace), size = Number(P.size);
         p = p > 0 ? clamp(p, 0.3, 3) : 1;
         size = size > 0 ? clamp(size, 0.3, 3) : 1;
         var k = comp.height / 1080;
-        var col = [null, AE.rgb(P.color, AE.rgb(D.c1, [1, 1, 1])), AE.rgb(P.color2, AE.rgb(D.c2, [1, 1, 1]))];
+        var col = [null, AE.rgb(P.color, AE.rgb(D.c1, [1, 1, 1])), AE.rgb(P.color2, AE.rgb(D.c2, [1, 1, 1])), null];
+        col[3] = AE.rgb(P.color3, AE.rgb(D.dk, [0, 0, 0]));
         var W = Math.max(16, Math.round(1000 * k * size)), Hh = Math.max(16, Math.round(1000 * k * size * (D.hm || 1)));
-        var B = { comp: comp, P: P, k: k, p: p, size: size, col: col, warns: warns, len: 4 * p };
-        // Öğe süresi: ateş döngüsü 4 sn * tempo, diğerleri öğe uzunluğu + 0.2 sn (önce tahmin, sonra düzeltilir)
-        var est = id === "fx_fire" ? 4 * p : 2.2 * p + 0.2;
+        var B = { comp: comp, P: P, k: k, p: p, size: size, col: col, warns: warns };
+        var est = id === "fx_fire" ? 4 * p : lib().dur[id] * p + 0.2;
         var fr = 30;
         try { fr = comp.frameRate || (1 / comp.frameDuration) || 30; } catch (e0) { }
         var tb = AE.shTarget(comp, t0);
@@ -609,7 +705,7 @@ Moraj.ext("fx", function (AE, H) {
         if (fol) { try { pc.parentFolder = fol; } catch (e1) { } }
         B.pc = pc;
 
-        // Efekt katmanı
+        // Efekt katmanı (koordinatlar 1000 birimlik kutu * k; Boyut katman ölçeğiyle)
         var S = pc.layers.addShape();
         S.name = AE.layerName(pc, NAMES[id]);
         try { S.label = 9; } catch (e2) { }
@@ -618,19 +714,21 @@ Moraj.ext("fx", function (AE, H) {
         AE.tf(S, "ADBE Position").setValue([W / 2, Hh / 2]);
         AE.tf(S, "ADBE Scale").setValue([100 * size, 100 * size]);
 
-        // Kontrol null'ı
+        // Kontrol null'ı (Özelleştir paneli ve Essential Properties bunları gösterir)
         var K = pc.layers.addNull();
         K.name = "Kontrol";
         try { K.label = 2; } catch (e3) { }
         try { AE.tf(K, "ADBE Position").setValue([W / 2, Hh / 2]); } catch (e4) { }
         AE.colorCtl(K, "Renk 1", col[1]);
         AE.colorCtl(K, "Renk 2", col[2]);
+        AE.colorCtl(K, "Gölge Rengi", col[3]);
         AE.slider(K, "Parlaklık", 100);
         AE.slider(K, "Boyut", Math.round(100 * size * 100) / 100);
-        var ctl = ["Renk 1", "Renk 2", "Parlaklık", "Boyut"];
+        AE.slider(K, "Hız", 100);
+        var ctl = ["Renk 1", "Renk 2", "Gölge Rengi", "Parlaklık", "Boyut", "Hız"];
 
         AE.tf(S, "ADBE Scale").expression = "var s = " + KX + ".effect(\"Boyut\")(1);\n[s, s]";
-        var len = FX[id](B) || 2 * p;
+        var len = build(B, id);
         glow(B, D);
         var dur = id === "fx_fire" ? 4 * p : len + 0.2;
         try { pc.duration = dur; } catch (e5) { }
@@ -650,9 +748,14 @@ Moraj.ext("fx", function (AE, H) {
         try { L.collapseTransformation = true; } catch (e11) { }
         try { AE.tf(L, "ADBE Anchor Point").setValue([W / 2, Hh / 2, 0]); } catch (e12) { }
         AE.pos(L).setValue(tb ? [tb.cx, tb.cy] : [comp.width / 2, comp.height / 2]);
-        try { L.label = 9; } catch (e13) { }
-        for (i = 1; i <= comp.numLayers; i++) { try { comp.layer(i).selected = false; } catch (e14) { } }
-        try { L.selected = true; } catch (e15) { }
+        try {
+            L.timeRemapEnabled = true;
+            L.property("ADBE Time Remapping").expression = remapExpr(id === "fx_fire");
+            L.outPoint = t0 + dur;
+        } catch (e13) { warns.push("FX_SPEED"); }
+        try { L.label = 9; } catch (e14) { }
+        for (i = 1; i <= comp.numLayers; i++) { try { comp.layer(i).selected = false; } catch (e15) { } }
+        try { L.selected = true; } catch (e16) { }
         return 1;
     };
 });

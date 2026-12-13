@@ -1,0 +1,9 @@
+/* FLUX — Elementler (2D efekt) önizlemesi: js/fx2d-pv.js. 3 tonlu cel dolgu: z0 gölge, z1 ana, z2 çekirdek. */
+.pv.efx.fz { background: radial-gradient(120% 100% at 50% 10%, #17191b 0%, #0c0d0e 62%, #070808 100%); }
+.pv.efx.fz svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: visible; }
+.pv.efx.fz .fxsz { transform-origin: 80px 45px; transform: scale(var(--fxs)); }
+.pv.efx.fz .z0 { fill: var(--fd); }
+.pv.efx.fz .z1 { fill: var(--fa); }
+.pv.efx.fz .z2 { fill: var(--fb); }
+/* enerji öğelerinde ince ışık saçılması (bulanık neon değil) */
+.pv.efx.fz.fzglow svg { filter: drop-shadow(0 0 2.5px var(--fa)); }

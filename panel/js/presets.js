@@ -343,3 +343,19 @@ window.MORAJ.device = [
   { sec: "laptop", id: "dv_monitor",      tr: "Monitör",           en: "Desktop Monitor",  dev: "monitor", mo: "rise",   isNew: true },
   { sec: "combo",  id: "dv_duo",          tr: "Laptop ve Telefon", en: "Laptop & Phone",   dev: "duo",     mo: "duo",    isNew: true }
 ];
+
+/* ==== v4.6 Kaplamalar (ovl2): Kenar Yanığı artık ışık yanığı (Ekran, akış hızı), yeni ışık kaplamaları ==== */
+(function () {
+  const O = window.MORAJ && window.MORAJ.overlay;
+  if (!O) return;
+  const burn = O.find((p) => p.id === "ov_burn");
+  if (burn) Object.assign(burn, { bm: "SCREEN", spd: true });
+  if (O.some((p) => p.id === "ov_anam")) return;
+  O.push(
+    { sec: "light", id: "ov_anam",    tr: "Anamorfik Flare",  en: "Anamorphic Flare", kind: "pc", bm: "SCREEN", c: "#4FB6FF", c2: "#EAF6FF", spd: true, isNew: true },
+    { sec: "light", id: "ov_prism",   tr: "Prizma Işığı",     en: "Prism Light",      kind: "pc", bm: "SCREEN", c: "#FF4F7B", c2: "#3FD0FF", c3: "#FFE066", spd: true, isNew: true },
+    { sec: "light", id: "ov_bokeh",   tr: "Bokeh Süzülmesi",  en: "Bokeh Drift",      kind: "pc", bm: "SCREEN", c: "#FFC46B", c2: "#8FD8FF", spd: true, isNew: true },
+    { sec: "light", id: "ov_rays",    tr: "Işık Huzmeleri",   en: "Light Rays",       kind: "pc", bm: "SCREEN", c: "#FFE6B0", spd: true, isNew: true },
+    { sec: "light", id: "ov_sparkle", tr: "Işıltı",           en: "Sparkle Glints",   kind: "pc", bm: "SCREEN", c: "#FFFFFF", c2: "#FFD58A", spd: true, isNew: true }
+  );
+})();

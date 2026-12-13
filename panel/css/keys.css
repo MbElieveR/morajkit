@@ -1,0 +1,136 @@
+/* FLUX — Keyframe Animasyonları (js/keys.js) */
+.modal.ka { padding: 14px; }
+.modal.ka .ka-sheet { max-width: 860px; width: 100%; height: min(760px, calc(100vh - 28px)); display: flex; flex-direction: column; padding: 18px 18px 12px; border-radius: 16px; }
+.ka-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ka-x { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--mut); transition: background .18s var(--e43), color .18s; }
+.ka-x:hover { background: var(--hov); color: var(--tx); }
+.ka-x svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.ka-sub { margin: 4px 0 12px; font-size: 11.5px; line-height: 1.45; color: var(--mut); }
+
+/* Sekmeler */
+.ka-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: 12px; background: var(--cd); box-shadow: inset 0 0 0 1px var(--ln); }
+.ka-tabs button { display: flex; align-items: center; justify-content: center; gap: 7px; height: 36px; border-radius: 9px; font-size: 12.5px; font-weight: 700; color: var(--tx2); transition: background .2s var(--e43), color .2s; }
+.ka-tabs button:hover { background: var(--hov); }
+.ka-tabs button.on { background: var(--inv); color: var(--invtx); }
+.ka-tabs svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+.ka-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px 6px; }
+.ka-main { display: grid; grid-template-columns: minmax(0, 1fr) 268px; gap: 14px; align-items: start; }
+
+/* Kart ızgarası */
+.ka-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.ka-card { display: flex; flex-direction: column; gap: 6px; padding: 6px 6px 8px; border-radius: 12px; background: var(--cd); box-shadow: inset 0 0 0 1px var(--ln); color: var(--tx); text-align: center; transition: box-shadow .18s, background .18s, transform .18s var(--e43); }
+.ka-card:hover { background: var(--hov); }
+.ka-card.on { box-shadow: inset 0 0 0 2px var(--lime), 0 6px 16px -10px rgba(var(--limergb), .9); background: var(--pg); }
+.ka-card:active { transform: scale(.98); }
+.ka-nm { font-size: 11.5px; font-weight: 700; line-height: 1.2; }
+.ka-pv, .ka-stage { position: relative; display: block; width: 100%; padding-top: 62%; overflow: hidden; border-radius: 9px; background:
+  radial-gradient(circle at 50% 50%, rgba(var(--limergb), .10), transparent 65%),
+  linear-gradient(var(--ln) 1px, transparent 1px) 0 0 / 100% 25%,
+  var(--pg); box-shadow: inset 0 0 0 1px var(--ln); }
+.ka-w { position: absolute; top: 0; right: 0; bottom: 0; left: 0; will-change: transform, opacity; }
+.ka-card .ka-w { animation: var(--kan) var(--kad, 2s) linear var(--kpd, 0s) 1 both paused; }
+.ka-card:hover .ka-w, .ka-card:focus-visible .ka-w { animation: var(--kan) var(--kad, 2s) linear 0s infinite running; }
+/* Nesne: küçük bir "logo" (yeşil kare + daire + çizgi); x: %30-70 (önizleme eşlemesi buna göre) */
+.ka-obj { position: absolute; left: 30%; width: 40%; top: 32%; height: 36%; display: block; border-radius: 18% / 34%; background: linear-gradient(140deg, var(--lime), #86B51F); box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .55); }
+.ka-obj b { position: absolute; left: 12%; top: 24%; width: 26%; height: 52%; border-radius: 50%; background: #0A0C0C; }
+.ka-obj s { position: absolute; left: 46%; top: 40%; width: 40%; height: 20%; border-radius: 99px; background: rgba(10, 12, 12, .82); text-decoration: none; }
+.ka-card.on .ka-nm { color: var(--tx); }
+
+/* Seçenekler */
+.ka-opts { position: sticky; top: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: 14px; background: var(--cd); box-shadow: inset 0 0 0 1px var(--ln); }
+.ka-stage { padding-top: 56%; }
+.ka-pn { margin: 0; font-family: var(--fh); font-size: 14px; font-weight: 800; color: var(--tx); }
+.ka-pn small { font-size: 11px; font-weight: 600; color: var(--mut); }
+.ka-f { display: flex; flex-direction: column; gap: 5px; }
+.ka-f > span, .ka-sl > span { font-size: 10.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--tx2); }
+.ka-seg { display: flex; padding: 2px; border-radius: 9px; background: var(--pg); box-shadow: inset 0 0 0 1px var(--ln); }
+.ka-seg button { flex: 1; height: 28px; padding: 0 6px; border-radius: 7px; font-size: 11px; font-weight: 700; color: var(--tx2); white-space: nowrap; transition: background .18s var(--e43), color .18s; }
+.ka-seg button.on { background: var(--inv); color: var(--invtx); }
+.ka-sl { display: grid; grid-template-columns: 62px 1fr 46px; align-items: center; gap: 8px; }
+.ka-sl input[type=range] { width: 100%; accent-color: var(--lime); }
+.ka-sl b { font-size: 11px; text-align: right; color: var(--tx); font-variant-numeric: tabular-nums; }
+.ka-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.ka-chip, .ka-pre { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 2px 3px; border-radius: 8px; background: var(--pg); box-shadow: inset 0 0 0 1px var(--ln); color: var(--tx2); transition: background .18s, box-shadow .18s; }
+.ka-chip:hover, .ka-pre:hover { background: var(--hov); }
+.ka-chip.on, .ka-pre.on { box-shadow: inset 0 0 0 1.5px var(--tx); color: var(--tx); }
+.ka-chip svg, .ka-pre svg { width: 28px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.ka-chip small, .ka-pre small { font-size: 9px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ka-def { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 1.5px var(--pg); }
+.ka-chk { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--ln); }
+.ka-chk label { display: flex; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 600; color: var(--tx); }
+.ka-chk label.off { opacity: .45; }
+.ka-chk input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--lime); }
+.ka-chk > small { margin: -3px 0 2px 22px; font-size: 10px; line-height: 1.4; color: var(--mut); }
+.ka-stg span { font-weight: 600; }
+.ka-stg .inp, .ka-num .inp, .ka-stag2 .inp { width: 52px; height: 26px; padding: 0 6px; border-radius: 7px; border: 1px solid var(--ln2); background: var(--cd2); color: var(--tx); font-size: 11px; }
+.ka-stg small { font-size: 10px; color: var(--mut); }
+.ka-note { margin: 0; font-size: 10.5px; line-height: 1.45; color: var(--mut); }
+
+/* Alt çubuk: tek Uygula düğmesi */
+.ka-foot { flex: none; padding-top: 10px; margin-top: 4px; border-top: 1px solid var(--ln); }
+.ka-gorow { display: flex; align-items: center; gap: 12px; }
+.ka-gorow small { flex: 1; font-size: 10px; line-height: 1.4; color: var(--mut); }
+.modal.ka .ka-go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-width: 150px; height: 40px; padding: 0 22px; border-radius: 11px; font-size: 13px; font-weight: 800; background: var(--lime); color: #0A0C0C; box-shadow: 0 8px 20px -10px rgba(var(--limergb), .9); }
+.modal.ka .ka-go:hover { transform: translateY(-1px); }
+.ka-go svg { width: 13px; height: 13px; fill: currentColor; }
+.ka-go.busy { opacity: .6; pointer-events: none; }
+.ka-msg { margin: 0 0 8px; font-size: 11px; line-height: 1.4; color: var(--tx2); }
+.ka-msg:empty { display: none; }
+.ka-msg.ok { padding: 7px 10px; border-radius: 9px; background: rgba(172, 219, 60, .16); box-shadow: inset 0 0 0 1px rgba(172, 219, 60, .45); color: var(--tx); }
+.ka-msg.warn { padding: 7px 10px; border-radius: 9px; background: rgba(230, 170, 40, .12); color: var(--tx); }
+.ka-msg.err { padding: 8px 10px; border-radius: 9px; background: rgba(194, 65, 45, .10); box-shadow: inset 0 0 0 1px rgba(194, 65, 45, .35); color: #C2412D; font-weight: 600; }
+.ka-msg.busy { color: var(--mut); }
+
+/* Gelişmiş */
+.ka-adv { margin-top: 14px; border-radius: 12px; background: var(--cd); box-shadow: inset 0 0 0 1px var(--ln); }
+.ka-adv summary { display: flex; align-items: center; gap: 8px; padding: 11px 12px; font-size: 12px; font-weight: 700; color: var(--tx2); cursor: pointer; list-style: none; }
+.ka-adv summary::-webkit-details-marker { display: none; }
+.ka-adv summary svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; transition: transform .2s var(--e43); }
+.ka-adv[open] summary svg { transform: rotate(90deg); }
+.ka-adv[open] { padding-bottom: 12px; }
+.ka-adv > :not(summary) { margin-left: 12px; margin-right: 12px; }
+.ka-adv .ka-note { margin-bottom: 10px; }
+.ka-curve { display: flex; gap: 10px; }
+.ka-cvbox { flex: none; width: 200px; border-radius: 10px; background: var(--pg); box-shadow: inset 0 0 0 1px var(--ln); }
+.ka-svg { display: block; width: 100%; height: auto; touch-action: none; }
+.ka-box { fill: none; stroke: var(--ln2); stroke-dasharray: 3 3; }
+.ka-hl { stroke: var(--mut); stroke-width: 1; fill: none; }
+.ka-cv { fill: none; stroke: var(--tx); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ka-end { fill: var(--tx); }
+.ka-h { fill: var(--lime); stroke: var(--pg); stroke-width: 2; cursor: grab; }
+.ka-h:active { cursor: grabbing; }
+.ka-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ka-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 4px; }
+.ka-num { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.ka-num label { display: flex; flex-direction: column; gap: 2px; font-size: 9px; color: var(--mut); }
+.ka-num .inp { width: 100%; }
+.ka-inf { margin: 8px 0 0; font-size: 10.5px; color: var(--mut); }
+.ka-inf b { color: var(--tx2); }
+.ka-row { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.modal.ka .ka-row .btn { height: 30px; padding: 0 13px; border-radius: 9px; font-size: 11px; }
+.ka-tools { justify-content: stretch; }
+.ka-tool { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; height: 34px; border-radius: 10px; background: var(--pg); box-shadow: inset 0 0 0 1px var(--ln); color: var(--tx); font-size: 11px; font-weight: 600; transition: background .18s; }
+.ka-tool:hover { background: var(--hov); }
+.ka-tool svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ka-stag2 > span { margin-right: auto; font-size: 11px; font-weight: 600; color: var(--tx2); }
+.ka-stag2 small { font-size: 10px; color: var(--mut); }
+
+/* Dar panel */
+@media (max-width: 640px) {
+  .ka-main { grid-template-columns: 1fr; }
+  .ka-opts { position: static; }
+  .ka-stage { padding-top: 44%; }
+  .ka-chips { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+}
+@media (max-width: 420px) {
+  .modal.ka { padding: 6px; }
+  .modal.ka .ka-sheet { height: calc(100vh - 12px); padding: 14px 12px 10px; }
+  .ka-grid { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 6px; }
+  .ka-nm { font-size: 10.5px; }
+  .ka-tabs button { height: 34px; font-size: 12px; }
+  .ka-curve { flex-direction: column; }
+  .ka-cvbox { width: 100%; }
+  .modal.ka .ka-go { min-width: 120px; }
+  .ka-gorow small { display: none; }
+}
