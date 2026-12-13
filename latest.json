@@ -1,8 +1,8 @@
 {
-  "version": "4.4.0",
-  "ref": "c5c0348343adf8fdf13fb9a168f47d879cd92846",
+  "version": "4.5.0",
+  "ref": "7b607c413af44f97b8f21b0197ca08cd3d6ccc32",
   "notes": {
-    "tr": "3D zemin akışı (10 sn takip, Zemin Oluştur, zemine çizim), her boyuta uyan geçişler, Cihazlar, Ölçüler, Fontlar aracı, yeni arka plan.",
-    "en": "3D ground workflow (10 s tracking, Create Ground, drawing on the ground), transitions that fit every aspect ratio, Devices, Measures, Fonts tool, new background."
+    "tr": "İfade Kütüphanesi, Akıllı Keyframe Stüdyosu, Katman Düzenleyici, Derin Komp Kopyası; yola ve zemine yapışan yazılar yeni zemin akışıyla baştan yapıldı.",
+    "en": "Expression Library, Smart Keyframe Studio, Layer Organizer, Deep Comp Duplicator; road and ground text rebuilt on the new ground workflow."
   }
 }
