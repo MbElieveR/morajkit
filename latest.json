@@ -1,8 +1,8 @@
 {
-  "version": "4.8.0",
-  "ref": "1bc0271754eebeb31930c25e60c6184a6aaa4149",
+  "version": "4.9.0",
+  "ref": "69689723a9362b9fb210a787f4cfd2028b204969",
   "notes": {
-    "tr": "Premiere Pro'da yeni Konum sekmesi (pin, etiket, başlık, ölçü öğeleri), güncelleme artık yükleyicide seçilen uygulamaları koruyor.",
-    "en": "New Location tab in Premiere Pro (pins, labels, titles, measure items); updates now keep the apps chosen in the installer."
+    "tr": "Premiere Pro baştan elden geçirildi: yazılar, şekiller, sayaçlar ve callout'lar animasyonlu şeffaf klip olarak sekansa ekleniyor (sürükle-bırak da var); 'Seçili klibime uygula' ile kendi yazı klibine giriş/çıkış animasyonu.",
+    "en": "Premiere Pro overhaul: texts, shapes, counters and callouts are added to the sequence as animated transparent clips (drag and drop too); 'Apply to my selected clip' adds in/out animation to your own text clip."
   }
 }
