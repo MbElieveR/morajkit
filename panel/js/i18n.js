@@ -1107,3 +1107,55 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     KEY_SPATIAL: "Motion paths can't have negative speed: set to 0", KEY_SKIP: "Some keyframes couldn't be changed", KEY_SHORT: "Skipped a property with too few keyframes", KEY_LOCKED: "Skipped locked layer"
   });
 })();
+
+/* ==== FLUX Maps (maps): Haritalar sekmesi — yalnız After Effects ==== */
+(function () {
+  const I = window.I18N;
+  I.tr.tabs.maps = "Haritalar"; I.en.tabs.maps = "Maps";
+  I.tr.tabSub.maps = "Küre yakınlaşma, ülke vurgusu, konum pini, rota ve kamera uçuşu: çevrimdışı, düzenlenebilir harita sahneleri";
+  I.en.tabSub.maps = "Globe zoom, country highlight, location pin, route and flyover: offline, editable map scenes";
+  I.tr.toolT.maps = ["Haritalar", "Şehir ya da ülke ara, animasyonlu harita sahnesi kur"];
+  I.en.toolT.maps = ["Maps", "Search a city or country, build an animated map scene"];
+  I.tr.maps = {
+    searchPh: "Şehir, ülke ya da enlem, boylam ara… (ör. İstanbul, Türkiye, 41.01, 28.97)",
+    hint: "Haritaya tıkla: en yakın şehri ekle. Önizleme After Effects'teki sahneyle aynı projeksiyonu kullanır.",
+    noLoc: "Konum ekle: yukarıdan ara ya da haritaya tıkla.", need2: "Rota için en az 2 konum ekle.", firstOnly: "Bu sahne yalnızca ilk konumu kullanır.",
+    up: "Yukarı taşı", remove: "Kaldır", scenesH: "Sahne", stylesH: "Stil",
+    scenes: {
+      globe: ["Dünya Yakınlaşma", "Küre dönüp hedefe yaklaşır, düz haritaya geçer"],
+      country: ["Ülke Vurgusu", "Sınır çizilerek belirir, dolgu ve ad etiketi"],
+      pin: ["Konum Pini", "Pin düşer, radar dalgaları yayılır"],
+      route: ["Rota", "Büyük daire yayı çizilir, uçak gider, mesafe sayar"],
+      fly: ["Kamera Uçuşu", "Eğik 2.5D harita, kamera noktalar arasında gezer"]
+    },
+    styles: { dark: "Koyu", light: "Açık", flux: "FLUX", paper: "Kağıt", sat: "Uydu-benzeri" },
+    dur: "Animasyon süresi", unit: "Mesafe birimi", grid: "Izgara", labels: "Etiketler", dist: "Mesafe etiketi",
+    go: "Haritayı Oluştur", done: "Harita sahnesi eklendi: renkler ve boyutlar Özelleştir'de",
+    noHost: "Harita sahneleri After Effects'te oluşturulur (önizleme burada çalışır).",
+    prOnly: "Haritalar şimdilik yalnızca After Effects'te çalışır.",
+    src: "Harita verisi: Natural Earth (kamu malı). Çevrimdışı; harici harita servisi kullanılmaz."
+  };
+  I.en.maps = {
+    searchPh: "Search a city, country or lat, lon… (e.g. Istanbul, Turkey, 41.01, 28.97)",
+    hint: "Click the map to add the nearest city. The preview uses the same projection as the After Effects scene.",
+    noLoc: "Add a location: search above or click the map.", need2: "Add at least 2 locations for a route.", firstOnly: "This scene uses the first location only.",
+    up: "Move up", remove: "Remove", scenesH: "Scene", stylesH: "Style",
+    scenes: {
+      globe: ["Globe Zoom", "The globe spins to the target, then turns into a flat map"],
+      country: ["Country Highlight", "The border draws on, then fill and a name label"],
+      pin: ["Location Pin", "A pin drops and radar waves ripple out"],
+      route: ["Route", "A great-circle arc draws on, a plane flies, the distance counts up"],
+      fly: ["Flyover", "Tilted 2.5D map, the camera travels between points"]
+    },
+    styles: { dark: "Dark", light: "Light", flux: "FLUX", paper: "Paper", sat: "Satellite-like" },
+    dur: "Animation duration", unit: "Distance unit", grid: "Grid", labels: "Labels", dist: "Distance label",
+    go: "Create Map", done: "Map scene added: colors and sizes are in Customize",
+    noHost: "Map scenes are built in After Effects (the preview works here).",
+    prOnly: "Maps currently work in After Effects only.",
+    src: "Map data: Natural Earth (public domain). Offline; no external map service."
+  };
+  Object.assign(I.tr.errors, { MAP_NOLOC: "Önce bir konum ekle (şehir, ülke ya da enlem, boylam).", MAP_ROUTE2: "Rota için en az 2 konum gerekir." });
+  Object.assign(I.en.errors, { MAP_NOLOC: "Add a location first (city, country or lat, lon).", MAP_ROUTE2: "A route needs at least 2 locations." });
+  Object.assign(I.tr.warns, { MAP_FIRST: "Yalnızca ilk konum kullanıldı", MAP_SIMPLE: "Harita hız için daha çok sadeleştirildi", MAP_NOGEO: "Kara verisi gelmedi: yalnızca deniz çizildi", MAP_LONG: "Sahne kompozisyondan uzun: sonu taşıyor" });
+  Object.assign(I.en.warns, { MAP_FIRST: "Only the first location was used", MAP_SIMPLE: "Map simplified further for speed", MAP_NOGEO: "No land data received: sea only", MAP_LONG: "Scene is longer than the comp: its end runs past" });
+})();

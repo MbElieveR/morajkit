@@ -5270,5 +5270,5 @@ var Moraj = (function () {
             return "ERR|EX|" + String(e) + (e.line ? " (line " + e.line + ")" : "");
         }
     }
-    return { run: run, cust: cust, ext: ext, ping: function () { return APP; }, version: "4.6.0" };
+    return { run: run, cust: cust, ext: ext, ping: function () { return APP; }, version: "4.7.0" };
 })();

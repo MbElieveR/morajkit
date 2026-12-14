@@ -1,4 +1,4 @@
-/* FLUX v4.6 - panel (eski adı Moraj) */
+/* FLUX v4.7 - panel (eski adı Moraj) */
 (function () {
   "use strict";
   const cep = window.__adobe_cep__;
@@ -13,12 +13,13 @@
     shA: "#ACDB3C", shB: "#FFFFFF", shW: "mid", shPace: "medium", shLabel: "", favs: [],
     txtPack: "pre", ctA: "#ACDB3C", ctInk: "#FFFFFF", ctTo: "", ctDur: "2", ctLabel: "", fxCol: "auto", fxA: "#7FD8FF", fxB: "#FFFFFF", fxSize: "m", fxPace: "medium",
     elSize: "m", elFlip: "off", elLoop: "off", ovAmt: "mid", ovBlend: "auto", ovFps: "12", dvColor: "night", dvPace: "med", dvSize: "m", clickMode: "sel", seen: [] };
-  const TABS = ["home", "lib", "tools", "fav", "text", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "bg", "look", "sfx"];
+  const TABS = ["home", "lib", "tools", "fav", "text", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "bg", "look", "sfx", "maps"];
   const MODS = ["text", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "bg", "look", "sfx"].filter((m) => (m !== "overlay" && m !== "device") || (window.MORAJ && window.MORAJ[m]));
   const SFX = window.MORAJ_SFX || [];
   let S = Object.assign({}, DEF);
   try { Object.assign(S, JSON.parse(localStorage.getItem("moraj.v3") || "{}")); } catch (e) { }
   if (TABS.indexOf(S.tab) < 0) S.tab = "home";
+  if (S.tab === "maps" && /PPRO/.test((() => { try { return JSON.parse(cep.getHostEnvironment()).appName; } catch (e) { return ""; } })())) S.tab = "home"; // Haritalar yalnız AE
   // v4.1: stüdyo yerleşimi Keşfet ile açılır
   if (!S.flux41) { S.tab = "home"; S.flux41 = 1; }
   // v4.3: açık tema varsayılan; Ana Sayfa ile açılır (koyu tema Ayarlar'dan)
@@ -47,7 +48,7 @@
     if (!cep) return;
     if ((await evalScript("typeof Moraj")) !== "object" || (await evalScript("typeof Moraj.ext")) !== "function") { await evalScript(`$.evalFile("${extPath() + "/jsx/host.jsx"}")`); modsOK = false; }
     if (modsOK) return;
-    for (const m of ["counter", "fx", "overlay", "device", "organize", "expr", "keys"]) await evalScript(`try { $.evalFile("${extPath() + "/jsx/" + m + ".jsx"}"); "1"; } catch (e) { "0"; }`);
+    for (const m of ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps"]) await evalScript(`try { $.evalFile("${extPath() + "/jsx/" + m + ".jsx"}"); "1"; } catch (e) { "0"; }`);
     modsOK = true;
   }
   // İfade Kütüphanesi / Akıllı Keyframe (js/expr.js, js/keys.js) aynı köprüyü kullanır
@@ -529,7 +530,7 @@
     cardN = 0; $("[data-list=feat]").innerHTML = section("", FEAT.map((f) => { const it = find(f[0], f[1]); return it ? card(f[0], it) : ""; }).join(""));
     cardN = 0; $("[data-list=all]").innerHTML = MODS.map((m) => `<div class="msec" data-m="${m}">` + section(t.tabs[m], LIB[m]().map((p) => card(m, p)).join("")) + `</div>`).join("");
     const total = MODS.reduce((a, m) => a + LIB[m]().length, 0);
-    const counts = { text: K.text.length, camera: K.camera.length, trans: K.trans.length, loc: K.loc.length, shape: K.shape.length, counter: K.counter.length, fx: K.fx.length, el: (K.el || []).length, overlay: (K.overlay || []).length, device: (K.device || []).length, bg: K.bg.length, look: K.look.length, sfx: SFX.length, home: "", lib: "", tools: "", fav: S.favs.length || "" };
+    const counts = { text: K.text.length, camera: K.camera.length, trans: K.trans.length, loc: K.loc.length, shape: K.shape.length, counter: K.counter.length, fx: K.fx.length, el: (K.el || []).length, overlay: (K.overlay || []).length, device: (K.device || []).length, bg: K.bg.length, look: K.look.length, sfx: SFX.length, maps: "", home: "", lib: "", tools: "", fav: S.favs.length || "" };
     $("#lcTitle").textContent = t.lcTitle; $("#lcSub").textContent = t.lcSub(total, MODS.length);
     $("#lcFill").style.width = Math.min(100, Math.round(total / 2.4)) + "%";
     renderHome();
@@ -710,7 +711,7 @@
     $("#libTiles").innerHTML = MODS.map((m) => tileHTML(m, false)).join("");
     $("#featChips").innerHTML = FEATG.filter((g) => !g[1] || g[1].some((m) => MODS.indexOf(m) >= 0)).map((g) => `<button class="chip${featCat === g[0] ? " on" : ""}" data-fc="${g[0]}">${g[0] === "all" ? t.all : t.tabs[g[0]]}</button>`).join("");
     $("#libChips").innerHTML = [["all"]].concat(MODS.map((m) => [m])).map((g) => `<button class="chip${libCat === g[0] ? " on" : ""}" data-lc="${g[0]}">${g[0] === "all" ? t.all : t.tabs[g[0]]}</button>`).join("");
-    const T2 = t.toolT, AE_ONLY = ["track", "organize", "deepdup", "expr", "keys"], ic = {
+    const T2 = t.toolT, AE_ONLY = ["track", "organize", "deepdup", "expr", "keys", "maps"], ic = {
       cust: '<svg viewBox="0 0 20 20"><path d="M4 5h7M15 5h1M4 10h2M10 10h6M4 15h9M17 15h-1"/><circle cx="13" cy="5" r="1.8"/><circle cx="8" cy="10" r="1.8"/><circle cx="15" cy="15" r="1.8"/></svg>',
       track: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="1.6"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3"/></svg>',
       newText: '<svg viewBox="0 0 20 20"><path d="M4 5h9M8.5 5v11M13 12h5M15.5 9.5v5"/></svg>',
@@ -718,6 +719,7 @@
       deepdup: '<svg viewBox="0 0 20 20"><rect x="2.5" y="6.5" width="9" height="9" rx="1.8"/><path d="M6.5 6.5V4.3c0-1 .8-1.8 1.8-1.8h7.4c1 0 1.8.8 1.8 1.8v7.4c0 1-.8 1.8-1.8 1.8h-4.2"/><rect x="5" y="10" width="4" height="3" rx=".6"/></svg>',
       expr: '<svg viewBox="0 0 20 20"><path d="M7 4.5c-2 0-2 1.2-2 2.7s-.6 2.3-2 2.8c1.4.5 2 1.3 2 2.8s0 2.7 2 2.7M13 4.5c2 0 2 1.2 2 2.7s.6 2.3 2 2.8c-1.4.5-2 1.3-2 2.8s0 2.7-2 2.7"/><circle cx="10" cy="10" r="1"/></svg>',
       keys: '<svg viewBox="0 0 20 20"><path d="M3 15.5c4.5 0 5-11 14-11"/><path d="m5.5 13 2 2-2 2-2-2zM14.5 2.5l2 2-2 2-2-2z"/></svg>',
+      maps: '<svg viewBox="0 0 20 20"><path d="m2.5 5 5-2 5 2 5-2v12l-5 2-5-2-5 2z"/><path d="M7.5 3v12M12.5 5v12"/></svg>',
       fonts: '<svg viewBox="0 0 20 20"><path d="M3 16 7.5 4h1L13 16M4.8 11.5h6.4M13.5 16v-5.2a2.3 2.3 0 0 1 4.5 0V16M13.5 13.2h4.5"/></svg>',
       update: '<svg viewBox="0 0 20 20"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.2h-3.2"/></svg>',
       settings: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.2v2.2M10 15.6v2.2M2.2 10h2.2M15.6 10h2.2M4.5 4.5l1.6 1.6M13.9 13.9l1.6 1.6M4.5 15.5l1.6-1.6M13.9 6.1l1.6-1.6"/><circle cx="10" cy="10" r="5.4"/></svg>',
@@ -755,6 +757,7 @@
     else if (k === "organize" || k === "deepdup") { if (window.FluxOrganize) window.FluxOrganize.open(k); }
     else if (k === "expr") { if (window.FluxExpr) window.FluxExpr.open(); }
     else if (k === "keys") { if (window.FluxKeys) window.FluxKeys.open(); }
+    else if (k === "maps") goTab("maps");
     else if (k === "feedback") openFb();
     else if (k === "cust") $("#custBtn").click();
   });
@@ -1143,7 +1146,8 @@
     $("#paneTitle").textContent = t.tabs[S.tab]; $("#paneSub").textContent = t.tabSub[S.tab];
     $("#pageHead").hidden = S.tab === "home"; $("#navSec").textContent = t.navSec;
     $$("#topnav [data-top]").forEach((b) => { b.textContent = t.tabs[b.dataset.top]; });
-    $$(".nv").forEach((b) => { if (MODS.indexOf(b.dataset.tab) < 0 && b.dataset.tab !== "home" && b.dataset.tab !== "fav") b.hidden = true; });
+    $$(".nv").forEach((b) => { if (MODS.indexOf(b.dataset.tab) < 0 && b.dataset.tab !== "home" && b.dataset.tab !== "fav" && b.dataset.tab !== "maps") b.hidden = true; });
+    $$('.nv[data-tab="maps"]').forEach((b) => { b.hidden = isPR; }); // Haritalar yalnız AE
     $$(".app-r em").forEach((x) => { x.textContent = x.parentNode.classList.contains("on") ? t.appOn : t.appOff; });
     $("#shLabel").placeholder = t.btnPh; $("#shLabel").value = S.shLabel || "";
     $("#ctTo").placeholder = t.ctToPh; $("#ctTo").value = S.ctTo || ""; $("#ctLabel").placeholder = t.lblTextPh; $("#ctLabel").value = S.ctLabel || "";
@@ -1164,6 +1168,7 @@
     if (!$("#fb").hidden) renderFb();
     status(host ? t.ready : t.noHost, host ? "" : "warn");
     requestAnimationFrame(() => moveInk(false));
+    if (window.FluxMaps) window.FluxMaps.render(t); // Haritalar (js/maps.js)
   }
   document.addEventListener("keydown", (e) => { const el = e.target; if ((e.key === "Enter" || e.key === " ") && el && el.matches && el.matches(".nv, #langBtn")) { e.preventDefault(); el.click(); } });
   $("#custBtn2").addEventListener("click", () => $("#custBtn").click());
@@ -1221,7 +1226,7 @@
       g.hidden = !n; const h = g.previousElementSibling; if (h && h.classList.contains("sec")) h.hidden = !n;
       if (n) any = true;
     });
-    $("#empty").hidden = any || S.tab === "tools";
+    $("#empty").hidden = any || S.tab === "tools" || S.tab === "maps";
     document.body.classList.toggle("searching", !!q);
     if (!q) { if (S.tab === "lib") libFilter(); if (S.tab === "home") featFilter(); }
   }
