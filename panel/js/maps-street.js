@@ -311,7 +311,7 @@
     ctx.clearRect(0, 0, W, H); ctx.fillStyle = m.sty.bg; ctx.fillRect(0, 0, W, H);
     if (m.empty) { placeholder(ctx, m); lastCam = null; return; }
     const base = ctx.getTransform(), len = m.plan.len, C = FM.camAt(m.plan.K, t, W, H, 1 + 0.08 * E(t / len)), z = C[2], rz = Math.sqrt(z);
-    lastCam = C;
+    lastCam = C; m.lastCam = C; // klip çizimi (js/prv-maps.js) önizlemenin tıklama kamerasını bozmasın
     const scr = (x, y) => [W / 2 + (x - C[0]) * z, H / 2 + (y - C[1]) * z];
     ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-C[0], -C[1]);
     ctx.lineJoin = "round"; ctx.lineCap = "round";
@@ -351,7 +351,7 @@
     m.pins.forEach((pp, i) => { const q = scr(pp.x, pp.y); drawPinAt(ctx, m, pp, t - m.plan.T[i], q[0], q[1], true); });
     // atıf (sabit köşe)
     ctx.globalAlpha = fade(ST.attr, 0.5) * 0.7; ctx.font = `500 ${Math.round(15 * f)}px Menda, system-ui, sans-serif`; ctx.textAlign = "right"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = p.ink;
-    ctx.fillText(lang() === "en" ? "© OpenStreetMap contributors" : "© OpenStreetMap katkıda bulunanlar", W - 22 * f, H - 20 * f); ctx.globalAlpha = 1;
+    ctx.fillText((m.L || lang()) === "en" ? "© OpenStreetMap contributors" : "© OpenStreetMap katkıda bulunanlar", W - 22 * f, H - 20 * f); ctx.globalAlpha = 1;
   }
 
   // ---------------- AE yükü ----------------
@@ -513,9 +513,10 @@
   }
   // önizlemeye tıklama: o noktaya pin bırak (ad: Nominatim reverse; bulunamazsa "Nokta n")
   async function clickAt(m, x, y) {
-    if (!m || m.empty || !cur || !lastCam) return null;
+    const C = (m && m.lastCam) || lastCam;
+    if (!m || m.empty || !cur || !C) return null;
     if (SS.pins.length >= MAXP) { flash(T().max || ""); return null; }
-    const C = lastCam, mx = C[0] + (x - m.W / 2) / C[2], my = C[1] + (y - m.H / 2) / C[2];
+    const mx = C[0] + (x - m.W / 2) / C[2], my = C[1] + (y - m.H / 2) / C[2];
     const dx = m.vw.x + (mx - m.W / 2) / m.k, dy = m.vw.y + (my - m.H / 2) / m.k, ll = FM.m2ll(dx, dy, cur.box.lat, cur.box.lon);
     const t = T(), p = addPin({ n: (t.pt || "Nokta") + " " + (SS.pins.length + 1), lat: +ll[0].toFixed(6), lon: +ll[1].toFixed(6), kind: "gen", type: "" }, true);
     if (!p) return null;

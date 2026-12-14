@@ -1348,3 +1348,40 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
   Object.assign(I.tr.warns, { MAP_CAMKEY: "Kamera anahtar kareleri eklenemedi: Kontrol'deki Kamera X / Y / Yakınlığı'nı elle canlandır" });
   Object.assign(I.en.warns, { MAP_CAMKEY: "Camera keyframes could not be added: animate Camera X / Y / Zoom on Kontrol by hand" });
 })();
+
+/* ==== mapclip: Haritalar "Video klip" çıktısı (js/prv-maps.js + js/prclip.js + host AE.clipImport; maps.jsx'e bağlı değil) ==== */
+(function () {
+  const I = window.I18N;
+  I.tr.maps.clip = {
+    out: "Çıktı", outClip: "Video klip (önerilen)", outLayers: "Düzenlenebilir katmanlar",
+    hClip: "Harita önizlemedeki gibi kare kare çizilir, şeffaf bir video olarak kompozisyona eklenir (proje yanındaki “FLUX Klipler” klasörü). Ek modül gerekmez.",
+    hLayers: "Harita After Effects'te şekil / yazı katmanları ve Kontrol efektleriyle kurulur (jsx/maps.jsx modülü gerekir).",
+    dur: "Klip süresi", auto: "Oto", s: "sn", go: "Video olarak ekle",
+    prep: "Hazırlanıyor…", prog: (p) => `Video hazırlanıyor %${p} · iptal için Esc`, importing: "After Effects'e aktarılıyor…",
+    done: "Harita videosu kompozisyona eklendi (FLUX Klipler)",
+    alt: "Video olarak ekle", altQ: "Video klip yolu bu modüle ihtiyaç duymaz:",
+    noCore: "Klip motoru (js/prclip.js) yüklenemedi.",
+    errors: {
+      CLIP_HOST: (d) => "After Effects betiği (jsx/host.jsx) yenilenemedi" + (d ? ": " + d : "") + ". Paneli kapatıp aç.",
+      CLIP_IMPORT: (d) => "Video After Effects'e aktarılamadı" + (d ? ": " + d : "") + ".",
+      CLIP_MISSING: (d) => "Video dosyası bulunamadı: " + (d || ""),
+      NO_COMP: "Açık bir kompozisyon bulunamadı."
+    }
+  };
+  I.en.maps.clip = {
+    out: "Output", outClip: "Video clip (recommended)", outLayers: "Editable layers",
+    hClip: "The map is drawn frame by frame exactly like the preview and added to the comp as a transparent video (“FLUX Klipler” folder next to the project). No extra module needed.",
+    hLayers: "The map is built in After Effects from shape / text layers with Kontrol effects (needs the jsx/maps.jsx module).",
+    dur: "Clip length", auto: "Auto", s: "s", go: "Add as video",
+    prep: "Preparing…", prog: (p) => `Rendering video ${p}% · Esc to cancel`, importing: "Importing into After Effects…",
+    done: "Map video added to the comp (FLUX Klipler)",
+    alt: "Add as video", altQ: "The video clip route doesn't need this module:",
+    noCore: "The clip engine (js/prclip.js) failed to load.",
+    errors: {
+      CLIP_HOST: (d) => "Couldn't refresh the After Effects script (jsx/host.jsx)" + (d ? ": " + d : "") + ". Close and reopen the panel.",
+      CLIP_IMPORT: (d) => "Couldn't import the video into After Effects" + (d ? ": " + d : "") + ".",
+      CLIP_MISSING: (d) => "Video file not found: " + (d || ""),
+      NO_COMP: "No open composition found."
+    }
+  };
+})();

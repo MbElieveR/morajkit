@@ -135,3 +135,12 @@ body.tab-maps #cta { display: none; }
 .mp-pmsg { min-height: 0; margin: 0 4px; } .mp-pmsg:empty { display: none; }
 /* genel ".ok" (kart onay katmanı: absolute, saydam) durum satırlarını gizliyordu */
 .mp-sstat.ok, .mp-msg.ok { position: static; z-index: auto; display: block; opacity: 1; background: none; pointer-events: auto; transition: none; }
+/* ==== mapclip: Çıktı anahtarı (Video klip / Düzenlenebilir katmanlar) + klip süresi ==== */
+.mp-out { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--mpc); box-shadow: inset 0 0 0 1px var(--ln); }
+.mp-out .mp-o { flex-wrap: wrap; }
+.mp-out .mp-seg { flex-wrap: wrap; }
+.mp .mp-out .mp-seg button { padding: 4px 10px; }
+.mp-outh { margin: 0; font-size: 10.5px; line-height: 1.45; color: var(--mut); }
+.mp-msg.busy { color: var(--tx2); font-variant-numeric: tabular-nums; }
+.mp-alt-t { color: var(--tx2); }
+.mp .mp-alt { display: inline-flex; align-items: center; height: 26px; margin: 4px 0 0 6px; padding: 0 10px; border-radius: 7px; font-size: 11.5px; font-weight: 700; background: #ACDB3C; color: #0A0C0C; border: 0; cursor: pointer; }

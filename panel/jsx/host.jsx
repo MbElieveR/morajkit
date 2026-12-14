@@ -4363,8 +4363,92 @@ var Moraj = (function () {
         } catch (e4) { }
         return comps.length === 1 ? comps[0] : null;
     };
+    // ==================================================================
+    //  HARİTA KLİBİ (mapclip): panel haritayı <canvas>'ta kare kare çizip şeffaf MOV / PNG dizisi yazar,
+    //  burada yalnız içe aktarılıp kompozisyona konur. jsx/maps.jsx modülüne HİÇ bağlı değildir.
+    // ==================================================================
+    AE.CLIP_DIR = "FLUX Klipler";
+    AE.clipDir = function () {
+        var base = null, d;
+        try { if (app.project.file) { base = app.project.file.parent; } } catch (e) { base = null; }
+        if (!base || !base.exists) { base = Folder.myDocuments; }
+        d = new Folder(base.fsName + "/" + AE.CLIP_DIR);
+        if (!d.exists) { try { d.create(); } catch (e1) { } }
+        if (!d.exists) { d = new Folder(Folder.temp.fsName + "/" + AE.CLIP_DIR); try { d.create(); } catch (e2) { } }
+        return d;
+    };
+    // Klip boyutu / kare hızı / klasör (komp yoksa içe aktarırken açılacak 1920x1080 30 fps varsayılır)
+    AE.clipInfo = function () {
+        var comp = AE.findComp(), d = AE.clipDir(), w = 1920, h = 1080, fps = 30, nm = "", ph = 0, cd = 0, dir;
+        if (comp) { w = comp.width; h = comp.height; fps = comp.frameRate; nm = comp.name; ph = comp.time; cd = comp.duration; }
+        dir = jstr(String(d.fsName).replace(/\\/g, "/"));
+        return '{"w":' + Number(w) + ',"h":' + Number(h) + ',"fps":' + Number(fps) + ',"dir":' + dir + ',"cdir":' + dir +
+            ',"comp":' + jstr(nm) + ',"newComp":' + (comp ? "false" : "true") + ',"ph":' + Number(ph) + ',"cdur":' + Number(cd) + '}';
+    };
+    AE.clipFolder = function () {
+        var i, it, F;
+        try {
+            for (i = 1; i <= app.project.numItems; i++) { it = app.project.item(i); if (it instanceof FolderItem && it.name === AE.CLIP_DIR) { return it; } }
+            F = app.project.items.addFolder(AE.CLIP_DIR);
+            try { var R = AE.fluxFolder(); if (R) { F.parentFolder = R; } } catch (e0) { }
+            return F;
+        } catch (e) { return null; }
+    };
+    AE.normPath = function (p) { return String(p || "").replace(/\\/g, "/").toLowerCase(); };
+    // Aynı dosya daha önce içe aktarıldıysa (önbellekten gelen klip) yeniden aktarılmaz
+    AE.clipFind = function (path) {
+        var i, it, f, want = AE.normPath(path);
+        try {
+            for (i = 1; i <= app.project.numItems; i++) {
+                it = app.project.item(i);
+                if (!(it instanceof FootageItem)) { continue; }
+                f = null;
+                try { f = it.file || (it.mainSource ? it.mainSource.file : null); } catch (e0) { f = null; }
+                if (f && AE.normPath(f.fsName) === want) { return it; }
+            }
+        } catch (e) { }
+        return null;
+    };
+    AE.clipImport = function (P, warns) {
+        var f = new File(P.clip), path = String(f.fsName), comp = AE.findComp(), it, io, L, top = null, sel, i;
+        if (!f.exists) { throw new Fail("CLIP_MISSING", P.clip); }
+        var fps = Number(P.fps) || 30, d = Math.max(1 / fps, Number(P.dur) || 5);
+        var base = "FLUX Harita" + (P.name ? " · " + String(P.name).substring(0, 60) : "");
+        app.beginUndoGroup("FLUX: Harita klibi");
+        try {
+            if (!comp) {
+                comp = app.project.items.addComp("FLUX Harita", 1920, 1080, 1, Math.max(10, Math.ceil(d)), fps);
+                try { comp.openInViewer(); } catch (eV) { }
+                warns.push("MAP_NEWCOMP");
+            }
+            it = AE.clipFind(path);
+            if (!it) {
+                io = new ImportOptions(f);
+                if (P.seqImg) { try { io.sequence = true; } catch (eS) { } try { io.forceAlphabetical = true; } catch (eA) { } }
+                try { it = app.project.importFile(io); } catch (eI) { throw new Fail("CLIP_IMPORT", String(eI)); }
+                if (!it) { throw new Fail("CLIP_IMPORT", path); }
+                try { var F = AE.clipFolder(); if (F) { it.parentFolder = F; } } catch (eF) { }
+                if (P.seqImg) { try { it.mainSource.conformFrameRate = fps; } catch (eR) { } }
+                try { it.mainSource.alphaMode = AlphaMode.STRAIGHT; } catch (eM) { }
+            }
+            sel = comp.selectedLayers || [];
+            for (i = 0; i < sel.length; i++) { if (!top || sel[i].index < top.index) { top = sel[i]; } }
+            L = comp.layers.add(it);
+            if (top) { try { L.moveBefore(top); } catch (eB) { } L.startTime = top.inPoint; }
+            else { try { L.moveToBeginning(); } catch (eT) { } L.startTime = comp.time; }
+            L.name = AE.layerName(comp, base);
+            for (i = 1; i <= comp.numLayers; i++) { try { comp.layer(i).selected = false; } catch (eD) { } }
+            try { L.selected = true; } catch (eL) { }
+            if (L.startTime + d > comp.duration + 0.001) { warns.push("MAP_LONG"); }
+        } finally {
+            app.endUndoGroup();
+        }
+        return 1;
+    };
     AE.MODS = ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps"];
     AE.run = function (P) {
+        // Harita klibi: modül dağıtımından ÖNCE (maps.jsx yüklenmemiş olsa da çalışır)
+        if (P.cat === "mapclip") { var wc = []; return { n: AE.clipImport(P, wc), warns: wc }; }
         AE._fok = {}; AE._fchk = false; AE.fontLog = []; // font önbelleği her çalıştırmada tazelenir (Fontlar aracıyla yeni kurulanlar görülsün)
         // Ayrı dosyadaki modül yüklenemediyse (ör. maps.jsx sözdizimi hatası) sessizce "OK" dönme: açık hata ver
         if (inArr(AE.MODS, P.cat) && !AE.MOD[P.cat]) { throw new Fail("NO_MOD", P.cat); }
@@ -5817,6 +5901,8 @@ var Moraj = (function () {
     // v4.8: Premiere Konum için sekans boyutu ve görsel klasörü
     function info() {
         try {
+            // mapclip: After Effects'te etkin komp boyutu / kare hızı / "FLUX Klipler" klasörü
+            if (APP === "aftereffects") { return "OK|" + AE.clipInfo(); }
             if (APP !== "premierepro") { return "ERR|PR_ONLY|"; }
             return "OK|" + PR.info();
         } catch (e) {
@@ -5824,5 +5910,5 @@ var Moraj = (function () {
             return "ERR|EX|" + String(e);
         }
     }
-    return { run: run, cust: cust, ext: ext, info: info, ping: function () { return APP; }, has: function (nm) { return AE.MOD[nm] ? "1" : "0"; }, mods: function () { var k, r = []; for (k in AE.MOD) { if (AE.MOD.hasOwnProperty(k)) { r.push(k); } } return r.join(","); }, version: "5.0.2" };
+    return { run: run, cust: cust, ext: ext, info: info, ping: function () { return APP; }, has: function (nm) { return AE.MOD[nm] ? "1" : "0"; }, mods: function () { var k, r = []; for (k in AE.MOD) { if (AE.MOD.hasOwnProperty(k)) { r.push(k); } } return r.join(","); }, feats: "mapclip", version: "5.1.0" };
 })();

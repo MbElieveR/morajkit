@@ -85,7 +85,7 @@ def build(out, ident, version, title, script, panel, res):
     x.write(out, files)
 
 if __name__ == '__main__':
-    H = os.path.dirname(os.path.abspath(__file__)); V = sys.argv[1] if len(sys.argv) > 1 else '5.0.2'
+    H = os.path.dirname(os.path.abspath(__file__)); V = sys.argv[1] if len(sys.argv) > 1 else '5.1.0'
     panel = os.path.abspath(os.path.join(H, '..', '..', 'com.moraj.panel')); outd = os.path.join(H, '..', 'out')
     build(os.path.join(outd, 'FLUX Kurulum.pkg'), 'com.moraj.panel.install', V, 'FLUX ' + V, os.path.join(H, 'postinstall-install.sh'), panel, os.path.join(H, 'res-install'))
     build(os.path.join(outd, 'FLUX Kaldir.pkg'), 'com.moraj.panel.uninstall', V, 'FLUX Kaldır', os.path.join(H, 'postinstall-uninstall.sh'), None, os.path.join(H, 'res-uninstall'))

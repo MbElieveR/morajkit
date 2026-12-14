@@ -6,7 +6,7 @@
  * "FLUX Klipler" kutusuna içe aktarıp oynatma imlecine koyar. Animasyon birebir korunur.
  *
  * Renderer kaydı (js/prv-*.js, ayrı dosyalar):
- *   (window.PRV_R = window.PRV_R || {})["text" | "shape" | "counter" | "loc"] = function (id, P) { return { dur, draw(g, t, o) } | null; };
+ *   (window.PRV_R = window.PRV_R || {})["text" | "shape" | "counter" | "loc" | "maps"] = function (id, P) { return { dur, draw(g, t, o) } | null; };
  *
  * window.PRCLIP = {
  *   supports(cat, id, P) -> bool
@@ -19,7 +19,7 @@
  */
 (function (root) {
   "use strict";
-  const CATS = ["text", "shape", "counter", "loc"];
+  const CATS = ["text", "shape", "counter", "loc", "maps"]; // "maps": After Effects harita klibi (js/prv-maps.js, host AE.clipImport)
   const VER = 1; // önbellek anahtarına girer: çıktı biçimi değişirse eski dosyalar yeniden üretilir
 
   // ------------------------------------------------------------------ Node fs (CEP / Node)
