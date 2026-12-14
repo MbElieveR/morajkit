@@ -1,8 +1,8 @@
 {
-  "version": "4.9.0",
-  "ref": "69689723a9362b9fb210a787f4cfd2028b204969",
+  "version": "4.9.1",
+  "ref": "79d7bea0f0b939558a5463755de18e03676b85f6",
   "notes": {
-    "tr": "Premiere Pro baştan elden geçirildi: yazılar, şekiller, sayaçlar ve callout'lar animasyonlu şeffaf klip olarak sekansa ekleniyor (sürükle-bırak da var); 'Seçili klibime uygula' ile kendi yazı klibine giriş/çıkış animasyonu.",
-    "en": "Premiere Pro overhaul: texts, shapes, counters and callouts are added to the sequence as animated transparent clips (drag and drop too); 'Apply to my selected clip' adds in/out animation to your own text clip."
+    "tr": "Haritalar: 'Harita oluştur' artık seçili comp ve katmana uygulanıyor; stillere Özel renk seçenekleri eklendi. Türkçe Windows'ta betik yükleme sorunu giderildi.",
+    "en": "Maps: 'Create map' now applies to the selected comp and layer; custom colors added to styles. Fixed script loading on Turkish Windows."
   }
 }
