@@ -619,8 +619,18 @@
     try {
       await Hh.ensureHost();
       // maps.jsx yüklenemediyse (eskiden: sessizce "OK", hiçbir şey eklenmezdi) açık hata
-      const has = String(await Hh.evalScript("typeof Moraj === 'object' && Moraj.has ? Moraj.has('maps') : '0'") || "");
-      if (has !== "1") { const d = (Hh.modErr && Hh.modErr.maps) || Hh.hostErr || ("[host " + String(await Hh.evalScript("typeof Moraj === 'object' ? String(Moraj.version) + (Moraj.has ? '' : ' (eski)') : typeof Moraj") || "?") + "]"); msg.textContent = (t.noMod || "maps.jsx") + (d ? " " + d : ""); msg.className = "mp-msg err"; return; }
+      // v5.0.2: modül kayıtlı değilse burada doğrudan yeniden yüklenir (kendini onarır); olmazsa kesin tanı gösterilir
+      const hasQ = "typeof Moraj === 'object' && Moraj.has ? Moraj.has('maps') : '0'";
+      let has = String(await Hh.evalScript(hasQ) || "");
+      let diag = "";
+      if (has !== "1") {
+        const r1 = String(await Hh.evalScript(Hh.loadSrc(Hh.extPath() + "/jsx/maps.jsx")) || "");
+        has = String(await Hh.evalScript(hasQ) || "");
+        if (Hh.resetMods) Hh.resetMods();
+        const hv = String(await Hh.evalScript("typeof Moraj === 'object' ? String(Moraj.version) + ' · mods=' + (Moraj.mods ? Moraj.mods() : '?') : typeof Moraj") || "?");
+        diag = "[yükleme: " + (r1 === "1" ? "tamam" : r1.replace(/^0\|/, "")) + " · host " + hv + " · " + Hh.extPath() + "]";
+      }
+      if (has !== "1") { const d = [diag, (Hh.modErr && Hh.modErr.maps) || "", Hh.hostErr || ""].filter(Boolean).join(" "); msg.textContent = (t.noMod || "maps.jsx") + (d ? " " + d : ""); msg.className = "mp-msg err"; return; }
       const P = isSt ? root.FluxStreet.payload(S, lang()) : payload(S, lang());
       const res = String(await Hh.evalScript(`Moraj.run(${JSON.stringify(P)})`) || ""), parts = res.split("|");
       if (parts[0] === "OK") {

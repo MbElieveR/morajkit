@@ -71,7 +71,7 @@
     modsOK = !Object.keys(err).length;
   }
   // İfade Kütüphanesi / Akıllı Keyframe (js/expr.js, js/keys.js) aynı köprüyü kullanır
-  window.FluxHost = { cep: !!cep, evalScript: (s) => evalScript(s), ensureHost: () => ensureHost() };
+  window.FluxHost = { cep: !!cep, evalScript: (s) => evalScript(s), ensureHost: () => ensureHost(), loadSrc: (p) => loadSrc(p), extPath: () => extPath(), resetMods: () => { modsOK = false; } };
   function extPath() {
     if (!cep) return "";
     let p = decodeURIComponent(cep.getSystemPath("extension") || "").replace(/^file:\/{2,3}/, "");

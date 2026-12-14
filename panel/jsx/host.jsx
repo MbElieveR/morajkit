@@ -5824,5 +5824,5 @@ var Moraj = (function () {
             return "ERR|EX|" + String(e);
         }
     }
-    return { run: run, cust: cust, ext: ext, info: info, ping: function () { return APP; }, has: function (nm) { return AE.MOD[nm] ? "1" : "0"; }, version: "5.0.1" };
+    return { run: run, cust: cust, ext: ext, info: info, ping: function () { return APP; }, has: function (nm) { return AE.MOD[nm] ? "1" : "0"; }, mods: function () { var k, r = []; for (k in AE.MOD) { if (AE.MOD.hasOwnProperty(k)) { r.push(k); } } return r.join(","); }, version: "5.0.2" };
 })();
