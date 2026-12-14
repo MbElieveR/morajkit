@@ -1,4 +1,4 @@
-/* FLUX v4.9 - panel (eski adı Moraj) */
+/* FLUX v5.0 - panel (eski adı Moraj) */
 (function () {
   "use strict";
   const cep = window.__adobe_cep__;

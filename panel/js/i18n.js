@@ -1273,3 +1273,78 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
   Object.assign(I.tr.warns, { MAP_NEWCOMP: "Açık kompozisyon yoktu: 1920x1080 yeni kompozisyon açıldı", MAP_CUT: "Seçili katman animasyondan kısa: harita katmanın sonunda kesiliyor" });
   Object.assign(I.en.warns, { MAP_NEWCOMP: "No open composition: created a new 1920x1080 comp", MAP_CUT: "The selected layer is shorter than the animation: the map ends with the layer" });
 })();
+/* ==== osm: Haritalar "Sokak / Yer" (OpenStreetMap) — js/maps-street.js ==== */
+(function () {
+  const I = window.I18N;
+  I.tr.maps.scenes.street = ["Sokak / Yer", "Yollar, raylı sistem, istasyonlar, hastane ve üniversiteler: OpenStreetMap"];
+  I.en.maps.scenes.street = ["Street / Place", "Roads, rail, stations, hospitals and universities: OpenStreetMap"];
+  I.tr.maps.st = {
+    ph: "Yer ara… (ör. İzmir Metropol Hastanesi, Kızılay, Boğaziçi Üniversitesi)", radius: "Yarıçap",
+    lay: { roads: "Yollar", rail: "Raylı sistem", stops: "Duraklar", uni: "Üniversiteler", hosp: "Hastaneler", adm: "İlçe sınırları", water: "Su", parks: "Parklar", bldg: "Binalar" },
+    layHelp: { stops: "Otobüs durakları (ek sorgu)", bldg: "Bina tabanları: ağır, en çok 2 km yarıçapta" },
+    pick: "Bir yer ara ve listeden seç: çevresi OpenStreetMap'ten alınır.", loading: "OpenStreetMap verisi alınıyor…", searching: "Aranıyor…", none: "Sonuç yok.",
+    enterNom: "Photon'a ulaşılamadı: Enter'a bas, Nominatim'de aranır.", coord: "Koordinat", reload: "Veriyi yeniden al", pt: "Seçilen nokta",
+    stat: "%r yol · %l raylı hat · %s istasyon · %p yapı · %k KB", cached: "önbellekten", stale: "çevrimdışı: eski önbellek",
+    noData: "Önce bir yer seç ve verinin gelmesini bekle.",
+    hint: "Haritaya tıkla: o nokta yeni merkez olur. Önizleme After Effects sahnesiyle aynı geometriyi ve etiket yerleşimini kullanır.",
+    src: "Harita verisi © OpenStreetMap katkıda bulunanlar (ODbL). Arama: Photon / Nominatim, veri: Overpass API. Atıf katmanını silme (küçültebilirsin).",
+    err: { OVP_429: "Overpass sunucusu yoğun (çok fazla istek). Bir dakika bekleyip tekrar dene.", OVP_504: "Overpass sunucusu zaman aşımına uğradı. Biraz sonra dene ya da yarıçapı küçült.",
+      OVP_BIG: "Bölge çok büyük ya da yoğun: yarıçapı küçült veya Binalar / Duraklar'ı kapat.", OVP_BAD: "Overpass sunucusundan geçersiz yanıt geldi (sunucu arızası). Biraz sonra tekrar dene.",
+      OVP_400: "Overpass sorgusu reddedildi.", OVP_NET: "İnternet bağlantısı gerekli: OpenStreetMap sunucularına ulaşılamadı. Ülke ölçeği haritalar çevrimdışı çalışır.",
+      TIMEOUT: "Sunucu yanıt vermedi (zaman aşımı). Tekrar dene.", NET: "İnternet bağlantısı gerekli.", GEO: "Arama servisine ulaşılamadı. Tekrar dene." }
+  };
+  I.en.maps.st = {
+    ph: "Search a place… (e.g. Izmir Metropol Hospital, Kizilay, Bogazici University)", radius: "Radius",
+    lay: { roads: "Roads", rail: "Rail", stops: "Stops", uni: "Universities", hosp: "Hospitals", adm: "District borders", water: "Water", parks: "Parks", bldg: "Buildings" },
+    layHelp: { stops: "Bus stops (extra query)", bldg: "Building footprints: heavy, up to 2 km radius" },
+    pick: "Search a place and pick it from the list: its surroundings come from OpenStreetMap.", loading: "Fetching OpenStreetMap data…", searching: "Searching…", none: "No results.",
+    enterNom: "Photon is unreachable: press Enter to search Nominatim.", coord: "Coordinates", reload: "Fetch data again", pt: "Picked point",
+    stat: "%r roads · %l rail lines · %s stations · %p places · %k KB", cached: "from cache", stale: "offline: old cache",
+    noData: "Pick a place first and wait for its data.",
+    hint: "Click the map to re-centre on that point. The preview uses the same geometry and label layout as the After Effects scene.",
+    src: "Map data © OpenStreetMap contributors (ODbL). Search: Photon / Nominatim, data: Overpass API. Don't delete the attribution layer (you may shrink it).",
+    err: { OVP_429: "The Overpass server is busy (too many requests). Wait a minute and try again.", OVP_504: "The Overpass server timed out. Try later or use a smaller radius.",
+      OVP_BIG: "Area too large or dense: use a smaller radius or turn off Buildings / Stops.", OVP_BAD: "Invalid reply from the Overpass server (server fault). Try again later.",
+      OVP_400: "The Overpass query was rejected.", OVP_NET: "Internet connection required: OpenStreetMap servers are unreachable. Country-scale maps work offline.",
+      TIMEOUT: "The server did not answer (timeout). Try again.", NET: "Internet connection required.", GEO: "Search service unreachable. Try again." }
+  };
+  Object.assign(I.tr.errors, { MAP_NOOSM: "Sokak verisi boş: başka bir yer ya da daha büyük yarıçap dene." });
+  Object.assign(I.en.errors, { MAP_NOOSM: "No street data: try another place or a larger radius." });
+  Object.assign(I.tr.warns, { MAP_NOBLD: "Binalar nokta bütçesini aştı: çıkarıldı" });
+  Object.assign(I.en.warns, { MAP_NOBLD: "Buildings exceeded the point budget: left out" });
+})();
+
+/* ==== osm2: Haritalar "Sokak / Yer" — sade altlık + kullanıcı pinleri (js/maps-street.js) ==== */
+(function () {
+  const I = window.I18N;
+  I.tr.maps.scenes.street = ["Sokak / Yer", "Dünyadaki herhangi bir sokak, adres ya da yer: sade OpenStreetMap altlığı üzerinde senin pinlerin"];
+  I.en.maps.scenes.street = ["Street / Place", "Any street, address or place in the world: your pins on a clean OpenStreetMap base map"];
+  Object.assign(I.tr.maps.st, {
+    ph2: "Sokak, adres ya da yer ara… (ör. Anadolu Caddesi Çiğli, İzmir Metropol Hastanesi)",
+    lay2: { roads: "Yollar", rail: "Raylı hatlar", water: "Su", parks: "Parklar", adm: "Semt / ilçe adları", bldg: "Binalar" },
+    layHelp: { adm: "Semt adları ve ilçe sınırları", bldg: "Bina tabanları: ağır, en çok 2 km kapsamda" },
+    add: "Pin ekle", pins: "Pinler", name: "Pin adı (haritada görünür)", copy: "Koordinatı kopyala", copied: "Kopyalandı", up: "Yukarı taşı", down: "Aşağı taşı", del: "Kaldır", clearAll: "Tümünü kaldır",
+    noPins: "Henüz pin yok. Bir yer arayıp “Pin ekle”ye bas ya da önizlemede haritaya tıkla.",
+    max: "En fazla 12 pin eklenebilir.", rev: "Tıklanan noktanın adresi aranıyor…", pt: "Nokta",
+    cam: "Pinler arası kamera", camHelp: "Kamera sırayla her pine yaklaşır, sonunda tüm haritayı gösterir (Kontrol'deki Kamera X / Y / Yakınlığı anahtar kareleri).",
+    stat2: "%r yol · %l raylı hat · %k KB",
+    pick: "Bir yer arayıp pin ekle: çevresi OpenStreetMap'ten alınır.", noData: "Önce en az bir pin ekle ve verinin gelmesini bekle.",
+    hint: "Önizlemede haritaya tıkla: o noktaya pin bırakılır. Pinler listedeki sırayla tek tek belirir. Önizleme After Effects sahnesiyle aynı geometriyi kullanır.",
+    err: Object.assign({}, I.tr.maps.st.err, { FAR: "Pinler birbirinden çok uzak: tek harita en çok ~16 km kapsar. Uzak pinleri kaldır ya da ayrı harita yap." })
+  });
+  Object.assign(I.en.maps.st, {
+    ph2: "Search a street, address or place… (e.g. Anadolu Caddesi Cigli, Izmir Metropol Hospital)",
+    lay2: { roads: "Roads", rail: "Rail lines", water: "Water", parks: "Parks", adm: "District names", bldg: "Buildings" },
+    layHelp: { adm: "Neighbourhood names and district borders", bldg: "Building footprints: heavy, up to 2 km extent" },
+    add: "Add pin", pins: "Pins", name: "Pin name (shown on the map)", copy: "Copy coordinates", copied: "Copied", up: "Move up", down: "Move down", del: "Remove", clearAll: "Remove all",
+    noPins: "No pins yet. Search a place and press “Add pin”, or click the map in the preview.",
+    max: "Up to 12 pins.", rev: "Looking up the clicked point…", pt: "Point",
+    cam: "Camera between pins", camHelp: "The camera visits each pin in turn, then shows the whole map (Camera X / Y / Zoom keyframes on Kontrol).",
+    stat2: "%r roads · %l rail lines · %k KB",
+    pick: "Search a place and add a pin: its surroundings come from OpenStreetMap.", noData: "Add at least one pin first and wait for its data.",
+    hint: "Click the map in the preview to drop a pin there. Pins appear one by one in list order. The preview uses the same geometry as the After Effects scene.",
+    err: Object.assign({}, I.en.maps.st.err, { FAR: "Pins are too far apart: one map covers up to ~16 km. Remove distant pins or make a separate map." })
+  });
+  Object.assign(I.tr.warns, { MAP_CAMKEY: "Kamera anahtar kareleri eklenemedi: Kontrol'deki Kamera X / Y / Yakınlığı'nı elle canlandır" });
+  Object.assign(I.en.warns, { MAP_CAMKEY: "Camera keyframes could not be added: animate Camera X / Y / Zoom on Kontrol by hand" });
+})();

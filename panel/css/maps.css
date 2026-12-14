@@ -94,3 +94,44 @@ body.tab-maps #cta { display: none; }
 .mp-cust .mp-ch small { color: var(--mut); font-size: 10.5px; }
 .mp-cust .cpicks { flex-wrap: wrap; gap: 6px 0; }
 @media (max-width: 620px) { .mp-cust .cpick span { display: inline; } .mp-cust .cpick { padding-right: 9px; } .mp-cust .cpick i { margin-right: 6px; } }
+/* osm: Sokak / Yer */
+.mp-street { display: flex; flex-direction: column; gap: 8px; }
+.mp-street[hidden] { display: none; }
+.mp-street .mp-o > span { min-width: 64px; }
+.mp .mp-r b em { font-style: normal; font-weight: 600; font-size: 10.5px; color: var(--mut); margin-left: 5px; padding: 1px 6px; border-radius: 999px; background: var(--mpc); }
+.mp-smsg { margin: 4px 6px; font-size: 11.5px; color: var(--mut); }
+.mp-slay { padding: 8px 10px; border-radius: 10px; background: var(--mpc); box-shadow: inset 0 0 0 1px var(--ln); }
+.mp-sstat { margin: 0; font-size: 11px; color: var(--mut); min-height: 14px; font-variant-numeric: tabular-nums; }
+.mp-sstat.busy { color: var(--tx2); } .mp-sstat.err { color: #E5484D; } .mp-sstat.warn { color: #D9822B; } .mp-sstat.ok { color: var(--tx2); }
+.mp-street .mp-loc .mp-n { font-size: 9px; }
+/* osm2: pinler */
+.mp-sel { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px; border-radius: 10px; background: var(--mpc); box-shadow: inset 0 0 0 1px #ACDB3C55; }
+.mp-sel > div { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.mp-sel b { font-size: 12.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-sel small { font-size: 10.5px; color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-ll { display: flex; align-items: center; gap: 4px; }
+.mp-ll code, .mp-pin code { font: 500 10.5px/1.3 ui-monospace, Menlo, Consolas, monospace; color: var(--tx2); }
+.mp-ll .icon { width: 22px; height: 22px; }
+.mp-ll .icon svg, .mp-pin .icon svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.mp .mp-add { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; white-space: nowrap; }
+.mp .mp-add svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.mp-pins { display: flex; flex-direction: column; gap: 5px; }
+.mp-ph { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--mut); }
+.mp-ph em { font-style: normal; font-weight: 600; letter-spacing: 0; opacity: .8; }
+.mp .mp-lnk { border: 0; background: none; color: var(--mut); font: 600 11px/1 inherit; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.mp .mp-lnk:hover { color: var(--tx); }
+.mp-pin { display: grid; grid-template-columns: 20px 22px minmax(0, 1fr) repeat(4, auto); align-items: center; gap: 5px; padding: 5px 5px 5px 7px; border-radius: 10px; background: var(--mpc); box-shadow: inset 0 0 0 1px var(--ln); }
+.mp-pin .mp-n { width: 20px; height: 20px; font-size: 10.5px; }
+.mp-pin > div { min-width: 0; display: flex; flex-direction: column; }
+.mp-pin small { font-size: 10.5px; color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp .mp-pname { min-width: 0; padding: 2px 4px; margin-left: -4px; border: 0; border-radius: 5px; background: none; color: var(--tx); font: 650 12.5px/1.3 inherit; outline: none; }
+.mp .mp-pname:hover { background: var(--hov); } .mp .mp-pname:focus { background: var(--pg); box-shadow: inset 0 0 0 1px var(--ln2); }
+.mp-pin .icon { width: 24px; height: 24px; }
+.mp-pin .icon:disabled { opacity: .3; pointer-events: none; }
+.mp .icon.cp-done { color: #ACDB3C; }
+.mp-pk { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--pg); color: var(--tx2); }
+.mp-gl { width: 15px; height: 15px; fill: currentColor; stroke: none; }
+.mp-k .mp-gl { fill: currentColor; stroke: none; }
+.mp-pmsg { min-height: 0; margin: 0 4px; } .mp-pmsg:empty { display: none; }
+/* genel ".ok" (kart onay katmanı: absolute, saydam) durum satırlarını gizliyordu */
+.mp-sstat.ok, .mp-msg.ok { position: static; z-index: auto; display: block; opacity: 1; background: none; pointer-events: auto; transition: none; }

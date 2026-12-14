@@ -199,6 +199,8 @@
   const ASP = { "16:9": [16, 9], "9:16": [9, 16], "1:1": [1, 1] };
   // Sahne modeli: yük + görünüm + ekran halkaları (bir kez), her karede yalnız zamanlı parçalar
   function model(st, W, H, L) {
+    // Sokak / Yer (OpenStreetMap): js/maps-street.js
+    if (st.scene === "street") { const sty = FM.style(st.style === "custom" || FM.STY[st.style] ? st.style : "dark", st.style === "custom" ? custOf(st) : null); return root.FluxStreet ? root.FluxStreet.model(st, W, H, L, sty) : { street: true, empty: true, P: { id: "street", locs: [] }, W, H, A: FM.SCN.street.A, sty, pal: FM.streetPal(sty), f: Math.min(W, H) / 1080 }; }
     const P = payload(st, L);
     const m = { P, W, H, id: st.scene, sty: FM.style(P.style, P.cust), A: +st.dur || FM.SCN[st.scene].A };
     if (!P.locs.length) return m;
@@ -290,7 +292,9 @@
     }
   }
   // t: saniye
+  const SH = { pin: (...a) => drawPin(...a), waves: (...a) => drawWaves(...a), label: (...a) => drawLabel(...a), labelsOn: () => S.labels !== false };
   function draw(cv, m, t) {
+    if (m.street) { if (root.FluxStreet) root.FluxStreet.draw(cv, m, t, SH); return; }
     const ctx = cv.getContext("2d"), W = m.W, H = m.H, s = m.sty, A = m.A, f = m.f || 1;
     ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
     ctx.fillStyle = s.bg; ctx.fillRect(0, 0, W, H);
@@ -406,7 +410,8 @@
     country: '<svg viewBox="0 0 20 20"><path d="M4 6.5 8 4l3.5 1.5L16 4.5l-1 5 1.5 3.5-4.5 3-4-1.5-3 1-1.5-4z"/></svg>',
     pin: '<svg viewBox="0 0 20 20"><path d="M10 17s-5-4.6-5-8.4a5 5 0 0 1 10 0C15 12.4 10 17 10 17Z"/><circle cx="10" cy="8.6" r="1.8"/></svg>',
     route: '<svg viewBox="0 0 20 20"><circle cx="4.5" cy="15" r="1.8"/><circle cx="15.5" cy="5" r="1.8"/><path d="M5.8 13.6C7 8 11 6.5 14 5.6" stroke-dasharray="2 2"/></svg>',
-    fly: '<svg viewBox="0 0 20 20"><path d="M2.5 15.5 7 9l4 3 6.5-6.5"/><path d="M13.5 5.5h4v4"/></svg>'
+    fly: '<svg viewBox="0 0 20 20"><path d="M2.5 15.5 7 9l4 3 6.5-6.5"/><path d="M13.5 5.5h4v4"/></svg>',
+    street: '<svg viewBox="0 0 20 20"><path d="M3 7.5h14M3 13h14M7 3v14M13.5 3l-2 14"/><circle cx="10" cy="10" r="1.8"/></svg>'
   };
   let built = false, M = null, raf = 0, t0 = 0, playing = false, cardM = {}, hoverCard = null, results = [], resI = 0;
   function host() { return root.FluxHost; }
@@ -459,7 +464,15 @@
       `<button class="icon mp-up" data-up="${i}" title="${esc(T().up || "")}" ${i ? "" : "disabled"}><svg viewBox="0 0 20 20"><path d="m5 12 5-5 5 5"/></svg></button>` +
       `<button class="icon mp-x" data-del="${i}" title="${esc(T().remove || "")}"><svg viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div>`;
   }
+  function streetUI() {
+    const on = S.scene === "street", sb = $("#mpStreet");
+    $$(".mp-col > .mp-search, #mpLocs, #mpWarn").forEach((x) => { x.hidden = on; });
+    if (sb) { sb.hidden = !on; if (on && root.FluxStreet && sb.dataset.built !== lang()) { sb.dataset.built = lang(); root.FluxStreet.ui(sb); } }
+    const h = $("#mpHint"); if (h) h.textContent = on ? (T().st && T().st.hint) || "" : T().hint || "";
+    const src = $("#mpSrc"); if (src) src.textContent = on ? (T().st && T().st.src) || "" : T().src || "";
+  }
   function renderLocs() {
+    streetUI();
     const el = $("#mpLocs"); if (!el) return;
     const t = T();
     el.innerHTML = S.locs.length ? S.locs.map(locRow).join("") : `<p class="mp-empty">${esc(t.noLoc || "")}</p>`;
@@ -480,10 +493,10 @@
   }
   function renderCards() {
     const t = T(), el = $("#mpCards"); if (!el) return;
-    el.innerHTML = FM.SCENES.map((id) => `<button class="mp-card${S.scene === id ? " on" : ""}" data-s="${id}"><span class="mp-pv"><canvas width="640" height="360"></canvas></span>` +
+    el.innerHTML = FM.SCENES.concat(["street"]).map((id) => `<button class="mp-card${S.scene === id ? " on" : ""}" data-s="${id}"><span class="mp-pv"><canvas width="640" height="360"></canvas></span>` +
       `<span class="mp-ct"><i>${ICON[id]}</i><b>${esc((t.scenes && t.scenes[id] && t.scenes[id][0]) || id)}</b></span><small>${esc((t.scenes && t.scenes[id] && t.scenes[id][1]) || "")}</small></button>`).join("");
     // küçük resimler sırayla (arayüz donmasın)
-    FM.SCENES.forEach((id, i) => setTimeout(() => cardDraw(id), 30 + i * 40));
+    FM.SCENES.concat(["street"]).forEach((id, i) => setTimeout(() => cardDraw(id), 30 + i * 40));
   }
   function renderStyles() {
     const t = T(), el = $("#mpStyles"); if (!el) return;
@@ -508,17 +521,17 @@
     S.style = "custom"; save();
     // canlı önizleme: geometri aynı, yalnız renkler
     const sty = FM.style("custom", custOf(S));
-    if (M) { M.sty = sty; if (!playing) frame(); }
+    if (M) { M.sty = sty; if (M.street) M.pal = FM.streetPal(sty); if (!playing) frame(); }
     renderStyles();
     clearTimeout(recolT);
-    recolT = setTimeout(() => { Object.keys(cardM).forEach((id) => { cardM[id].sty = sty; cardDraw(id); }); }, 60);
+    recolT = setTimeout(() => { Object.keys(cardM).forEach((id) => { cardM[id].sty = sty; if (cardM[id].street) cardM[id].pal = FM.streetPal(sty); cardDraw(id); }); }, 60);
   }
   function renderOpts() {
     const t = T(), el = $("#mpOpts"); if (!el) return;
     const d = dur();
     el.innerHTML = `<label class="mp-o"><span>${esc(t.dur || "")}</span><input type="range" id="mpDur" min="0.4" max="8" step="0.1" value="${d}"><em id="mpDurV">${d.toFixed(1)} s</em></label>` +
       `<div class="mp-o"><span>${esc(t.unit || "")}</span><div class="seg mp-seg">${["km", "mi"].map((u) => `<button data-unit="${u}" class="${S.unit === u ? "on" : ""}">${u}</button>`).join("")}</div></div>` +
-      `<div class="mp-tg">${[["grid", t.grid], ["labels", t.labels], ["dist", t.dist]].map((o) => `<label><input type="checkbox" data-opt="${o[0]}"${S[o[0]] !== false ? " checked" : ""}><span>${esc(o[1] || o[0])}</span></label>`).join("")}</div>`;
+      `<div class="mp-tg">${(S.scene === "street" ? [["labels", t.labels]] : [["grid", t.grid], ["labels", t.labels], ["dist", t.dist]]).map((o) => `<label><input type="checkbox" data-opt="${o[0]}"${S[o[0]] !== false ? " checked" : ""}><span>${esc(o[1] || o[0])}</span></label>`).join("")}</div>`;
   }
   function renderAsp() { $$(".mp-asp button").forEach((b) => b.classList.toggle("on", b.dataset.asp === S.aspect)); }
   function build(pane) {
@@ -532,7 +545,7 @@
         <p class="mp-hint" id="mpHint"></p></div>
       <div class="mp-col">
         <div class="mp-search"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4 4"/></svg><input id="mpQ" type="text" autocomplete="off" spellcheck="false"><div class="mp-res" id="mpRes" hidden></div></div>
-        <div class="mp-locs" id="mpLocs"></div><p class="mp-warn" id="mpWarn"></p>
+        <div class="mp-locs" id="mpLocs"></div><p class="mp-warn" id="mpWarn"></p><div class="mp-street" id="mpStreet" hidden></div>
         <h4 class="mp-h" id="mpHScn"></h4><div class="mp-cards" id="mpCards"></div>
         <h4 class="mp-h" id="mpHSty"></h4><div class="mp-styles" id="mpStyles"></div><div class="mp-cust" id="mpCust"></div>
         <div class="mp-opts" id="mpOpts"></div>
@@ -549,6 +562,7 @@
     $("#mpHScn").textContent = t.scenesH || ""; $("#mpHSty").textContent = t.stylesH || "";
     $("#mpGoT").textContent = t.go || "Create";
     $("#mpSrc").textContent = t.src || "";
+    streetUI();
     const pr = $("#mpPR"); const isPR = !!(root.__adobe_cep__ && /PPRO/.test(String(hostApp()))); pr.hidden = !isPR; pr.textContent = t.prOnly || "";
   }
   function hostApp() { try { return JSON.parse(root.__adobe_cep__.getHostEnvironment()).appName; } catch (e) { return ""; } }
@@ -572,7 +586,7 @@
         if (k !== "custom") S.cust = custOf({ style: k });
         S.style = k; save(); renderStyles(); rebuild(); renderCards(); return;
       }
-      const a = e.target.closest("[data-asp]"); if (a) { S.aspect = a.dataset.asp; save(); renderAsp(); rebuild(); return; }
+      const a = e.target.closest("[data-asp]"); if (a) { S.aspect = a.dataset.asp; save(); renderAsp(); rebuild(); if (S.scene === "street" && root.FluxStreet) root.FluxStreet.load(); return; }
       const u = e.target.closest("[data-unit]"); if (u) { S.unit = u.dataset.unit; save(); renderOpts(); frame(); return; }
       if (e.target.closest("#mpPlay")) { play(!playing); return; }
       if (e.target.closest("#mpGo")) { go(); return; }
@@ -584,6 +598,7 @@
     pane.addEventListener("mouseout", (e) => { const c = e.target.closest(".mp-card"); if (c && !c.contains(e.relatedTarget)) { const id = hoverCard; hoverCard = null; cancelAnimationFrame(cardRaf); if (id) cardDraw(id); } });
     // haritaya tıkla: konum ekle (en yakın şehir, yoksa koordinat)
     $("#mpCv", pane).addEventListener("click", (e) => {
+      if (M && M.street) { const cv = e.currentTarget, r = cv.getBoundingClientRect(); if (root.FluxStreet) root.FluxStreet.clickAt(M, (e.clientX - r.left) / r.width * M.W, (e.clientY - r.top) / r.height * M.H); return; }
       if (!M || !M.v || M.id === "fly" || M.id === "globe") return;
       const cv = e.currentTarget, r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * M.W, y = (e.clientY - r.top) / r.height * M.H;
       const ll = FM.inv(M.v, x, y), km = FM.kmPx(M.v) * 40, p = nearest(ll[0], ll[1], Math.max(15, km)), L = lang();
@@ -594,8 +609,9 @@
   // ---------------- AE'ye gönder ----------------
   async function go() {
     const t = T(), msg = $("#mpMsg"), Hh = host();
-    const need = S.scene === "route" ? 2 : 1;
-    if (S.locs.length < need) { msg.textContent = need > 1 ? t.need2 : t.noLoc; msg.className = "mp-msg err"; return; }
+    const need = S.scene === "route" ? 2 : 1, isSt = S.scene === "street";
+    if (isSt && !(root.FluxStreet && root.FluxStreet.hasData())) { msg.textContent = (t.st && t.st.noData) || ""; msg.className = "mp-msg err"; return; }
+    if (!isSt && S.locs.length < need) { msg.textContent = need > 1 ? t.need2 : t.noLoc; msg.className = "mp-msg err"; return; }
     if (!Hh || !Hh.cep) { msg.textContent = t.noHost || ""; msg.className = "mp-msg warn"; return; }
     const it = root.I18N[lang()] || {};
     msg.textContent = it.working || "…"; msg.className = "mp-msg busy";
@@ -605,7 +621,7 @@
       // maps.jsx yüklenemediyse (eskiden: sessizce "OK", hiçbir şey eklenmezdi) açık hata
       const has = String(await Hh.evalScript("typeof Moraj === 'object' && Moraj.has ? Moraj.has('maps') : '0'") || "");
       if (has !== "1") { const d = (Hh.modErr && Hh.modErr.maps) || ""; msg.textContent = (t.noMod || "maps.jsx") + (d ? " " + d : ""); msg.className = "mp-msg err"; return; }
-      const P = payload(S, lang());
+      const P = isSt ? root.FluxStreet.payload(S, lang()) : payload(S, lang());
       const res = String(await Hh.evalScript(`Moraj.run(${JSON.stringify(P)})`) || ""), parts = res.split("|");
       if (parts[0] === "OK") {
         const w = (parts[2] || "").split(",").filter(Boolean).map((x) => (it.warns && it.warns[x]) || x);
@@ -632,7 +648,9 @@
     renderLocs(); renderStyles(); renderOpts(); renderAsp(); renderCards();
     rebuild();
   }
-  root.FluxMaps = { render, search, payload, model, draw, countryAt, nearest, data, state: () => S, getCol, setCol, custOf };
+  // Sokak verisi geldiğinde (maps-street.js): önizleme + kart
+  function refresh() { if (!built) return; if (S.scene === "street") rebuild(); delete cardM.street; cardDraw("street"); }
+  root.FluxMaps = { render, search, payload, model, draw, countryAt, nearest, data, state: () => S, getCol, setCol, custOf, refresh, frame: () => frame() };
   // main.js ilk render()'ı bu dosyadan önce çalışır: sekme açıksa burada kur
   if (doc) setTimeout(render, 0);
 })(typeof window !== "undefined" ? window : this);
