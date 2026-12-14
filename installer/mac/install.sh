@@ -3,6 +3,10 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/MbElieveR/morajkit/main/install-mac.sh | bash
 #
+# LİSANSLI DOSYALARLA TAM KURULUM: sana özel gönderilen "FLUX-Lisansli-Dosyalar-*.zip" dosyasını İndirilenler
+# klasöründe bırak (açma), sonra aynı satırı çalıştır: betik zip'i kendisi bulur ve lic_* dosyalarını panele ekler.
+# Başka bir yerdeyse:  curl -fsSL …/install-mac.sh | bash -s -- --assets "/yol/FLUX-Lisansli-Dosyalar.zip"
+#
 # Seçenekler (bash -s -- ...):  --apps ae,pr   (yalnız After Effects: --apps ae)   --uninstall
 #
 # NE YAPAR: Panelin HERKESE AÇIK kısmını github.com/MbElieveR/morajkit'ten (latest.json'daki sürüm) indirir ve
@@ -31,12 +35,14 @@ main() {
   local EXT="$HOME/Library/Application Support/Adobe/CEP/extensions"
   local DEST="$EXT/com.moraj.panel"
   local WORK="$HOME/Library/Application Support/FLUX"
-  local APPS="" UNINSTALL=0
+  local APPS="" UNINSTALL=0 ASSETS=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --apps) APPS="${2:-}"; shift ;;
       --apps=*) APPS="${1#--apps=}" ;;
       --uninstall) UNINSTALL=1 ;;
+      --assets) ASSETS="${2:-}"; shift ;;
+      --assets=*) ASSETS="${1#--assets=}" ;;
       *) echo "Bilinmeyen seçenek: $1" >&2; return 2 ;;
     esac
     shift
@@ -80,6 +86,29 @@ main() {
   local SRC; SRC="$(find "$DL/x" -mindepth 2 -maxdepth 2 -type d -name panel 2>/dev/null | head -n 1 || true)"
   [ -n "$SRC" ] && [ -f "$SRC/CSXS/manifest.xml" ] || { echo "İndirilen pakette panel/ bulunamadı." >&2; return 1; }
 
+  # Lisanslı dosyalar paketi (yalnız lic_* dosyaları; zip açılmadan İndirilenler'de bırakılır)
+  if [ -z "$ASSETS" ]; then
+    # Safari zip'i kendiliğinden açabilir: klasörü de kabul et
+    ASSETS="$(ls -td "$HOME/Downloads"/FLUX-Lisansli-Dosyalar* 2>/dev/null | head -n 1 || true)"
+  fi
+  if [ -n "$ASSETS" ]; then
+    [ -e "$ASSETS" ] || { echo "Lisanslı dosyalar paketi bulunamadı: $ASSETS" >&2; return 1; }
+    lime "Lisanslı dosyalar ekleniyor: $(basename "$ASSETS")"
+    local A f n=0
+    if [ -d "$ASSETS" ]; then A="$ASSETS"
+    else
+      mkdir -p "$DL/a"
+      unzip -q "$ASSETS" -d "$DL/a" || { echo "Lisanslı dosyalar paketi açılamadı." >&2; return 1; }
+      A="$DL/a"
+    fi
+    [ -d "$A/com.moraj.panel" ] && A="$A/com.moraj.panel"
+    while IFS= read -r f; do
+      case "$f" in *..*) continue ;; esac
+      mkdir -p "$(dirname "$SRC/$f")"; cp "$A/$f" "$SRC/$f"; n=$((n+1))
+    done < <(cd "$A" && find . -type f -name 'lic_*' | sed 's#^\./##')
+    lime "  $n lisanslı dosya eklendi."
+  fi
+
   # Seçilmeyen uygulamanın <Host> satırını çıkar
   local MF="$SRC/CSXS/manifest.xml"
   case ",$APPS," in *,ae,*) ;; *) sed -e '/<Host Name="AEFT"/d' "$MF" > "$MF.t" && mv "$MF.t" "$MF" ;; esac
@@ -100,11 +129,11 @@ main() {
     rm -rf "$DEST"; [ -n "$BK" ] && mv "$BK" "$DEST"
     echo "Kopyalama başarısız; önceki sürüm geri yüklendi." >&2; return 1
   fi
-  local v; for v in 9 10 11 12; do defaults write "com.adobe.CSXS.$v" PlayerDebugMode 1; done
+  local v; for v in 9 10 11 12 13 14; do defaults write "com.adobe.CSXS.$v" PlayerDebugMode 1; done
 
   local LIC; LIC="$(find "$DEST" -name 'lic_*' -type f | wc -l | tr -d ' ')"
   lime "✓ FLUX v${VER:-?} kuruldu → $DEST"
-  [ "$LIC" -gt 0 ] || echo "  Not: lisanslı sesler/videolar ve fontlar bu yolla gelmez (tam paket için FLUX Yükleyici)."
+  [ "$LIC" -gt 0 ] || echo "  Not: lisanslı sesler/videolar ve fontlar eklenmedi (FLUX-Lisansli-Dosyalar zip'ini İndirilenler'e koyup tekrar çalıştır)."
   echo "  After Effects / Premiere Pro'yu yeniden başlat:  Pencere › Uzantılar › FLUX"
 }
 main "$@"
