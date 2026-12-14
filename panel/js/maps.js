@@ -620,7 +620,7 @@
       await Hh.ensureHost();
       // maps.jsx yüklenemediyse (eskiden: sessizce "OK", hiçbir şey eklenmezdi) açık hata
       const has = String(await Hh.evalScript("typeof Moraj === 'object' && Moraj.has ? Moraj.has('maps') : '0'") || "");
-      if (has !== "1") { const d = (Hh.modErr && Hh.modErr.maps) || ""; msg.textContent = (t.noMod || "maps.jsx") + (d ? " " + d : ""); msg.className = "mp-msg err"; return; }
+      if (has !== "1") { const d = (Hh.modErr && Hh.modErr.maps) || Hh.hostErr || ("[host " + String(await Hh.evalScript("typeof Moraj === 'object' ? String(Moraj.version) + (Moraj.has ? '' : ' (eski)') : typeof Moraj") || "?") + "]"); msg.textContent = (t.noMod || "maps.jsx") + (d ? " " + d : ""); msg.className = "mp-msg err"; return; }
       const P = isSt ? root.FluxStreet.payload(S, lang()) : payload(S, lang());
       const res = String(await Hh.evalScript(`Moraj.run(${JSON.stringify(P)})`) || ""), parts = res.split("|");
       if (parts[0] === "OK") {

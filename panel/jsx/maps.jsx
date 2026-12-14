@@ -678,6 +678,8 @@ Moraj.ext("maps", function (AE, H) {
         var RCLS = { motorway: "mw", motorway_link: "mw", trunk: "pr", trunk_link: "pr", primary: "pr", primary_link: "pr", secondary: "se", secondary_link: "se",
             tertiary: "se", tertiary_link: "se", residential: "re", unclassified: "re", living_street: "re" };
         M.ROADS = ["re", "se", "pr", "mw"];
+        // ExtendScript (ES3) dizilerde indexOf YOK: her zaman M.idx kullan
+        M.idx = function (a, v) { if (!a) { return -1; } for (var q = 0; q < a.length; q++) { if (a[q] === v) { return q; } } return -1; };
         // J: Overpass JSON (bir ya da birden cok yanit .elements birlestirilmis), merkez, gorunur yari olculer (metre)
         M.osmParse = function (J, lon0, lat0, hx, hy) {
             var el = (J && J.elements) || [], i, j, e, t, kc = Math.cos(lat0 * D2R) * MLON;
@@ -762,7 +764,7 @@ Moraj.ext("maps", function (AE, H) {
             O.riv = []; for (i = 0; i < 2; i++) { var mr = M.merge(riv[i]); for (j = 0; j < mr.length; j++) { O.riv.push({ w: i, p: mr[j] }); } }
             // ayni adli yollar (etiket icin)
             var byN = {}, rn = [];
-            for (i = 0; i < O.rn.length; i++) { var nk = O.rn[i].n; if (!byN[nk]) { byN[nk] = { n: nk, c: O.rn[i].c, L: [] }; rn.push(byN[nk]); } byN[nk].L.push(O.rn[i].p); if (M.ROADS.indexOf(O.rn[i].c) > M.ROADS.indexOf(byN[nk].c)) { byN[nk].c = O.rn[i].c; } }
+            for (i = 0; i < O.rn.length; i++) { var nk = O.rn[i].n; if (!byN[nk]) { byN[nk] = { n: nk, c: O.rn[i].c, L: [] }; rn.push(byN[nk]); } byN[nk].L.push(O.rn[i].p); if (M.idx(M.ROADS, O.rn[i].c) > M.idx(M.ROADS, byN[nk].c)) { byN[nk].c = O.rn[i].c; } }
             O.rn = [];
             for (i = 0; i < rn.length; i++) { var ml = M.merge(rn[i].L); ml.sort(function (x, y) { return M.plen(y) - M.plen(x); }); if (ml.length && M.plen(ml[0]) > 120) { O.rn.push({ n: rn[i].n, c: rn[i].c, p: ml[0] }); } }
             // deniz
@@ -817,7 +819,7 @@ Moraj.ext("maps", function (AE, H) {
             O.c = [num2(o.c && o.c[0], 0), num2(o.c && o.c[1], 0)];
             O.hx = clamp(num2(o.hx, 1000), 50, 20000); O.hy = clamp(num2(o.hy, 1000), 50, 20000);
             for (i = 0; i < M.ROADS.length; i++) { k = M.ROADS[i]; O.roads[k] = decL(o.roads && o.roads[k], 6000); }
-            for (i = 0; o.rn && i < o.rn.length && i < 400; i++) { a = o.rn[i]; if (a && typeof a[2] === "string") { O.rn.push({ n: str(a[0], 60), c: M.ROADS.indexOf(a[1]) >= 0 ? a[1] : "se", p: M.dec(a[2], OSC) }); } }
+            for (i = 0; o.rn && i < o.rn.length && i < 400; i++) { a = o.rn[i]; if (a && typeof a[2] === "string") { O.rn.push({ n: str(a[0], 60), c: M.idx(M.ROADS, a[1]) >= 0 ? a[1] : "se", p: M.dec(a[2], OSC) }); } }
             for (i = 0; o.rail && i < o.rail.length && i < 40; i++) { a = o.rail[i]; if (a && KIND_P[a[0]]) { O.rail.push({ k: a[0], col: M.hex(a[1]), n: str(a[2], 40), p: decL(a[3], 2000) }); } }
             for (i = 0; o.st && i < o.st.length && i < 400; i++) { a = o.st[i]; if (a && KIND_P[a[1]]) { O.st.push({ n: str(a[0], 60), k: a[1], x: num2(a[2], 0), y: num2(a[3], 0), x2: a[4] ? 1 : 0 }); } }
             for (i = 0; o.poi && i < o.poi.length && i < 300; i++) { a = o.poi[i]; if (a && (a[0] === "uni" || a[0] === "hosp")) { O.poi.push({ k: a[0], n: str(a[1], 70), x: num2(a[2], 0), y: num2(a[3], 0), a: num2(a[4], 0), r: decL(a[5], 40) }); } }
@@ -979,7 +981,7 @@ Moraj.ext("maps", function (AE, H) {
             if (o.lay && o.lay.roads !== false) {
                 for (i = 0; i < O.rn.length; i++) {
                     c = O.rn[i];
-                    if (o.names && o.names.indexOf(c.c) < 0) { continue; }
+                    if (o.names && M.idx(o.names, c.c) < 0) { continue; }
                     var rp = []; for (j = 0; j < c.p.length; j++) { rp.push([cx + (c.p[j][0] - m.ox) * m.k, cy + (c.p[j][1] - m.oy) * m.k]); }
                     var cl = M.clipLine(rp, cx - vx + mg, cy - vy + mg, cx + vx - mg, cy + vy - mg), best = null;
                     for (j = 0; j < cl.length; j++) { if (!best || M.plen(cl[j]) > M.plen(best)) { best = cl[j]; } }

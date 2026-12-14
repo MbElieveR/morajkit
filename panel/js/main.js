@@ -46,14 +46,25 @@
   // ---------------- Adobe köprüsü ----------------
   const evalScript = (src) => new Promise((res) => { if (!cep) return res("ERR|NOHOST|"); cep.evalScript(src, res); });
   let modsOK = false;
+  // v5.0.1: evalFile sonucu fonksiyon dönüşüyle alınır (try deyiminin "tamamlanma değeri" ExtendScript'te güvenilir değil),
+  // hata mesajı + satır + dosya yolu geri gelir. Yol JSON ile kaçışlanır (Windows ters bölü, tırnak).
+  const loadSrc = (p) => `(function () { try { var f = new File(${JSON.stringify(p)}); if (f.exists === false) { return "0|dosya yok: " + f.fsName; } $.evalFile(${JSON.stringify(p)}); return "1"; } catch (e) { return "0|" + e + (e.line ? " (satır " + e.line + ")" : ""); } })()`;
   async function ensureHost() {
     if (!cep) return;
-    if ((await evalScript("typeof Moraj")) !== "object" || (await evalScript("typeof Moraj.ext")) !== "function") { await evalScript(`$.evalFile("${extPath() + "/jsx/host.jsx"}")`); modsOK = false; }
+    // v5.0.1: AE'nin betik motoru panel kapanınca sıfırlanmaz. Güncellemeden sonra AE yeniden başlatılmadıysa bellekte ESKİ
+    // Moraj (eski sürüm, yeni işlevler yok) kalır. Sürüm panelinkiyle aynı değilse host.jsx ve modüller yeniden yüklenir.
+    const want = String((window.MORAJ_CONFIG && window.MORAJ_CONFIG.version) || "");
+    const hv = String(await evalScript("(typeof Moraj === 'object' && Moraj && typeof Moraj.ext === 'function') ? String(Moraj.version) : 'none'") || "");
+    if (hv !== want) {
+      const r0 = String(await evalScript(loadSrc(extPath() + "/jsx/host.jsx")) || "");
+      window.FluxHost.hostErr = r0 === "1" ? "" : r0.replace(/^0\|/, "");
+      modsOK = false;
+    }
     if (modsOK) return;
     // Yüklenemeyen modül sessizce yutulmaz: hata FluxHost.modErr'e yazılır, bir sonraki çağrıda yeniden denenir
     const err = {};
     for (const m of ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps"]) {
-      const r = String(await evalScript(`try { $.evalFile("${extPath() + "/jsx/" + m + ".jsx"}"); "1"; } catch (e) { "0|" + e + (e.line ? " (line " + e.line + ")" : ""); }`) || "");
+      const r = String(await evalScript(loadSrc(extPath() + "/jsx/" + m + ".jsx")) || "");
       if (r !== "1") err[m] = r.replace(/^0\|/, "");
     }
     window.FluxHost.modErr = err;
