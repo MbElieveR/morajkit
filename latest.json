@@ -1,8 +1,8 @@
 {
-  "version": "5.0.0",
-  "ref": "4fe4f2e48819c8e5e3f9f3f68f76ca3333784ea2",
+  "version": "5.0.1",
+  "ref": "b88be99969fbdf71d2646f054bee7918ce8aac55",
   "notes": {
-    "tr": "FLUX 5.0: Haritalar'a sokak düzeyi harita geldi. Dünyanın her yerinde sokak, adres ve yer ara, koordinatını gör, pin ekle; pinler After Effects'te sırayla düşer, istersen kamera pinden pine gezer.",
-    "en": "FLUX 5.0: street-level maps. Search any street, address or place worldwide, see its coordinates and add pins; pins drop one by one in After Effects, with an optional pin-to-pin camera."
+    "tr": "Haritalar: 'Harita modülü yüklenemedi' hatası düzeltildi (güncellemeden sonra panel yeni kodu kendisi yüklüyor). Sokak haritasında After Effects'e özgü bir hata giderildi. Bu güncellemeden sonra After Effects'i bir kez kapatıp aç.",
+    "en": "Maps: fixed 'map module failed to load' (the panel now reloads the new code itself after an update). Fixed an After Effects-specific error in street maps. Restart After Effects once after this update."
   }
 }
