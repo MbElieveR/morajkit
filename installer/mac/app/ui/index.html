@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FLUX Yükleyici</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="brand">
+    <div class="grid"></div>
+    <div class="glow"></div>
+    <div class="mark-wrap"><img class="mark" src="img/flux-mark.svg" alt=""></div>
+    <img class="word" src="img/wordmark-white.svg" alt="FLUX">
+    <div class="tag">FLEXIBLE · LAYERED<br>UTILITY · EXPERIENCE</div>
+    <ol class="steps">
+      <li data-s="welcome" data-i18n="s1">Hoş geldin</li>
+      <li data-s="apps" data-i18n="s2">Uygulamalar</li>
+      <li data-s="progress" data-i18n="s3">Yükleme</li>
+      <li data-s="done" data-i18n="s4">Bitti</li>
+    </ol>
+    <div class="ver" id="ver"></div>
+  </aside>
+
+  <main class="pane">
+    <div class="lang" role="group" aria-label="Dil / Language">
+      <button data-lang="tr">TR</button><button data-lang="en">EN</button>
+    </div>
+
+    <!-- 1. Hoş geldin -->
+    <section class="view" id="v-welcome">
+      <div class="eye" lang="en" data-i18n="eye">After Effects · Premiere Pro</div>
+      <h1 data-i18n="wTitle">FLUX'u kur</h1>
+      <p class="lead" data-i18n="wLead">Yazı, kamera, geçiş, şekil, sayaç, element ve daha fazlası — tek panelde. Kurulum birkaç saniye sürer ve yönetici şifresi istemez.</p>
+      <ul class="facts">
+        <li><b data-i18n="f1a">Yalnız senin kullanıcı klasörüne</b> <span data-i18n="f1b">kurulur; sistem dosyalarına dokunmaz.</span></li>
+        <li><b data-i18n="f2a">Eski sürüm yedeklenir</b> <span data-i18n="f2b">ve yenisiyle değiştirilir.</span></li>
+        <li><b data-i18n="f3a">Güncellemeler panelden</b> <span data-i18n="f3b">gelir; bir daha kurman gerekmez.</span></li>
+      </ul>
+      <div class="actions">
+        <button class="btn ghost" id="b-uninstall" data-i18n="bUninstall">Kaldır</button>
+        <button class="btn lime" id="b-start" data-i18n="bStart">Başla</button>
+      </div>
+    </section>
+
+    <!-- 2. Uygulamalar -->
+    <section class="view" id="v-apps" hidden>
+      <div class="eye" data-i18n="aEye">Adım 2 / 4</div>
+      <h1 data-i18n="aTitle">Hangi uygulamalara?</h1>
+      <p class="lead" data-i18n="aLead">FLUX seçtiğin uygulamaların Pencere › Uzantılar menüsünde görünür.</p>
+      <div class="apps">
+        <label class="app" id="app-AEFT">
+          <input type="checkbox" value="AEFT">
+          <span class="tile ae">Ae</span>
+          <span class="meta"><b>After Effects</b><small class="found"></small></span>
+          <span class="box"></span>
+        </label>
+        <label class="app" id="app-PPRO">
+          <input type="checkbox" value="PPRO">
+          <span class="tile pr">Pr</span>
+          <span class="meta"><b>Premiere Pro</b><small class="found"></small></span>
+          <span class="box"></span>
+        </label>
+      </div>
+      <div class="note warn" id="n-running" hidden></div>
+      <div class="note warn" id="n-legacy" hidden>
+        <span data-i18n="legacy">Eski bir FLUX/Moraj kopyası sistem klasöründe duruyor ve yeni sürümle çakışabilir.</span>
+        <button class="link" id="b-legacy" data-i18n="legacyBtn">Eski kopyayı kaldır (yönetici şifresi)</button>
+      </div>
+      <div class="note" id="n-where"></div>
+      <div class="actions">
+        <button class="btn ghost" data-go="welcome" data-i18n="bBack">Geri</button>
+        <button class="btn lime" id="b-install" data-i18n="bInstall">Yükle</button>
+      </div>
+    </section>
+
+    <!-- 3. İlerleme -->
+    <section class="view center" id="v-progress" hidden>
+      <div class="spin"><img src="img/flux-mark.svg" alt=""></div>
+      <h1 id="p-title" data-i18n="pTitle">Yükleniyor…</h1>
+      <div class="bar"><i id="p-bar"></i></div>
+      <div class="plabel"><span id="p-label"></span><span id="p-pct">0%</span></div>
+    </section>
+
+    <!-- 4. Bitti -->
+    <section class="view" id="v-done" hidden>
+      <div class="ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></div>
+      <h1 id="d-title" data-i18n="dTitle">FLUX kuruldu</h1>
+      <p class="lead" id="d-lead" data-i18n="dLead">After Effects'i (ve Premiere Pro'yu) açıksa kapatıp yeniden başlat.</p>
+      <div class="path" id="d-path"><span data-i18n="dMenu1">Window (Pencere)</span><i>›</i><span data-i18n="dMenu2">Extensions (Uzantılar)</span><i>›</i><b>FLUX</b></div>
+      <div class="actions">
+        <button class="btn ghost" id="b-reveal" data-i18n="bReveal">Klasörü göster</button>
+        <button class="btn lime" id="b-close" data-i18n="bClose">Kapat</button>
+      </div>
+    </section>
+
+    <!-- Kaldır onayı -->
+    <section class="view" id="v-uninstall" hidden>
+      <div class="eye" data-i18n="uEye">Kaldır</div>
+      <h1 data-i18n="uTitle">FLUX kaldırılsın mı?</h1>
+      <p class="lead" data-i18n="uLead">Panel ve yedekleri kullanıcı klasöründen silinir. Projelerine eklenmiş efektler ve sesler silinmez.</p>
+      <div class="note" id="u-state"></div>
+      <div class="actions">
+        <button class="btn ghost" data-go="welcome" data-i18n="bBack">Geri</button>
+        <button class="btn danger" id="b-uninstall-go" data-i18n="bUninstallGo">Kaldır</button>
+      </div>
+    </section>
+
+    <!-- Hata -->
+    <section class="view" id="v-error" hidden>
+      <div class="ok err"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></div>
+      <h1 data-i18n="eTitle">Bir şey ters gitti</h1>
+      <p class="lead" id="e-msg"></p>
+      <code class="detail" id="e-detail"></code>
+      <div class="actions">
+        <button class="btn ghost" id="b-close2" data-i18n="bClose">Kapat</button>
+        <button class="btn lime" data-go="apps" data-i18n="bRetry">Tekrar dene</button>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

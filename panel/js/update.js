@@ -137,6 +137,14 @@
       if (!man || !cfg || !P["index.html"] || !P["jsx/host.jsx"] || String(cfg).indexOf('"' + info.version + '"') < 0) throw new UpdErr("bad");
       say(u.wr);
       const root = extDir(), oldMan = (() => { try { return fs.readFileSync(path.join(root, "CSXS", "manifest.xml"), "utf8"); } catch (e) { return ""; } })();
+      // Yükleyicide seçilen uygulamaları koru: eski manifest'te olmayan <Host> satırlarını yenisinden çıkar
+      const hostsOf = (s) => (String(s).match(/<Host\s+Name="([A-Z]+)"/g) || []).map((h) => h.replace(/.*"([A-Z]+)"$/, "$1"));
+      const keepH = hostsOf(oldMan);
+      if (keepH.length) {
+        let nm = String(P["CSXS/manifest.xml"]);
+        hostsOf(nm).forEach((h) => { if (keepH.indexOf(h) < 0) nm = nm.replace(new RegExp('[ \\t]*<Host\\s+Name="' + h + '"[^>]*/>[ \\t]*\\r?\\n?', "g"), ""); });
+        if (hostsOf(nm).length) P["CSXS/manifest.xml"] = Buffer.from(nm, "utf8");
+      }
       // Önce yazılabilir mi dene (Mac'te eski sistem klasörü kurulumu yazılamaz)
       try { fs.writeFileSync(path.join(root, ".moraj-write-test"), "1"); fs.unlinkSync(path.join(root, ".moraj-write-test")); } catch (e) { throw new UpdErr("write"); }
       const mk = (d) => { if (!fs.existsSync(d)) { mk(path.dirname(d)); fs.mkdirSync(d); } };

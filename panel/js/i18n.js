@@ -1159,3 +1159,27 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
   Object.assign(I.tr.warns, { MAP_FIRST: "Yalnızca ilk konum kullanıldı", MAP_SIMPLE: "Harita hız için daha çok sadeleştirildi", MAP_NOGEO: "Kara verisi gelmedi: yalnızca deniz çizildi", MAP_LONG: "Sahne kompozisyondan uzun: sonu taşıyor" });
   Object.assign(I.en.warns, { MAP_FIRST: "Only the first location was used", MAP_SIMPLE: "Map simplified further for speed", MAP_NOGEO: "No land data received: sea only", MAP_LONG: "Scene is longer than the comp: its end runs past" });
 })();
+/* ==== v4.8 Premiere "Konum" (pr3d): 3D Konum'un sade 2D sürümü — js/prloc.js ==== */
+(function () {
+  const I = window.I18N;
+  I.tr.prl = {
+    tab: "Konum", sub: "Premiere için sade sürüm",
+    hint: "Kartı <b>tıkla</b>: öğe oynatma imlecinde, seçili klibin üstündeki boş video kanalına şeffaf görsel olarak eklenir. Öğenin işaret ettiği nokta karenin ortasındadır: <b>Effect Controls › Motion › Konum</b> ile hedefin üstüne taşı, <b>Ölçek</b> ile büyüt. Yazıyı değiştirmek için eklenen klibi seç, üstteki metni düzelt ve aynı karta yeniden tıkla: klip yerinde güncellenir. Kamera takibi, alan ve yol çizgileri şimdilik yalnızca After Effects'te.",
+    note: "Premiere sürümü: kamera takibi yok, öğeler durağan ya da basit girişli. Alan / arsa ve yol çizgileri After Effects'te kalır.",
+    secs: { measure: "Ölçüler · yükseklik, kat ve m²", text3d: "Yazı ve kutular" },
+    drag: "Tıkla: oynatma imlecine, seçili klibin üstüne eklenir", area: "Alan Etiketi (m²)", areaCap: "TOPLAM ALAN"
+  };
+  I.en.prl = {
+    tab: "Location", sub: "Simplified version for Premiere",
+    hint: "<b>Click</b> a card: the item is added at the playhead as a transparent image on the free video track above the selected clip. The point it marks sits at the frame centre: move it onto the target with <b>Effect Controls › Motion › Position</b> and resize with <b>Scale</b>. To change the text, select the added clip, edit the text above and click the same card again: the clip updates in place. Camera tracking, areas and road lines stay in After Effects for now.",
+    note: "Premiere version: no camera tracking, items are static or have a simple intro. Areas / plots and road lines stay in After Effects.",
+    secs: { measure: "Measurements · height, floors and m²", text3d: "Text and boxes" },
+    drag: "Click: added at the playhead, above the selected clip", area: "Area Tag (m²)", areaCap: "TOTAL AREA"
+  };
+  Object.assign(I.tr, { plAnim: "Giriş", plDur: "Süre", plOut: "Çıkış", plNone: "Yok", plFade: "Belir", plRise: "Yüksel", plPop: "Büyü", plOutOn: "Sönerek", plOutOff: "Kesme", d8: "8 sn" });
+  Object.assign(I.en, { plAnim: "Intro", plDur: "Duration", plOut: "Outro", plNone: "None", plFade: "Fade", plRise: "Rise", plPop: "Pop", plOutOn: "Fade out", plOutOff: "Cut", d8: "8 s" });
+  Object.assign(I.tr.errors, { LOC_PNG: "Konum görseli bulunamadı:", LOC_WRITE: "Konum görseli diske yazılamadı (klasör izni?)", LOC_IMPORT: "Konum görseli Premiere'e aktarılamadı.", PR_ONLY: "Bu işlem yalnızca Premiere Pro'da çalışır." });
+  Object.assign(I.en.errors, { LOC_PNG: "Location image not found:", LOC_WRITE: "Couldn't write the location image (folder permission?)", LOC_IMPORT: "Couldn't import the location image into Premiere.", PR_ONLY: "This works in Premiere Pro only." });
+  Object.assign(I.tr.warns, { LOC_UPDATED: "Seçili Konum klibi yeni metinle güncellendi", LOC_NOFX: "Dönüştür efekti eklenemedi: giriş yalnız opaklıkla", LOC_NOANIM: "Klip eklendi ama animasyon uygulanamadı" });
+  Object.assign(I.en.warns, { LOC_UPDATED: "Selected Location clip updated with the new text", LOC_NOFX: "Couldn't add Transform: intro uses opacity only", LOC_NOANIM: "Clip added but the intro couldn't be applied" });
+})();

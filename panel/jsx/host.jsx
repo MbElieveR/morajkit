@@ -5121,9 +5121,148 @@ var Moraj = (function () {
         if (!ok) { throw new Fail("EL_IMPORT"); }
         return 1;
     };
+    // ---- v4.8: Premiere "Konum" — 3D Konum öğelerinin sade 2D sürümü ----
+    // Panel öğeyi sekans boyutunda şeffaf PNG olarak çizer; öğenin işaret ettiği nokta (pin ucu,
+    // çizgi dibi) karenin tam ortasındadır. Böylece Motion > Konum = işaret edilen yer, Motion > Ölçek
+    // de o noktanın çevresinde büyütür. Burada PNG içe aktarılır, oynatma imlecinde seçili klibin
+    // üstündeki ilk boş video izine konur; giriş animasyonu Dönüştür (Transform) efektiyle yapılır,
+    // Motion anahtarsız kalır (kullanıcı Effect Controls'tan serbestçe taşır / ölçekler).
+    // Seçimde daha önce eklenmiş bir FLUX Konum klibi varsa yeni klip eklenmez: klibin görseli
+    // yenisiyle değiştirilir (metin düzeltme; konum, ölçek ve animasyon korunur).
+    PR.LOC_BIN = "FLUX Konum";
+    PR.locDir = function () {
+        var base = null, d;
+        try { if (app.project.path) { base = new File(app.project.path).parent; } } catch (e) { base = null; }
+        if (!base || !base.exists) { base = Folder.myDocuments; }
+        d = new Folder(base.fsName + "/FLUX Konum");
+        if (!d.exists) { d.create(); }
+        if (!d.exists) { d = new Folder(Folder.temp.fsName + "/FLUX Konum"); d.create(); }
+        return d;
+    };
+    PR.info = function () {
+        var seq = app.project.activeSequence;
+        if (!seq) { throw new Fail("NO_SEQ"); }
+        var d = PR.locDir();
+        return '{"w":' + Number(seq.frameSizeHorizontal) + ',"h":' + Number(seq.frameSizeVertical) + ',"fps":' + PR.fps(seq) +
+            ',"dir":' + jstr(String(d.fsName).replace(/\\/g, "/")) + '}';
+    };
+    PR.mediaPath = function (it) {
+        try { return String(it.projectItem.getMediaPath()).replace(/\\/g, "/"); } catch (e) { return ""; }
+    };
+    PR.isLocClip = function (it) { return /\/FLUX Konum\/FLUX_[^\/]*\.png$/i.test(PR.mediaPath(it)); };
+    PR.trackIdx = function (seq, clip) {
+        for (var t = 0; t < seq.videoTracks.numTracks; t++) {
+            var tr = seq.videoTracks[t];
+            for (var c = 0; c < tr.clips.numItems; c++) { if (tr.clips[c].nodeId === clip.nodeId) { return t; } }
+        }
+        return -1;
+    };
+    PR.trackFree = function (V, t, d) {
+        try { if (V.isLocked && V.isLocked()) { return false; } } catch (eL) { }
+        for (var k = 0; k < V.clips.numItems; k++) {
+            var c = V.clips[k];
+            if (c.start.seconds < t + d && c.end.seconds > t) { return false; }
+        }
+        return true;
+    };
+    // Seçili klibin (yoksa imleçteki en alttaki klibin) üstündeki ilk boş video izi; yoksa QE ile iz eklemeyi dener
+    PR.locTrack = function (seq, clips, t, d, warns) {
+        var base = -1, i, k, n = seq.videoTracks.numTracks;
+        for (i = 0; i < clips.length && base < 0; i++) { base = PR.trackIdx(seq, clips[i]); }
+        if (base < 0) {
+            for (i = 0; i < n && base < 0; i++) {
+                var V0 = seq.videoTracks[i];
+                for (k = 0; k < V0.clips.numItems; k++) { var c0 = V0.clips[k]; if (c0.start.seconds <= t && c0.end.seconds > t) { base = i; break; } }
+            }
+        }
+        for (i = base + 1; i < n; i++) { if (PR.trackFree(seq.videoTracks[i], t, d)) { return seq.videoTracks[i]; } }
+        try {
+            app.enableQE();
+            var qs = qe.project.getActiveSequence();
+            qs.addTracks(1, n, 0);
+            if (seq.videoTracks.numTracks > n) { return seq.videoTracks[seq.videoTracks.numTracks - 1]; }
+        } catch (eQ) { }
+        warns.push("EL_OVERWRITE");
+        return seq.videoTracks[n - 1];
+    };
+    PR.locAnim = function (seq, it, P, fps, warns) {
+        var a = it.start.seconds, e = it.end.seconds, L = e - a, D = Math.min(P.inDur || 0.6, L / 3), O = Math.min(0.35, L / 5);
+        var mt = function (s) { return PR.mt(it, s); }, anim = P.anim || "pop";
+        if (anim === "none" || !(L > 0)) { return; }
+        var tf = PR.addFx(seq, it, PR.FX_TRANSFORM), op;
+        if (!tf) {
+            // Dönüştür eklenemedi (QE kapalı): yalnız Opaklık ile yumuşak giriş / çıkış
+            warns.push("LOC_NOFX");
+            op = PR.param(PR.comp(it, "AE.ADBE Opacity"), PR.N_OP, 0);
+            if (op) {
+                PR.tween(op, mt(a), mt(a + D), 0, 100, "decel", false, fps);
+                if (P.out) { PR.tween(op, mt(e - O - 1 / fps), mt(e - 1 / fps), 100, 0, "accel", false, fps); }
+            }
+            return;
+        }
+        var sc = PR.param(tf, ["Scale", "Scale Height", "Ölçek", "Ölçek Yüksekliği"], 3);
+        op = PR.param(tf, PR.N_OP, 8);
+        if (anim === "pop" && sc) {
+            PR.tween(sc, mt(a), mt(a + D * 0.6), 0, 112, "decel", false, fps);
+            PR.tween(sc, mt(a + D * 0.6), mt(a + D), 112, 100, "easy", false, fps);
+        } else if (anim === "rise") {
+            var pos = PR.param(tf, PR.N_POS, 1), v = pos ? PR.val(pos, mt(a)) : null;
+            if (v && isArr(v)) {
+                var pix = Math.abs(v[0]) > 2 || Math.abs(v[1]) > 2, dy = 0.05 * (pix ? seq.frameSizeVertical : 1);
+                PR.tween(pos, mt(a), mt(a + D), [v[0], v[1] + dy], [v[0], v[1]], "decel", false, fps);
+            }
+        }
+        if (op) {
+            PR.tween(op, mt(a), mt(a + D * (anim === "pop" ? 0.4 : 1)), 0, 100, "decel", false, fps);
+            if (P.out) { PR.tween(op, mt(e - O - 1 / fps), mt(e - 1 / fps), 100, 0, "accel", false, fps); }
+        }
+    };
+    PR.loc = function (seq, P, warns) {
+        var f = new File(P.png), i;
+        if (!f.exists) { throw new Fail("LOC_PNG", P.png); }
+        var sel = [], clips = [];
+        try { sel = seq.getSelection() || []; } catch (eS) { sel = []; }
+        for (i = 0; i < sel.length; i++) {
+            try { if (sel[i] && sel[i].mediaType === "Video" && sel[i].start && sel[i].end) { clips.push(sel[i]); } } catch (eV) { }
+        }
+        // Güncelleme: seçili FLUX Konum kliplerinin görselini değiştir
+        if (P.replace !== false) {
+            var up = 0;
+            for (i = 0; i < clips.length; i++) {
+                if (!PR.isLocClip(clips[i])) { continue; }
+                try { if (clips[i].projectItem.changeMediaPath(f.fsName, true) !== false) { up++; } } catch (eC) { }
+            }
+            if (up) { warns.push("LOC_UPDATED"); return up; }
+        }
+        var path = String(f.fsName).replace(/\\/g, "/"), pi = PR.findPI(app.project.rootItem, path);
+        if (!pi) {
+            app.project.importFiles([f.fsName], true, PR.bin(PR.LOC_BIN), false);
+            pi = PR.findPI(app.project.rootItem, path);
+        }
+        if (!pi) { throw new Fail("LOC_IMPORT"); }
+        var fps = PR.fps(seq), d = Math.max(0.5, Number(P.dur) || 5), t = PR.ph(seq);
+        if (t < 0) { t = 0; }
+        // Durağan görselin zaman çizelgesindeki süresi (giriş / çıkış noktası)
+        try { pi.setInPoint(0, 4); } catch (eI) { }
+        try { pi.setOutPoint(d, 4); } catch (eO) { try { var to = new Time(); to.seconds = d; pi.setOutPoint(to.ticks, 4); } catch (eO2) { } }
+        var tr = PR.locTrack(seq, clips, t, d, warns), ok = false;
+        try { tr.overwriteClip(pi, t); ok = true; } catch (e1) { }
+        if (!ok) { try { var tm = new Time(); tm.seconds = t; tr.overwriteClip(pi, tm.ticks); ok = true; } catch (e2) { } }
+        if (!ok) { throw new Fail("LOC_IMPORT"); }
+        var it = null;
+        for (i = 0; i < tr.clips.numItems; i++) {
+            var c = tr.clips[i];
+            try { if (Math.abs(c.start.seconds - t) < 1 / fps && PR.mediaPath(c) === path) { it = c; break; } } catch (eF) { }
+        }
+        if (!it) { warns.push("LOC_NOANIM"); return 1; }
+        try { PR.locAnim(seq, it, P, fps, warns); } catch (eA) { warns.push("LOC_NOANIM"); }
+        return 1;
+    };
     PR.run = function (P) {
         var seq = app.project.activeSequence;
         if (!seq) { throw new Fail("NO_SEQ"); }
+        // v4.8: "Konum" — panelin çizdiği PNG ile (P.png); PNG yoksa (alan / yol vb.) eskisi gibi yalnız AE
+        if (P.cat === "loc" && P.png) { var wL = []; return { n: PR.loc(seq, P, wL), warns: wL }; }
         if (P.cat === "counter" || P.cat === "fx" || P.cat === "overlay" || P.cat === "loc" || P.cat === "track" || P.cat === "bg" || P.cat === "look" || P.cat === "shape" || P.cat === "device") { throw new Fail("AE_ONLY"); }
         if (P.cat === "sfx") { var w0 = []; return { n: PR.sfx(seq, P, w0), warns: w0 }; }
         if (P.cat === "el") { var w1 = []; return { n: PR.el(seq, P, w1), warns: w1 }; }
@@ -5270,5 +5409,15 @@ var Moraj = (function () {
             return "ERR|EX|" + String(e) + (e.line ? " (line " + e.line + ")" : "");
         }
     }
-    return { run: run, cust: cust, ext: ext, ping: function () { return APP; }, version: "4.7.0" };
+    // v4.8: Premiere Konum için sekans boyutu ve görsel klasörü
+    function info() {
+        try {
+            if (APP !== "premierepro") { return "ERR|PR_ONLY|"; }
+            return "OK|" + PR.info();
+        } catch (e) {
+            if (e instanceof Fail) { return "ERR|" + e.code + "|" + e.detail; }
+            return "ERR|EX|" + String(e);
+        }
+    }
+    return { run: run, cust: cust, ext: ext, info: info, ping: function () { return APP; }, version: "4.8.0" };
 })();

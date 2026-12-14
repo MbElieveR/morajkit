@@ -1,0 +1,67 @@
+FLUX — Mac kurulumu (After Effects + Premiere Pro)
+=================================================
+
+KISA YOL
+1. "FLUX-Yukleyici-Mac-….zip" dosyasına çift tıkla -> "FLUX Yükleyici" çıkar.
+2. "FLUX Yükleyici"yi Uygulamalar'a ya da Masaüstü'ne sürükle (şart değil) ve çift tıkla.
+3. Başla > uygulamaları seç (After Effects / Premiere Pro) > Yükle > Kapat.
+   Yönetici şifresi İSTEMEZ; yalnız senin kullanıcı klasörüne kurar.
+4. After Effects'i kapatıp yeniden aç:  Pencere > Uzantılar > FLUX
+   (İngilizce: Window > Extensions > FLUX)
+
+NEDEN UYARI ÇIKIYOR?
+Yükleyici Apple'ın ücretli "Developer ID" imzasıyla imzalanıp Apple'a onaylatılmadı (noterleme).
+macOS, internetten indirilen bu tür her uygulamayı ilk açılışta durdurur. Bu bir hata ya da virüs
+belirtisi değildir; Apple'ın resmi "Yine de Aç" adımıyla bir kez izin verirsin, sonra hep açılır.
+(Görsel kılavuz: "Mac-Yine-de-Ac-Kilavuzu.html" — tarayıcıda aç.)
+
+DURUM 1 — "Apple, 'FLUX Yükleyici'nin kötü amaçlı yazılım içermediğini doğrulayamadı"
+          (düğmeler: "Bitti" ve "Çöp Sepetine Taşı")
+  macOS 15 (Sequoia) ve sonrası:
+   1. "Bitti"ye bas (Çöp Sepetine Taşı'na BASMA).
+   2. Apple menüsü > Sistem Ayarları > Gizlilik ve Güvenlik.
+   3. Sayfayı en alta kaydır: "FLUX Yükleyici engellendi…" satırının yanında "Yine de Aç".
+   4. "Yine de Aç"a bas, Mac parolanı (ya da Touch ID) gir.
+   5. Çıkan pencerede tekrar "Yine de Aç". Bu izin bir kez verilir.
+   ("Yine de Aç" düğmesi, engellenen açılıştan sonra yaklaşık 1 saat görünür; yoksa yükleyiciyi bir kez
+    daha aç, sonra Sistem Ayarları'na dön.)
+  macOS 14 ve öncesi:
+   "FLUX Yükleyici"ye SAĞ TIK (ya da Control + tık) > Aç > Aç.
+
+DURUM 2 — "'FLUX Yükleyici' hasarlı ve açılamıyor. Çöp Sepeti'ne taşımalısınız."
+  Bu mesaj genelde dosya bozuk değilken de çıkar: macOS indirilen dosyaya koyduğu "karantina"
+  işaretini imzasız uygulamalarda bazen bu şekilde gösterir (özellikle zip başka bir araçla açıldıysa).
+  Önce: zip'i SİL, yeniden indir, Finder'da çift tıklayarak aç (Arşiv İzlencesi) ve Durum 1'i dene.
+  Hâlâ "hasarlı" diyorsa ve dosyayı KENDİN, bu güvendiğin kaynaktan indirdiysen:
+   1. Uygulamalar > İzlenceler > Terminal'i aç.
+   2. Şunu yaz, sonuna bir boşluk bırak, ENTER'a basma:
+        xattr -dr com.apple.quarantine
+   3. "FLUX Yükleyici"yi Finder'dan Terminal penceresine sürükle (yolu kendiliğinden yazılır), ENTER.
+      Örnek:  xattr -dr com.apple.quarantine "/Users/ali/Downloads/FLUX Yükleyici.app"
+   4. Yükleyiciyi normal şekilde aç.
+  Bu komut ne yapar: macOS'un indirilen dosyaya koyduğu "internetten geldi" işaretini YALNIZ bu
+  uygulamadan kaldırır. Gatekeeper'ı ya da başka bir güvenlik ayarını kapatmaz. Bunu yalnız kaynağına
+  güvendiğin dosyalar için yap.
+
+ALTERNATİF — Terminal'den tek satır kurulum (uyarı çıkmaz, yönetici şifresi istemez)
+  Terminal'i aç ve yapıştır:
+     curl -fsSL https://raw.githubusercontent.com/MbElieveR/morajkit/main/install-mac.sh | bash
+  Yalnız After Effects için:  ... | bash -s -- --apps ae      Kaldırmak için:  ... | bash -s -- --uninstall
+  Bu yol panelin HERKESE AÇIK kısmını GitHub'dan indirip kurar. LİSANSLI DOSYALAR (lic_* ile başlayan
+  sesler/çizgi efekt videoları, Menda ve ZT Hakimi fontları) BU YOLLA GELMEZ; daha önce FLUX Yükleyici ile
+  kurduysan mevcut lisanslı dosyaların korunur. Tam paket için FLUX Yükleyici'yi kullan.
+
+KALDIRMA
+  FLUX Yükleyici'yi aç > "Kaldır" > Kaldır. (Projelerindeki efekt ve sesler silinmez.)
+  Not: Adobe'nin "PlayerDebugMode" ayarı bırakılır (başka imzasız eklentiler de kullanıyor olabilir).
+
+NEREYE KURULUR?
+  ~/Library/Application Support/Adobe/CEP/extensions/com.moraj.panel
+  Eski sürüm: ~/Library/Application Support/FLUX/Yedek (yalnız son yedek tutulur)
+  Ayrıca imzasız CEP eklentilerinin yüklenmesi için CSXS.9–12 "PlayerDebugMode = 1" yazılır.
+
+SORUN GİDERME
+  • Menüde FLUX yok: After Effects'i tamamen kapatıp (Cmd+Q) yeniden aç. Hâlâ yoksa yükleyiciyi tekrar
+    çalıştır ve uygulamanın işaretli olduğundan emin ol.
+  • Eski "FLUX Kurulum.pkg" ile sistem klasörüne kurulmuş eski bir kopya varsa yükleyici bunu gösterir
+    ve "Eski kopyayı kaldır" ile (yönetici şifresiyle) temizler.

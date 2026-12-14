@@ -1,0 +1,4 @@
+/* FLUX v4.8 — Premiere "Konum" (js/prloc.js): önizlemeler kamera takibi göstermez (öğeler PR'de durağan) */
+html.is-pr .play.loc .world { animation: none; }
+html.is-pr .pv.loc .trk { display: none; }
+html.is-pr [data-pane="loc"] .notice { margin-bottom: 10px; }

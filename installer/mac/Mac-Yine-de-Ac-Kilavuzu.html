@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FLUX · Mac'te "Yine de Aç" kılavuzu</title>
+<style>
+:root{--pg:#0A0C0C;--pg2:#121515;--tx:#F2F4EE;--tx2:#C8CCC3;--mut:#8B9087;--lime:#ACDB3C;--line:rgba(255,255,255,.1)}
+*{box-sizing:border-box}body{margin:0;background:var(--pg);color:var(--tx);font:15px/1.6 -apple-system,"SF Pro Text","Helvetica Neue",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:48px 28px 80px}
+header{display:flex;align-items:center;gap:16px}.mk{width:54px;height:54px;animation:s 14s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+h1{font-size:30px;margin:0;line-height:1.15}h2{font-size:21px;margin:44px 0 6px}.eye{color:var(--lime);font-size:12px;font-weight:700;letter-spacing:.22em;text-transform:uppercase}
+p,li{color:var(--tx2)}b{color:var(--tx)}code{background:#1A1E1E;border:1px solid var(--line);border-radius:6px;padding:2px 7px;font:13px ui-monospace,Menlo,monospace;color:var(--tx)}
+.why{margin-top:22px;padding:14px 18px;border-left:3px solid var(--lime);background:var(--pg2);border-radius:0 10px 10px 0}
+.step{display:grid;grid-template-columns:44px 1fr;gap:16px;margin-top:22px}.n{width:36px;height:36px;border-radius:50%;background:var(--lime);color:#0B0C0C;font-weight:800;display:grid;place-items:center}
+.mock{margin-top:12px;border-radius:12px;border:1px solid var(--line);background:#1E2020;overflow:hidden;max-width:560px;box-shadow:0 20px 50px -25px #000}
+.bar{height:28px;background:#2A2C2C;display:flex;align-items:center;gap:7px;padding:0 11px}.bar i{width:11px;height:11px;border-radius:50%;background:#555}.bar i:nth-child(1){background:#FF5F57}.bar i:nth-child(2){background:#FEBC2E}.bar i:nth-child(3){background:#28C840}
+.dlg{padding:22px;text-align:center;color:#E6E6E6;font-size:13px}.dlg .ic{width:56px;height:56px;margin:0 auto 10px;border-radius:13px;background:#0A0C0C;display:grid;place-items:center}.dlg .ic svg{width:36px;height:36px;animation:none}
+.btns{display:flex;gap:8px;justify-content:center;margin-top:14px}.b{padding:5px 16px;border-radius:6px;background:#3A3C3C;font-size:13px}.b.blue{background:#0A84FF;color:#fff}.b.ring{outline:3px solid var(--lime);outline-offset:3px}
+.set{display:grid;grid-template-columns:170px 1fr;min-height:200px;font-size:13px}.side{background:#262828;padding:12px}.side div{padding:5px 8px;border-radius:6px;color:#CFCFCF}.side .on{background:#0A84FF;color:#fff}
+.main{padding:14px 18px;color:#DDD}.row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid #333}.muted{color:#888}
+.warn{border-color:rgba(232,181,74,.35);background:rgba(232,181,74,.06)}
+</style></head><body><div class="wrap">
+<header><svg class="mk" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 241.71 241.71"><path fill="#ACDB3C" fill-rule="evenodd" d="M 120.85 103.39 C 111.21 103.39 103.39 111.21 103.39 120.85 C 103.39 130.50 111.21 138.31 120.85 138.31 C 130.50 138.31 138.31 130.50 138.31 120.85 C 138.31 111.21 130.50 103.39 120.85 103.39  M 217.79 80.61 L 217.79 46.87 L 160.94 103.72 L 160.94 23.86 L 137.08 0.00 L 137.08 80.39 L 80.61 23.92 L 46.87 23.92 L 103.72 80.77 L 23.86 80.77 L 0.00 104.62 L 80.39 104.62 L 23.92 161.09 L 23.92 194.83 L 80.77 137.99 L 80.77 217.85 L 104.62 241.71 L 104.62 161.32 L 161.09 217.79 L 194.83 217.79 L 137.99 160.94 L 217.85 160.94 L 241.71 137.08 L 161.32 137.08Z  M 217.79 80.61"/></svg><div><div class="eye">FLUX · macOS</div><h1>“Yine de Aç” kılavuzu</h1></div></header>
+<div class="why"><b>Neden?</b> FLUX Yükleyici, Apple'ın ücretli Developer ID imzasıyla imzalanıp Apple'a onaylatılmadı. macOS internetten indirilen
+böyle her uygulamayı ilk açılışta durdurur. Aşağıdaki adım Apple'ın resmi yoludur; izni <b>bir kez</b> verirsin.</div>
+
+<h2>macOS 15 (Sequoia) ve sonrası</h2>
+<div class="step"><div class="n">1</div><div><b>Yükleyiciyi aç.</b> macOS uyarı gösterir. <b>“Bitti”</b>ye bas — “Çöp Sepetine Taşı”na basma.
+<div class="mock"><div class="bar"><i></i><i></i><i></i></div><div class="dlg"><div class="ic"><svg class="mk" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 241.71 241.71"><path fill="#ACDB3C" fill-rule="evenodd" d="M 120.85 103.39 C 111.21 103.39 103.39 111.21 103.39 120.85 C 103.39 130.50 111.21 138.31 120.85 138.31 C 130.50 138.31 138.31 130.50 138.31 120.85 C 138.31 111.21 130.50 103.39 120.85 103.39  M 217.79 80.61 L 217.79 46.87 L 160.94 103.72 L 160.94 23.86 L 137.08 0.00 L 137.08 80.39 L 80.61 23.92 L 46.87 23.92 L 103.72 80.77 L 23.86 80.77 L 0.00 104.62 L 80.39 104.62 L 23.92 161.09 L 23.92 194.83 L 80.77 137.99 L 80.77 217.85 L 104.62 241.71 L 104.62 161.32 L 161.09 217.79 L 194.83 217.79 L 137.99 160.94 L 217.85 160.94 L 241.71 137.08 L 161.32 137.08Z  M 217.79 80.61"/></svg></div>
+<b>“FLUX Yükleyici” açılmadı</b><br><span class="muted">Apple, “FLUX Yükleyici” uygulamasının Mac'inize zarar verebilecek veya gizliliğinizi tehlikeye atabilecek kötü amaçlı yazılım içermediğini doğrulayamadı.</span>
+<div class="btns"><span class="b">Çöp Sepetine Taşı</span><span class="b blue ring">Bitti</span></div></div></div></div></div>
+
+<div class="step"><div class="n">2</div><div><b>Apple menüsü  › Sistem Ayarları › Gizlilik ve Güvenlik</b>, sonra sayfayı <b>en alta kaydır</b>.
+<b>“FLUX Yükleyici” engellendi…</b> satırının yanındaki <b>“Yine de Aç”</b>a bas.
+<div class="mock"><div class="bar"><i></i><i></i><i></i></div><div class="set"><div class="side"><div>Genel</div><div>Görünüş</div><div>Masaüstü ve Dock</div><div class="on">Gizlilik ve Güvenlik</div><div>Touch ID ve Parola</div></div>
+<div class="main"><b>Güvenlik</b><div class="row"><span class="muted">Şuradan uygulamalara izin ver:</span><span>App Store ve tanınmış geliştiriciler</span></div>
+<div class="row"><span>“FLUX Yükleyici”, tanınmış bir geliştiriciden olmadığı için kullanımı engellendi.</span><span class="b ring">Yine de Aç</span></div></div></div></div>
+<p class="muted">Düğme, engellenen açılıştan sonra yaklaşık bir saat görünür. Görmüyorsan yükleyiciyi bir kez daha aç, sonra buraya dön.</p></div></div>
+
+<div class="step"><div class="n">3</div><div><b>Mac parolanı (ya da Touch ID)</b> gir, çıkan pencerede tekrar <b>“Yine de Aç”</b>. FLUX Yükleyici açılır; bundan sonra hep açılır.
+<div class="mock"><div class="bar"><i></i><i></i><i></i></div><div class="dlg"><div class="ic"><svg class="mk" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 241.71 241.71"><path fill="#ACDB3C" fill-rule="evenodd" d="M 120.85 103.39 C 111.21 103.39 103.39 111.21 103.39 120.85 C 103.39 130.50 111.21 138.31 120.85 138.31 C 130.50 138.31 138.31 130.50 138.31 120.85 C 138.31 111.21 130.50 103.39 120.85 103.39  M 217.79 80.61 L 217.79 46.87 L 160.94 103.72 L 160.94 23.86 L 137.08 0.00 L 137.08 80.39 L 80.61 23.92 L 46.87 23.92 L 103.72 80.77 L 23.86 80.77 L 0.00 104.62 L 80.39 104.62 L 23.92 161.09 L 23.92 194.83 L 80.77 137.99 L 80.77 217.85 L 104.62 241.71 L 104.62 161.32 L 161.09 217.79 L 194.83 217.79 L 137.99 160.94 L 217.85 160.94 L 241.71 137.08 L 161.32 137.08Z  M 217.79 80.61"/></svg></div><b>“FLUX Yükleyici” açılsın mı?</b>
+<div class="btns"><span class="b">Çöp Sepetine Taşı</span><span class="b blue ring">Yine de Aç</span></div></div></div></div></div>
+
+<h2>macOS 14 ve öncesi</h2>
+<p>“FLUX Yükleyici”ye <b>sağ tık</b> (ya da Control + tık) › <b>Aç</b> › çıkan pencerede <b>Aç</b>.</p>
+
+<h2>“Hasarlı ve açılamıyor” derse</h2>
+<div class="mock warn" style="max-width:none;padding:16px 20px">
+<p style="margin-top:0">Bu mesaj, dosya aslında bozuk değilken de çıkabilir. Önce zip'i silip <b>yeniden indir</b>, Finder'da çift tıklayarak aç ve yukarıdaki adımları dene.</p>
+<p>Hâlâ çıkıyorsa ve dosyayı <b>kendin, güvendiğin bu kaynaktan</b> indirdiysen: <b>Terminal</b>'i aç (Uygulamalar › İzlenceler), şunu yaz ve sonuna bir boşluk bırak:</p>
+<p><code>xattr -dr com.apple.quarantine </code></p>
+<p>Sonra “FLUX Yükleyici”yi Finder'dan Terminal penceresine sürükle ve Enter'a bas. Örnek:<br>
+<code>xattr -dr com.apple.quarantine "/Users/ali/Downloads/FLUX Yükleyici.app"</code></p>
+<p class="muted" style="margin-bottom:0">Ne yapar: macOS'un indirilen dosyaya koyduğu “internetten geldi” (karantina) işaretini <b>yalnız bu uygulamadan</b> kaldırır. Gatekeeper'ı ya da başka bir güvenlik ayarını kapatmaz. Yalnız kaynağına güvendiğin dosyalar için yap.</p></div>
+
+<h2>Alternatif: Terminal'den tek satır</h2>
+<p>Uyarı çıkmaz, yönetici şifresi istemez. Terminal'e yapıştır:</p>
+<p><code>curl -fsSL https://raw.githubusercontent.com/MbElieveR/morajkit/main/install-mac.sh | bash</code></p>
+<p class="muted">Bu yol panelin herkese açık kısmını GitHub'dan kurar. <b>Lisanslı sesler, çizgi efekt videoları ve fontlar bu yolla gelmez</b> (daha önce FLUX Yükleyici ile kurduysan korunur).</p>
+
+<h2>Kurulumdan sonra</h2>
+<p>After Effects'i (ve Premiere Pro'yu) kapatıp yeniden aç: <b>Pencere › Uzantılar › FLUX</b>.</p>
+</div></body></html>

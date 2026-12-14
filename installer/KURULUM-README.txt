@@ -68,30 +68,47 @@ v4.0 — Moraj artık FLUX
   Eski projelerdeki "Moraj ..." katmanları aynen çalışmaya devam eder.
 • Menü: Window > Extensions > FLUX
 
-KURULUM — WINDOWS
+KURULUM — WINDOWS  (Windows 10 / 11)
 1. After Effects ve Premiere Pro'yu kapat.
-2. "FLUX Kurulum.exe" dosyasını aç > İleri > Bitir.
-   (Yönetici izni istemez; eski Moraj kurulumunu ve kısayollarını kendisi kaldırıp değiştirir.)
-3. Window > Extensions > FLUX
-   Windows "Bilgisayarınız korundu" (SmartScreen) derse: "Ek bilgi" > "Yine de çalıştır".
-   Bu uyarı, kurulum dosyası ücretli bir kod imzalama sertifikasıyla imzalanmadığı için çıkar.
+2. "FLUX Kurulum.exe" dosyasını aç > İleri.
+3. Uygulamalar sayfasında FLUX'un ekleneceği uygulamaları seç: "After Effects" ve/veya "Premiere Pro".
+   Bilgisayarında bulunanlar önceden işaretlidir. Seçmediğin uygulamanın menüsünde FLUX görünmez.
+   (Sonradan değiştirmek için kurulumu yeniden çalıştırman yeterli.) > Kur > Bitir.
+4. After Effects'i (ya da Premiere Pro'yu) yeniden başlat: Pencere > Uzantılar > FLUX
+   (İngilizce arayüzde: Window > Extensions > FLUX)
+• Yönetici izni İSTEMEZ: FLUX yalnızca senin kullanıcı klasörüne kurulur
+  (%APPDATA%\Adobe\CEP\extensions\com.moraj.panel). Eski Moraj kurulumunu kendisi değiştirir.
+• Bilgisayar geneline (Program Files) kurulmuş eski bir kopya bulunursa silinmesini önerir. Bu ayrı ve
+  isteğe bağlı bir adımdır: "Evet" dersen Windows yönetici izni sorar; "Hayır" dersen kurulum yine sürer.
+• Windows "Windows kişisel bilgisayarınızı korudu" (SmartScreen) derse: "Ek bilgi" > "Yine de çalıştır".
+  Bu, Microsoft'un tanınmayan uygulamalar için resmi yoludur. Uyarı, kurulum dosyası henüz bir kod
+  imzalama sertifikasıyla (Authenticode) imzalanmadığı için çıkar; imzalı sürümlerde uyarı kalkar ya da
+  imza itibarı oluştukça azalır. Dosyayı yalnızca FLUX'un resmi paylaşım bağlantısından indir.
+• Sessiz kurulum (BT yöneticileri için): "FLUX Kurulum.exe" /S  [/APPS=AE | /APPS=PPRO | /APPS=AE,PPRO]
 
 KALDIRMA — WINDOWS
-• "FLUX Kaldir.exe" > İleri,  ya da  Başlat > FLUX > FLUX Kaldır,
-  ya da Ayarlar > Uygulamalar > FLUX > Kaldır.
+• Ayarlar > Uygulamalar > Yüklü uygulamalar > FLUX > Kaldır,
+  ya da Başlat > FLUX > FLUX Kaldır,  ya da "FLUX Kaldir.exe" > İleri.
+  (Sessiz: "FLUX Kaldir.exe" /S)
 
-KURULUM — MAC
-1. After Effects ve Premiere Pro'yu kapat.
-2. "FLUX Kurulum.pkg" dosyasını aç > Devam > Yükle > Mac şifren > Kapat.
-3. Window > Extensions > FLUX
-   macOS "Apple doğrulayamadı / açılamadı" derse:
-   • macOS 15 ve sonrası: Sistem Ayarları > Gizlilik ve Güvenlik > aşağıda "Yine de Aç" > şifren.
-   • Daha eski macOS: dosyaya SAĞ TIK > Aç > Aç.
-   Bu uyarı, paket Apple'ın ücretli geliştirici imzasıyla imzalanıp onaylatılmadığı için çıkar.
+KURULUM — MAC  (ayrıntı: KURULUM-MAC.txt, görsel kılavuz: Mac-Yine-de-Ac-Kilavuzu.html)
+1. "FLUX-Yukleyici-Mac-x.y.z.zip" dosyasını aç -> "FLUX Yükleyici" uygulaması çıkar. Çift tıkla.
+2. Başla > After Effects / Premiere Pro seç > Yükle > Kapat. (Yönetici şifresi istemez.)
+3. After Effects'i yeniden başlat: Window > Extensions > FLUX  (Pencere > Uzantılar > FLUX)
+   macOS ilk açılışta uygulamayı durdurur (Apple'ın ücretli imzası ve onayı olmadığı için):
+   • "Apple doğrulayamadı" (Bitti / Çöp Sepetine Taşı): "Bitti"ye bas >
+     Sistem Ayarları > Gizlilik ve Güvenlik > en alta kaydır > "Yine de Aç" > parolan > "Yine de Aç".
+     macOS 14 ve öncesi: uygulamaya SAĞ TIK > Aç > Aç.
+   • "Hasarlı ve açılamıyor": zip'i yeniden indirip Finder'da aç. Sürerse ve dosyayı kendin bu kaynaktan
+     indirdiysen Terminal'de:  xattr -dr com.apple.quarantine "<FLUX Yükleyici.app yolu>"
+     (yalnız bu uygulamanın "internetten geldi" işaretini kaldırır; güvenlik ayarlarını kapatmaz).
+   • Alternatif, uyarısız: Terminal'e
+       curl -fsSL https://raw.githubusercontent.com/MbElieveR/morajkit/main/install-mac.sh | bash
+     (Panelin herkese açık kısmını kurar; LİSANSLI sesler/videolar ve fontlar bu yolla GELMEZ.)
+   Eski "FLUX Kurulum.pkg" hâlâ çalışır ama artık önerilmez (yönetici şifresi ister, aynı Gatekeeper adımı gerekir).
 
 KALDIRMA — MAC
-• "FLUX Kaldir.pkg" dosyasını aç > Devam > Yükle.
-  (Düğmede "Yükle" yazması macOS'un standart ifadesidir; bu paket FLUX'u KALDIRIR.)
+• "FLUX Yükleyici"yi aç > Kaldır.  (Ya da eski "FLUX Kaldir.pkg".)
 Projelerine eklenmiş efektler ve sesler kaldırmada silinmez.
 
 GÜNCELLEMELER — bir daha baştan kurmak yok, anahtar da yok

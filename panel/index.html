@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="css/overlay.css">
   <link rel="stylesheet" href="css/device.css">
   <link rel="stylesheet" href="css/v43.css">
+  <link rel="stylesheet" href="css/prloc.css">
   <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/organize.css">
   <link rel="stylesheet" href="css/expr.css">
@@ -160,6 +161,12 @@
             <div class="ctl"><label data-t="lblSub" for="locSub"></label><input class="inp" id="locSub" type="text" maxlength="40" spellcheck="false"></div>
             <div class="ctl"><label data-t="color"></label><div class="cpicks"><button class="cpick" data-k="locAcc" data-lbl="cAcc"><i></i><span></span></button><button class="cpick" data-k="locBox" data-lbl="cBox"><i></i><span></span></button><button class="cpick" data-k="locInk" data-lbl="cInk"><i></i><span></span></button></div></div>
           </div>
+          <div class="toolbar prOnly" hidden>
+            <div class="ctl"><label data-t="plAnim"></label><div class="seg" data-opt="prLocIn"></div></div>
+            <div class="ctl"><label data-t="plDur"></label><div class="seg" data-opt="prLocDur"></div></div>
+            <div class="ctl"><label data-t="plOut"></label><div class="seg" data-opt="prLocOut"></div></div>
+            <div class="ctl"><label data-t="size"></label><div class="seg" data-opt="prLocSize"></div></div>
+          </div>
           <p class="hint" data-hint="loc"></p>
           <div data-list="loc"></div>
         </section>
@@ -304,6 +311,7 @@
   <script src="js/sfx.js"></script>
   <script src="js/overlay-pv.js"></script>
   <script src="js/measure-pv.js"></script>
+  <script src="js/prloc.js"></script>
   <script src="js/device-pv.js"></script>
   <script src="js/home-tools.js"></script>
   <script src="js/fx2d-lib.js"></script>

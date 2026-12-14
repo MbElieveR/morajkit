@@ -1,4 +1,4 @@
-/* FLUX v4.7 - panel (eski adı Moraj) */
+/* FLUX v4.8 - panel (eski adı Moraj) */
 (function () {
   "use strict";
   const cep = window.__adobe_cep__;
@@ -33,6 +33,7 @@
     delete S.acc; delete S.skin; S.flux40 = 1;
   }
   if (!S.locAcc) S.locAcc = "#ACDB3C";
+  S.prLocIn = S.prLocIn || "pop"; S.prLocDur = S.prLocDur || "5"; S.prLocOut = S.prLocOut || "on"; S.prLocSize = S.prLocSize || "m"; // v4.8 Premiere Konum
   if (!S.vars || typeof S.vars !== "object") S.vars = {};
   const save = () => localStorage.setItem("moraj.v3", JSON.stringify(S));
   const T = () => window.I18N[S.lang];
@@ -233,7 +234,9 @@
     ovFps: [["8", "f8"], ["12", "f12"], ["24", "f24"]],
     dvColor: [["night", "dvNight"], ["silver", "dvSilver"], ["white", "dvWhite"]],
     dvPace: [["slow", "dvSlow"], ["med", "dvMed"], ["fast", "dvFast"]],
-    dvSize: [["s", "sizeS"], ["m", "sizeM"], ["l", "sizeL"]]
+    dvSize: [["s", "sizeS"], ["m", "sizeM"], ["l", "sizeL"]],
+    prLocIn: [["none", "plNone"], ["fade", "plFade"], ["rise", "plRise"], ["pop", "plPop"]], prLocDur: [["3", "d3"], ["5", "d5"], ["8", "d8"]],
+    prLocOut: [["on", "plOutOn"], ["off", "plOutOff"]], prLocSize: [["s", "sizeS"], ["m", "sizeM"], ["l", "sizeL"]]
   };
   const SW = { mint: "#35D6C8", lav: "#B9A9E8", white: "#F4F2FF", indigo: "#4b51c4" };
   const DVSW = { night: "#2E3036", silver: "#C9CDD3", white: "#F1F2F4" };
@@ -513,7 +516,8 @@
     cardN = 0; $("[data-list=camera]").innerHTML = ["move"].map((s) => section(t.secs[s], by(K.camera, s).map((p) => card("camera", p)).join(""))).join("");
     cardN = 0; $("[data-list=trans]").innerHTML = section(t.secs.dyn, by(K.trans, "dyn").map((p) => card("trans", p)).join("")) + section(t.secs.wipe, by(K.trans, "wipe").map((p) => card("trans", p)).join("")) +
       section(t.secs.tmove, by(K.trans, "move").map((p) => card("trans", p)).join(""));
-    cardN = 0; $("[data-list=loc]").innerHTML = ["point", "measure", "text3d", "road", "line"].map((s) => section(t.secs[s], by(K.loc, s).map((p) => card("loc", p)).join(""))).join("");
+    const locOk = (p) => (isPR ? !!(window.PRLOC && window.PRLOC.ok(p)) : !p.prOnly); // v4.8: Premiere'de alan / yol yok, AE'de PR'ye özel öğe yok
+    cardN = 0; $("[data-list=loc]").innerHTML = ["point", "measure", "text3d", "road", "line"].map((s) => [s, by(K.loc, s).filter(locOk)]).filter((x) => x[1].length).map(([s, L]) => section(t.secs[s], L.map((p) => card("loc", p)).join(""))).join("");
     cardN = 0; $("[data-list=bg]").innerHTML = ["soft", "toon", "digi"].map((s) => section(t.secs["b_" + s], by(K.bg, s).map((p) => card("bg", p)).join(""))).join("");
     cardN = 0; $("[data-list=look]").innerHTML = ["retro", "art"].map((s) => section(t.secs["l_" + s], by(K.look, s).map((p) => card("look", p)).join(""))).join("");
     $$("[data-pals]").forEach((el) => { el.innerHTML = K.palettes.map((q) => `<button data-pal="${q.id}" title="${S.lang === "tr" ? q.tr : q.en}">${q.c.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join(""); });
@@ -530,7 +534,7 @@
     cardN = 0; $("[data-list=feat]").innerHTML = section("", FEAT.map((f) => { const it = find(f[0], f[1]); return it ? card(f[0], it) : ""; }).join(""));
     cardN = 0; $("[data-list=all]").innerHTML = MODS.map((m) => `<div class="msec" data-m="${m}">` + section(t.tabs[m], LIB[m]().map((p) => card(m, p)).join("")) + `</div>`).join("");
     const total = MODS.reduce((a, m) => a + LIB[m]().length, 0);
-    const counts = { text: K.text.length, camera: K.camera.length, trans: K.trans.length, loc: K.loc.length, shape: K.shape.length, counter: K.counter.length, fx: K.fx.length, el: (K.el || []).length, overlay: (K.overlay || []).length, device: (K.device || []).length, bg: K.bg.length, look: K.look.length, sfx: SFX.length, maps: "", home: "", lib: "", tools: "", fav: S.favs.length || "" };
+    const counts = { text: K.text.length, camera: K.camera.length, trans: K.trans.length, loc: K.loc.filter((p) => (isPR ? !window.PRLOC || window.PRLOC.ok(p) : !p.prOnly)).length, shape: K.shape.length, counter: K.counter.length, fx: K.fx.length, el: (K.el || []).length, overlay: (K.overlay || []).length, device: (K.device || []).length, bg: K.bg.length, look: K.look.length, sfx: SFX.length, maps: "", home: "", lib: "", tools: "", fav: S.favs.length || "" };
     $("#lcTitle").textContent = t.lcTitle; $("#lcSub").textContent = t.lcSub(total, MODS.length);
     $("#lcFill").style.width = Math.min(100, Math.round(total / 2.4)) + "%";
     renderHome();
@@ -995,7 +999,9 @@
     const p = K.loc.find((x) => x.id === id) || {};
     let label = S.locLabel.trim();
     if (!label && p.sec !== "line" && p.sec !== "road" && !/^pin/.test(id)) label = T().defLabel;
-    return { cat: "loc", id, label, sub: S.locSub.trim(), color: S.locAcc, box: S.locBox, ink: S.locInk, dir: p.vars ? (S.vars[id] || p.def) : "", size: 1, lang: S.lang };
+    const P = { cat: "loc", id, label, sub: S.locSub.trim(), color: S.locAcc, box: S.locBox, ink: S.locInk, dir: p.vars ? (S.vars[id] || p.def) : "", size: 1, lang: S.lang };
+    if (isPR) Object.assign(P, { anim: S.prLocIn, dur: +S.prLocDur || 5, out: S.prLocOut !== "off", prSize: K.locSize[S.prLocSize] || 1 }); // v4.8
+    return P;
   }
   function status(msg, kind) { $("#statusText").textContent = msg; $("#status").className = "status " + (kind || ""); }
   async function apply(c, extra) {
@@ -1003,7 +1009,12 @@
     if (c.classList.contains("busy")) return;
     c.classList.add("busy"); status(t.working, "busy");
     await ensureHost();
-    const res = String(await evalScript(`Moraj.run(${JSON.stringify(Object.assign(payload(cat, id), extra || {}))})`) || "");
+    let res;
+    if (isPR && cat === "loc" && window.PRLOC) {
+      // v4.8 Premiere Konum: öğe panelde PNG'ye çizilir, host içe aktarır (js/prloc.js)
+      const P0 = Object.assign(payload(cat, id), extra || {}), pp = await window.PRLOC.prep(P0, evalScript);
+      res = pp.err ? pp.err : String(await evalScript(`Moraj.run(${JSON.stringify(Object.assign(P0, pp))})`) || "");
+    } else res = String(await evalScript(`Moraj.run(${JSON.stringify(Object.assign(payload(cat, id), extra || {}))})`) || "");
     c.classList.remove("busy");
     const parts = res.split("|");
     if (parts[0] === "OK") {
@@ -1161,7 +1172,7 @@
     $$(".pane").forEach((p) => { p.classList.toggle("on", p.dataset.pane === S.tab); p.classList.toggle("stagger", !!stagger); });
     $$("[data-t]").forEach((el) => { el.textContent = t[el.dataset.t]; });
     $$("[data-hint]").forEach((el) => { const k = el.dataset.hint; el.innerHTML = (k === "text" && isPR ? t.hint.textPR : t.hint[k]); });
-    const n = $("#prLoc"); n.hidden = !isPR; n.textContent = t.prLoc;
+    const n = $("#prLoc"); n.hidden = !isPR; n.textContent = t.prLoc; $("#steps").hidden = isPR; // v4.8: PR'de kamera takibi adımları yok
     $$(".prOnly").forEach((x) => { x.hidden = !isPR; });
     renderOpts(); renderLists(); renderCTA(); renderBell();
     requestAnimationFrame(moveTopInk);
