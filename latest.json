@@ -1,8 +1,8 @@
 {
-  "version": "5.0.2",
-  "ref": "7f71045c9a1f58ad08421f99b66e31cedbdf6c48",
+  "version": "5.1.0",
+  "ref": "521c6d51fbe3c7b60fac76b801754fe334b80d3b",
   "notes": {
-    "tr": "Haritalar: 'Haritayı Oluştur' modül eksikse kendini onarıyor; olmazsa hatanın kesin nedenini gösteriyor.",
-    "en": "Maps: 'Create map' now self-heals a missing module; otherwise it shows the exact cause."
+    "tr": "Haritalar artık 'Video klip' olarak da eklenebiliyor: önizlemedeki harita aynen şeffaf video olarak kompozisyona konuyor (ek modül gerekmiyor).",
+    "en": "Maps can now be added as a 'Video clip': the previewed map is placed in your comp as a transparent video (no extra module needed)."
   }
 }
