@@ -1183,3 +1183,79 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
   Object.assign(I.tr.warns, { LOC_UPDATED: "Seçili Konum klibi yeni metinle güncellendi", LOC_NOFX: "Dönüştür efekti eklenemedi: giriş yalnız opaklıkla", LOC_NOANIM: "Klip eklendi ama animasyon uygulanamadı" });
   Object.assign(I.en.warns, { LOC_UPDATED: "Selected Location clip updated with the new text", LOC_NOFX: "Couldn't add Transform: intro uses opacity only", LOC_NOANIM: "Clip added but the intro couldn't be applied" });
 })();
+/* ==== v4.9 Premiere "Hazır Klip" (prclip): panelde çizilen şeffaf MOV / PNG dizisi — js/prclip.js ==== */
+(function () {
+  const I = window.I18N;
+  Object.assign(I.tr, {
+    pcText: "Yazı (klibe işlenir)", pcDur: "Süre", pcAuto: "Oto", d10: "10 sn",
+    pcNote: "Kart tıklanınca öğe panelde kare kare çizilir, şeffaf video olarak oynatma imlecine eklenir. Metni değiştirmek için klibi seç, yazıyı düzelt ve karta yeniden tıkla. Kartı basılı tutup zaman çizelgesine de sürükleyebilirsin.",
+    pcHintText: "Yazını üstteki kutuya gir ve karta <b>tıkla</b>: animasyonlu yazı şeffaf klip olarak <b>oynatma imlecine</b>, içeriğin üstündeki boş video kanalına eklenir. Düzenlemek için klibi seçip yeniden tıkla.",
+    pcDrag: "Tıkla: klibi ekle · Bas, sonra zaman çizelgesine sürükle",
+    pcProg: (n) => `Klip hazırlanıyor %${n}  ·  iptal: Esc`, pcReady: "Klip hazır: karta tıkla ya da zaman çizelgesine sürükle",
+    pcHint: {
+      shape: "Karta <b>tıkla</b>: şekil animasyonuyla birlikte şeffaf klip olarak <b>oynatma imlecine</b>, içeriğin üstündeki boş video kanalına eklenir. Renk, kalınlık ve buton yazısı klibe işlenir: değiştirmek için klibi seçip karta yeniden tıkla. Yerini ve boyunu <b>Effect Controls › Motion</b> ile ayarla.",
+      counter: "Hedef sayıyı ve etiketi yaz, karta <b>tıkla</b>: sayaç şeffaf klip olarak <b>oynatma imlecine</b> eklenir. Değiştirmek için klibi seçip karta yeniden tıkla. Yerini ve boyunu <b>Effect Controls › Motion</b> ile ayarla.",
+      loc: "Karta <b>tıkla</b>: öğe animasyonuyla birlikte şeffaf klip olarak oynatma imlecine eklenir. İşaret ettiği nokta karenin ortasındadır: <b>Effect Controls › Motion › Konum</b> ile hedefin üstüne taşı, <b>Ölçek</b> ile büyüt. Metni değiştirmek için klibi seç, yazıyı düzelt ve karta yeniden tıkla. Kamera takibi, alan ve yol çizgileri şimdilik yalnızca After Effects'te."
+    },
+    pcDragFirst: "Önce bir kez tıkla, sonra sürükle", pcFmt: "Klip biçimi (Premiere)", pcMov: "MOV", pcPng: "PNG dizisi"
+  });
+  Object.assign(I.en, {
+    pcText: "Text (baked into the clip)", pcDur: "Duration", pcAuto: "Auto", d10: "10 s",
+    pcNote: "Clicking a card draws the item frame by frame in the panel and adds it at the playhead as a transparent video. To change the text, select the clip, edit the text and click the card again. You can also press a card and drag it onto the timeline.",
+    pcHintText: "Type your text in the box above and <b>click</b> a card: the animated text is added as a transparent clip at the <b>playhead</b>, on the free video track above your footage. To edit, select the clip and click again.",
+    pcDrag: "Click: add the clip · Press, then drag onto the timeline",
+    pcProg: (n) => `Preparing clip ${n}%  ·  cancel: Esc`, pcReady: "Clip ready: click the card or drag it onto the timeline",
+    pcHint: {
+      shape: "<b>Click</b> a card: the shape and its animation are added as a transparent clip at the <b>playhead</b>, on the free video track above your footage. Colour, thickness and button text are baked in: to change them, select the clip and click the card again. Position and size it with <b>Effect Controls › Motion</b>.",
+      counter: "Type the target number and label, then <b>click</b> a card: the counter is added as a transparent clip at the <b>playhead</b>. To change it, select the clip and click the card again. Position and size it with <b>Effect Controls › Motion</b>.",
+      loc: "<b>Click</b> a card: the item and its animation are added as a transparent clip at the playhead. The point it marks sits at the frame centre: move it onto the target with <b>Effect Controls › Motion › Position</b> and resize with <b>Scale</b>. To change the text, select the clip, edit the text and click the card again. Camera tracking, areas and road lines stay in After Effects for now."
+    },
+    pcDragFirst: "Click once first, then drag", pcFmt: "Clip format (Premiere)", pcMov: "MOV", pcPng: "PNG sequence"
+  });
+  Object.assign(I.tr.errors, {
+    CLIP_MISSING: (d) => `Klip dosyası bulunamadı: ${d || ""}`, CLIP_IMPORT: "Klip Premiere'e aktarılamadı.",
+    CLIP_NODE: "Dosya yazılamıyor: panelde Node.js kapalı (manifest --enable-nodejs).", CLIP_WRITE: "Klip klasörü bulunamadı (FLUX Klipler).",
+    CLIP_RENDER: (d) => `Klip çizilemedi: ${d || ""}`, CLIP_CANCEL: "Klip üretimi iptal edildi."
+  });
+  Object.assign(I.en.errors, {
+    CLIP_MISSING: (d) => `Clip file not found: ${d || ""}`, CLIP_IMPORT: "Couldn't import the clip into Premiere.",
+    CLIP_NODE: "Can't write files: Node.js is disabled in the panel (manifest --enable-nodejs).", CLIP_WRITE: "Clip folder not found (FLUX Klipler).",
+    CLIP_RENDER: (d) => `Couldn't draw the clip: ${d || ""}`, CLIP_CANCEL: "Clip rendering cancelled."
+  });
+  Object.assign(I.tr.warns, { CLIP_UPDATED: "Seçili FLUX klibi güncellendi", CLIP_REPLACED: "Klip yerinde yenilendi (efektleri yeniden uygula)", CLIP_NOTRACK: "Boş video kanalı eklenemedi: en üst kanala yazıldı" });
+  Object.assign(I.en.warns, { CLIP_UPDATED: "Selected FLUX clip updated", CLIP_REPLACED: "Clip replaced in place (re-apply its effects)", CLIP_NOTRACK: "Couldn't add a free video track: placed on the top track" });
+})();
+/* ==== v4.9 Premiere yazı: "Seçili klibime uygula" (prown) — PR.ownAnim ==== */
+(function () {
+  const I = window.I18N;
+  Object.assign(I.tr, {
+    prTxtMode: "Premiere'de", prtClip: "Hazır klip oluştur", prtOwn: "Seçili klibime uygula",
+    prOwnHint: "Timeline'da kendi yazı / grafik / logo klibini seç ve efekte tıkla: giriş-çıkış animasyonu klibin Hareket (Konum, Ölçek, Döndürme) ve Opaklık anahtar karelerine yazılır; gerekirse Gauss Bulanıklığı eklenir. Giriş imleçte (klip içindeyse) ya da klip başında başlar, çıkış imleçte ya da klip sonunda biter."
+  });
+  Object.assign(I.en, {
+    prTxtMode: "In Premiere", prtClip: "Create ready clip", prtOwn: "Apply to my selected clip",
+    prOwnHint: "Select your own text / graphic / logo clip on the timeline and click an effect: the in/out animation is keyframed on the clip's Motion (Position, Scale, Rotation) and Opacity; Gaussian Blur is added when needed. The intro starts at the playhead (if inside the clip) or the clip start; the outro ends at the playhead or the clip end."
+  });
+  Object.assign(I.tr.errors, {
+    PR_NO_MOTION: "Seçili klipte Hareket (Motion) bileşeni bulunamadı (ses klibi mi?).",
+    PR_SHORT: "Klip animasyon için çok kısa.",
+    PR_NO_KEYS: (d) => "Premiere bu klibe anahtar kare yazamadı" + (d ? ": " + d : ".")
+  });
+  Object.assign(I.en.errors, {
+    PR_NO_MOTION: "The selected clip has no Motion component (audio clip?).",
+    PR_SHORT: "The clip is too short to animate.",
+    PR_NO_KEYS: (d) => "Premiere couldn't write keyframes to this clip" + (d ? ": " + d : ".")
+  });
+  Object.assign(I.tr.warns, {
+    PR_REST_FIX: "Önceki uygulamadan kalan 0 değeri yerine %100 temel alındı",
+    PR_NO_OPACITY: "Klipte Opaklık yok: yalnız hareket uygulandı",
+    PR_SCALE_SPLIT: "Düzgün Ölçek kapalı: Yükseklik ve Genişlik birlikte anahtarlandı",
+    PR_KEYFAIL: "Bazı anahtar kareler yazılamadı"
+  });
+  Object.assign(I.en.warns, {
+    PR_REST_FIX: "A leftover 0 value from an earlier apply was replaced with 100%",
+    PR_NO_OPACITY: "Clip has no Opacity: motion only",
+    PR_SCALE_SPLIT: "Uniform Scale is off: Height and Width were keyed together",
+    PR_KEYFAIL: "Some keyframes couldn't be written"
+  });
+})();

@@ -1,4 +1,4 @@
-/* FLUX v4.8 - panel (eski adı Moraj) */
+/* FLUX v4.9 - panel (eski adı Moraj) */
 (function () {
   "use strict";
   const cep = window.__adobe_cep__;
@@ -12,7 +12,7 @@
     bgA: "#ACDB3C", bgB: "#3F5A12", bgC: "#0B0D0D", lookPace: "medium", uiScale: "m", txtBoxed: "off", txtBox: "#111212", txtAcc: "#ACDB3C", tpl: "", transSfx: "on",
     shA: "#ACDB3C", shB: "#FFFFFF", shW: "mid", shPace: "medium", shLabel: "", favs: [],
     txtPack: "pre", ctA: "#ACDB3C", ctInk: "#FFFFFF", ctTo: "", ctDur: "2", ctLabel: "", fxCol: "auto", fxA: "#7FD8FF", fxB: "#FFFFFF", fxSize: "m", fxPace: "medium",
-    elSize: "m", elFlip: "off", elLoop: "off", ovAmt: "mid", ovBlend: "auto", ovFps: "12", dvColor: "night", dvPace: "med", dvSize: "m", clickMode: "sel", seen: [] };
+    elSize: "m", elFlip: "off", elLoop: "off", ovAmt: "mid", ovBlend: "auto", ovFps: "12", dvColor: "night", dvPace: "med", dvSize: "m", clickMode: "sel", seen: [], prTextMode: "clip" };
   const TABS = ["home", "lib", "tools", "fav", "text", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "bg", "look", "sfx", "maps"];
   const MODS = ["text", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "bg", "look", "sfx"].filter((m) => (m !== "overlay" && m !== "device") || (window.MORAJ && window.MORAJ[m]));
   const SFX = window.MORAJ_SFX || [];
@@ -33,6 +33,7 @@
     delete S.acc; delete S.skin; S.flux40 = 1;
   }
   if (!S.locAcc) S.locAcc = "#ACDB3C";
+  S.prClipDur = S.prClipDur || "auto"; S.prClipFmt = S.prClipFmt === "png" ? "png" : "mov"; // v4.9 Premiere hazır klip
   S.prLocIn = S.prLocIn || "pop"; S.prLocDur = S.prLocDur || "5"; S.prLocOut = S.prLocOut || "on"; S.prLocSize = S.prLocSize || "m"; // v4.8 Premiere Konum
   if (!S.vars || typeof S.vars !== "object") S.vars = {};
   const save = () => localStorage.setItem("moraj.v3", JSON.stringify(S));
@@ -236,8 +237,12 @@
     dvPace: [["slow", "dvSlow"], ["med", "dvMed"], ["fast", "dvFast"]],
     dvSize: [["s", "sizeS"], ["m", "sizeM"], ["l", "sizeL"]],
     prLocIn: [["none", "plNone"], ["fade", "plFade"], ["rise", "plRise"], ["pop", "plPop"]], prLocDur: [["3", "d3"], ["5", "d5"], ["8", "d8"]],
-    prLocOut: [["on", "plOutOn"], ["off", "plOutOff"]], prLocSize: [["s", "sizeS"], ["m", "sizeM"], ["l", "sizeL"]]
+    prLocOut: [["on", "plOutOn"], ["off", "plOutOff"]], prLocSize: [["s", "sizeS"], ["m", "sizeM"], ["l", "sizeL"]],
+    prClipDur: [["auto", "pcAuto"], ["3", "d3"], ["5", "d5"], ["8", "d8"], ["10", "d10"]], // v4.9
+    prTextMode: [["clip", "prtClip"], ["own", "prtOwn"]] // v4.9 Premiere yazı: hazır klip / seçili klibime uygula
   };
+  // v4.9: Premiere yazı modu — "own" iken seçili klibe uygulama ipucu görünür
+  function prTxtSync() { const h = $("#prOwnHint"); if (h) h.hidden = !(isPR && S.prTextMode === "own"); }
   const SW = { mint: "#35D6C8", lav: "#B9A9E8", white: "#F4F2FF", indigo: "#4b51c4" };
   const DVSW = { night: "#2E3036", silver: "#C9CDD3", white: "#F1F2F4" };
   function renderOpts() {
@@ -259,6 +264,7 @@
     if (key === "locColor") applyVars();
     if (["transPace", "textPace", "camMode", "camSfx", "transSfx", "txtBoxed"].includes(key)) { buildKeyframes(); renderLists(); }
     if (key === "shPace" || key === "fxPace" || key === "fxCol" || key === "ctDur") renderLists();
+    if (key === "prTextMode") { prTxtSync(); renderLists(); }
   });
 
   function applyVars() {
@@ -342,7 +348,7 @@
     if (cat === "overlay") pv = (window.ovInner ? `<div class="pv ovl" data-id="${p.id}">${window.ovInner(p.id)}</div>` : `<div class="pv ovl gen"></div>`);
     const tags = [];
     if (p.isNew) tags.push(`<em class="tag new">${t.newTag}</em>`);
-    if (cat === "text" && p.sec === "char" && isPR) tags.push(`<em class="tag">${t.clipTag}</em>`);
+    if (cat === "text" && p.sec === "char" && isPR && !pcHas("text")) tags.push(`<em class="tag">${t.clipTag}</em>`);
     if (cat === "loc" && p.min) tags.push(`<em class="tag">${t.minPts(p.min)}</em>`);
     if (cat === "loc" && p.area) tags.push(`<em class="tag">${t.areaPts(p.area)}</em>`);
     if (cat === "sfx") tags.push(`<em class="tag">${p.dur.toFixed(1)} s</em>`);
@@ -351,7 +357,8 @@
     if (cat === "camera" && p.snd && S.camSfx === "on") tags.push(`<em class="tag snd" title="${t.sndTag}">♪</em>`);
     const v = p.vars ? (S.vars[p.id] || p.def) : "";
     const desc = p.vars ? `<div class="vars">${p.vars.map((x) => `<button data-var="${x}" class="${x === v ? "on" : ""}">${t.vars[x]}</button>`).join("")}</div>` : "", hay = [p.tr, p.en].join(" ").toLocaleLowerCase("tr");
-    return `<div class="card" data-q="${hay}" role="button" tabindex="0"${cat === "text" || cat === "loc" ? ` draggable="true" title="${cat === "loc" ? t.dragLoc : t.dragHint}"` : ""} data-cat="${cat}" data-id="${p.id}"${v ? ` data-var="${v}"` : ""} style="--loop:${loopMs(cat, p)};--dur:${dur}ms;--n:${cardN++}">
+    const pcd = pcOK(cat, p.id); // v4.9: Premiere'de hazır klip kartları zaman çizelgesine sürüklenir
+    return `<div class="card" data-q="${hay}" role="button" tabindex="0"${pcd ? ` draggable="true" title="${t.pcDrag}"` : cat === "text" || cat === "loc" ? ` draggable="true" title="${cat === "loc" ? t.dragLoc : t.dragHint}"` : ""} data-cat="${cat}" data-id="${p.id}"${v ? ` data-var="${v}"` : ""} style="--loop:${loopMs(cat, p)};--dur:${dur}ms;--n:${cardN++}">
       ${pv}<i class="pvi">${MI[cat] || ""}</i><div class="meta"><i class="mi">${MI[cat] || ""}</i><div class="nm"><b>${main}</b>${sub ? `<small>${sub}</small>` : ""}</div>${tags.join("")}<button class="fav${isFav(cat, p.id) ? " on" : ""}" aria-label="${isFav(cat, p.id) ? t.favDel : t.favAdd}" title="${isFav(cat, p.id) ? t.favDel : t.favAdd}"><svg viewBox="0 0 20 20"><path d="M10 16.6s-6.4-3.8-6.4-8.4A3.4 3.4 0 0 1 10 6.3a3.4 3.4 0 0 1 6.4 1.9c0 4.6-6.4 8.4-6.4 8.4Z"/></svg></button></div>${desc}
       <span class="ok"><svg viewBox="0 0 20 20"><path d="m5 10.5 3 3 7-7"/></svg></span></div>`;
   }
@@ -555,7 +562,8 @@
         if (S.clickMode === "now") { splash(c, e, true); apply(c); } else pick(c, e);
       });
       c.addEventListener("dblclick", (e) => { if (e.target.closest(".fav, .vars")) return; if (S.clickMode !== "now") { splash(c, e, true); apply(c); } });
-      if (c.dataset.cat === "text" || c.dataset.cat === "loc") {
+      if (isPR && pcOK(c.dataset.cat, c.dataset.id)) pcDnD(c);
+      else if (c.dataset.cat === "text" || c.dataset.cat === "loc") {
         c.addEventListener("dragstart", (e) => { try { e.dataTransfer.setData("text/plain", c.dataset.cat === "loc" ? (S.locLabel || "FLUX") : (S.tpl || T().tplPh)); e.dataTransfer.effectAllowed = "copy"; } catch (x) { } c.classList.add("dragging"); });
         c.addEventListener("dragend", (e) => {
           c.classList.remove("dragging");
@@ -962,6 +970,7 @@
     if (cat === "text") {
       const p = K.text.find((x) => x.id === id), P = { cat, id, pack: S.txtPack, mode: S.mode, pace: K.textPace[S.textPace], tpl: (S.tpl || "").trim() || T().tplPh, boxed: S.txtBoxed === "on", boxColor: S.txtBox, boxAcc: S.txtAcc };
       if (p && p.cine) { const c = K.cine[p.cine]; P.spec = { T: +c.T(P.pace).toFixed(3), tracks: c.tracks, echo: !!c.echo, mblur: !!c.mblur }; }
+      if (isPR && S.prTextMode === "own") P.prOwn = true; // v4.9: kendi klibine Hareket/Opaklık anahtarlarıyla (PR.ownAnim)
       return P;
     }
     if (cat === "camera") {
@@ -1010,7 +1019,15 @@
     c.classList.add("busy"); status(t.working, "busy");
     await ensureHost();
     let res;
-    if (isPR && cat === "loc" && window.PRLOC) {
+    if (isPR && pcOK(cat, id)) {
+      // v4.9 Premiere hazır klip: kareler panelde çizilir, şeffaf MOV / PNG dizisi olarak yazılır, host içe aktarır
+      const P0 = payload(cat, id), I2 = await pcSeq(true);
+      if (I2.err) res = I2.err;
+      else {
+        const r = await window.PRCLIP.render(cat, id, P0, pcOpts(cat, I2), (u) => status(t.pcProg(Math.round(u * 100)), "busy"));
+        res = r.err ? r.err : String(await evalScript(`Moraj.run(${JSON.stringify(Object.assign({}, P0, extra || {}, { clip: r.path, seqImg: !!r.seqImg, dur: r.dur, clipDur: r.dur }))})`) || "");
+      }
+    } else if (isPR && cat === "loc" && window.PRLOC && !pcHas("loc")) {
       // v4.8 Premiere Konum: öğe panelde PNG'ye çizilir, host içe aktarır (js/prloc.js)
       const P0 = Object.assign(payload(cat, id), extra || {}), pp = await window.PRLOC.prep(P0, evalScript);
       res = pp.err ? pp.err : String(await evalScript(`Moraj.run(${JSON.stringify(Object.assign(P0, pp))})`) || "");
@@ -1029,6 +1046,64 @@
       status(parts[1] === "EX" || parts[1] === "FX_PARAM" ? `${m} ${parts.slice(2).join("|")}` : m, "err");
     }
   }
+
+  // ---------------- v4.9 Premiere hazır klip (js/prclip.js + js/prv-*.js) ----------------
+  // Renderer dosyası olmayan tür / öğe eski yolda kalır (yazı: seçili klibe animasyon; konum: PRLOC PNG; şekil/sayaç: AE_ONLY).
+  const PC_CATS = ["text", "shape", "counter", "loc"];
+  const pcHas = (cat) => isPR && !!window.PRCLIP && !!window.PRV_R && typeof window.PRV_R[cat] === "function";
+  const pcOK = (cat, id) => { if (!pcHas(cat) || PC_CATS.indexOf(cat) < 0) return false; if (cat === "text" && S.prTextMode === "own") return false; /* v4.9: seçili klibime uygula */ try { return window.PRCLIP.supports(cat, id, payload(cat, id)); } catch (e) { return false; } };
+  let pcInfo = null, pcInfoT = 0;
+  async function pcSeq(fresh) {
+    if (!fresh && pcInfo && Date.now() - pcInfoT < 5000) return pcInfo;
+    await ensureHost();
+    const r = String(await evalScript("Moraj.info()") || "");
+    if (!/^OK\|/.test(r)) return { err: r || "ERR|NOHOST|" };
+    try { pcInfo = JSON.parse(r.slice(3)); pcInfoT = Date.now(); return pcInfo; } catch (e) { return { err: "ERR|EX|" + r }; }
+  }
+  // Klip süresi: "Oto" = renderer'ın önerdiği; Konum sekmesinde kendi Süre seçimi
+  const pcOpts = (cat, I2) => {
+    const d = cat === "loc" ? +S.prLocDur || 0 : (S.prClipDur === "auto" ? 0 : +S.prClipDur || 0);
+    return { W: I2.w, H: I2.h, fps: I2.fps, dur: d || undefined, dir: I2.cdir || I2.dir, fmt: S.prClipFmt };
+  };
+  const fileURL = (p) => "file://" + (p[0] === "/" ? "" : "/") + encodeURI(String(p).replace(/\\/g, "/")).replace(/#/g, "%23").replace(/\?/g, "%3F");
+  // Sürükle-bırak: dragstart veriyi EŞZAMANLI ister. Bu yüzden karta basılınca (pointerdown) klip arka planda
+  // üretilmeye başlar; dragstart anında dosya hazırsa yolu verilir, değilse kullanıcıdan önce bir kez tıklaması istenir.
+  // GERÇEK PREMIERE'DE DOĞRULANACAK: (1) CEP panelinden zaman çizelgesine/proje paneline "com.adobe.cep.dnd.file.0"
+  // ile bırakılan dosyanın içe aktarılıp aktarılmadığı (Premiere 15+); (2) Windows'ta text/uri-list biçimi;
+  // (3) bırakılan klibin "FLUX Klipler" kutusu yerine kök kutuya düşmesi (beklenen: Premiere'in kendi davranışı).
+  function pcReady(c) {
+    if (!pcInfo || !window.PRCLIP) return null;
+    try { return window.PRCLIP.cached(c.dataset.cat, c.dataset.id, payload(c.dataset.cat, c.dataset.id), pcOpts(c.dataset.cat, pcInfo)); } catch (e) { return null; }
+  }
+  async function pcPrep(c) {
+    if (pcReady(c)) { c.classList.add("pcready"); return; }
+    const cat = c.dataset.cat, id = c.dataset.id, P = payload(cat, id), I2 = await pcSeq(false);
+    if (I2.err) return;
+    const t = T();
+    const r = await window.PRCLIP.render(cat, id, P, pcOpts(cat, I2), (u) => { if (!c.classList.contains("busy")) status(t.pcProg(Math.round(u * 100)), "busy"); });
+    if (!r.err) { c.classList.add("pcready"); if (!c.classList.contains("busy")) status(t.pcReady, "ok"); }
+    else if (!c.classList.contains("busy") && !/CLIP_CANCEL/.test(r.err)) {
+      const q = r.err.split("|"); let m = t.errors[q[1]] || r.err;
+      status(typeof m === "function" ? m(q.slice(2).join("|")) : m, "err");
+    }
+  }
+  function pcDnD(c) {
+    c.addEventListener("pointerdown", (e) => { if (e.button !== 0 || e.target.closest(".fav, .vars")) return; pcPrep(c); });
+    c.addEventListener("dragstart", (e) => {
+      const r = pcReady(c);
+      if (!r) { e.preventDefault(); status(T().pcDragFirst, "warn"); return; }
+      try {
+        e.dataTransfer.effectAllowed = "copy";
+        e.dataTransfer.setData("com.adobe.cep.dnd.file.0", r.path);
+        e.dataTransfer.setData("text/uri-list", fileURL(r.path));
+        e.dataTransfer.setData("text/plain", r.path);
+      } catch (x) { }
+      c.classList.add("dragging");
+    });
+    c.addEventListener("dragend", () => c.classList.remove("dragging"));
+  }
+  // Esc: üretilen klibi iptal et
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && window.PRCLIP && window.PRCLIP.busy()) window.PRCLIP.cancel(); });
 
   // ---------------- Tık: teknik tarama efekti ----------------
   const drop = (el) => { if (el.parentNode) el.parentNode.removeChild(el); };
@@ -1091,6 +1166,7 @@
     $("#setL3").textContent = t.setLang; $("#setL4").textContent = t.setClick; $("#setL5").textContent = t.setFbL; $("#setFb").textContent = t.setFbB;
     $("#setLang").innerHTML = [["tr", "Türkçe"], ["en", "English"]].map((k) => `<button data-lg="${k[0]}" class="${S.lang === k[0] ? "on" : ""}">${k[1]}</button>`).join("");
     $("#setClick").innerHTML = [["sel", t.clickSel], ["now", t.clickNow]].map((k) => `<button data-cm="${k[0]}" class="${S.clickMode === k[0] ? "on" : ""}">${k[1]}</button>`).join("");
+    if ($("#setClipFmt")) { $("#setL6").textContent = t.pcFmt; $("#setClipFmt").innerHTML = [["mov", t.pcMov], ["png", t.pcPng]].map((k) => `<button data-cf="${k[0]}" class="${S.prClipFmt === k[0] ? "on" : ""}">${k[1]}</button>`).join(""); }
   }
   const openSet = () => { renderSet(); $("#set").hidden = false; };
   const closeSet = () => { $("#set").hidden = true; };
@@ -1102,6 +1178,7 @@
     if (b.dataset.sc) S.uiScale = b.dataset.sc;
     else if (b.dataset.th) { S.theme = b.dataset.th; applyTheme(); renderChrome(); }
     else if (b.dataset.lg) { S.lang = b.dataset.lg; save(); render(false); }
+    else if (b.dataset.cf) S.prClipFmt = b.dataset.cf === "png" ? "png" : "mov";
     else if (b.dataset.cm) { S.clickMode = b.dataset.cm; if (S.clickMode === "now") { PICK = null; $$(".card.picked").forEach((x) => x.classList.remove("picked")); } renderCTA(); }
     else if (b.id === "setFb") { closeSet(); openFb(); return; }
     else if (b.id === "setReset") { S.uiScale = "m"; S.theme = "light"; S.clickMode = "sel"; applyTheme(); renderChrome(); renderCTA(); }
@@ -1171,9 +1248,14 @@
     $("#steps").innerHTML = t.steps.map((s, i) => `<li><em>${i + 1}</em><div><b>${s[0]}</b><p>${s[1]}</p>${i === 0 ? `<button class="btn primary track" id="trackBtn" data-cat="track" data-id="track_camera"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="1.6"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3"/></svg>${t.trackBtn}</button>` : i === 1 ? `<button class="btn track gnd" id="groundBtn" data-cat="loc" data-id="ground"><svg viewBox="0 0 20 20"><path d="M2 14.5 8 11l10 3.5-6 3.5z"/><path d="M8 11V3.5M8 3.5l3 1.6-3 1.6"/></svg>${t.groundBtn}</button>` : ""}</div></li>`).join("");
     $$(".pane").forEach((p) => { p.classList.toggle("on", p.dataset.pane === S.tab); p.classList.toggle("stagger", !!stagger); });
     $$("[data-t]").forEach((el) => { el.textContent = t[el.dataset.t]; });
-    $$("[data-hint]").forEach((el) => { const k = el.dataset.hint; el.innerHTML = (k === "text" && isPR ? t.hint.textPR : t.hint[k]); });
+    $$("[data-hint]").forEach((el) => { const k = el.dataset.hint; el.innerHTML = (k === "text" && isPR ? (pcHas("text") ? t.pcHintText : t.hint.textPR) : pcHas(k) && t.pcHint && t.pcHint[k] ? t.pcHint[k] : t.hint[k]); });
     const n = $("#prLoc"); n.hidden = !isPR; n.textContent = t.prLoc; $("#steps").hidden = isPR; // v4.8: PR'de kamera takibi adımları yok
     $$(".prOnly").forEach((x) => { x.hidden = !isPR; });
+    // v4.9: hazır klip renderer'ı olan sekmelerde "yalnız AE" notu gizlenir, PR klip satırı görünür
+    ["shape", "counter"].forEach((k) => { $$(`[data-pane="${k}"] .notice.prOnly`).forEach((x) => { x.hidden = !isPR || pcHas(k); }); });
+    $$(".pcbar").forEach((x) => { x.hidden = !pcHas(x.dataset.pc); });
+    if ($("#pcTpl")) { $("#pcTpl").placeholder = t.tplPh; $("#pcTpl").value = S.tpl || ""; const tc = $("#tplText").closest(".ctl"); if (tc) tc.hidden = pcHas("text"); }
+    prTxtSync();
     renderOpts(); renderLists(); renderCTA(); renderBell();
     requestAnimationFrame(moveTopInk);
     if (!$("#fb").hidden) renderFb();
@@ -1192,6 +1274,7 @@
   document.addEventListener("click", (e) => { const b = e.target.closest("#trackBtn, #groundBtn"); if (b) apply(b); });
   // Etiket alanları (önizlemeler canlı güncellenir)
   $("#tplText").addEventListener("input", (e) => { S.tpl = e.target.value; save(); });
+  if ($("#pcTpl")) $("#pcTpl").addEventListener("input", (e) => { S.tpl = e.target.value; $("#tplText").value = S.tpl; save(); });
   ["ctTo", "ctLabel"].forEach((k) => $("#" + k).addEventListener("input", (e) => { S[k] = e.target.value; save(); clearTimeout(lblT); lblT = setTimeout(renderLists, 250); }));
   $("#shLabel").addEventListener("input", (e) => { S.shLabel = e.target.value; save(); clearTimeout(lblT); lblT = setTimeout(() => $$('.card[data-cat="shape"][data-id="sh_subscribe"]').forEach(refreshShape), 120); });
   ["locLabel", "locSub"].forEach((k) => $("#" + k).addEventListener("input", (e) => {

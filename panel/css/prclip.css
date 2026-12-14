@@ -1,0 +1,11 @@
+/* FLUX v4.9 — Premiere "Hazır Klip" satırı (js/prclip.js): metin, süre, not */
+.pcbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 18px; margin: 12px 0 2px; padding: 12px 14px 10px; border: 1px solid var(--bd); border-radius: 12px; background: var(--s3); }
+.pcbar[hidden] { display: none; }
+.pcbar .ctl { display: block; margin: 0; }
+.pcbar .ctl label { display: block; width: auto; white-space: nowrap; margin: 0 0 4px 1px; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
+.pcbar .seg { display: inline-flex; padding: 2px; border-radius: 7px; }
+.pcbar .pcTxt { flex: 1 1 260px; min-width: 200px; }
+.pcbar .inp.big { width: 100%; height: 38px; font-size: 16px; font-weight: 700; padding: 0 12px; border-radius: 9px; }
+.pcbar .pcnote { flex: 1 1 100%; margin: 4px 0 0; font-size: 11px; line-height: 1.45; color: var(--mut); }
+.card.pcready::after { content: ""; position: absolute; top: 8px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 3px rgba(var(--accrgb), .18); pointer-events: none; }
+html.is-pr .ctl.aeOnly { display: none; } /* v4.9: Paket (prekompoz) yalnız AE */

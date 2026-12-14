@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="css/device.css">
   <link rel="stylesheet" href="css/v43.css">
   <link rel="stylesheet" href="css/prloc.css">
+  <link rel="stylesheet" href="css/prclip.css">
   <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/organize.css">
   <link rel="stylesheet" href="css/expr.css">
@@ -124,13 +125,20 @@
           <div data-list="fav"></div>
         </section>
         <section class="pane" data-pane="text">
+          <div class="toolbar prOnly prTxtBar" hidden><div class="ctl"><label data-t="prTxtMode"></label><div class="seg" data-opt="prTextMode"></div></div></div>
+          <p class="hint" id="prOwnHint" hidden data-t="prOwnHint"></p>
           <div class="toolbar">
             <div class="ctl"><label data-t="tempo"></label><div class="seg" data-opt="textPace"></div></div>
             <div class="ctl"><label data-t="anim"></label><div class="seg" data-opt="mode"></div></div>
-            <div class="ctl"><label data-t="pack"></label><div class="seg" data-opt="txtPack"></div></div>
+            <div class="ctl aeOnly"><label data-t="pack"></label><div class="seg" data-opt="txtPack"></div></div>
             <div class="ctl"><label data-t="boxed"></label><div class="seg" data-opt="txtBoxed"></div></div>
             <div class="ctl boxOnly"><label data-t="color"></label><div class="cpicks"><button class="cpick" data-k="txtBox" data-lbl="txtBox"><i></i><span></span></button><button class="cpick" data-k="txtAcc" data-lbl="txtAcc"><i></i><span></span></button></div></div>
             <div class="ctl"><label data-t="tplText" for="tplText"></label><input class="inp" id="tplText" type="text" maxlength="60" spellcheck="false"></div>
+          </div>
+          <div class="pcbar prOnly" data-pc="text" hidden>
+            <div class="ctl pcTxt"><label data-t="pcText" for="pcTpl"></label><input class="inp big" id="pcTpl" type="text" maxlength="60" spellcheck="false"></div>
+            <div class="ctl"><label data-t="pcDur"></label><div class="seg" data-opt="prClipDur"></div></div>
+            <p class="pcnote" data-t="pcNote"></p>
           </div>
           <p class="hint" data-hint="text"></p>
           <div data-list="text"></div>
@@ -178,6 +186,10 @@
             <div class="ctl"><label data-t="tempo"></label><div class="seg" data-opt="shPace"></div></div>
             <div class="ctl"><label data-t="btnText" for="shLabel"></label><input class="inp" id="shLabel" type="text" maxlength="24" spellcheck="false"></div>
           </div>
+          <div class="pcbar prOnly" data-pc="shape" hidden>
+            <div class="ctl"><label data-t="pcDur"></label><div class="seg" data-opt="prClipDur"></div></div>
+            <p class="pcnote" data-t="pcNote"></p>
+          </div>
           <p class="hint" data-hint="shape"></p>
           <div data-list="shape"></div>
         </section>
@@ -188,6 +200,10 @@
             <div class="ctl"><label data-t="ctTo" for="ctTo"></label><input class="inp num" id="ctTo" type="text" maxlength="12" spellcheck="false"></div>
             <div class="ctl"><label data-t="ctDur"></label><div class="seg" data-opt="ctDur"></div></div>
             <div class="ctl"><label data-t="lblText" for="ctLabel"></label><input class="inp" id="ctLabel" type="text" maxlength="30" spellcheck="false"></div>
+          </div>
+          <div class="pcbar prOnly" data-pc="counter" hidden>
+            <div class="ctl"><label data-t="pcDur"></label><div class="seg" data-opt="prClipDur"></div></div>
+            <p class="pcnote" data-t="pcNote"></p>
           </div>
           <p class="hint" data-hint="counter"></p>
           <div data-list="counter"></div>
@@ -287,6 +303,7 @@
       <div class="srow"><label id="setL2"></label><div class="seg" id="setTheme"></div></div>
       <div class="srow"><label id="setL3"></label><div class="seg" id="setLang"></div></div>
       <div class="srow"><label id="setL4"></label><div class="seg" id="setClick"></div></div>
+      <div class="srow prOnly" hidden><label id="setL6"></label><div class="seg" id="setClipFmt"></div></div>
       <div class="srow"><label id="setL5"></label><div class="updrow"><button class="btn ghost" id="setFb"></button></div></div>
       <div class="srow upd"><label id="updL"></label><div class="updrow"><button class="btn ghost" id="updCheck"></button></div><p class="updmsg" id="updMsg"></p></div>
       <div class="row"><button class="btn ghost" id="setReset"></button><span class="fbmsg"></span><button class="btn primary" id="setClose"></button></div>
@@ -312,6 +329,11 @@
   <script src="js/overlay-pv.js"></script>
   <script src="js/measure-pv.js"></script>
   <script src="js/prloc.js"></script>
+  <script src="js/prclip.js"></script>
+  <script src="js/prv-text.js"></script>
+  <script src="js/prv-shape.js"></script>
+  <script src="js/prv-counter.js"></script>
+  <script src="js/prv-loc.js"></script>
   <script src="js/device-pv.js"></script>
   <script src="js/home-tools.js"></script>
   <script src="js/fx2d-lib.js"></script>
