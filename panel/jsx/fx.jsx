@@ -1,4 +1,4 @@
-/* FLUX — Efekt modülü (After Effects): "Elementler" sekmesi
+﻿/* FLUX — Efekt modülü (After Effects): "Elementler" sekmesi
  * 2D efekt animasyonu (çizgi film / anime FX) dilinde, tamamen shape katmanlarıyla prosedürel öğeler.
  * Çizim js/fx2d-lib.js'te (panel önizlemesiyle aynı kod; aşağıdaki FZPARTS dizisi tools/fx2d-sync.js ile kopyalanır):
  *  - 12 fps kare kare çizim ("boil"): her yol ifadesi zamanı 1/12 sn adımlarına yuvarlar, her karede yeni çizim

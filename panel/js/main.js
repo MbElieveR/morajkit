@@ -50,8 +50,14 @@
     if (!cep) return;
     if ((await evalScript("typeof Moraj")) !== "object" || (await evalScript("typeof Moraj.ext")) !== "function") { await evalScript(`$.evalFile("${extPath() + "/jsx/host.jsx"}")`); modsOK = false; }
     if (modsOK) return;
-    for (const m of ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps"]) await evalScript(`try { $.evalFile("${extPath() + "/jsx/" + m + ".jsx"}"); "1"; } catch (e) { "0"; }`);
-    modsOK = true;
+    // Yüklenemeyen modül sessizce yutulmaz: hata FluxHost.modErr'e yazılır, bir sonraki çağrıda yeniden denenir
+    const err = {};
+    for (const m of ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps"]) {
+      const r = String(await evalScript(`try { $.evalFile("${extPath() + "/jsx/" + m + ".jsx"}"); "1"; } catch (e) { "0|" + e + (e.line ? " (line " + e.line + ")" : ""); }`) || "");
+      if (r !== "1") err[m] = r.replace(/^0\|/, "");
+    }
+    window.FluxHost.modErr = err;
+    modsOK = !Object.keys(err).length;
   }
   // İfade Kütüphanesi / Akıllı Keyframe (js/expr.js, js/keys.js) aynı köprüyü kullanır
   window.FluxHost = { cep: !!cep, evalScript: (s) => evalScript(s), ensureHost: () => ensureHost() };
@@ -278,7 +284,7 @@
     document.body.classList.toggle("boxed", S.txtBoxed === "on");
     r.setProperty("--g1", S.bgA); r.setProperty("--g2", S.bgB); r.setProperty("--g3", S.bgC);
     $$("[data-pals] button").forEach((b) => { const c = K.palettes.find((x) => x.id === b.dataset.pal).c; b.classList.toggle("on", c[0] === S.bgA && c[1] === S.bgB && c[2] === S.bgC); });
-    $$(".cpick").forEach((b) => { $("i", b).style.background = S[b.dataset.k]; });
+    $$(".cpick:not([data-k^='map.'])").forEach((b) => { $("i", b).style.background = S[b.dataset.k]; });
     r.setProperty("--sa", S.shA); r.setProperty("--sb", S.shB);
     r.setProperty("--sw", { thin: 2, mid: 3, bold: 4.6 }[S.shW] || 3); r.setProperty("--shp", K.shapePace[S.shPace] || 1);
     r.setProperty("--cta", S.ctA); r.setProperty("--cti", S.ctInk); r.setProperty("--fxp", K.shapePace[S.fxPace] || 1);
@@ -1244,7 +1250,7 @@
     $("#locLabel").placeholder = t.lblTextPh; $("#locSub").placeholder = t.lblSubPh;
     $("#locLabel").value = S.locLabel; $("#locSub").value = S.locSub;
     $("#tplText").placeholder = t.tplPh; $("#tplText").value = S.tpl || "";
-    $$(".cpick").forEach((b) => { $("span", b).textContent = t[b.dataset.lbl]; b.title = t.custom; });
+    $$(".cpick:not([data-k^='map.'])").forEach((b) => { $("span", b).textContent = t[b.dataset.lbl]; b.title = t.custom; });
     $("#steps").innerHTML = t.steps.map((s, i) => `<li><em>${i + 1}</em><div><b>${s[0]}</b><p>${s[1]}</p>${i === 0 ? `<button class="btn primary track" id="trackBtn" data-cat="track" data-id="track_camera"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="1.6"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3"/></svg>${t.trackBtn}</button>` : i === 1 ? `<button class="btn track gnd" id="groundBtn" data-cat="loc" data-id="ground"><svg viewBox="0 0 20 20"><path d="M2 14.5 8 11l10 3.5-6 3.5z"/><path d="M8 11V3.5M8 3.5l3 1.6-3 1.6"/></svg>${t.groundBtn}</button>` : ""}</div></li>`).join("");
     $$(".pane").forEach((p) => { p.classList.toggle("on", p.dataset.pane === S.tab); p.classList.toggle("stagger", !!stagger); });
     $$("[data-t]").forEach((el) => { el.textContent = t[el.dataset.t]; });
@@ -1285,17 +1291,26 @@
   // Renk seçici (vurgu / kutu / yazı): hazır palet + hex + sistem seçicisi
   const PAL = ["#35D6C8", "#B9A9E8", "#F4F2FF", "#FFFFFF", "#0E1030", "#292D70", "#4B51C4", "#FF5D7A", "#FF8A3D", "#FFC83D", "#7CE36B", "#3DA5FF", "#111111", "#E6E0D2"];
   let popK = null;
+  // Haritalar "Özel" renkleri aynı seçiciyi kullanır: anahtar "map.<renk>" -> window.FluxMaps.getCol / setCol
+  const isMapK = (k) => /^map\./.test(k || "") && !!window.FluxMaps;
+  const colGet = (k) => String((isMapK(k) ? window.FluxMaps.getCol(k.slice(4)) : S[k]) || "#000000");
   function openPop(btn) {
     const pop = $("#cpop"); popK = btn.dataset.k;
-    pop.innerHTML = `<div class="pal">${PAL.map((c) => `<button data-c="${c}" style="background:${c}" class="${S[popK].toUpperCase() === c ? "on" : ""}" title="${c}"></button>`).join("")}</div>
-      <div class="hexrow"><span>${T().hex}</span><input id="hexIn" maxlength="7" spellcheck="false" value="${S[popK]}"><label class="sys" title="${T().custom}"><input type="color" id="sysIn" value="${S[popK]}"><i></i></label></div>`;
+    const cur = colGet(popK);
+    pop.innerHTML = `<div class="pal">${PAL.map((c) => `<button data-c="${c}" style="background:${c}" class="${cur.toUpperCase() === c ? "on" : ""}" title="${c}"></button>`).join("")}</div>
+      <div class="hexrow"><span>${T().hex}</span><input id="hexIn" maxlength="7" spellcheck="false" value="${cur}"><label class="sys" title="${T().custom}"><input type="color" id="sysIn" value="${cur}"><i></i></label></div>`;
     const r = btn.getBoundingClientRect();
     pop.style.left = Math.min(window.innerWidth - 196, r.left) + "px"; pop.style.top = (r.bottom + 6) + "px"; pop.hidden = false;
+    // alta sığmıyorsa düğmenin üstüne aç (ör. Haritalar'daki özel renkler panelin altında)
+    if (r.bottom + 6 + pop.offsetHeight > window.innerHeight && r.top - 6 - pop.offsetHeight >= 0) pop.style.top = (r.top - 6 - pop.offsetHeight) + "px";
   }
-  const setCol = (c) => { if (!/^#[0-9a-fA-F]{6}$/.test(c)) return; S[popK] = c.toUpperCase(); save(); applyVars(); $$('.card[data-cat="loc"]').forEach(refreshLoc); if (window.fx2dRecolor && S.fxCol === "own" && (popK === "fxA" || popK === "fxB")) window.fx2dRecolor(S.fxA, S.fxB); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === S[popK])); };
+  const setCol = (c) => {
+    if (!/^#[0-9a-fA-F]{6}$/.test(c)) return;
+    if (isMapK(popK)) { window.FluxMaps.setCol(popK.slice(4), c.toUpperCase()); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === colGet(popK))); return; }
+    S[popK] = c.toUpperCase(); save(); applyVars(); $$('.card[data-cat="loc"]').forEach(refreshLoc); if (window.fx2dRecolor && S.fxCol === "own" && (popK === "fxA" || popK === "fxB")) window.fx2dRecolor(S.fxA, S.fxB); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === S[popK])); };
   document.addEventListener("click", (e) => {
     const b = e.target.closest(".cpick"); if (b) { e.stopPropagation(); if (!$("#cpop").hidden && popK === b.dataset.k) $("#cpop").hidden = true; else openPop(b); return; }
-    const sw = e.target.closest("#cpop .pal button"); if (sw) { setCol(sw.dataset.c); $("#hexIn").value = S[popK]; return; }
+    const sw = e.target.closest("#cpop .pal button"); if (sw) { setCol(sw.dataset.c); $("#hexIn").value = colGet(popK); return; }
     if (!e.target.closest("#cpop")) $("#cpop").hidden = true;
   });
   document.addEventListener("click", (e) => {
@@ -1304,7 +1319,7 @@
   });
   document.addEventListener("input", (e) => {
     if (e.target.id === "hexIn") { let v = e.target.value.trim(); if (v[0] !== "#") v = "#" + v; setCol(v); }
-    if (e.target.id === "sysIn") { setCol(e.target.value); $("#hexIn").value = S[popK]; }
+    if (e.target.id === "sysIn") { setCol(e.target.value); $("#hexIn").value = colGet(popK); }
   });
   // Arama: kartları süz, boş bölümleri gizle
   function filter() {

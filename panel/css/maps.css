@@ -86,3 +86,11 @@ html[data-theme="light"] .mp { --mpc: #F4F5F2; }
 
 /* sekme açıkken genel "Seçili / Kompozisyona Ekle" çubuğu gizli (Haritalar kendi düğmesini kullanır) */
 body.tab-maps #cta { display: none; }
+/* maps2: Özel renkler (panelin .cpick renk seçicisi) */
+.mp .mp-sw.mp-swc i { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15), 0 0 0 1.5px var(--mpc), 0 0 0 2.5px var(--ln); }
+.mp-cust { display: flex; flex-direction: column; gap: 7px; padding: 9px 10px 10px; border-radius: 12px; background: var(--mpc); box-shadow: inset 0 0 0 1px var(--ln); }
+.mp-cust .mp-ch { display: flex; align-items: baseline; gap: 8px; font-size: 11px; }
+.mp-cust .mp-ch b { font-weight: 700; color: var(--tx); }
+.mp-cust .mp-ch small { color: var(--mut); font-size: 10.5px; }
+.mp-cust .cpicks { flex-wrap: wrap; gap: 6px 0; }
+@media (max-width: 620px) { .mp-cust .cpick span { display: inline; } .mp-cust .cpick { padding-right: 9px; } .mp-cust .cpick i { margin-right: 6px; } }

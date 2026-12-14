@@ -1,4 +1,4 @@
-/* FLUX — Cihazlar modülü (After Effects)
+﻿/* FLUX — Cihazlar modülü (After Effects)
  * Hareketli telefon, tablet, saat, laptop, monitör ve laptop + telefon mock-up'ları (marka/logo yok, jenerik).
  * Tamamen shape katmanlarıyla prosedürel çizilir; görüntü dosyası yok.
  *  - Her öğe tek prekomp: "FLUX Cihaz · <ad>". İçinde: "Kontrol" null'ı (Expression Control'ler),

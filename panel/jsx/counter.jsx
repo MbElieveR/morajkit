@@ -1,4 +1,4 @@
-/* FLUX — Sayaç modülü (After Effects)
+﻿/* FLUX — Sayaç modülü (After Effects)
  * Sayı sayaçları, kronometre, geri sayım, reklam süre çubuğu.
  * Her öğe tek bir ön-kompozisyon (precomp) olarak eklenir; içindeki "Kontrol" null'ındaki
  * Expression Control'ler (Başlangıç, Bitiş, Süre, Ondalık, Renk 1, Yazı Rengi) her şeyi ifadeyle sürer.

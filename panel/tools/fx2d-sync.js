@@ -7,7 +7,7 @@ const fs = require("fs"), path = require("path");
 const root = path.join(__dirname, "..");
 const lib = fs.readFileSync(path.join(root, "js/fx2d-lib.js"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const jsxPath = path.join(root, "jsx/fx.jsx");
-const jsx = fs.readFileSync(jsxPath, "utf8");
+const raw = fs.readFileSync(jsxPath, "utf8"), jsx = raw.replace(/^\uFEFF/, ""); // jsx UTF-8 BOM ile yazılır (Türkçe Windows kod sayfası)
 const parts = [];
 for (const line of lib.split(/\r?\n/)) {
   const tl = line.trim();
@@ -30,6 +30,6 @@ const block = B + "    var FZPARTS = [\n" + parts.map((p) => "        [" + JSON.
   "\n    ];\n" + E;
 const i = jsx.indexOf(B), j = jsx.indexOf(E);
 if (i < 0 || j < 0) { console.error("işaretler bulunamadı: " + jsxPath); process.exit(2); }
-const out = jsx.slice(0, i) + block + jsx.slice(j + E.length);
-if (process.argv.includes("--check")) { if (out !== jsx) { console.error("jsx/fx.jsx FZLIB güncel değil: node tools/fx2d-sync.js"); process.exit(1); } console.log("FZLIB güncel"); }
+const out = "\uFEFF" + jsx.slice(0, i) + block + jsx.slice(j + E.length);
+if (process.argv.includes("--check")) { if (out !== raw) { console.error("jsx/fx.jsx FZLIB güncel değil: node tools/fx2d-sync.js"); process.exit(1); } console.log("FZLIB güncel"); }
 else { fs.writeFileSync(jsxPath, out); console.log("FZLIB yazıldı: " + parts.length + " parça, " + parts.filter((p) => p.key).map((p) => p.key + (p.fn ? "/" + p.fn : "")).join(" ")); }

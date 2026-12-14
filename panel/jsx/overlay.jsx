@@ -1,4 +1,4 @@
-/* FLUX — Kaplama modülü (After Effects)
+﻿/* FLUX — Kaplama modülü (After Effects)
  * Film / grunge / ışık / dijital doku kaplamaları (toz, gren, çizik, grunge vuruşu, ışık sızıntısı,
  * VHS, parazit...). Hazır stok video yerine After Effects'in kendi efektleriyle prosedürel üretilir.
  * Kaplamalar tam kare ve kompozisyonun tamamını (katman seçiliyse o katmanın giriş-çıkış aralığını) kaplar.

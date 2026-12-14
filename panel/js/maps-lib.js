@@ -268,6 +268,23 @@ var FMAP = (function () {
         sat:   { bg: "#02050A", sea: "#0A2340", land: "#3E5B33", land2: "#9C8A5C", land3: "#C9D3D6", line: "#5E7650", grid: "#12304F", acc: "#FFD24A", pin: "#FF4B3E", route: "#FFD24A", ink: "#FFFFFF", box: "#0B1622" }
     };
     M.STYLES = ["dark", "light", "flux", "paper", "sat"];
+    // Özel stil: bir hazır stilin kopyası + kullanıcının seçtiği renkler (panel "Özel"; AE'de Kontrol'deki Color Control'ler)
+    // c: { base, bg, sea, land, line, route, ink, acc, pin } (#RRGGBB). Geçersiz/eksik renk: taban stilinki.
+    M.CUST = ["land", "sea", "line", "route", "ink", "acc", "bg"];
+    M.hex = function (v) { var s = String(v || ""); return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toUpperCase() : ""; };
+    M.style = function (key, c) {
+        var k, base, o = {}, i, v;
+        if (key !== "custom" || !c || typeof c !== "object") { return M.STY[key] || M.STY.dark; }
+        base = M.STY[c.base] || M.STY.dark;
+        for (k in base) { if (base.hasOwnProperty(k)) { o[k] = base[k]; } }
+        for (i = 0; i < M.CUST.length; i++) { v = M.hex(c[M.CUST[i]]); if (v) { o[M.CUST[i]] = v; } }
+        v = M.hex(c.pin); o.pin = v || o.acc;
+        // kara rengi değiştiyse bantlar (kurak / kutup) da aynı renge iner
+        if (o.land !== base.land) { o.land2 = o.land; o.land3 = o.land; }
+        return o;
+    };
+    // stil kurak / kutup bantlarını ayrı renklendiriyor mu (uydu-benzeri)
+    M.bands = function (s) { return !!s && (s.land2 !== s.land || s.land3 !== s.land); };
     // Uydu benzeri stil: kurak (1) ve kutup (2) bant ülkeleri; diğerleri 0
     var ARID = " SAU EGY LBY DZA MRT MLI NER TCD SDN ESH OMN YEM ARE QAT KWT IRQ JOR IRN AFG TKM UZB MNG AUS NAM BWA SYR ISR PSE BHR DJI SOM ERI TUN MAR KAZ ";
     var POLAR = " ATA GRL ISL SJM ATF HMD SGS FLK ";
@@ -479,7 +496,9 @@ var FMAP = (function () {
             if (f === undefined) { f = FOLD[c.toLowerCase()]; }
             o += f !== undefined ? f : c.toLowerCase();
         }
-        return o.replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").replace(/^ +| +$/g, "");
+        // ASCII kaçış: ExtendScript BOM'suz dosyayı Windows kod sayfasıyla (1252/1254) okursa ham birleşik işaretler
+        // "[Ì€-Í¯]" olur, aralık ters düşer ve tüm maps.jsx SyntaxError ile hiç yüklenmez.
+        return o.replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").replace(/^ +| +$/g, "");
     };
     // "41.01, 28.97" / "41.01 28.97" / "41°N 29°E" / "41K 29D" -> [lon, lat] ya da null (ilk sayı enlem)
     M.parseLL = function (s) {

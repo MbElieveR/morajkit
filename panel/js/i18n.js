@@ -1259,3 +1259,17 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     PR_KEYFAIL: "Some keyframes couldn't be written"
   });
 })();
+/* ==== maps2: Haritalar özel renkler + modül / kompozisyon hataları ==== */
+(function () {
+  const I = window.I18N;
+  I.tr.maps.styles.custom = "Özel"; I.en.maps.styles.custom = "Custom";
+  I.tr.maps.cust = { h: "Özel renkler", from: "%s stilinden: bir rengi değiştir, Özel'e geçer", on: "After Effects'te Kontrol katmanındaki Color Control'ler / Özelleştir",
+    land: "Kara", sea: "Su", line: "Sınır", route: "Yol / çizgi", ink: "Yazı", acc: "Vurgu / pin", bg: "Arka plan" };
+  I.en.maps.cust = { h: "Custom colors", from: "From %s: change any color to switch to Custom", on: "In After Effects: Color Controls on the Kontrol layer / Customize",
+    land: "Land", sea: "Water", line: "Borders", route: "Roads / lines", ink: "Labels", acc: "Accent / pin", bg: "Background" };
+  I.tr.maps.noMod = "Harita modülü (jsx/maps.jsx) After Effects'e yüklenemedi:"; I.en.maps.noMod = "The map module (jsx/maps.jsx) failed to load in After Effects:";
+  Object.assign(I.tr.errors, { NO_MOD: (d) => "Modül After Effects'e yüklenemedi" + (d ? ": " + d : "") + ". Paneli kapatıp aç." });
+  Object.assign(I.en.errors, { NO_MOD: (d) => "Module failed to load in After Effects" + (d ? ": " + d : "") + ". Close and reopen the panel." });
+  Object.assign(I.tr.warns, { MAP_NEWCOMP: "Açık kompozisyon yoktu: 1920x1080 yeni kompozisyon açıldı", MAP_CUT: "Seçili katman animasyondan kısa: harita katmanın sonunda kesiliyor" });
+  Object.assign(I.en.warns, { MAP_NEWCOMP: "No open composition: created a new 1920x1080 comp", MAP_CUT: "The selected layer is shorter than the animation: the map ends with the layer" });
+})();

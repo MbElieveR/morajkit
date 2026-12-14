@@ -1,4 +1,4 @@
-/* FLUX — Katman Düzenleyici + Derin Kompozisyon Kopyalayıcı (yalnız After Effects)
+﻿/* FLUX — Katman Düzenleyici + Derin Kompozisyon Kopyalayıcı (yalnız After Effects)
  * Moraj.ext("organize", ...) — host.jsx'ten sonra yüklenir. ES3.
  * Panel girişi: Moraj.org({ op: "peek" | "scan" | "layers" | "group" | "dupScan" | "dup", ... })
  *   peek: hafif durum (aktif komp, katman / seçim sayısı, derin kopya hedefi) — panel açıkken yoklanır

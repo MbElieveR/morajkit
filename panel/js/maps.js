@@ -135,7 +135,8 @@
     }
     const hc = data().byIso[hiIso];
     const P = { cat: "maps", id, locs: locs.map((L) => { const o = { k: L.k, n: L.n, lon: L.lon, lat: L.lat }; if (L.bb) o.bb = L.bb; return o; }),
-      style: st.style, dur: +st.dur || FM.SCN[id].A, unit: st.unit === "mi" ? "mi" : "km", grid: st.grid !== false, labels: st.labels !== false, dist: st.dist !== false, lang, hiIso, hiName: hc ? cname(hc, lang) : "" };
+      style: st.style === "custom" || FM.STY[st.style] ? st.style : "dark", dur: +st.dur || FM.SCN[id].A, unit: st.unit === "mi" ? "mi" : "km", grid: st.grid !== false, labels: st.labels !== false, dist: st.dist !== false, lang, hiIso, hiName: hc ? cname(hc, lang) : "" };
+    if (P.style === "custom") P.cust = custOf(st);
     if (!locs.length) return P;
     const nd = FM.need(P), lod = nd.lod;
     let tol = FM.tolDeg(nd.span), list = [], tot = 0, tries = 0;
@@ -165,6 +166,12 @@
     }
     return P;
   }
+  // Özel renkler: { base, land, sea, line, route, ink, acc, pin, bg } (#RRGGBB); eksikler taban stilden
+  function custOf(st) {
+    const c = st.cust || {}, base = FM.STY[c.base] ? c.base : (FM.STY[st.style] ? st.style : "flux"), b = FM.STY[base], o = { base };
+    FM.CUST.concat(["pin"]).forEach((k) => { o[k] = FM.hex(c[k]) || b[k]; });
+    return o;
+  }
   // yükten önizleme geometrisi (AE ile aynı: FMAP.screen)
   function geoOf(P) {
     const out = [];
@@ -174,9 +181,11 @@
 
   // ---------------- Durum ----------------
   const KEY = "flux.maps";
-  const DEF = { scene: "globe", style: "flux", unit: "km", grid: true, labels: true, dist: true, dur: 0, aspect: "16:9", locs: null };
+  const DEF = { scene: "globe", style: "flux", unit: "km", grid: true, labels: true, dist: true, dur: 0, aspect: "16:9", locs: null, cust: null };
   let S = Object.assign({}, DEF);
   try { Object.assign(S, JSON.parse((root.localStorage && root.localStorage.getItem(KEY)) || "{}")); } catch (e) { }
+  if (!S.cust || typeof S.cust !== "object") S.cust = null;
+  if (!S.cust) S.cust = custOf({ style: FM.STY[S.style] ? S.style : "flux" });
   const save = () => { try { root.localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
   const lang = () => { try { return JSON.parse(root.localStorage.getItem("moraj.v3") || "{}").lang === "en" ? "en" : "tr"; } catch (e) { return "tr"; } };
   function defLocs() {
@@ -191,12 +200,12 @@
   // Sahne modeli: yük + görünüm + ekran halkaları (bir kez), her karede yalnız zamanlı parçalar
   function model(st, W, H, L) {
     const P = payload(st, L);
-    const m = { P, W, H, id: st.scene, sty: FM.STY[st.style] || FM.STY.dark, A: +st.dur || FM.SCN[st.scene].A };
+    const m = { P, W, H, id: st.scene, sty: FM.style(P.style, P.cust), A: +st.dur || FM.SCN[st.scene].A };
     if (!P.locs.length) return m;
     const v = FM.frame(P, W, H), f = Math.min(W, H) / 1080, fly = st.scene === "fly";
     m.v = v; m.f = f;
     const ext = fly ? Math.max(W, H) * 2.4 : 40 * f;
-    m.land = geoOf(P).map((g) => ({ iso: g.iso, b: st.style === "sat" ? g.b : 0, r: FM.screen(v, g.ll, { pad: ext, tol: 0.7 * Math.max(1, f), min: 4 * f * f }) })).filter((g) => g.r.length);
+    m.land = geoOf(P).map((g) => ({ iso: g.iso, b: g.b, r: FM.screen(v, g.ll, { pad: ext, tol: 0.7 * Math.max(1, f), min: 4 * f * f }) })).filter((g) => g.r.length);
     m.hi = (m.land.find((g) => g.iso === P.hiIso) || {}).r || [];
     m.grid = FM.grid(v, fly ? ext : 20);
     m.pts = P.locs.map((l) => FM.pt(v, l.lon, l.lat));
@@ -478,7 +487,31 @@
   }
   function renderStyles() {
     const t = T(), el = $("#mpStyles"); if (!el) return;
-    el.innerHTML = FM.STYLES.map((k) => { const s = FM.STY[k]; return `<button class="mp-sw${S.style === k ? " on" : ""}" data-st="${k}" title="${esc((t.styles && t.styles[k]) || k)}"><i style="--a:${s.sea};--b:${s.land};--c:${s.acc};--d:${s.line}"></i><span>${esc((t.styles && t.styles[k]) || k)}</span></button>`; }).join("");
+    el.innerHTML = FM.STYLES.concat(["custom"]).map((k) => {
+      const s = k === "custom" ? FM.style("custom", custOf(S)) : FM.STY[k], nm = (t.styles && t.styles[k]) || (k === "custom" ? "Özel" : k);
+      return `<button class="mp-sw${S.style === k ? " on" : ""}${k === "custom" ? " mp-swc" : ""}" data-st="${k}" title="${esc(nm)}"><i style="--a:${s.sea};--b:${s.land};--c:${s.acc};--d:${s.line}"></i><span>${esc(nm)}</span></button>`;
+    }).join("");
+    renderCust();
+  }
+  // Özel renkler: main.js'in renk seçicisi (.cpick + #cpop); anahtar "map.<renk>" -> FluxMaps.getCol / setCol
+  function renderCust() {
+    const t = T(), el = $("#mpCust"); if (!el) return;
+    const c = custOf(S), L = t.cust || {};
+    el.innerHTML = `<div class="mp-ch"><b>${esc(L.h || "")}</b><small>${esc(S.style === "custom" ? (L.on || "") : (L.from || "").replace("%s", (t.styles && t.styles[S.style]) || S.style))}</small></div>` +
+      `<div class="cpicks">${FM.CUST.map((k) => `<button class="cpick" data-k="map.${k}" title="${esc(L[k] || k)}"><i style="background:${c[k]}"></i><span>${esc(L[k] || k)}</span></button>`).join("")}</div>`;
+  }
+  function getCol(k) { return custOf(S)[k] || "#000000"; }
+  let recolT = 0;
+  function setCol(k, v) {
+    v = FM.hex(v); if (!v || FM.CUST.indexOf(k) < 0) return;
+    S.cust = custOf(S); S.cust[k] = v; if (k === "acc") S.cust.pin = v;
+    S.style = "custom"; save();
+    // canlı önizleme: geometri aynı, yalnız renkler
+    const sty = FM.style("custom", custOf(S));
+    if (M) { M.sty = sty; if (!playing) frame(); }
+    renderStyles();
+    clearTimeout(recolT);
+    recolT = setTimeout(() => { Object.keys(cardM).forEach((id) => { cardM[id].sty = sty; cardDraw(id); }); }, 60);
   }
   function renderOpts() {
     const t = T(), el = $("#mpOpts"); if (!el) return;
@@ -501,7 +534,7 @@
         <div class="mp-search"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4 4"/></svg><input id="mpQ" type="text" autocomplete="off" spellcheck="false"><div class="mp-res" id="mpRes" hidden></div></div>
         <div class="mp-locs" id="mpLocs"></div><p class="mp-warn" id="mpWarn"></p>
         <h4 class="mp-h" id="mpHScn"></h4><div class="mp-cards" id="mpCards"></div>
-        <h4 class="mp-h" id="mpHSty"></h4><div class="mp-styles" id="mpStyles"></div>
+        <h4 class="mp-h" id="mpHSty"></h4><div class="mp-styles" id="mpStyles"></div><div class="mp-cust" id="mpCust"></div>
         <div class="mp-opts" id="mpOpts"></div>
         <div class="mp-go"><button class="btn lime" id="mpGo"><span id="mpGoT"></span><svg viewBox="0 0 20 20"><path d="M6 14 14 6M7.5 6H14v6.5"/></svg></button><span class="mp-msg" id="mpMsg"></span></div>
         <p class="mp-src" id="mpSrc"></p>
@@ -533,7 +566,12 @@
       const dl = e.target.closest("[data-del]"); if (dl) { S.locs.splice(+dl.dataset.del, 1); save(); renderLocs(); rebuild(); renderCards(); return; }
       const up = e.target.closest("[data-up]"); if (up) { const i = +up.dataset.up; if (i > 0) { const x = S.locs[i]; S.locs[i] = S.locs[i - 1]; S.locs[i - 1] = x; save(); renderLocs(); rebuild(); renderCards(); } return; }
       const c = e.target.closest(".mp-card"); if (c) { S.scene = c.dataset.s; S.dur = 0; save(); $$(".mp-card", pane).forEach((x) => x.classList.toggle("on", x === c)); renderOpts(); renderLocs(); rebuild(); play(true); return; }
-      const st = e.target.closest("[data-st]"); if (st) { S.style = st.dataset.st; save(); renderStyles(); rebuild(); renderCards(); return; }
+      const st = e.target.closest("[data-st]"); if (st) {
+        const k = st.dataset.st;
+        // hazır stil seçilince özel renkler ondan doldurulur (oradan ince ayar); "Özel" mevcut özel renkleri kullanır
+        if (k !== "custom") S.cust = custOf({ style: k });
+        S.style = k; save(); renderStyles(); rebuild(); renderCards(); return;
+      }
       const a = e.target.closest("[data-asp]"); if (a) { S.aspect = a.dataset.asp; save(); renderAsp(); rebuild(); return; }
       const u = e.target.closest("[data-unit]"); if (u) { S.unit = u.dataset.unit; save(); renderOpts(); frame(); return; }
       if (e.target.closest("#mpPlay")) { play(!playing); return; }
@@ -564,6 +602,9 @@
     const b = $("#mpGo"); b.classList.add("busy");
     try {
       await Hh.ensureHost();
+      // maps.jsx yüklenemediyse (eskiden: sessizce "OK", hiçbir şey eklenmezdi) açık hata
+      const has = String(await Hh.evalScript("typeof Moraj === 'object' && Moraj.has ? Moraj.has('maps') : '0'") || "");
+      if (has !== "1") { const d = (Hh.modErr && Hh.modErr.maps) || ""; msg.textContent = (t.noMod || "maps.jsx") + (d ? " " + d : ""); msg.className = "mp-msg err"; return; }
       const P = payload(S, lang());
       const res = String(await Hh.evalScript(`Moraj.run(${JSON.stringify(P)})`) || ""), parts = res.split("|");
       if (parts[0] === "OK") {
@@ -591,7 +632,7 @@
     renderLocs(); renderStyles(); renderOpts(); renderAsp(); renderCards();
     rebuild();
   }
-  root.FluxMaps = { render, search, payload, model, draw, countryAt, nearest, data, state: () => S };
+  root.FluxMaps = { render, search, payload, model, draw, countryAt, nearest, data, state: () => S, getCol, setCol, custOf };
   // main.js ilk render()'ı bu dosyadan önce çalışır: sekme açıksa burada kur
   if (doc) setTimeout(render, 0);
 })(typeof window !== "undefined" ? window : this);

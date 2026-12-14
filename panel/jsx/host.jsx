@@ -1,4 +1,4 @@
-/*
+﻿/*
  * FLUX v4.0 (eski adı Moraj) - After Effects & Premiere Pro host engine (ExtendScript / ES3)
  * Panel: Moraj.run({...})  ->  "OK|<adet>|<uyarılar>"  veya  "ERR|<KOD>|<detay>"
  */
@@ -4335,16 +4335,53 @@ var Moraj = (function () {
             try { AE.sfx(comp, { file: P.sfx.file, name: P.sfx.name }, warns, at, true); } catch (e) { warns.push("SFX_SKIP"); return; }
         }
     };
+    // Hedef kompozisyon: panel düğmesine basılınca app.project.activeItem boş (null) ya da Proje panelinde seçili
+    // başka bir öğe olabilir. Sıra: activeItem -> son etkin görüntüleyicideki komp -> Proje panelinde seçili tek komp
+    // -> katmanı seçili komp -> projedeki tek komp. Hiçbiri yoksa null.
+    AE.findComp = function () {
+        var a = null, i, it, v, hit = [], comps = [];
+        try { a = app.project.activeItem; } catch (e0) { a = null; }
+        if (a && a instanceof CompItem) { return a; }
+        try {
+            v = app.activeViewer;
+            if (v && v.type === ViewerType.VIEWER_COMPOSITION) {
+                try { v.setActive(); } catch (e1) { }
+                a = app.project.activeItem;
+                if (a && a instanceof CompItem) { return a; }
+            }
+        } catch (e2) { }
+        try {
+            var sel = app.project.selection;
+            for (i = 0; sel && i < sel.length; i++) { if (sel[i] instanceof CompItem) { hit.push(sel[i]); } }
+            if (hit.length === 1) { return hit[0]; }
+        } catch (e3) { }
+        try {
+            for (i = 1; i <= app.project.numItems; i++) {
+                it = app.project.item(i);
+                if (it instanceof CompItem) { comps.push(it); if (it.selectedLayers && it.selectedLayers.length) { return it; } }
+            }
+        } catch (e4) { }
+        return comps.length === 1 ? comps[0] : null;
+    };
+    AE.MODS = ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps"];
     AE.run = function (P) {
         AE._fok = {}; AE._fchk = false; AE.fontLog = []; // font önbelleği her çalıştırmada tazelenir (Fontlar aracıyla yeni kurulanlar görülsün)
-        var comp = app.project.activeItem;
+        // Ayrı dosyadaki modül yüklenemediyse (ör. maps.jsx sözdizimi hatası) sessizce "OK" dönme: açık hata ver
+        if (inArr(AE.MODS, P.cat) && !AE.MOD[P.cat]) { throw new Fail("NO_MOD", P.cat); }
+        var comp = AE.findComp(), made = false;
+        if (!comp && P.cat === "maps") {
+            // Harita için boş proje / açık komp yok: 1920x1080 yeni kompozisyon
+            comp = app.project.items.addComp("FLUX Harita", 1920, 1080, 1, 10, 30);
+            try { comp.openInViewer(); } catch (eV) { }
+            made = true;
+        }
         if (!comp || !(comp instanceof CompItem)) { throw new Fail("NO_COMP"); }
         var layers = comp.selectedLayers;
         if ((!layers || layers.length === 0) && !AE.MOD[P.cat] && P.cat !== "trans" && P.cat !== "sfx" && P.cat !== "bg" && P.cat !== "look" && P.cat !== "text" && P.cat !== "loc" && P.cat !== "shape") { throw new Fail("NO_LAYER"); }
         layers = layers || [];
         var list = [], i;
         for (i = 0; i < layers.length; i++) { list.push(layers[i]); }
-        var warns = [], n = 0, skippedText = 0, sfxDone = false;
+        var warns = made ? ["MAP_NEWCOMP"] : [], n = 0, skippedText = 0, sfxDone = false;
         app.beginUndoGroup("FLUX: " + P.id);
         var noReveal = false;
         try {
@@ -5680,7 +5717,7 @@ var Moraj = (function () {
     function jstr(v) { return '"' + String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r\n|\r|\n/g, "\\n").replace(/[\u0000-\u001f]/g, " ") + '"'; }
     function hex2(n) { var h = Math.round(clamp(n, 0, 1) * 255).toString(16); return h.length < 2 ? "0" + h : h; }
     AE.custTargets = function () {
-        var comp = app.project.activeItem;
+        var comp = AE.findComp();
         if (!comp || !(comp instanceof CompItem)) { throw new Fail("NO_COMP"); }
         var sel = comp.selectedLayers;
         if (!sel || sel.length !== 1) { throw new Fail("CUST_ONE"); }
@@ -5787,5 +5824,5 @@ var Moraj = (function () {
             return "ERR|EX|" + String(e);
         }
     }
-    return { run: run, cust: cust, ext: ext, info: info, ping: function () { return APP; }, version: "4.9.0" };
+    return { run: run, cust: cust, ext: ext, info: info, ping: function () { return APP; }, has: function (nm) { return AE.MOD[nm] ? "1" : "0"; }, version: "4.9.1" };
 })();

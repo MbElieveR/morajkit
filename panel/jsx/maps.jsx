@@ -1,4 +1,4 @@
-/* FLUX Maps — harita sahneleri (yalnız After Effects). 1. aşama: çevrimdışı, Natural Earth (public domain) verisi.
+﻿/* FLUX Maps — harita sahneleri (yalnız After Effects). 1. aşama: çevrimdışı, Natural Earth (public domain) verisi.
  * Panel (js/maps.js) aranan konumları ve gereken bölgenin ülke halkalarını (enlem/boylam, kodlu) gönderir; projeksiyon,
  * görünür alana kırpma ve piksel toleransıyla sadeleştirme burada, kompozisyonun boyutuna ve en-boy oranına göre yapılır.
  * Kod js/maps-lib.js ile aynıdır (aşağıdaki MAPLIB bloğu tools/maps-sync.js ile kopyalanır): önizleme = AE çıktısı.
@@ -11,6 +11,9 @@
  *    hepsi ayrı, taşınabilir; tüm hareket ifadelerle Kontrol'e bağlı (anahtar kare yok, panel kapalıyken çalışır).
  *  - Dünya Yakınlaşma: ortografik küre (ifadeli yollar, "Küre Sürücü" null'ı) hedefe döner + yaklaşır, düz haritaya geçer.
  *  - Kamera Uçuşu: 3D harita katmanları + AE kamerası noktalar arasında gezer.
+ * Yerleşim: seçili katman varsa harita onun hemen üstüne, giriş / çıkış noktası eşlenerek; yoksa oynatma imlecinde en üste.
+ * Stil "custom": P.cust renkleri (FMAP.style) Kontrol'deki Color Control'lere yazılır.
+ * Dosya UTF-8 BOM'lu ve kod ASCII-güvenli: BOM'suz okunursa (Windows 1254) bile derlenir (tools/maps-sync.js).
  * Moraj.ext("maps", ...) — host.jsx'ten sonra yüklenir. ES3.
  */
 Moraj.ext("maps", function (AE, H) {
@@ -266,6 +269,23 @@ Moraj.ext("maps", function (AE, H) {
             sat:   { bg: "#02050A", sea: "#0A2340", land: "#3E5B33", land2: "#9C8A5C", land3: "#C9D3D6", line: "#5E7650", grid: "#12304F", acc: "#FFD24A", pin: "#FF4B3E", route: "#FFD24A", ink: "#FFFFFF", box: "#0B1622" }
         };
         M.STYLES = ["dark", "light", "flux", "paper", "sat"];
+        // Özel stil: bir hazır stilin kopyası + kullanıcının seçtiği renkler (panel "Özel"; AE'de Kontrol'deki Color Control'ler)
+        // c: { base, bg, sea, land, line, route, ink, acc, pin } (#RRGGBB). Geçersiz/eksik renk: taban stilinki.
+        M.CUST = ["land", "sea", "line", "route", "ink", "acc", "bg"];
+        M.hex = function (v) { var s = String(v || ""); return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toUpperCase() : ""; };
+        M.style = function (key, c) {
+            var k, base, o = {}, i, v;
+            if (key !== "custom" || !c || typeof c !== "object") { return M.STY[key] || M.STY.dark; }
+            base = M.STY[c.base] || M.STY.dark;
+            for (k in base) { if (base.hasOwnProperty(k)) { o[k] = base[k]; } }
+            for (i = 0; i < M.CUST.length; i++) { v = M.hex(c[M.CUST[i]]); if (v) { o[M.CUST[i]] = v; } }
+            v = M.hex(c.pin); o.pin = v || o.acc;
+            // kara rengi değiştiyse bantlar (kurak / kutup) da aynı renge iner
+            if (o.land !== base.land) { o.land2 = o.land; o.land3 = o.land; }
+            return o;
+        };
+        // stil kurak / kutup bantlarını ayrı renklendiriyor mu (uydu-benzeri)
+        M.bands = function (s) { return !!s && (s.land2 !== s.land || s.land3 !== s.land); };
         // Uydu benzeri stil: kurak (1) ve kutup (2) bant ülkeleri; diğerleri 0
         var ARID = " SAU EGY LBY DZA MRT MLI NER TCD SDN ESH OMN YEM ARE QAT KWT IRQ JOR IRN AFG TKM UZB MNG AUS NAM BWA SYR ISR PSE BHR DJI SOM ERI TUN MAR KAZ ";
         var POLAR = " ATA GRL ISL SJM ATF HMD SGS FLK ";
@@ -474,7 +494,9 @@ Moraj.ext("maps", function (AE, H) {
                 if (f === undefined) { f = FOLD[c.toLowerCase()]; }
                 o += f !== undefined ? f : c.toLowerCase();
             }
-            return o.replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").replace(/^ +| +$/g, "");
+            // ASCII kaçış: ExtendScript BOM'suz dosyayı Windows kod sayfasıyla (1252/1254) okursa ham birleşik işaretler
+            // "[Ì€-Í¯]" olur, aralık ters düşer ve tüm maps.jsx SyntaxError ile hiç yüklenmez.
+            return o.replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").replace(/^ +| +$/g, "");
         };
         // "41.01, 28.97" / "41.01 28.97" / "41°N 29°E" / "41K 29D" -> [lon, lat] ya da null (ilk sayı enlem)
         M.parseLL = function (s) {
@@ -970,16 +992,29 @@ Moraj.ext("maps", function (AE, H) {
         var W = comp.width, Hh = comp.height, i, j, fr = 30, fd;
         try { fr = comp.frameRate || (1 / comp.frameDuration) || 30; } catch (e0) { }
         fd = 1 / fr;
-        var t0 = 0;
-        try { t0 = clamp(Number(comp.time) || 0, 0, comp.duration); } catch (e1) { t0 = 0; }
-        if (comp.duration - t0 < 1) { t0 = 0; }
+        // Yerleşim: seçili katman varsa (en üstteki) haritayı hemen üstüne koy, giriş / çıkış noktasını eşle;
+        // yoksa oynatma imlecinden başlat, en üste koy.
+        var anchor = null, t0 = 0, span = 0;
+        for (i = 0; list && i < list.length; i++) {
+            try { if (list[i] && list[i].containingComp === comp && (!anchor || list[i].index < anchor.index)) { anchor = list[i]; } } catch (eA) { }
+        }
+        if (anchor) {
+            try { t0 = Number(anchor.inPoint) || 0; span = Number(anchor.outPoint) - t0; } catch (eB) { anchor = null; t0 = 0; }
+            if (!(span > fd)) { anchor = null; t0 = 0; }
+        }
+        if (!anchor) {
+            try { t0 = clamp(Number(comp.time) || 0, 0, comp.duration); } catch (e1) { t0 = 0; }
+            if (comp.duration - t0 < 1) { t0 = 0; }
+        }
         var A = num(P.dur, 0.3, 30);
         if (A === null) { A = FMAP.SCN[id].A; }
         var Pn = { id: id, locs: locs };
-        var len = FMAP.length(Pn, A), dur = Math.max(len, comp.duration - t0);
-        if (t0 + len > comp.duration + fd) { warns.push("MAP_LONG"); }
-        var sty = FMAP.STY[String(P.style)] ? String(P.style) : "dark";
-        var B = { id: id, W: W, H: Hh, f: Math.min(W, Hh) / 1080, A: A, fly: id === "fly", S: FMAP.STY[sty], made: [], warns: warns,
+        var len = FMAP.length(Pn, A), dur = Math.max(len, anchor ? span : comp.duration - t0);
+        if (anchor) { if (span + fd < len) { warns.push("MAP_CUT"); } }
+        else if (t0 + len > comp.duration + fd) { warns.push("MAP_LONG"); }
+        // stil: hazır (dark/light/flux/paper/sat) ya da "custom" (P.cust renkleri; Kontrol'deki Color Control'lere yazılır)
+        var sty = String(P.style) === "custom" || FMAP.STY[String(P.style)] ? String(P.style) : "dark", SO = FMAP.style(sty, P.cust), BND = FMAP.bands(SO);
+        var B = { id: id, W: W, H: Hh, f: Math.min(W, Hh) / 1080, A: A, fly: id === "fly", S: SO, made: [], warns: warns,
             grid: P.grid !== false, labels: P.labels !== false, dist: P.dist !== false, en: String(P.lang) === "en", bands: [true, false, false],
             P_unit: String(P.unit) === "mi" ? "mi" : "km" };
         var v = FMAP.frame(Pn, W, Hh);
@@ -993,7 +1028,7 @@ Moraj.ext("maps", function (AE, H) {
             C = []; tot = 0;
             for (i = 0; i < geo.length; i++) {
                 var sr = FMAP.screen(v, geo[i].ll, { pad: B.ext, tol: tol, min: 4 * B.f * B.f });
-                if (sr.length) { C.push({ n: geo[i].n, iso: geo[i].iso, b: sty === "sat" ? geo[i].b : 0, r: sr }); tot += FMAP.count(sr); }
+                if (sr.length) { C.push({ n: geo[i].n, iso: geo[i].iso, b: BND ? geo[i].b : 0, r: sr }); tot += FMAP.count(sr); }
             }
             if (tot > MAXPTS) { tol *= 1.6; tries++; }
         } while (tot > MAXPTS && tries < 6);
@@ -1114,7 +1149,10 @@ Moraj.ext("maps", function (AE, H) {
         // ---- ana kompozisyona ekle ----
         var L = comp.layers.add(pc);
         try { L.startTime = t0; } catch (e7) { }
-        L.moveToBeginning();
+        if (anchor) {
+            try { L.moveBefore(anchor); } catch (e7b) { L.moveToBeginning(); }
+            try { L.inPoint = t0; L.outPoint = t0 + span; } catch (e7c) { }
+        } else { L.moveToBeginning(); }
         try { AE.tf(L, "ADBE Anchor Point").setValue([W / 2, Hh / 2]); } catch (e8) { }
         try { AE.pos(L).setValue([W / 2, Hh / 2]); } catch (e9) { }
         try { L.label = 9; } catch (e10) { }

@@ -1,4 +1,4 @@
-/* FLUX — İfade Kütüphanesi + Akıllı Keyframe Stüdyosu (yalnız After Effects)
+﻿/* FLUX — İfade Kütüphanesi + Akıllı Keyframe Stüdyosu (yalnız After Effects)
  * Panel: Moraj.run({ cat: "expr", id: "...", op: "..." , ... })
  *   op "apply"  : seçili özelliklere (yoksa P.to varsayılanına) ifade uygular. Ayarlanabilir değerler katmana
  *                 Slider / Checkbox Expression Control olarak eklenir; ifade bunlara effect("…")(1) ile bağlanır

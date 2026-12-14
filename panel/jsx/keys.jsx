@@ -1,4 +1,4 @@
-/* FLUX — Keyframe Animasyonları (yalnız After Effects)
+﻿/* FLUX — Keyframe Animasyonları (yalnız After Effects)
  * Panel: Moraj.run({ cat: "keys", op: "...", ... })   (arayüz ve ön ayar tanımları: js/keys.js)
  *
  *   op "anim"  : seçili katman(lar)a hazır giriş / çıkış / vurgu animasyonu. Keyframe'leri FLUX kendisi oluşturur.
