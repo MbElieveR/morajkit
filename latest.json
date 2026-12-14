@@ -1,8 +1,8 @@
 {
-  "version": "4.6.0",
-  "ref": "8dbb29a8fa29057bb80600a06cb7678eb66f78c6",
+  "version": "4.7.0",
+  "ref": "352efeee45218008cd7e953ce5fe0b761053bbe3",
   "notes": {
-    "tr": "Keyframe Animasyonları (giriş/vurgu/çıkış), hedefe göre İfade Kütüphanesi, sadeleşen Katman Düzenleyici ve Derin Kopya, el çizimi 2D elementler, yeni ışık kaplamaları, ana sayfada Araçlar.",
-    "en": "Keyframe Animations (in/emphasis/out), target-based Expression Library, simpler Layer Organizer and Deep Duplicate, hand-drawn 2D elements, new light overlays, Tools on the home page."
+    "tr": "Yeni Haritalar sekmesi (FLUX Maps): dünya yakınlaşma, ülke vurgusu, konum pini, rota ve kamera uçuşu; çevrimdışı, düzenlenebilir katmanlar.",
+    "en": "New Maps tab (FLUX Maps): globe zoom, country highlight, location pin, route and camera flyover; offline, editable layers."
   }
 }
