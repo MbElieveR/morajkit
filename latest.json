@@ -1,8 +1,8 @@
 {
-  "version": "4.7.0",
-  "ref": "352efeee45218008cd7e953ce5fe0b761053bbe3",
+  "version": "4.8.0",
+  "ref": "1bc0271754eebeb31930c25e60c6184a6aaa4149",
   "notes": {
-    "tr": "Yeni Haritalar sekmesi (FLUX Maps): dünya yakınlaşma, ülke vurgusu, konum pini, rota ve kamera uçuşu; çevrimdışı, düzenlenebilir katmanlar.",
-    "en": "New Maps tab (FLUX Maps): globe zoom, country highlight, location pin, route and camera flyover; offline, editable layers."
+    "tr": "Premiere Pro'da yeni Konum sekmesi (pin, etiket, başlık, ölçü öğeleri), güncelleme artık yükleyicide seçilen uygulamaları koruyor.",
+    "en": "New Location tab in Premiere Pro (pins, labels, titles, measure items); updates now keep the apps chosen in the installer."
   }
 }
