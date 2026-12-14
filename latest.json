@@ -1,8 +1,8 @@
 {
-  "version": "5.0.1",
-  "ref": "b88be99969fbdf71d2646f054bee7918ce8aac55",
+  "version": "5.0.2",
+  "ref": "7f71045c9a1f58ad08421f99b66e31cedbdf6c48",
   "notes": {
-    "tr": "Haritalar: 'Harita modülü yüklenemedi' hatası düzeltildi (güncellemeden sonra panel yeni kodu kendisi yüklüyor). Sokak haritasında After Effects'e özgü bir hata giderildi. Bu güncellemeden sonra After Effects'i bir kez kapatıp aç.",
-    "en": "Maps: fixed 'map module failed to load' (the panel now reloads the new code itself after an update). Fixed an After Effects-specific error in street maps. Restart After Effects once after this update."
+    "tr": "Haritalar: 'Haritayı Oluştur' modül eksikse kendini onarıyor; olmazsa hatanın kesin nedenini gösteriyor.",
+    "en": "Maps: 'Create map' now self-heals a missing module; otherwise it shows the exact cause."
   }
 }
