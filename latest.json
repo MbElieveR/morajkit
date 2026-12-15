@@ -1,8 +1,8 @@
 {
-  "version": "5.2.0",
-  "ref": "5b7c3dcdbf3f9b9f2d23c712d34d5b5679e207ce",
+  "version": "5.2.1",
+  "ref": "1a91185c7c9eae668c8c87edc80d881418fd5796",
   "notes": {
-    "tr": "Haritalarda her sahneye sokak, adres, mekân veya koordinat yazılabiliyor; Yakındakiler (metro/İZBAN, okul, hastane, durak...) mesafeleriyle. Ayrıntılı Özelleştir (font, boyut, renkler, sayaç ayarları), şekiller için Prekompoz paketi, 'FLUX' şablon yazısı. Yeni çerçeve/vinyet kaplamaları ve 6 arka plan. Elementler ekleme düzeltmesi ve Ayarlar → Modül tanısı.",
-    "en": "Maps: every scene accepts streets, addresses, places or coordinates; Nearby (metro, schools, hospitals, stops...) with distances. Detailed Customize (font, size, colors, counter settings), Precomp pack for shapes, 'FLUX' template text. New frame/vignette overlays and 6 backgrounds. Elements add fix and Settings → Module diagnostics."
+    "tr": "Düzeltme: panelin altında görünebilen fazla metin kaldırıldı (5.2.0'daki tüm yenilikler dahil).",
+    "en": "Fix: removed stray text that could appear at the bottom of the panel (includes all 5.2.0 features)."
   }
 }
