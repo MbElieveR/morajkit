@@ -126,7 +126,7 @@
       return {
         dur: spec.dur,
         draw(g, t, o) {
-          const W = o.W || 1920, H = o.H || 1080, P = o.P || spec.P || {}, D = o.dur || spec.dur;
+          const W = o.W || 1920, H = o.H || 1080, P = spec.P || o.P || {}, D = o.dur || spec.dur;
           const k = (spec.unit ? spec.unit(W, H) : Math.min(W, H) / 1080) * (spec.size || 1);
           let ti = t, alpha = 1, u = 0;
           const out = spec.out !== undefined ? spec.out : (!spec.transient && wantsOut(P));
@@ -147,6 +147,52 @@
       fontOf, bodyOf, CAP, tw, text, rnd, part, wantsOut, clip, loadFonts };
   })());
   /* ---- ortak yardımcılar sonu ---- */
+  /* ---- v5.5 prcust: Özelleştir değerleri (P.cx) + yazı tipi çözümü + PRV_PARAMS ortak alanları
+   *      (prv-text / prv-typo / prv-shape / prv-counter / prv-loc dosyalarında birebir aynı blok) ---- */
+  const CX = root.PRV_CX || (root.PRV_CX = (function () {
+    const HW = { hairline: [100, "Hakimi Hairline"], thin: [100], extralight: [200], ultralight: [200], light: [300], regular: [400], book: [400], normal: [400], roman: [400],
+      medium: [500], demibold: [600], semibold: [600], bold: [700], extrabold: [800], ultrabold: [800], heavy: [800], black: [900], extrablack: [900, "Hakimi ExtraBlack"], ultrablack: [900, "Hakimi ExtraBlack"] };
+    const has = (P, k) => !!(P && P.cx && typeof P.cx === "object" && P.cx[k] !== undefined && P.cx[k] !== null);
+    const get = (P, k, d) => (has(P, k) ? P.cx[k] : d);
+    const num = (P, k, d, lo, hi) => {
+      let v = has(P, k) && P.cx[k] !== "" ? Number(P.cx[k]) : Number(d);
+      if (!isFinite(v)) v = Number(d) || 0;
+      if (lo !== undefined) v = Math.max(lo, v); if (hi !== undefined) v = Math.min(hi, v);
+      return v;
+    };
+    const hex6 = (v) => { const s = String(v || "").trim(); return /^#?[0-9a-f]{6}$/i.test(s) ? ("#" + s.replace(/^#/, "")).toUpperCase() : ""; };
+    const col = (P, k, d) => hex6(get(P, k, "")) || hex6(d) || d;
+    const bool = (P, k, d) => { const v = get(P, k, d); return v === true || v === 1 || v === "1" || v === "on" || v === "true"; };
+    // Yazı tipi değeri -> { w, fam (CSS aile listesi, sonda base), it (italik), ps }
+    //   "ZTHakimi-Black" / "Hakimi Bold" (Hakimi ağırlıkları + lisanslı alt kümeler) | sistem fontu "Arial-BoldMT", "Segoe UI Semibold", "Georgia"
+    const STY = /[-\s]?(Hairline|Thin|ExtraLight|UltraLight|Light|Regular|Book|Normal|Roman|Medium|DemiBold|SemiBold|Bold|ExtraBold|UltraBold|Heavy|Black|ExtraBlack|UltraBlack)?[-\s]?(Italic|Oblique)?$/i;
+    function font(v, base, dw) {
+      base = base || '"Hakimi", "Segoe UI", sans-serif';
+      const s = String(v || "").replace(/["\;{}]/g, "").trim();
+      if (!s) return { w: dw || 700, fam: base, it: false, ps: "" };
+      const h = /^(?:ZT)?Hakimi(?:[-\s]?([A-Za-z]+))?$/i.exec(s);
+      if (h) { const q = HW[String(h[1] || "regular").toLowerCase()] || HW.regular; return { w: q[0], fam: (q[1] ? `"${q[1]}", ` : "") + '"Hakimi", ' + base, it: false, ps: s }; }
+      const t = s.replace(/(MT|PS)$/, ""), m = STY.exec(t), styled = !!(m && (m[1] || m[2]));
+      const fam = styled ? t.slice(0, m.index).trim() : t, q = (m && m[1] && HW[m[1].toLowerCase()]) || [styled ? 400 : (dw || 400)];
+      return { w: q[0], fam: `"${s}", ` + (fam && fam !== s ? `"${fam}", ` : "") + base, it: !!(m && m[2]), ps: s };
+    }
+    const css = (f, px) => `${f.it ? "italic " : ""}${f.w} ${(+px).toFixed(2)}px ${f.fam}`;
+    // Ortak "Genel" alanları: animasyon modu, hız, opaklık (hız / opaklık js/prclip.js'te uygulanır)
+    function gen(P, o) {
+      o = o || {};
+      const G = { g: "Genel", ge: "General" }, out = [];
+      if (!o.noMode) out.push(Object.assign({ k: "mode", t: "select", tr: "Animasyon", en: "Animation", opts: [["in", "Giriş", "In"], ["both", "Giriş + Çıkış", "In + Out"]],
+        def: P && (P.mode === "both" || P.mode === "out" || P.out === true) ? "both" : "in" }, G));
+      out.push(Object.assign({ k: "spd", t: "num", tr: "Hız", en: "Speed", def: 100, min: 25, max: 400, step: 5, unit: "%" }, G));
+      out.push(Object.assign({ k: "op", t: "num", tr: "Opaklık", en: "Opacity", def: 100, min: 0, max: 100, step: 1, unit: "%" }, G));
+      return out;
+    }
+    // P.cx.mode -> P.mode (renderer'lar eski alanı okur)
+    const mode = (P, d) => { const m = get(P, "mode", d); return m === "both" || m === "out" ? m : "in"; };
+    return { has, get, num, col, bool, font, css, gen, mode, hex6, HW };
+  })());
+  const PRM = (root.PRV_PARAMS = root.PRV_PARAMS || {});
+  /* ---- v5.5 prcust ortak blok sonu ---- */
 
   const { EZ, clamp, kf, prog, rgba, mixc, path, pointAt, stroke, fill, sample, ellipse, rrect, bez, tf, text, tw, rnd, part, clip } = U;
   const INK = [11, 13, 13];
@@ -181,11 +227,11 @@
     const p = c.p, ti = c.ti;
     // dalga (imlecin altında)
     const rs = kf(ti, [[tClick, 0], [tClick + 0.5 * p, 75]], "decel"), ra = kf(ti, [[tClick, 0], [tClick + 0.03, 1], [tClick + 0.5 * p, 0]], "linear");
-    if (rs > 0.5 && ra > 0) stroke(g, path(ellipse(rs, rs), true), c.c1, c.w * 0.6, 0, 1, ra);
+    if (rs > 0.5 && ra > 0) stroke(g, path(ellipse(rs, rs), true), c.rip || c.c1, c.w * 0.6, 0, 1, ra);
     const pos = kf(ti, [[tIn, from], [tClick - 0.1 * p, [0, 0]]], "kinStrong"), a = kf(ti, [[tIn, 0], [tIn + 0.15 * p, 1]], "easy");
     const s = kf(ti, [[tClick, 1], [tClick + 0.08, 0.85], [tClick + 0.22, 1]], "easy");
     part(g, { x: pos[0], y: pos[1], s, a }, () => {
-      const P0 = path(CUR, true); fill(g, P0, c.c2); stroke(g, P0, INK, 3.5);
+      const P0 = path(CUR, true); fill(g, P0, c.cur || c.c2); stroke(g, P0, c.ink || INK, 3.5);
     });
   }
   // Merkezden fırlayan çizgiler (AE.shRays: trim sonu decel, trim başı kin)
@@ -275,21 +321,24 @@
     };
   };
   SH.cursor = () => ({ nat: 1.4, inLen: 1.4, build(g, c) { cursor(g, c, 0, 0.8 * c.p, [300, 230]); } });
+  const subDef = (P) => {
+    const label = String((P && P.label) || "ABONE OL").slice(0, 40), en = (P && P.lang === "en") || (!(P && P.lang) && /SUBSCRIBE/i.test(label));
+    return { label, done: en ? "SUBSCRIBED" : "ABONE OLUNDU" };
+  };
   SH.subscribe = (P) => {
-    const label = String((P && P.label) || "ABONE OL").slice(0, 40);
-    const en = (P && P.lang === "en") || (!(P && P.lang) && /SUBSCRIBE/i.test(label));
-    const done = en ? "SUBSCRIBED" : "ABONE OLUNDU", fs = 44, bh = 100, px = 56, n = Math.max(label.length, done.length);
-    const bwEst = Math.max(n * fs * 0.66 + px * 2, 300), grey = [58, 61, 56], doneCol = [219, 222, 217];
+    const sd = subDef(P), label = String(CX.get(P, "lbl", sd.label)).slice(0, 40), done = String(CX.get(P, "done", sd.done)).slice(0, 40);
+    const fs = 44, bh = 100, px = 56, n = Math.max(label.length, done.length), F0 = CX.get(P, "font", "");
+    const bwEst = Math.max(n * fs * 0.66 + px * 2, 300), grey = U.hex(CX.col(P, "doneBg", "#3A3D38")), doneCol = U.hex(CX.col(P, "doneTx", "#DBDED9")), txCol = U.hex(CX.col(P, "btnTx", "#0B0D0D"));
     return {
       nat: 2.2, inLen: 2.2,
       build(g, c) {
-        const p = c.p, tc = 1.0 * p, ti = c.ti, F = U.bodyOf(c.o);
+        const p = c.p, tc = 1.0 * p, ti = c.ti, FF = F0 ? CX.font(F0, U.bodyOf(c.o), 700) : { w: 700, fam: U.bodyOf(c.o) }, F = FF.fam;
         const sc = kf(ti, [[0, 0], [0.28 * p, 1.08], [0.42 * p, 1], [tc, 1], [tc + 0.08, 0.92], [tc + 0.28, 1]], "easy");
         const isDone = ti >= tc + 0.05, s = isDone ? done : label, sw = kf(ti, [[tc, 0], [tc + 0.1, 1]], "linear");
         part(g, { s: sc }, () => {
-          const bw = Math.max(tw(g, s, fs, F, 700) + px * 2, 300);
+          const bw = Math.max(tw(g, s, fs, F, FF.w) + px * 2, 300);
           fill(g, path(rrect(bw, bh, bh / 2), true), mixc(c.c1, grey, sw));
-          text(g, s, 0, 0, fs, F, 700, isDone ? doneCol : INK, "center");
+          text(g, s, 0, 0, fs, F, FF.w, isDone ? doneCol : txCol, "center");
         });
         // imleç ayrı katmanda (buton ölçeğinden bağımsız)
         part(g, { x: Math.min(bwEst / 2 - 70, 120), y: 20 }, () => cursor(g, c, 0.35 * p, tc, [280, 220]));
@@ -322,7 +371,7 @@
         const r = t < 0 ? 0 : 16 * Math.sin(m * Math.PI * 2 * 2.4 / p) * Math.exp(-m * 2.4 / p);
         part(g, { s, r, ax: 0, ay: -104 }, () => { fill(g, clap, c.c1); fill(g, body, c.c1); fill(g, knob, c.c1); });
         const bs = kf(c.ti, [[0.35 * p, 0], [0.35 * p + 0.3 * p * 0.6, 1.25], [0.65 * p, 1]], "easy");
-        part(g, { s: bs, ax: 68, ay: -66 }, () => { fill(g, badge, [255, 59, 48]); stroke(g, badge, [255, 255, 255], 5); });
+        part(g, { s: bs, ax: 68, ay: -66 }, () => { fill(g, badge, c.bad || [255, 59, 48]); stroke(g, badge, c.badR || [255, 255, 255], 5); });
       }
     };
   };
@@ -407,12 +456,58 @@
     if (!SH[key]) return null;
     P = P || {};
     U.loadFonts();
-    const it = SH[key](P), p = clamp(Number(P.pace) > 0 ? Number(P.pace) : 1, 0.3, 3), w = clamp(Number(P.width) > 0 ? Number(P.width) : 10, 0.5, 200);
-    const c1 = U.hex(P.color, "#ACDB3C"), c2 = U.hex(P.color2, "#FFFFFF");
+    // v5.5 prcust: P.cx -> renkler / kalınlık / boyut / mod (yoksa sekmedeki ayarlar)
+    if (P.cx) P = Object.assign({}, P, { mode: CX.mode(P, P.mode) });
+    const it = SH[key](P), p = clamp(Number(P.pace) > 0 ? Number(P.pace) : 1, 0.3, 3), w = clamp(CX.num(P, "w", Number(P.width) > 0 ? Number(P.width) : 10), 0.5, 200);
+    const c1 = U.hex(CX.col(P, "c1", P.color), "#ACDB3C"), c2 = U.hex(CX.col(P, "c2", P.color2), "#FFFFFF");
+    const ex = { ink: CX.has(P, "ink") ? U.hex(CX.col(P, "ink", "#0B0D0D")) : null, cur: CX.has(P, "cur") ? U.hex(CX.col(P, "cur", "")) : null, rip: CX.has(P, "rip") ? U.hex(CX.col(P, "rip", "")) : null,
+      bad: CX.has(P, "bad") ? U.hex(CX.col(P, "bad", "#FF3B30")) : null };
     const nat = it.nat * p, dur = it.transient ? Math.max(1, nat + 0.25) : Math.max(3, nat + 1.5);
     return clip({
-      P, dur, inLen: it.inLen * p, transient: !!it.transient, size: Number(P.size) > 0 ? Number(P.size) : 1,
-      build(g, c) { c.p = p; c.w = w; c.c1 = c1; c.c2 = c2; it.build(g, c); }
+      P, dur, inLen: it.inLen * p, transient: !!it.transient, size: (Number(P.size) > 0 ? Number(P.size) : 1) * CX.num(P, "size", 100, 10, 400) / 100,
+      build(g, c) { c.p = p; c.w = w; c.c1 = c1; c.c2 = c2; c.ink = ex.ink; c.cur = ex.cur; c.rip = ex.rip; c.bad = ex.bad; it.build(g, c); }
     });
+  };
+  // ---- v5.5 prcust: Özelleştir alanları (tools/PRCUST-API.md) ----
+  // Öğe başına renk adları: [birinci renk, ikinci renk (null = kullanılmıyor)]
+  const CN = {
+    arrow: [["Ok rengi", "Arrow color"], null], arrow_curve: [["Ok rengi", "Arrow color"], null], arrow_loop: [["Ok rengi", "Arrow color"], null],
+    arrow_point: [["Dolgu rengi", "Fill color"], ["Kontur rengi", "Outline color"]], circle: [["Çizgi rengi", "Line color"], null], scribble: [["Çizgi rengi", "Line color"], null],
+    box: [["Çerçeve rengi", "Frame color"], null], corners: [["Köşe rengi", "Corner color"], null], underline: [["Çizgi rengi", "Line color"], null], cross: [["Çarpı rengi", "Cross color"], null],
+    cursor: [["Tıklama dalgası rengi", "Click ripple color"], ["İmleç rengi", "Cursor color"]], subscribe: [["Buton rengi", "Button color"], ["İmleç rengi", "Cursor color"]],
+    like: [["Kalp rengi", "Heart color"], ["Işın rengi", "Ray color"]], bell: [["Zil rengi", "Bell color"], null], check: [["Daire rengi", "Disc color"], ["İşaret rengi", "Mark color"]],
+    line: [["Çizgi rengi", "Line color"], null], burst: [["Uzun ışın rengi", "Long ray color"], ["Kısa ışın rengi", "Short ray color"]],
+    sparkle: [["Büyük yıldız rengi", "Big star color"], ["Küçük yıldız rengi", "Small star color"]], ripple: [["Dalga rengi", "Ripple color"], ["Orta dalga rengi", "Middle ripple color"]],
+    speed: [["Çizgi rengi", "Line color"], ["İkinci çizgi rengi", "Second line color"]], confetti: [["Renk 1", "Color 1"], ["Renk 2", "Color 2"]]
+  };
+  const STROKE = ["arrow", "arrow_curve", "arrow_loop", "arrow_point", "circle", "scribble", "box", "corners", "underline", "cross", "cursor", "subscribe", "check", "line", "burst", "ripple", "speed"];
+  PRM.shape = function (id, P) {
+    const key = String(id || "").replace(/^sh_/, "");
+    if (!SH[key]) return null;
+    P = P || {};
+    const n = CN[key] || [["Renk 1", "Color 1"], ["Renk 2", "Color 2"]], C = { g: "Renkler", ge: "Colors" }, S = { g: "Şekil", ge: "Shape" }, out = [];
+    const c1 = CX.hex6(P.color) || "#ACDB3C", c2 = CX.hex6(P.color2) || "#FFFFFF";
+    if (key === "subscribe") {
+      const sd = subDef(P), B = { g: "Buton", ge: "Button" }, Cu = { g: "İmleç", ge: "Cursor" };
+      out.push(Object.assign({ k: "lbl", t: "text", tr: "Buton yazısı", en: "Button text", def: sd.label }, B),
+        Object.assign({ k: "done", t: "text", tr: "Abone olunca yazı", en: "Subscribed text", def: sd.done }, B),
+        Object.assign({ k: "font", t: "font", tr: "Yazı tipi", en: "Font", def: "ZTHakimi-Bold" }, B),
+        Object.assign({ k: "c1", t: "color", tr: "Buton rengi", en: "Button color", def: c1 }, B),
+        Object.assign({ k: "btnTx", t: "color", tr: "Yazı rengi", en: "Text color", def: "#0B0D0D" }, B),
+        Object.assign({ k: "doneBg", t: "color", tr: "Abone olunca buton rengi", en: "Subscribed button color", def: "#3A3D38" }, B),
+        Object.assign({ k: "doneTx", t: "color", tr: "Abone olunca yazı rengi", en: "Subscribed text color", def: "#DBDED9" }, B),
+        Object.assign({ k: "cur", t: "color", tr: "İmleç rengi", en: "Cursor color", def: c2 }, Cu),
+        Object.assign({ k: "ink", t: "color", tr: "İmleç kenar rengi", en: "Cursor outline color", def: "#0B0D0D" }, Cu),
+        Object.assign({ k: "rip", t: "color", tr: "Tıklama dalgası rengi", en: "Click ripple color", def: c1 }, Cu));
+    } else {
+      out.push(Object.assign({ k: "c1", t: "color", tr: n[0][0], en: n[0][1], def: c1 }, C));
+      if (n[1]) out.push(Object.assign({ k: "c2", t: "color", tr: n[1][0], en: n[1][1], def: c2 }, C));
+      if (key === "cursor") out.push(Object.assign({ k: "ink", t: "color", tr: "İmleç kenar rengi", en: "Cursor outline color", def: "#0B0D0D" }, C));
+      if (key === "bell") out.push(Object.assign({ k: "bad", t: "color", tr: "Rozet rengi", en: "Badge color", def: "#FF3B30" }, C));
+    }
+    if (STROKE.indexOf(key) >= 0) out.push(Object.assign({ k: "w", t: "num", tr: "Kontur kalınlığı", en: "Stroke width", def: Number(P.width) > 0 ? Number(P.width) : 10, min: 1, max: 60, step: 1, unit: "px" }, S));
+    out.push(Object.assign({ k: "size", t: "num", tr: "Boyut", en: "Size", def: 100, min: 20, max: 300, step: 5, unit: "%" }, S));
+    const tr = SH[key](P).transient;
+    return out.concat(CX.gen(P, { noMode: !!tr }));
   };
 })(window);

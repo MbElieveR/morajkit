@@ -11,6 +11,52 @@
   const root = typeof window !== "undefined" ? window : globalThis;
   const R = (root.PRV_R = root.PRV_R || {});
   const K = () => root.MORAJ || {};
+  /* ---- v5.5 prcust: Özelleştir değerleri (P.cx) + yazı tipi çözümü + PRV_PARAMS ortak alanları
+   *      (prv-text / prv-typo / prv-shape / prv-counter / prv-loc dosyalarında birebir aynı blok) ---- */
+  const CX = root.PRV_CX || (root.PRV_CX = (function () {
+    const HW = { hairline: [100, "Hakimi Hairline"], thin: [100], extralight: [200], ultralight: [200], light: [300], regular: [400], book: [400], normal: [400], roman: [400],
+      medium: [500], demibold: [600], semibold: [600], bold: [700], extrabold: [800], ultrabold: [800], heavy: [800], black: [900], extrablack: [900, "Hakimi ExtraBlack"], ultrablack: [900, "Hakimi ExtraBlack"] };
+    const has = (P, k) => !!(P && P.cx && typeof P.cx === "object" && P.cx[k] !== undefined && P.cx[k] !== null);
+    const get = (P, k, d) => (has(P, k) ? P.cx[k] : d);
+    const num = (P, k, d, lo, hi) => {
+      let v = has(P, k) && P.cx[k] !== "" ? Number(P.cx[k]) : Number(d);
+      if (!isFinite(v)) v = Number(d) || 0;
+      if (lo !== undefined) v = Math.max(lo, v); if (hi !== undefined) v = Math.min(hi, v);
+      return v;
+    };
+    const hex6 = (v) => { const s = String(v || "").trim(); return /^#?[0-9a-f]{6}$/i.test(s) ? ("#" + s.replace(/^#/, "")).toUpperCase() : ""; };
+    const col = (P, k, d) => hex6(get(P, k, "")) || hex6(d) || d;
+    const bool = (P, k, d) => { const v = get(P, k, d); return v === true || v === 1 || v === "1" || v === "on" || v === "true"; };
+    // Yazı tipi değeri -> { w, fam (CSS aile listesi, sonda base), it (italik), ps }
+    //   "ZTHakimi-Black" / "Hakimi Bold" (Hakimi ağırlıkları + lisanslı alt kümeler) | sistem fontu "Arial-BoldMT", "Segoe UI Semibold", "Georgia"
+    const STY = /[-\s]?(Hairline|Thin|ExtraLight|UltraLight|Light|Regular|Book|Normal|Roman|Medium|DemiBold|SemiBold|Bold|ExtraBold|UltraBold|Heavy|Black|ExtraBlack|UltraBlack)?[-\s]?(Italic|Oblique)?$/i;
+    function font(v, base, dw) {
+      base = base || '"Hakimi", "Segoe UI", sans-serif';
+      const s = String(v || "").replace(/["\;{}]/g, "").trim();
+      if (!s) return { w: dw || 700, fam: base, it: false, ps: "" };
+      const h = /^(?:ZT)?Hakimi(?:[-\s]?([A-Za-z]+))?$/i.exec(s);
+      if (h) { const q = HW[String(h[1] || "regular").toLowerCase()] || HW.regular; return { w: q[0], fam: (q[1] ? `"${q[1]}", ` : "") + '"Hakimi", ' + base, it: false, ps: s }; }
+      const t = s.replace(/(MT|PS)$/, ""), m = STY.exec(t), styled = !!(m && (m[1] || m[2]));
+      const fam = styled ? t.slice(0, m.index).trim() : t, q = (m && m[1] && HW[m[1].toLowerCase()]) || [styled ? 400 : (dw || 400)];
+      return { w: q[0], fam: `"${s}", ` + (fam && fam !== s ? `"${fam}", ` : "") + base, it: !!(m && m[2]), ps: s };
+    }
+    const css = (f, px) => `${f.it ? "italic " : ""}${f.w} ${(+px).toFixed(2)}px ${f.fam}`;
+    // Ortak "Genel" alanları: animasyon modu, hız, opaklık (hız / opaklık js/prclip.js'te uygulanır)
+    function gen(P, o) {
+      o = o || {};
+      const G = { g: "Genel", ge: "General" }, out = [];
+      if (!o.noMode) out.push(Object.assign({ k: "mode", t: "select", tr: "Animasyon", en: "Animation", opts: [["in", "Giriş", "In"], ["both", "Giriş + Çıkış", "In + Out"]],
+        def: P && (P.mode === "both" || P.mode === "out" || P.out === true) ? "both" : "in" }, G));
+      out.push(Object.assign({ k: "spd", t: "num", tr: "Hız", en: "Speed", def: 100, min: 25, max: 400, step: 5, unit: "%" }, G));
+      out.push(Object.assign({ k: "op", t: "num", tr: "Opaklık", en: "Opacity", def: 100, min: 0, max: 100, step: 1, unit: "%" }, G));
+      return out;
+    }
+    // P.cx.mode -> P.mode (renderer'lar eski alanı okur)
+    const mode = (P, d) => { const m = get(P, "mode", d); return m === "both" || m === "out" ? m : "in"; };
+    return { has, get, num, col, bool, font, css, gen, mode, hex6, HW };
+  })());
+  const PRM = (root.PRV_PARAMS = root.PRV_PARAMS || {});
+  /* ---- v5.5 prcust ortak blok sonu ---- */
 
   // ---------------- Ortak sabitler (jsx/typo.jsx T.C ile AYNI tutulmalı) ----------------
   const C = { RISE: 1.35, MT: 1.02, MB: 0.32, UP_I: 0.5, UP_O: 0.35, FADE: 0.18, TRK_I: 450, TRK_O: 250, CH_I: 0.55, CH_ST: 0.035,
@@ -103,6 +149,7 @@
   function barState(S, t, T, mode) { const b = S.bar, q = phase(S, b.dl, b.du, 0, t, T, mode); return q[0] * q[1]; }
 
   // ---------------- Yerleşim (tuval) ----------------
+  const PUNCT = /[.,:;!?¿¡'"“”‘’`´()[\]{}«»…—–\-_/\\|*+=&%$#@^~<>]+/g; // v5.5: vurgulu kelime karşılaştırması (eski Chromium: \p{} yok)
   let MC = null;
   function mctx() {
     if (MC) return MC;
@@ -112,7 +159,8 @@
     MC = c.getContext("2d");
     return MC;
   }
-  const famOf = (it, base) => (it.fam ? `"${it.fam}", ` : "") + base;
+  const famOf = (it, base) => (it.fv ? CX.font(it.fv, base, it.w).fam : (it.fam ? `"${it.fam}", ` : "") + base);
+  const fontOf = (it, fs, base) => (it.fv ? CX.css(CX.font(it.fv, base, it.w), fs) : `${it.w} ${fs.toFixed(2)}px ${famOf(it, base)}`);
   function layout(S, o) {
     const k = Math.min(o.W, o.H) / 1080, base = o.font || '"Hakimi", "Segoe UI", system-ui, sans-serif';
     let ready = "";
@@ -122,13 +170,15 @@
     const m = mctx(), L = { k, items: [], mw: 0 };
     S.items.forEach((it) => {
       if (it.k !== "t") { L.items.push({ up: it.th * k / 2, dn: it.th * k / 2 }); return; }
-      const fs = it.fs * k, font = `${it.w} ${fs.toFixed(2)}px ${famOf(it, base)}`;
+      const fs = it.fs * k, font = fontOf(it, fs, base);
       m.font = font;
       const cs = Array.from(it.x || ""), xs = [];
       let pre = "", word = 0, prevSp = true; const wd = [];
       cs.forEach((c) => { xs.push(m.measureText(pre).width); pre += c; const sp = /\s/.test(c); if (!sp && prevSp && xs.length > 1) word++; prevSp = sp; wd.push(sp ? -1 : word + 1); });
+      // v5.5 prcust: harfin ait olduğu kelime (vurgulu kelime eşleşmesi için, noktalama hariç, küçük harf)
+      const words = String(it.x || "").split(/\s+/).filter(Boolean).map((w) => w.replace(PUNCT, "").toLocaleLowerCase("tr"));
       const adv = m.measureText(pre).width, trk = it.trk / 1000 * fs, w = adv + Math.max(0, cs.length - 1) * trk;
-      L.items.push({ font, fs, cs, xs, wd, adv, w, up: fs * C.ASC, dn: fs * C.DSC });
+      L.items.push({ font, fs, cs, xs, wd, adv, w, up: fs * C.ASC, dn: fs * C.DSC, words });
       L.mw = Math.max(L.mw, w);
     });
     // Dikey yığın (ortalanmış)
@@ -177,7 +227,7 @@
         if (it.a === "chars") { const e = charIn(S, i, ci, t, mode); a *= e; cy += C.CH_I * q.fs * (1 - e); }
         if (a <= 0.002) return;
         g.globalAlpha = Math.min(1, a);
-        g.fillStyle = it.ac && q.wd[ci] === it.ac ? S.acc : it.c;
+        g.fillStyle = (it.ac && q.wd[ci] === it.ac) || (S.accW && q.wd[ci] > 0 && q.words[q.wd[ci] - 1] === S.accW) ? S.acc : it.c;
         g.fillText(c, x0 + q.xs[ci] + ci * trk, cy);
       });
       g.restore();
@@ -210,13 +260,78 @@
   }
 
   // ---------------- PRCLIP renderer (PRV_R.text sarmalanır) ----------------
+  // v5.5 prcust: P.cx -> çözülmüş setin kopyası (satır başına metin / yazı tipi / boyut / renk / harf aralığı; çizgi rengi /
+  // kalınlığı; vurgu rengi + kelimesi; hizalama). AE payload'ı (P.typo) değişmez: yalnız Premiere klibi / önizleme.
+  const normW = (w) => String(w || "").replace(PUNCT, "").toLocaleLowerCase("tr");
+  function applyCx(S0, P) {
+    if (!P || !P.cx || typeof P.cx !== "object") return S0;
+    const S = JSON.parse(JSON.stringify(S0)), acc = CX.col(P, "acc", S.acc);
+    S.items.forEach((it, i) => {
+      if (it.ck === "acc") it.c = acc;
+      if (it.k === "t") {
+        it.x = String(CX.get(P, "t" + i, it.x));
+        const fv = String(CX.get(P, "f" + i, "") || "");
+        if (fv && fv !== it.ps) { it.fv = fv; it.w = CX.font(fv, "", it.w).w; }
+        it.fs = CX.num(P, "s" + i, it.fs, 4, 900); it.trk = CX.num(P, "k" + i, it.trk, -300, 3000);
+        it.c = CX.col(P, "c" + i, it.c);
+        it.o = CX.num(P, "o" + i, Math.round(it.o * 100), 0, 100) / 100;
+      } else {
+        it.c = CX.col(P, "c" + i, it.c); it.th = CX.num(P, "th" + i, it.th, 0.5, 60);
+        it.o = CX.num(P, "o" + i, Math.round(it.o * 100), 0, 100) / 100;
+      }
+    });
+    if (S.bar) { if (S.bar.ck === "acc") S.bar.c = acc; S.bar.c = CX.col(P, "barC", S.bar.c); S.bar.th = CX.num(P, "barT", S.bar.th, 0.5, 60); }
+    S.acc = acc;
+    if (CX.has(P, "accW")) { S.accW = normW(P.cx.accW); S.items.forEach((it) => { it.ac = 0; }); }
+    const al = CX.get(P, "al", S.al); S.al = al === "l" ? "l" : "c";
+    return S;
+  }
   function def(id, P) {
+    P = P || {};
+    const S0 = P.typo && P.typo.items ? P.typo : resolve(id, { lang: P.lang });
+    if (!S0) return null;
+    const S = applyCx(S0, P), mode = CX.mode(P, P.mode);
+    return { dur: S.D, T: inEnd(S), draw(g, t, o) { drawSet(g, S, t, o, mode, 0); } };
+  }
+  // Satır / grup adlarının İngilizcesi (presets.js n alanı Türkçe katman adı)
+  const NEN = { "Üst Satır": "Top line", "Başlık 1": "Title 1", "Başlık 2": "Title 2", "Etiket": "Label", "Açıklama": "Description", "Sayı": "Number", "Birim": "Unit",
+    "Alt Satır": "Bottom line", "Çizgi": "Line", "Çizgi Üst": "Top rule", "Çizgi Alt": "Bottom rule" };
+  function params(id, P) {
     P = P || {};
     const S = P.typo && P.typo.items ? P.typo : resolve(id, { lang: P.lang });
     if (!S) return null;
-    const mode = P.mode === "out" || P.mode === "both" ? P.mode : "in";
-    return { dur: S.D, T: inEnd(S), draw(g, t, o) { drawSet(g, S, t, o, mode, 0); } };
+    const out = [], W = (K().typo || {}).W || {};
+    S.items.forEach((it, i) => {
+      const G = { g: it.n || ("Öğe " + (i + 1)), ge: NEN[it.n] || it.n || ("Item " + (i + 1)) };
+      if (it.k === "t") {
+        const ps = it.ps || ((W[it.wn] || [])[1]) || "ZTHakimi-Bold";
+        out.push(Object.assign({ k: "t" + i, t: "text", tr: "Metin", en: "Text", def: it.x || "" }, G),
+          Object.assign({ k: "f" + i, t: "font", tr: "Yazı tipi", en: "Font", def: ps }, G),
+          Object.assign({ k: "s" + i, t: "num", tr: "Boyut", en: "Size", def: it.fs, min: 8, max: 400, step: 1, unit: "px" }, G),
+          Object.assign({ k: "c" + i, t: "color", tr: "Renk", en: "Color", def: it.c }, G),
+          Object.assign({ k: "k" + i, t: "num", tr: "Harf aralığı", en: "Tracking", def: it.trk, min: -200, max: 1500, step: 5 }, G),
+          Object.assign({ k: "o" + i, t: "num", tr: "Opaklık", en: "Opacity", def: Math.round((it.o === undefined ? 1 : it.o) * 100), min: 0, max: 100, step: 1, unit: "%" }, G));
+      } else {
+        out.push(Object.assign({ k: "c" + i, t: "color", tr: "Renk", en: "Color", def: it.c }, G),
+          Object.assign({ k: "th" + i, t: "num", tr: "Kalınlık", en: "Thickness", def: it.th, min: 0.5, max: 40, step: 0.5, unit: "px" }, G),
+          Object.assign({ k: "o" + i, t: "num", tr: "Opaklık", en: "Opacity", def: Math.round((it.o === undefined ? 1 : it.o) * 100), min: 0, max: 100, step: 1, unit: "%" }, G));
+      }
+    });
+    if (S.bar) {
+      const G = { g: "Vurgu çubuğu", ge: "Accent bar" };
+      out.push(Object.assign({ k: "barC", t: "color", tr: "Renk", en: "Color", def: S.bar.c }, G), Object.assign({ k: "barT", t: "num", tr: "Kalınlık", en: "Thickness", def: S.bar.th, min: 1, max: 40, step: 1, unit: "px" }, G));
+    }
+    // Vurgu: renk (acc'li tüm öğeler) + vurgulu kelime (başlık satırlarında eşleşen kelime)
+    let aw = "";
+    S.items.forEach((it) => { if (!aw && it.k === "t" && it.ac) aw = (String(it.x || "").split(/\s+/).filter(Boolean)[it.ac - 1] || ""); });
+    const A = { g: "Vurgu", ge: "Accent" };
+    out.push(Object.assign({ k: "acc", t: "color", tr: "Vurgu rengi", en: "Accent color", def: S.acc }, A),
+      Object.assign({ k: "accW", t: "text", tr: "Vurgulu kelime", en: "Accent word", def: aw.replace(PUNCT, ""), ph: "—" }, A),
+      Object.assign({ k: "al", t: "select", tr: "Hizalama", en: "Alignment", g: "Genel", ge: "General", opts: [["c", "Orta", "Center"], ["l", "Sol", "Left"]], def: S.al }));
+    return out.concat(CX.gen(P));
   }
+  const baseP = PRM.text;
+  PRM.text = function (id, P) { if (isTypo(id)) return params(id, P); return typeof baseP === "function" ? baseP(id, P) : null; };
   const base = R.text;
   R.text = function (id, P) { if (isTypo(id)) return def(id, P); return typeof base === "function" ? base(id, P) : null; };
 
@@ -279,6 +394,6 @@
     return resolve(id, { lang: S0.lang, tpl: S0.tpl, acc: S0.txtAcc, ink: "#FFFFFF", pace: S0.pace });
   }
 
-  root.FluxTypo = { C, resolve, isTypo, state, charIn, barState, inEnd, outLen, holdT, layout, drawSet, def, pvHTML, loopMs, payload, loadFonts, warm, still, PV };
+  root.FluxTypo = { C, resolve, applyCx, params, isTypo, state, charIn, barState, inEnd, outLen, holdT, layout, drawSet, def, pvHTML, loopMs, payload, loadFonts, warm, still, PV };
   if (root.document && !root.FLUX_TYPO_NOMOUNT) mount();
 })();

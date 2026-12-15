@@ -1700,3 +1700,118 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
   });
   if (I.tr.cu && I.tr.cu.kind) { I.tr.cu.kind.nest = "FLUX iç içe sekans"; I.en.cu.kind.nest = "FLUX nested sequence"; }
 })();
+/* ==== v5.5 prcust: Premiere Özelleştir çekmecesi (js/prcust.js) — varsayılan çıktı Hazır klip ==== */
+(function () {
+  const I = window.I18N;
+  I.tr.pcx = {
+    eye: "Özelleştir · Premiere", close: "Kapat", reset: "Varsayılana dön", add: "Sekansa ekle", upd: "Seçili klibi güncelle",
+    addT: "Bu ayarlarla şeffaf MOV klip üretip oynatma imlecine ekler", updT: "Seçili FLUX klibini bu ayarlarla yeniden üretip yerine koyar",
+    bg: "Önizleme zemini", scrub: "Zaman", play: "Oynat", pause: "Duraklat", changed: "değişti",
+    fieldReset: "Bu alanı varsayılana döndür", fromClip: "Ayarlar seçili klipten okundu.", resetDone: "Varsayılan ayarlara dönüldü.",
+    selSame: "Seçili klip bu öğe", selOther: "Seçili klip başka bir öğe", selLoad: "Klibin ayarlarını yükle", selOpen: "Onu aç",
+    loaded: "Klibin ayarları yüklendi.", added: "Klip sekansa eklendi.", updated: "Seçili klip güncellendi.",
+    fontSearch: "Yazı tipi ara…", fontFlux: "FLUX · Hakimi", fontSys: "Sistem yazı tipleri", fontNoSys: "Sistem yazı tipleri okunamadı: adını yazıp kullanabilirsin.",
+    adj: "Seçili ayar katmanına uygula", adjT: "Seçili ayar katmanına (yoksa seçili klibe) uygular", applied: "Seçime uygulandı.",
+    fontLoading: "Yazı tipleri taranıyor…", fontNone: "Eşleşen yazı tipi yok.", fontUse: (n) => `“${n}” kullan`, fontFree: "Yüklü bir yazı tipinin adı"
+  };
+  I.en.pcx = {
+    eye: "Customize · Premiere", close: "Close", reset: "Reset to default", add: "Add to sequence", upd: "Update selected clip",
+    addT: "Renders a transparent MOV clip with these settings and adds it at the playhead", updT: "Re-renders the selected FLUX clip with these settings and replaces it",
+    bg: "Preview background", scrub: "Time", play: "Play", pause: "Pause", changed: "changed",
+    fieldReset: "Reset this field", fromClip: "Settings were read from the selected clip.", resetDone: "Back to default settings.",
+    selSame: "Selected clip is this item", selOther: "Selected clip is another item", selLoad: "Load the clip's settings", selOpen: "Open it",
+    loaded: "Clip settings loaded.", added: "Clip added to the sequence.", updated: "Selected clip updated.",
+    fontSearch: "Search fonts…", fontFlux: "FLUX · Hakimi", fontSys: "System fonts", fontNoSys: "System fonts couldn't be read: type a font name to use it.",
+    adj: "Apply to selected adjustment layer", adjT: "Applies to the selected adjustment layer (or the selected clip)", applied: "Applied to the selection.",
+    fontLoading: "Scanning fonts…", fontNone: "No matching font.", fontUse: (n) => `Use “${n}”`, fontFree: "Name of an installed font"
+  };
+  Object.assign(I.tr, {
+    prtMgt: "Düzenlenebilir şablon (gelişmiş)",
+    pcNote: "Karta tıklayınca Özelleştir çekmecesi açılır: yazıyı, renkleri, yazı tipini ve hızı canlı önizlemede ayarla, sonra Sekansa ekle. Öğe şeffaf MOV olarak oynatma imlecine eklenir. Kartı sürüklersen son ayarlarınla eklenir.",
+    pcHintText: "Karta <b>tıkla</b>: Özelleştir çekmecesinde metni, yazı tipini, renkleri ve hızı ayarla, <b>Sekansa ekle</b> ile şeffaf klip olarak oynatma imlecine ekle. Klibi seçip çekmeceyi açarsan <b>Seçili klibi güncelle</b> çıkar.",
+    pcDrag: "Tıkla: özelleştir · Çift tıkla ya da sürükle: son ayarlarla ekle"
+  });
+  Object.assign(I.en, {
+    prtMgt: "Editable template (advanced)",
+    pcNote: "Clicking a card opens the Customize drawer: set the text, colours, font and speed with a live preview, then Add to sequence. The item is added at the playhead as a transparent MOV. Dragging a card adds it with your last settings.",
+    pcHintText: "<b>Click</b> a card: set the text, font, colours and speed in the Customize drawer, then <b>Add to sequence</b> to place it at the playhead as a transparent clip. Select the clip and open the drawer to get <b>Update selected clip</b>.",
+    pcDrag: "Click: customize · Double-click or drag: add with your last settings"
+  });
+  ["shape", "counter", "loc"].forEach((k) => {
+    const tr = { shape: "Karta <b>tıkla</b>: Özelleştir çekmecesinde parça renklerini, çizgi kalınlığını, buton yazılarını ve hızı ayarla, <b>Sekansa ekle</b>. Yerini ve boyunu <b>Effect Controls › Motion</b> ile ayarla.",
+      counter: "Karta <b>tıkla</b>: başlangıç, bitiş, süre, ondalık, ön/son ek, ayraç, biçim ve renkleri çekmecede ayarla, <b>Sekansa ekle</b>. Yerini ve boyunu <b>Effect Controls › Motion</b> ile ayarla.",
+      loc: "Karta <b>tıkla</b>: metinleri, renkleri, boyu ve çizgi kalınlığını çekmecede ayarla, <b>Sekansa ekle</b>. İşaret ettiği nokta karenin ortasındadır: <b>Effect Controls › Motion › Konum</b> ile hedefe taşı. Kamera takibi, alan ve yol çizgileri yalnızca After Effects'te." };
+    const en = { shape: "<b>Click</b> a card: set part colours, stroke width, button texts and speed in the Customize drawer, then <b>Add to sequence</b>. Position and size it with <b>Effect Controls › Motion</b>.",
+      counter: "<b>Click</b> a card: set start, end, duration, decimals, prefix/suffix, separator, format and colours in the drawer, then <b>Add to sequence</b>. Position and size it with <b>Effect Controls › Motion</b>.",
+      loc: "<b>Click</b> a card: set texts, colours, size and line width in the drawer, then <b>Add to sequence</b>. The marked point sits at the frame centre: move it with <b>Effect Controls › Motion › Position</b>. Camera tracking, areas and road lines stay in After Effects." };
+    if (I.tr.pcHint) I.tr.pcHint[k] = tr[k];
+    if (I.en.pcHint) I.en.pcHint[k] = en[k];
+  });
+  if (I.tr.mgt && I.tr.mgt.miss) { I.tr.mgt.miss.nest = "Premiere yazısı (iç içe, gelişmiş)"; I.en.mgt.miss.nest = "Premiere text (nested, advanced)"; }
+})();
+/* ==== v5.5 prfx3: Premiere arka plan / kaplama / stil (Premiere efektleri, ayar katmanına hizalı klip) ==== */
+(function () {
+  const I = window.I18N; if (!I || !I.tr.errors || !I.en.errors) return;
+  Object.assign(I.tr.errors, {
+    PR_NA: "Bu öğenin Premiere'de karşılığı yok: After Effects'te kullan.",
+    PR_FXONLY: "Stiller Premiere'de klip üretmez: seçili ayar katmanına / klibe Premiere efektleriyle uygulanır.",
+    FX3_NOTRACK: "Ayar katmanının üstünde boş video izi yok ve yeni iz eklenemedi: üstte bir iz aç.",
+    FX3_QE: "Premiere efektleri eklenemedi (QE kapalı ya da efekt adı bulunamadı). Kaplama klibi seçeneğini dene."
+  });
+  Object.assign(I.en.errors, {
+    PR_NA: "This item has no Premiere equivalent: use it in After Effects.",
+    PR_FXONLY: "Looks don't render a clip in Premiere: they're applied to the selected adjustment layer / clip with Premiere effects.",
+    FX3_NOTRACK: "No free video track above the adjustment layer and a new one couldn't be added: add a track above it.",
+    FX3_QE: "Couldn't add the Premiere effects (QE unavailable or effect name not found). Try the overlay clip option."
+  });
+  Object.assign(I.tr.warns, {
+    FX3_LOOPED: "Klip döngülü olarak arka arkaya yerleştirildi", FX3_NOFX: "Bazı Premiere efektleri eklenemedi", FX3_PARAM: "Bazı efekt ayarları yazılamadı",
+    FX3_NOTADJ: "Seçimde ayar katmanı yok: seçili klibe uygulandı", FX3_BLEND: "Karışım modu ayarlanamadı (Efekt Denetimleri > Opaklık'tan seç)",
+    FX3_SPEED: "Hız ayarlanamadı (Klip > Hız/Süre'den değiştir)", FX3_SHORT: "Kaplama klibi ayar katmanından kısa", FX3_VIGCOL: "Lumetri vinyeti yalnız siyah: renkli vinyet için kaplama klibini seç"
+  });
+  Object.assign(I.en.warns, {
+    FX3_LOOPED: "The clip was laid back to back as a loop", FX3_NOFX: "Some Premiere effects couldn't be added", FX3_PARAM: "Some effect settings couldn't be written",
+    FX3_NOTADJ: "No adjustment layer in the selection: applied to the selected clip", FX3_BLEND: "Couldn't set the blend mode (pick it in Effect Controls > Opacity)",
+    FX3_SPEED: "Couldn't set the speed (use Clip > Speed/Duration)", FX3_SHORT: "The overlay clip is shorter than the adjustment layer", FX3_VIGCOL: "The Lumetri vignette is black only: pick the overlay clip for a colored vignette"
+  });
+})();
+
+/* ==== v5.5 Reklam bandı (band): videonun en altında kayan dümdüz bant + yazı (js/prv-band.js, jsx/band.jsx) ==== */
+(function () {
+  const I = window.I18N; if (!I || !I.tr || !I.en) return;
+  const put = (l, k, o) => { I[l][k] = Object.assign(I[l][k] || {}, o); };
+  put("tr", "tabs", { band: "Reklam bandı" }); put("en", "tabs", { band: "Disclaimer band" });
+  put("tr", "tabSub", { band: "Videonun en altında kayan dümdüz bant ve yazı: yapay zeka, kampanya ve görsel uyarıları. Her boyutta (dikey, kare, 4:5, yatay, 4K) dikişsiz döngü" });
+  put("en", "tabSub", { band: "A plain band with scrolling text at the very bottom: AI, campaign and imagery disclaimers. Seamless loop in every size (vertical, square, 4:5, landscape, 4K)" });
+  put("tr", "secs", { band: "Hazır metinler" }); put("en", "secs", { band: "Ready texts" });
+  put("tr", "tileSub", { band: "bant" }); put("en", "tileSub", { band: "bands" });
+  put("tr", "hint", { band: "Karta tıkla: bant <b>kompozisyonun tamamı</b> boyunca en alta gelir (Prekompoz “FLUX Bant · …”). Metin, hız, bant yüksekliği, yazı boyutu, renkler, opaklık ve alttan boşluk sonradan <b>Özelleştir</b>'de. “Video klip” şeffaf .mov üretir ve komp süresince döngüye alır." });
+  put("en", "hint", { band: "Click a card: the band lands at the bottom for the <b>whole composition</b> (precomp “FLUX Bant · …”). Change text, speed, band height, text size, colors, opacity and bottom margin later in <b>Customize</b>. “Video clip” renders a transparent .mov and loops it for the comp duration." });
+  put("tr", "pcHint", { band: "Karta tıkla: bant sekans boyutunda <b>şeffaf .mov</b> olarak oynatma imlecine gelir. Süre metnin tam turlarına yuvarlanır: klibi uç uca ekleyince de dikişsiz akar." });
+  put("en", "pcHint", { band: "Click a card: the band arrives at the playhead as a <b>transparent .mov</b> in the sequence size. The duration rounds to full text passes, so clips placed end to end flow seamlessly." });
+  I.tr.band = { spd: "Hız", spdO: { slow: "Yavaş", mid: "Orta", fast: "Hızlı" }, out: "Çıktı", outO: { pre: "Prekompoz", layer: "Katman", clip: "Video klip (.mov)" },
+    dur: "Süre", durO: { "10": "10 sn", "30": "30 sn", "60": "60 sn" }, custom: "Özel metin", customNote: "“Özel metin” kartı bu yazıyı kullanır. Çift boşluklar ve satır sonları tek boşluğa iner.",
+    perFmt: "{s} sn / tur", perTip: "Metnin bir kez geçme süresi (seçili hızla)" };
+  I.en.band = { spd: "Speed", spdO: { slow: "Slow", mid: "Medium", fast: "Fast" }, out: "Output", outO: { pre: "Precomp", layer: "Layers", clip: "Video clip (.mov)" },
+    dur: "Duration", durO: { "10": "10 s", "30": "30 s", "60": "60 s" }, custom: "Custom text", customNote: "The “Custom text” card uses this text. Double spaces and line breaks become single spaces.",
+    perFmt: "{s} s / pass", perTip: "Time for the text to pass once (at the selected speed)" };
+  Object.assign(I.tr.warns, { BD_PACKED: "Reklam bandı tek prekompoz olarak eklendi: metin, hız ve renkler Özelleştir'de", BD_FONT: "ZT Hakimi Medium kurulu değil: en yakın kurulu font kullanıldı (Araçlar → Fontlar)" });
+  Object.assign(I.en.warns, { BD_PACKED: "Disclaimer band added as a single precomp: text, speed and colors are in Customize", BD_FONT: "ZT Hakimi Medium isn't installed: the nearest installed font was used (Tools → Fonts)" });
+  if (I.tr.cu && I.en.cu) {
+    I.tr.cu.kind.band = "Reklam bandı"; I.en.cu.kind.band = "Disclaimer band";
+    Object.assign(I.tr.cu.groups, { "Metin": "Bant metni", "Bant": "Bant" }); Object.assign(I.en.cu.groups, { "Metin": "Band text", "Bant": "Band" });
+    const E = {
+      tr: { "Tur Süresi": "Metin N saniyede bir geçsin (0 = hız)", "Bant Yüksekliği": "Bant yüksekliği (px)", "Alt Boşluk": "Alttan boşluk (px)", "Bant Rengi": "Bant rengi",
+        "Bant Opaklığı": "Bant opaklığı (%)", "Boşluk": "Tekrar arası boşluk (karakter)", "Soldan Sağa": "Soldan sağa kay", "Giriş Animasyonu": "Yumuşak giriş (bant aşağıdan)" },
+      en: { "Tur Süresi": "Text passes every N s (0 = speed)", "Bant Yüksekliği": "Band height (px)", "Alt Boşluk": "Bottom margin (px)", "Bant Rengi": "Band color",
+        "Bant Opaklığı": "Band opacity (%)", "Boşluk": "Gap between repeats (characters)", "Soldan Sağa": "Scroll left to right", "Giriş Animasyonu": "Soft intro (band slides up)" }
+    };
+    Object.assign(I.tr.cu.e, E.tr); Object.assign(I.en.cu.e, E.en);
+    // Bağlam: Kontrol'deki "Hız" px/sn; Metin grubunda gereksiz alanlar gizli (satır aralığı, kontur, hizalama — kayma soldan ölçülür)
+    ["", "band_estate", "band_ecom", "band_custom"].forEach((id) => {
+      const k = "band:" + id + "|";
+      Object.assign(I.tr.cu.ctx, { [k + "Kontrol|Hız"]: "Kayma hızı (px/sn)", [k + "Metin|x"]: "Metin", [k + "Metin|fs"]: "Yazı boyutu", [k + "Metin|fc"]: "Yazı rengi", [k + "Metin|ld"]: null, [k + "Metin|sc"]: null, [k + "Metin|sw"]: null, [k + "Metin|ju"]: null });
+      Object.assign(I.en.cu.ctx, { [k + "Kontrol|Hız"]: "Scroll speed (px/s)", [k + "Metin|x"]: "Text", [k + "Metin|fs"]: "Text size", [k + "Metin|fc"]: "Text color", [k + "Metin|ld"]: null, [k + "Metin|sc"]: null, [k + "Metin|sw"]: null, [k + "Metin|ju"]: null });
+    });
+  }
+})();

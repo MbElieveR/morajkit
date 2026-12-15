@@ -469,3 +469,24 @@ window.MORAJ.device = [
   const K = window.MORAJ; if (!K || !Array.isArray(K.mgtCats)) return;
   if (K.mgtCats.indexOf("fx") < 0) K.mgtCats.push("fx");
 })();
+
+/* ==== v5.5 Reklam bandı (band): videonun en altında kayan dümdüz siyah bant + beyaz yazı (yapay zeka / kampanya uyarıları) ====
+ * Kategori "band" (kendi sekmesi). Tanım + çizim js/prv-band.js (FluxBand; panel kartı, Premiere hazır klibi PRV_R.band,
+ * AE "Video klip" çıktısı), After Effects katmanları jsx/band.jsx (ifadeyle dikişsiz kayma, Özelleştir kontrolleri).
+ *   txt: hazır metin (BİREBİR; çift boşluklar teke indirilir), custom: kullanıcının yazdığı metin (Reklam bandı sekmesindeki alan)
+ *   bandDef: varsayılanlar, kısa kenar 1080 px'e göre (komp / sekans kısa kenarıyla ölçeklenir) */
+(function () {
+  const K = window.MORAJ;
+  if (!K || K.band) return;
+  K.band = [
+    { sec: "band", id: "band_estate", tr: "Gayrimenkul", en: "Real estate", nm: "Gayrimenkul", isNew: true,
+      txt: "Kampanya stoklarla sınırlıdır ve belirtilen tarihler arasında geçerlidir. Videodaki görseller temsilidir ve üretim sürecinde yapay zeka teknolojileri kullanılmıştır. Proje sahibi, proje üzerinde önceden bildirmeksizin değişiklik yapma hakkını saklı tutar." },
+    { sec: "band", id: "band_ecom", tr: "E-ticaret", en: "E-commerce", nm: "E-ticaret", isNew: true,
+      txt: "Kampanya stoklarla sınırlıdır. Belirli tarihler arasında geçerlidir. Reklamdaki mekan, dekor ve manken görselleri temsilidir ve yapay zeka araçları ile oluşturulmuştur. Satışa sunulan ürünlerin renkleri ekran ayarlarına göre farklılık gösterebilir. İade, değişim ve kampanya koşulları için web sitemizi ziyaret ediniz." },
+    { sec: "band", id: "band_custom", tr: "Özel metin", en: "Custom text", nm: "Özel metin", custom: true, isNew: true }
+  ];
+  // fs yazı (px) · w CSS ağırlığı · ps PostScript adı · h bant yüksekliği · bot alttan boşluk · spd hız (px/sn) · cyc "metin N saniyede bir geçsin" (0 = hız)
+  // gap tekrar arası boşluk (boşluk karakteri) · dur süre (sn; Premiere / video klip, dikişsiz döngü için metin turuna yuvarlanır)
+  K.bandDef = { fs: 32, w: 500, ps: "ZTHakimi-Medium", col: "#FFFFFF", bcol: "#000000", bop: 100, h: 60, bot: 0, spd: 140, cyc: 0, dir: "rtl", gap: 8, intro: false, dur: 10, snap: true };
+  K.bandSpd = { slow: 95, mid: 140, fast: 200 };
+})();

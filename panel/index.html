@@ -25,6 +25,8 @@
   <link rel="stylesheet" href="css/diag.css">
   <link rel="stylesheet" href="css/typo.css">
   <link rel="stylesheet" href="css/prmgt.css">
+  <link rel="stylesheet" href="css/band.css">
+  <link rel="stylesheet" href="css/prcust.css">
   <style id="dyn"></style>
 </head>
 <body>
@@ -58,6 +60,7 @@
         <div class="nv" role="tab" tabindex="0" data-tab="fav"><svg viewBox="0 0 20 20"><path d="M10 16.5s-6.5-3.9-6.5-8.6A3.4 3.4 0 0 1 10 6a3.4 3.4 0 0 1 6.5 1.9c0 4.7-6.5 8.6-6.5 8.6Z"/></svg><span></span><em class="cnt"></em></div>
         <div class="nvsec" id="navSec"></div>
         <div class="nv" role="tab" tabindex="0" data-tab="text"><svg viewBox="0 0 20 20"><path d="M4 5h12M10 5v11"/></svg><span></span><em class="cnt"></em></div>
+        <div class="nv" role="tab" tabindex="0" data-tab="band"><svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M2.5 12h15"/><path d="M5 14.3h5.5M13 14.3h2.5"/></svg><span></span><em class="cnt"></em></div>
         <div class="nv" role="tab" tabindex="0" data-tab="camera"><svg viewBox="0 0 20 20"><rect x="2.5" y="5.5" width="10.5" height="9" rx="2"/><path d="m13 9 4.5-2.5v7L13 11"/></svg><span></span><em class="cnt"></em></div>
         <div class="nv" role="tab" tabindex="0" data-tab="trans"><svg viewBox="0 0 20 20"><rect x="2.5" y="4.5" width="6" height="11" rx="1.5"/><rect x="11.5" y="4.5" width="6" height="11" rx="1.5"/><path d="M7 10h6m-2-2 2 2-2 2"/></svg><span></span><em class="cnt"></em></div>
         <div class="nv" role="tab" tabindex="0" data-tab="loc"><svg viewBox="0 0 20 20"><path d="M10 17.5s-5.5-5-5.5-9a5.5 5.5 0 0 1 11 0c0 4-5.5 9-5.5 9Z"/><circle cx="10" cy="8.5" r="2"/></svg><span></span><em class="cnt"></em></div>
@@ -147,6 +150,11 @@
           </div>
           <p class="hint" data-hint="text"></p>
           <div data-list="text"></div>
+        </section>
+        <section class="pane" data-pane="band">
+          <div id="bandBar"></div>
+          <p class="hint" data-hint="band"></p>
+          <div data-list="band"></div>
         </section>
 
         <section class="pane" data-pane="camera">
@@ -347,6 +355,11 @@
   <script src="js/prv-counter.js"></script>
   <script src="js/prv-loc.js"></script>
   <script src="js/prv-typo.js"></script>
+  <script src="js/prfx3.js"></script>
+  <script src="js/prv-bg.js"></script>
+  <script src="js/prv-ovl.js"></script>
+  <script src="js/prv-look.js"></script>
+  <script src="js/prv-band.js"></script>
   <script src="js/device-pv.js"></script>
   <script src="js/home-tools.js"></script>
   <script src="js/fx2d-lib.js"></script>
@@ -354,6 +367,7 @@
   <script src="js/cust.js"></script>
   <script src="js/prv-fx.js"></script>
   <script src="js/prmgt.js"></script>
+  <script src="js/prcust.js"></script>
   <script src="js/main.js"></script>
   <script src="js/fonts.js"></script>
   <script src="js/organize.js"></script>

@@ -1,0 +1,85 @@
+/* FLUX v5.5 prcust — Premiere "Eklemeden önce özelleştir" çekmecesi (js/prcust.js). Alanlar css/cust.css sınıflarını kullanır. */
+.drawer.pcx { width: 384px; top: 58px; }
+body.pcxon .cpop { z-index: 55; }
+.pcx .dh { padding-bottom: 8px; }
+
+/* ---------- Önizleme ---------- */
+.pcx-stage { flex: none; padding: 10px 14px 4px 16px; }
+.pcx-pv { position: relative; margin: 0 auto; max-width: 100%; border-radius: 10px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--ln, rgba(127, 127, 127, .2)); background: #121413; }
+.pcx-pv[data-bg="light"] { background: #E9EBE6; }
+.pcx-pv[data-bg="check"] { background: #2A2D2C conic-gradient(#3A3E3C 25%, #2A2D2C 0 50%, #3A3E3C 0 75%, #2A2D2C 0) 0 0 / 16px 16px; }
+.pcx-pv canvas { display: block; width: 100%; height: 100%; }
+.pcx-dim { position: absolute; left: 8px; bottom: 6px; padding: 2px 6px; border-radius: 5px; font: 700 9px var(--fh); letter-spacing: .06em; color: rgba(255, 255, 255, .78); background: rgba(0, 0, 0, .42); pointer-events: none; }
+.pcx-pv[data-bg="light"] .pcx-dim { color: rgba(17, 18, 18, .7); background: rgba(255, 255, 255, .7); }
+.pcx-tl { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.pcx-play, .pcx-bgb { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--tx); background: var(--hov, rgba(127, 127, 127, .14)); transition: background .18s var(--e43, ease); }
+.pcx-play { background: var(--inv, #111212); color: var(--invtx, #fff); }
+.pcx-play svg, .pcx-bgb svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.pcx-play svg path[d^="M7 5.2"] { fill: currentColor; }
+.pcx-bgb:hover { background: rgba(172, 219, 60, .22); }
+.pcx-scrub { flex: 1; min-width: 0; height: 4px; accent-color: #ACDB3C; cursor: pointer; }
+.pcx-time { flex: none; min-width: 66px; text-align: right; font: 700 10px var(--fh); font-variant-numeric: tabular-nums; color: var(--mut); }
+
+/* ---------- Seçili FLUX klibi ---------- */
+.pcx-sel { display: flex; align-items: center; gap: 9px; margin: 6px 14px 0 16px; padding: 8px 10px; border-radius: 10px; background: var(--hov, rgba(127, 127, 127, .1)); }
+.pcx-sel.same { background: rgba(172, 219, 60, .14); box-shadow: inset 0 0 0 1px rgba(172, 219, 60, .45); }
+.pcx-sel > div { flex: 1; min-width: 0; }
+.pcx-sel b { display: block; font: 800 11px var(--fh); color: var(--tx); }
+.pcx-sel small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; color: var(--mut); }
+.pcx-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--mut); }
+.pcx-sel.same .pcx-dot { background: #ACDB3C; box-shadow: 0 0 0 3px rgba(172, 219, 60, .25); }
+.pcx-sel .link { flex: none; font: 700 10.5px var(--fh); color: var(--acc-tx, #4E6B12); text-decoration: underline; text-underline-offset: 2px; }
+html[data-theme="dark"] .pcx-sel .link { color: #ACDB3C; }
+
+/* ---------- Alanlar ---------- */
+.pcx-body { padding-top: 2px; }
+.pcx-from { margin: 8px 0 0; }
+.pcx .cu-gh small { flex: 1; text-align: right; color: var(--acc-tx, #4E6B12); font-weight: 700; }
+html[data-theme="dark"] .pcx .cu-gh small { color: #ACDB3C; }
+.pcx .cu-l { display: flex; align-items: center; gap: 4px; }
+.pcx-r { display: none; flex: none; width: 16px; height: 16px; border-radius: 50%; color: var(--mut); cursor: pointer; place-items: center; }
+.pcx-r svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.pcx-r:hover, .pcx-r:focus-visible { color: var(--tx); background: var(--hov, rgba(127, 127, 127, .16)); outline: none; }
+.pcx-mod .pcx-r { display: grid; }
+.pcx-mod > .cu-l::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: #ACDB3C; }
+.pcx .cu-txt1.pcx-txt { width: 150px; }
+.pcx-selr { flex-wrap: wrap; }
+.pcx-seg { flex-wrap: wrap; max-width: 100%; }
+.pcx-seg button { min-width: 0; padding: 0 8px; white-space: nowrap; }
+
+/* Font listesi başlıkları */
+.pcx-fh { margin: 8px 6px 4px; font: 700 9px var(--fh); letter-spacing: .14em; text-transform: uppercase; color: var(--mut); }
+.pcx-fh:first-child { margin-top: 2px; }
+.pcx-free { border-top: 1px dashed rgba(127, 127, 127, .35) !important; margin-top: 6px; border-radius: 0 0 7px 7px !important; }
+.pcx-free b { font-size: 12px !important; font-weight: 700 !important; }
+
+/* ---------- Alt çubuk ---------- */
+.pcx-foot { flex-direction: column; align-items: stretch; gap: 8px; padding-top: 8px; }
+.pcx-msg { margin: 0; min-height: 14px; font-size: 10.5px; line-height: 1.35; color: var(--mut); }
+.pcx-msg.ok { color: var(--acc-tx, #4E6B12); } html[data-theme="dark"] .pcx-msg.ok { color: #ACDB3C; }
+.pcx-msg.err { color: #C2412D; } .pcx-msg.warn { color: #B7791F; }
+.pcx-btns { display: flex; gap: 6px; }
+.pcx-btns .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 11px; border-radius: 9px; font-size: 11.5px; white-space: nowrap; }
+.pcx-btns .btn svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.pcx-btns .pcx-add { flex: 1; font-weight: 800; }
+.pcx-btns .pcx-rst span { display: none; }
+.pcx.busy .pcx-btns .btn { opacity: .55; pointer-events: none; }
+.pcx.busy .pcx-add svg { animation: spinS 1s linear infinite; }
+
+/* Seçili kart */
+.card.pcx-on { box-shadow: 0 0 0 2px #ACDB3C, var(--sh2, 0 8px 24px -12px rgba(0, 0, 0, .4)); }
+
+@media (max-width: 520px) {
+  .drawer.pcx { top: 8px; right: 8px; left: 8px; width: auto; }
+}
+/* prfx3 eki: video önizlemeli tür (el) + eylem notu */
+.pcx-vid { position: absolute; left: 50%; top: 50%; width: 46%; height: 70%; transform: translate(-50%, -50%); object-fit: contain; pointer-events: none; }
+.pcx-vid.full { width: 100%; height: 100%; }
+.pcx-note { margin: 0 0 10px; }
+.pcx-btns .pcx-adj { white-space: nowrap; }
+.pcx-btns .pcx-adj.lime { flex: 1; font-weight: 800; }
+.pcx .dh > div { min-width: 0; }
+.pcx #pcxEye { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* iki eylem (Sekansa ekle + Seçili ayar katmanına uygula): ikinci satır tam genişlik */
+.pcx-btns.two { flex-wrap: wrap; }
+.pcx-btns.two .pcx-adj { order: 3; flex: 1 1 100%; }

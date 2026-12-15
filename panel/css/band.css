@@ -1,0 +1,20 @@
+/* FLUX v5.5 — Reklam bandı (js/prv-band.js): kart önizlemesi + sekme araç çubuğu */
+.pv.band { background: #12161A; }
+.pv.band .bd-scene { position: absolute; inset: 0; display: block;
+  background: radial-gradient(90% 70% at 72% 28%, rgba(255, 196, 120, .55) 0%, rgba(255, 196, 120, 0) 60%),
+    radial-gradient(80% 90% at 18% 80%, rgba(80, 140, 170, .55) 0%, rgba(80, 140, 170, 0) 62%),
+    linear-gradient(160deg, #3D4B57 0%, #232C35 55%, #141A20 100%); }
+.pv.band .bd-scene::after { content: ""; position: absolute; left: 8%; right: 8%; bottom: 30%; height: 34%; border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .04)); box-shadow: 0 -1px 0 rgba(255, 255, 255, .18); }
+.pv.band canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
+.pv.band::before { display: none; }
+.pv.band .bd-per { position: absolute; top: 7px; right: 8px; padding: 2px 7px; border-radius: 999px; font: 600 10px/1.4 var(--fb, sans-serif); font-style: normal;
+  color: #fff; background: rgba(0, 0, 0, .45); backdrop-filter: blur(6px); letter-spacing: .02em; }
+.pv.band .bd-per:empty { display: none; }
+#bandBar .bd-bar { position: static; margin-bottom: 10px; }
+#bandBar .bd-txt { display: grid; gap: 5px; margin: 0 0 12px; }
+#bandBar .bd-txt label { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
+#bandBar .bd-txt textarea { width: 100%; height: auto; min-height: 54px; resize: vertical; font: 13px/1.45 var(--fb, sans-serif); padding: 8px 10px; }
+#bandBar .bd-txt small { font-size: 11px; color: var(--mut); }
+html.is-pr #bandBar .ctl.aeOnly { display: none; }
+.card[data-cat="band"] .pvi { display: none; }

@@ -28,10 +28,12 @@
   const SIZES = { h: [1920, 1080], v: [1080, 1920], s: [1080, 1080], p: [1080, 1350], k: [3840, 2160] };
   const MODS = ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps"];
   const PK = "flux.mgt";
-  const pref = Object.assign({ size: "h", miss: "nest" }, (() => { try { return JSON.parse(localStorage.getItem(PK) || "{}"); } catch (e) { return {}; } })());
+  const pref = Object.assign({ size: "h", miss: "clip" }, (() => { try { return JSON.parse(localStorage.getItem(PK) || "{}"); } catch (e) { return {}; } })());
+  // v5.5 prcust: şablon yoksa varsayılan Hazır klip (iç içe sekans güvenilir değildi); eski kayıt bir kez taşınır, sonra kullanıcı seçimi kalır
+  if (!pref.prcust1) { pref.miss = "clip"; pref.prcust1 = 1; try { localStorage.setItem(PK, JSON.stringify(pref)); } catch (e) { } }
   if (!Array.isArray(pref.sizes) || !pref.sizes.length) pref.sizes = [SIZES[pref.size] ? pref.size : "h"];
   pref.sizes = pref.sizes.filter((k) => SIZES[k]); if (!pref.sizes.length) pref.sizes = ["h"];
-  if (["clip", "warn", "nest"].indexOf(pref.miss) < 0) pref.miss = "nest";
+  if (["clip", "warn", "nest"].indexOf(pref.miss) < 0) pref.miss = "clip";
   const savePref = () => { try { localStorage.setItem(PK, JSON.stringify(pref)); } catch (e) { } };
   const st = { info: null, t: 0, busy: false, stop: false, seq: null, msg: "", prog: null };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -139,10 +141,13 @@
       // Bozuk önbellek dosyası silindi (MGT_BAD): AE açıksa bir kez yeniden üretilir
       if (/^ERR\|MGT_BAD\|/.test(r) && info.bt) { const b = await btBuild(cat, id, I.w, I.h, onMsg); if (b) r = await placeKey(b); }
       if (/^OK\|/.test(r)) mark();
-      if (/^OK\|/.test(r) || pref.miss === "warn" || !/^ERR\|MGT_(IMPORT|BAD|LOCKED)\|/.test(r) || cat !== "text") return { res: r };
-      // Şablon eklenemedi: yazıda Premiere'in kendi yazısıyla iç içe yedek; ayrıntılı hata notta kalır
-      const rn = await nest(cat, id, P, onMsg);
-      return /^OK\|/.test(rn) ? { res: rn, pre: errText(r) } : { res: r };
+      if (/^OK\|/.test(r) || pref.miss === "warn" || !/^ERR\|MGT_(IMPORT|BAD|LOCKED)\|/.test(r)) return { res: r };
+      // Şablon eklenemedi: v5.5 — varsayılan Hazır klip (ayrıntılı hata notta); iç içe yedek yalnız kullanıcı seçtiyse (yazı)
+      if (pref.miss === "nest" && cat === "text") {
+        const rn = await nest(cat, id, P, onMsg);
+        return /^OK\|/.test(rn) ? { res: rn, pre: errText(r) } : { res: r };
+      }
+      return /^ERR\|MGT_LOCKED\|/.test(r) ? { res: r } : { note: errText(r) + " — " + m.fellBack };
     }
     mark();
     if (pref.miss === "warn") return { res: "ERR|MGT_MISSING|" };
@@ -216,7 +221,7 @@
     } else if (isPR) {
       box.innerHTML = `<div class="mgt">
         <p class="mgt-note">${esc(info ? (anyHave ? m.prCount(anyHave) : m.prNone) : m.noHost)}</p>
-        <div class="mgt-miss"><span>${esc(m.missL)}</span><div class="seg" id="mgtMiss">${["nest", "clip", "warn"].map((k) => `<button data-mm="${k}" class="${pref.miss === k ? "on" : ""}">${esc(m.miss[k])}</button>`).join("")}</div></div>
+        <div class="mgt-miss"><span>${esc(m.missL)}</span><div class="seg" id="mgtMiss">${["clip", "warn", "nest"].map((k) => `<button data-mm="${k}" class="${pref.miss === k ? "on" : ""}">${esc(m.miss[k])}</button>`).join("")}</div></div>
         <p class="mgt-note">${esc(m.prHelp)}</p></div>`;
     }
   }

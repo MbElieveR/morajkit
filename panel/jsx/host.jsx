@@ -4642,21 +4642,24 @@ var Moraj = (function () {
                 if (P.seqImg) { try { it.mainSource.conformFrameRate = fps; } catch (eR) { } }
                 try { it.mainSource.alphaMode = AlphaMode.STRAIGHT; } catch (eM) { }
             }
+            // v5.5 Reklam bandı: dikişsiz döngü klibi komp süresince tekrar eder (Yorumla > Döngü)
+            if (Number(P.loopTo) > d) { try { it.mainSource.loop = Math.min(9999, Math.max(1, Math.ceil(Number(P.loopTo) / d - 0.001))); } catch (eLp) { } }
             sel = comp.selectedLayers || [];
             for (i = 0; i < sel.length; i++) { if (!top || sel[i].index < top.index) { top = sel[i]; } }
             L = comp.layers.add(it);
             if (top) { try { L.moveBefore(top); } catch (eB) { } L.startTime = top.inPoint; }
             else { try { L.moveToBeginning(); } catch (eT) { } L.startTime = comp.time; }
             L.name = AE.layerName(comp, base);
+            if (P.at0) { try { L.moveToBeginning(); } catch (eT0) { } L.startTime = 0; if (Number(P.loopTo) > 0) { try { L.outPoint = Math.min(comp.duration, Number(P.loopTo)); } catch (eO0) { } } }
             for (i = 1; i <= comp.numLayers; i++) { try { comp.layer(i).selected = false; } catch (eD) { } }
             try { L.selected = true; } catch (eL) { }
-            if (L.startTime + d > comp.duration + 0.001) { warns.push("MAP_LONG"); }
+            if (L.startTime + d > comp.duration + 0.001 && !P.at0) { warns.push("MAP_LONG"); }
         } finally {
             app.endUndoGroup();
         }
         return 1;
     };
-    AE.MODS = ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps", "typo"];
+    AE.MODS = ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps", "typo", "band"];
     AE.run = function (P) {
         // Harita klibi: modül dağıtımından ÖNCE (maps.jsx yüklenmemiş olsa da çalışır)
         if (P.cat === "mapclip") { var wc = []; return { n: AE.clipImport(P, wc), warns: wc }; }
@@ -5709,7 +5712,25 @@ var Moraj = (function () {
         var d = PR.locDir(), cd = null, ph = PR.ph(seq);
         try { cd = PR.clipDir(); } catch (eD) { cd = d; }
         return '{"w":' + Number(seq.frameSizeHorizontal) + ',"h":' + Number(seq.frameSizeVertical) + ',"fps":' + PR.fps(seq) +
-            ',"dir":' + jstr(String(d.fsName).replace(/\\/g, "/")) + ',"cdir":' + jstr(String(cd.fsName).replace(/\\/g, "/")) + ',"ph":' + (ph >= 0 ? ph : 0) + '}';
+            ',"dir":' + jstr(String(d.fsName).replace(/\\/g, "/")) + ',"cdir":' + jstr(String(cd.fsName).replace(/\\/g, "/")) + ',"ph":' + (ph >= 0 ? ph : 0) + ',"sel":' + PR.fx3Span(seq) +
+            ',"fsel":' + PR.fluxSel(seq) + '}';
+    };
+    // v5.5 prcust: seçili FLUX hazır klipleri — medya yolu + yanındaki ayar dosyası (<taban>.json: tür, kimlik, Özelleştir değerleri)
+    PR.fluxSel = function (seq) {
+        var out = [], sel = [], i, p, m, f, txt;
+        try { sel = seq.getSelection() || []; } catch (e) { sel = []; }
+        for (i = 0; i < sel.length; i++) {
+            try {
+                if (!sel[i] || sel[i].mediaType !== "Video" || !PR.isFluxClip(sel[i])) { continue; }
+                p = PR.mediaPath(sel[i]); txt = "";
+                m = p.replace(/\.mov$/i, ".json");
+                if (m === p) { m = p.replace(/\/([^\/]+)\/[^\/]+_\d{5}\.png$/i, "/$1.json"); }
+                f = new File(m);
+                if (m !== p && f.exists) { f.encoding = "UTF-8"; if (f.open("r")) { txt = f.read(); f.close(); } }
+                out.push('{"path":' + jstr(p) + ',"meta":' + jstr(txt) + ',"name":' + jstr(sel[i].name) + '}');
+            } catch (e2) { }
+        }
+        return "[" + out.join(",") + "]";
     };
     PR.mediaPath = function (it) {
         try { return String(it.projectItem.getMediaPath()).replace(/\\/g, "/"); } catch (e) { return ""; }
@@ -5953,13 +5974,395 @@ var Moraj = (function () {
         }
         return 1;
     };
+    // ==================================================================
+    // v5.5 prfx3: Premiere'de Arka planlar / Kaplamalar / Stiller (sözleşme: tools/PRCUST-API.md "prfx3")
+    //  - bg / overlay + P.clip: panelin çizdiği hazır klip. P.target "adj": seçili ayar katmanının (yoksa seçili klibin)
+    //    üstündeki ilk boş ize, onun giriş / çıkışına hizalı; döngülü klip (P.loop) arka arkaya kopyalarla uzatılır.
+    //    Aksi hâlde oynatma imlecine, P.fill saniye boyunca. Sonra Karışım modu (P.cx.blend, "auto" -> P.bm).
+    //  - overlay + P.how "fx" (ya da klipsiz): Premiere'in kendi efektleriyle seçili klibe (PR.FX3N).
+    //  - look: seçili klip(ler)e Premiere efektleri (PR.FX3L).
+    //  - el + P.cx: lisanslı video elementi eklendikten sonra Opaklık / Karışım / Hız / Renk tonu.
+    // GERÇEK PREMIERE'DE DOĞRULANACAK: efekt adları / parametre dizinleri (PR.FX3, PR.FX3P), Karışım modu sayıları
+    // (PR.FX3_BM, menü sırası varsayıldı), QE setSpeed imzası, ProjectItem.isAdjustmentLayer varlığı.
+    // ==================================================================
+    // Opaklık > Karışım Modu değerleri: Premiere menüsündeki sıra (0 Normal ... 26 Parlaklık)
+    PR.FX3_BM = { normal: 0, dissolve: 1, darken: 2, multiply: 3, colorburn: 4, linearburn: 5, darkercolor: 6, lighten: 7, screen: 8, colordodge: 9,
+        add: 10, lineardodge: 10, lightercolor: 11, overlay: 12, softlight: 13, hardlight: 14, vividlight: 15, linearlight: 16, pinlight: 17, hardmix: 18,
+        difference: 19, exclusion: 20, subtract: 21, divide: 22, hue: 23, saturation: 24, color: 25, luminosity: 26 };
+    PR.N_BM = ["Blend Mode", "Karışım Modu", "Harmanlama Modu", "Karıştırma Modu", "Birleştirme Modu"];
+    // QE efekt tanımları: [görünen adlar (EN + TR), matchName, desen]
+    PR.FX3 = {
+        lumetri: [["Lumetri Color", "Lumetri Rengi", "Lumetri Renk"], "AE.ADBE Lumetri", /lumetri/i],
+        noise: [["Noise", "Gürültü", "Parazit", "Kumlanma"], "AE.ADBE Noise", /^(noise|gürültü|parazit|kumlanma)$/i],
+        tint: [["Tint", "Renk Tonu", "Ton", "Renklendir"], "AE.ADBE Tint", /^(tint|renk tonu|ton|renklendir)$/i],
+        bc: [["Brightness & Contrast", "Parlaklık ve Kontrast", "Parlaklık ve Karşıtlık"], "AE.ADBE Brightness & Contrast 2", /^(brightness|parlakl)/i],
+        mosaic: [["Mosaic", "Mozaik"], "AE.ADBE Mosaic", /^(mosaic|mozaik)$/i],
+        poster: [["Posterize", "Posterleştir", "Posterize Et"], "AE.ADBE Posterize", /^(posterize|posterleştir|posterize et)$/i],
+        ptime: [["Posterize Time", "Zamanı Posterleştir", "Posterize Zamanı", "Zaman Posterleştirme"], "AE.ADBE Posterize Time", /^(posterize time|zaman.*poster.*|poster.*zaman.*)$/i],
+        turb: [["Turbulent Displace", "Türbülanslı Yer Değiştirme", "Türbülanslı Değiştirme"], "AE.ADBE Turbulent Displace", /turbulent|türbülans/i]
+    };
+    // Parametre adları (EN + TR) ve belgelenmiş dizin
+    PR.FX3P = {
+        nAmt: [["Amount of Noise", "Gürültü Miktarı", "Parazit Miktarı"], 0], nCol: [["Noise Type", "Use Color Noise", "Gürültü Türü", "Renkli Gürültü Kullan"], 1],
+        nClip: [["Clipping", "Clip Result Values", "Kırpma", "Sonuç Değerlerini Kırp"], 2],
+        tBlack: [["Map Black To", "Siyahı Eşle", "Siyahı Şuna Eşle"], 0], tWhite: [["Map White To", "Beyazı Eşle", "Beyazı Şuna Eşle"], 1], tAmt: [["Amount to Tint", "Renk Tonu Miktarı", "Ton Miktarı"], 2],
+        bcB: [["Brightness", "Parlaklık"], 0], bcC: [["Contrast", "Kontrast", "Karşıtlık"], 1],
+        mH: [["Horizontal Blocks", "Yatay Bloklar"], 0], mV: [["Vertical Blocks", "Dikey Bloklar"], 1], mS: [["Sharp Colors", "Keskin Renkler"], 2],
+        pLv: [["Level", "Düzey", "Seviye"], 0], ptF: [["Frame Rate", "Kare Hızı"], 0],
+        bBl: [["Blurriness", "Bulanıklık"], 0], bRep: [["Repeat Edge Pixels", "Kenar Piksellerini Tekrarla"], 2],
+        tdAmt: [["Amount", "Miktar"], 1], tdSize: [["Size", "Boyut"], 2], tdCx: [["Complexity", "Karmaşıklık"], 4], tfPos: [PR.N_POS, 1]
+    };
+    // Lumetri (dizinler sürüme göre değişir: yalnız adla aranır)
+    PR.LUM = { expo: ["Exposure", "Pozlama"], con: ["Contrast", "Kontrast"], hi: ["Highlights", "Vurgular", "Açık Tonlar"], sat: ["Saturation", "Doygunluk"],
+        fade: ["Faded Film", "Soluk Film", "Solmuş Film"], sharp: ["Sharpen", "Keskinleştir", "Keskinleştirme"], vib: ["Vibrance", "Canlılık"],
+        vAmt: ["Amount", "Miktar"], vMid: ["Midpoint", "Orta Nokta"], vRound: ["Roundness", "Yuvarlaklık"], vFeath: ["Feather", "Geçiş Yumuşatma", "Yumuşatma", "Tüy"] };
+    PR.fx3Num = function (v, d) { var n = Number(v); return (v === null || v === undefined || v === "" || isNaN(n)) ? d : n; };
+    PR.fx3Find = function (comp, names, from) {
+        var n = 0, i, p;
+        try { n = comp.properties.numItems; } catch (e) { return -1; }
+        for (i = from || 0; i < n; i++) { p = comp.properties[i]; try { if (p && inArr(names, String(p.displayName))) { return i; } } catch (e2) { } }
+        return -1;
+    };
+    // Değer yaz: sayı / bool / "#RRGGBB" (setColorValue 0-255)
+    PR.fx3Val = function (p, v) {
+        if (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v)) {
+            var n = parseInt(v.substring(1), 16);
+            p.setColorValue(255, (n >> 16) & 255, (n >> 8) & 255, n & 255, true);
+        } else { p.setValue(v, true); }
+    };
+    PR.fx3Set = function (comp, key, v, warns) {
+        var d = PR.FX3P[key], p = comp ? PR.param(comp, d[0], d[1]) : null;
+        if (!p) { warns.push("FX3_PARAM"); return null; }
+        try { PR.fx3Val(p, v); } catch (e) { warns.push("FX3_PARAM"); return null; }
+        return p;
+    };
+    PR.fx3Lum = function (comp, names, v, warns, from) {
+        var i = PR.fx3Find(comp, names, from);
+        if (i < 0) { warns.push("FX3_PARAM"); return -1; }
+        try { PR.fx3Val(comp.properties[i], v); } catch (e) { warns.push("FX3_PARAM"); }
+        return i;
+    };
+    // Lumetri vinyeti: Miktar (-5..5), Orta Nokta, Yuvarlaklık, Geçiş Yumuşatma. Orta Nokta çapa: Miktar hemen önünde.
+    PR.fx3Vig = function (L, amt, mid, round, feath, warns) {
+        var mi = PR.fx3Find(L, PR.LUM.vMid, 0);
+        if (mi < 0) { warns.push("FX3_PARAM"); return false; }
+        var ai = (mi > 0 && inArr(PR.LUM.vAmt, String(L.properties[mi - 1].displayName))) ? mi - 1 : PR.fx3Find(L, PR.LUM.vAmt, Math.max(0, mi - 4));
+        try { if (ai >= 0) { PR.fx3Val(L.properties[ai], amt); } else { warns.push("FX3_PARAM"); } } catch (e1) { warns.push("FX3_PARAM"); }
+        try { PR.fx3Val(L.properties[mi], mid); } catch (e2) { warns.push("FX3_PARAM"); }
+        PR.fx3Lum(L, PR.LUM.vRound, round, warns, mi);
+        PR.fx3Lum(L, PR.LUM.vFeath, feath, warns, mi);
+        return true;
+    };
+    PR.fx3Add = function (seq, clip, key, warns) {
+        var c = PR.addFx(seq, clip, PR.FX3[key]);
+        if (!c) { warns.push("FX3_NOFX"); }
+        return c;
+    };
+    // Medya zamanında, fps adımlı sabit (hold) anahtarlar; çok uzun kliplerde adım büyür (en çok ~900 anahtar)
+    PR.fx3Steps = function (clip, fps) {
+        var a = clip.start.seconds, e = clip.end.seconds, L = Math.max(0, e - a), st = 1 / Math.max(1, fps), out = [], i;
+        while (L / st > 900) { st *= 2; }
+        var m0 = PR.mt(clip, a);
+        for (i = 0; i * st < L - 1e-6; i++) { out.push([m0 + i * st, i]); }
+        return out;
+    };
+    // Dönüştür (Transform) konumuna rastgele titreme / kayma anahtarları. fn(i, r) -> [dx, dy] piksel
+    PR.fx3Shake = function (seq, clip, fps, fn, warns) {
+        var tf = PR.addFx(seq, clip, PR.FX_TRANSFORM);
+        if (!tf) { warns.push("FX3_NOFX"); return false; }
+        var pos = PR.param(tf, PR.FX3P.tfPos[0], PR.FX3P.tfPos[1]), base = null;
+        if (!pos) { warns.push("FX3_PARAM"); return false; }
+        try { base = PR.val(pos, PR.mt(clip, clip.start.seconds)); } catch (e) { base = null; }
+        if (!base || !isArr(base)) { base = [0.5, 0.5]; }
+        var pix = PR.isPix(base), W = seq.frameSizeHorizontal, Hh = seq.frameSizeVertical, S = PR.fx3Steps(clip, fps), pts = [], i;
+        for (i = 0; i < S.length; i++) {
+            var d = fn(S[i][1]);
+            pts.push([S[i][0], [base[0] + (pix ? d[0] : d[0] / W), base[1] + (pix ? d[1] : d[1] / Hh)]]);
+        }
+        PR.setKeys(pos, pts, PR.KI.HOLD);
+        return true;
+    };
+    // ---- Kaplamaların Premiere-native karşılıkları (seçili ayar katmanına / klibe) ----
+    PR.FX3N = {};
+    PR.FX3N.ov_vignette = function (seq, c, cx, warns) {
+        var L = PR.fx3Add(seq, c, "lumetri", warns);
+        if (!L) { return false; }
+        var amt = clamp(PR.fx3Num(cx.amt, 60), 0, 100), size = clamp(PR.fx3Num(cx.size, 100), 5, 200);
+        var rnd = clamp(PR.fx3Num(cx.round, 25), 0, 100), soft = clamp(PR.fx3Num(cx.soft, 55), 0, 150);
+        PR.fx3Vig(L, -amt / 100 * 4, clamp(size / 2, 0, 100), clamp((rnd - 25) * 1.34, -100, 100), clamp(soft / 1.5 * 1.36, 0, 100), warns);
+        if (cx.col && !/^#0{6}$/i.test(cx.col)) { warns.push("FX3_VIGCOL"); }
+        return true;
+    };
+    PR.FX3N.ov_tint = function (seq, c, cx, warns) {
+        var T = PR.fx3Add(seq, c, "tint", warns);
+        if (!T) { return false; }
+        var yo = clamp(PR.fx3Num(cx.amt, 60), 0, 100), op = clamp(PR.fx3Num(cx.op, 80), 0, 100);
+        PR.fx3Set(T, "tBlack", cx.c2 || "#4C7DFF", warns);
+        PR.fx3Set(T, "tWhite", cx.c1 || "#FF8A4C", warns);
+        PR.fx3Set(T, "tAmt", clamp(yo * 0.6 * op / 100, 0, 100), warns);
+        return true;
+    };
+    PR.FX3N.ov_grain = function (seq, c, cx, warns) {
+        var N = PR.fx3Add(seq, c, "noise", warns);
+        if (!N) { return false; }
+        var yo = clamp(PR.fx3Num(cx.amt, 60), 0, 100), op = clamp(PR.fx3Num(cx.op, 70), 0, 100);
+        PR.fx3Set(N, "nAmt", clamp(yo * 0.3 * op / 100, 0, 100), warns);
+        PR.fx3Set(N, "nCol", false, warns);
+        PR.fx3Set(N, "nClip", true, warns);
+        return true;
+    };
+    // Işık titremesi: Parlaklık ve Kontrast anahtarları (Hız = kare hızı) + isteğe bağlı kapı sallanması (Dönüştür)
+    PR.FX3N.ov_flicker = function (seq, c, cx, warns) {
+        var B = PR.fx3Add(seq, c, "bc", warns);
+        if (!B) { return false; }
+        var y = clamp(PR.fx3Num(cx.amt, 60), 0, 100) * clamp(PR.fx3Num(cx.op, 100), 0, 100) / 100, fps = clamp(PR.fx3Num(cx.spd, 12), 1, 60);
+        var S = PR.fx3Steps(c, fps), bp = [], cp = [], i, r = rng(17);
+        for (i = 0; i < S.length; i++) {
+            var b = (r() * 2 - 1) * y * 0.22;
+            if (r() < 0.06) { b -= y * 0.35; }
+            bp.push([S[i][0], b]); cp.push([S[i][0], (r() * 2 - 1) * y * 0.08]);
+        }
+        var p1 = PR.param(B, PR.FX3P.bcB[0], PR.FX3P.bcB[1]), p2 = PR.param(B, PR.FX3P.bcC[0], PR.FX3P.bcC[1]);
+        if (!p1 || !p2) { warns.push("FX3_PARAM"); return true; }
+        PR.setKeys(p1, bp, PR.KI.HOLD);
+        PR.setKeys(p2, cp, PR.KI.HOLD);
+        var wv = PR.fx3Num(cx.wv, 3) * seq.frameSizeVertical / 1080, r2 = rng(29);
+        if (wv > 0) { PR.fx3Shake(seq, c, fps, function () { return [(r2() - 0.5) * wv, (r2() * 2 - 1) * wv]; }, warns); }
+        return true;
+    };
+    // ---- Stiller: Premiere-native efekt tarifleri (AE AE.look ile aynı fikir) ----
+    PR.FX3L = {};
+    PR.FX3L.film = function (seq, c, cx, K, warns) {
+        var T = PR.fx3Add(seq, c, "tint", warns), N = PR.fx3Add(seq, c, "noise", warns), L = PR.fx3Add(seq, c, "lumetri", warns);
+        if (T) { PR.fx3Set(T, "tBlack", cx.shadow || "#211408", warns); PR.fx3Set(T, "tWhite", cx.warm || "#FFF0D1", warns); PR.fx3Set(T, "tAmt", clamp(PR.fx3Num(cx.tone, 20 + 15 * K), 0, 100), warns); }
+        if (N) { PR.fx3Set(N, "nAmt", clamp(PR.fx3Num(cx.noise, 4 + 2 * K), 0, 100), warns); PR.fx3Set(N, "nCol", false, warns); }
+        if (L) {
+            PR.fx3Vig(L, -clamp(PR.fx3Num(cx.vig, 40 + 10 * K), 0, 100) / 100 * 3, 42, 0, 70, warns);
+            PR.fx3Lum(L, PR.LUM.fade, clamp(PR.fx3Num(cx.fade, 10 + 5 * K), 0, 100), warns, 0);
+        }
+        return !!(T || N || L);
+    };
+    PR.FX3L.vhs = function (seq, c, cx, K, warns) {
+        var k = seq.frameSizeVertical / 1080, N = PR.fx3Add(seq, c, "noise", warns), G = PR.fx3Add(seq, c, "blur", warns), L = PR.fx3Add(seq, c, "lumetri", warns);
+        if (N) { PR.fx3Set(N, "nAmt", clamp(PR.fx3Num(cx.noise, 6 + 4 * K), 0, 100), warns); PR.fx3Set(N, "nCol", true, warns); }
+        if (G) { PR.fx3Set(G, "bBl", clamp(PR.fx3Num(cx.blur, 1.2 * K), 0, 100) * k, warns); PR.fx3Set(G, "bRep", true, warns); }
+        if (L) { PR.fx3Lum(L, PR.LUM.sat, clamp(PR.fx3Num(cx.sat, 85), 0, 200), warns, 0); }
+        var j = clamp(PR.fx3Num(cx.jit, 6 * K), 0, 100) * k, r = rng(7);
+        if (j > 0) { PR.fx3Shake(seq, c, 12, function () { return [r() < 0.18 ? (r() * 2 - 1) * j : 0, 0]; }, warns); }
+        return !!(N || G || L);
+    };
+    PR.FX3L.glitch = function (seq, c, cx, K, warns) {
+        var k = seq.frameSizeVertical / 1080, ch = clamp(PR.fx3Num(cx.amt, 20 + 10 * K), 0, 100) / 100, sh = clamp(PR.fx3Num(cx.shift, 20 + 15 * K), 0, 400) * k, r = rng(5);
+        var ok = PR.fx3Shake(seq, c, 12, function (i) {
+            var on = (Math.floor(i / 3) * 7919 + 13) % 100 < ch * 100;
+            return on && r() < 0.8 ? [(r() * 2 - 1) * sh, (r() < 0.2 ? (r() * 2 - 1) * sh * 0.2 : 0)] : [0, 0];
+        }, warns);
+        var N = PR.fx3Add(seq, c, "noise", warns);
+        if (N) { PR.fx3Set(N, "nAmt", clamp(PR.fx3Num(cx.noise, 3 + 2 * K), 0, 100), warns); PR.fx3Set(N, "nCol", true, warns); }
+        return !!(ok || N);
+    };
+    PR.FX3L.pixel = function (seq, c, cx, K, warns) {
+        var k = seq.frameSizeVertical / 1080, px = Math.max(2, Math.round(clamp(PR.fx3Num(cx.px, [0, 7, 11, 17][Math.round(clamp(K, 1, 3))]), 2, 200) * k));
+        var M = PR.fx3Add(seq, c, "mosaic", warns), L = PR.fx3Add(seq, c, "lumetri", warns), P2 = null;
+        if (M) { PR.fx3Set(M, "mH", Math.max(1, Math.round(seq.frameSizeHorizontal / px)), warns); PR.fx3Set(M, "mV", Math.max(1, Math.round(seq.frameSizeVertical / px)), warns); PR.fx3Set(M, "mS", true, warns); }
+        if (L) { PR.fx3Lum(L, PR.LUM.vib, clamp(PR.fx3Num(cx.vib, 25), -100, 100), warns, 0); }
+        if (cx.f12 === true || (cx.f12 === undefined && K >= 3)) { P2 = PR.fx3Add(seq, c, "ptime", warns); if (P2) { PR.fx3Set(P2, "ptF", 12, warns); } }
+        return !!(M || L || P2);
+    };
+    PR.FX3L.hand = function (seq, c, cx, K, warns) {
+        var k = seq.frameSizeVertical / 1080, P1 = PR.fx3Add(seq, c, "poster", warns), D = PR.fx3Add(seq, c, "turb", warns), P2 = null;
+        var f = clamp(PR.fx3Num(cx.fps, [0, 15, 12, 10][Math.round(clamp(K, 1, 3))]), 0, 60);
+        if (P1) { PR.fx3Set(P1, "pLv", Math.round(clamp(PR.fx3Num(cx.lv, 14 - 2 * K), 2, 64)), warns); }
+        if (D) { PR.fx3Set(D, "tdAmt", clamp(PR.fx3Num(cx.wob, 2 + 1.2 * K), 0, 100), warns); PR.fx3Set(D, "tdSize", 22 * k, warns); PR.fx3Set(D, "tdCx", 1.5, warns); }
+        if (f > 0) { P2 = PR.fx3Add(seq, c, "ptime", warns); if (P2) { PR.fx3Set(P2, "ptF", f, warns); } }
+        return !!(P1 || D || P2);
+    };
+    PR.FX3L.dream = function (seq, c, cx, K, warns) {
+        var L = PR.fx3Add(seq, c, "lumetri", warns);
+        if (!L) { return false; }
+        var gl = clamp(PR.fx3Num(cx.glow, 30 + 10 * K), 0, 100), so = clamp(PR.fx3Num(cx.soft, 30 + 10 * K), 0, 100);
+        PR.fx3Lum(L, PR.LUM.expo, gl / 100 * 0.6, warns, 0);
+        PR.fx3Lum(L, PR.LUM.con, -gl * 0.35, warns, 0);
+        PR.fx3Lum(L, PR.LUM.hi, gl * 0.5, warns, 0);
+        PR.fx3Lum(L, PR.LUM.sat, clamp(PR.fx3Num(cx.sat, 110), 0, 200), warns, 0);
+        PR.fx3Lum(L, PR.LUM.sharp, -so, warns, 0);
+        return true;
+    };
+    PR.FX3.blur = PR.FX_BLUR;
+    // Ayar katmanı mı? (API varsa isAdjustmentLayer, yoksa ad)
+    PR.fx3IsAdj = function (it) {
+        var pi = null, nm = "";
+        try { pi = it.projectItem; } catch (e) { pi = null; }
+        try { if (pi && typeof pi.isAdjustmentLayer === "function" && pi.isAdjustmentLayer()) { return true; } } catch (e1) { }
+        try { nm = String((pi && pi.name) || it.name || ""); } catch (e2) { nm = ""; }
+        return /adjustment layer|ayar katman/i.test(nm);
+    };
+    // Hedefler: seçimdeki ayar katmanları; yoksa seçili video klipleri
+    PR.fx3Sel = function (seq) {
+        var sel = [], all = [], adj = [], i;
+        try { sel = seq.getSelection() || []; } catch (e) { sel = []; }
+        for (i = 0; i < sel.length; i++) {
+            var it = sel[i], mt = "";
+            try { if (!it || !it.start || !it.end) { continue; } mt = String(it.mediaType || ""); } catch (e1) { continue; }
+            if (mt === "Audio") { continue; }
+            all.push(it);
+            if (PR.fx3IsAdj(it)) { adj.push(it); }
+        }
+        return { all: all, adj: adj, use: adj.length ? adj : all };
+    };
+    PR.fx3Span = function (seq) {
+        var S = PR.fx3Sel(seq), t0 = 0, t1 = 0, i;
+        for (i = 0; i < S.use.length; i++) {
+            var a = S.use[i].start.seconds, b = S.use[i].end.seconds;
+            if (!i) { t0 = a; t1 = b; } else { t0 = Math.min(t0, a); t1 = Math.max(t1, b); }
+        }
+        return '{"n":' + S.use.length + ',"adj":' + S.adj.length + ',"t0":' + t0 + ',"t1":' + t1 + '}';
+    };
+    PR.fx3Put = function (tr, pi, t) {
+        var ok = false;
+        try { tr.overwriteClip(pi, t); ok = true; } catch (e1) { }
+        if (!ok) { try { var tm = new Time(); tm.seconds = t; tr.overwriteClip(pi, tm.ticks); ok = true; } catch (e2) { } }
+        return ok;
+    };
+    PR.fx3At = function (tr, t, path, fps) {
+        for (var i = 0; i < tr.clips.numItems; i++) {
+            var c = tr.clips[i];
+            try { if (Math.abs(c.start.seconds - t) < 0.5 / fps && PR.mediaPath(c) === path) { return c; } } catch (e) { }
+        }
+        return null;
+    };
+    // [t0, t0 + total) aralığını doldurur: döngülü klip L saniyelik kopyalarla (sonuncusu kırpılır); değilse tek klip
+    PR.fx3Lay = function (seq, pi, tr, t0, total, L, loop, path, fps, warns) {
+        var fr = function (x) { return Math.round(x * fps) / fps; }, t = fr(t0), end = fr(t0 + total), n = 0, made = [];
+        if (!loop) { end = Math.min(end, fr(t + L)); }
+        while (end - t > 0.5 / fps && n < 400) {
+            var d = Math.max(1 / fps, fr(Math.min(L, end - t)));
+            try { pi.setInPoint(0, 4); } catch (e1) { }
+            try { pi.setOutPoint(d, 4); } catch (e2) { try { var to = new Time(); to.seconds = d; pi.setOutPoint(to.ticks, 4); } catch (e3) { } }
+            if (!PR.fx3Put(tr, pi, t)) { if (!n) { throw new Fail("CLIP_IMPORT"); } break; }
+            var it = PR.fx3At(tr, t, path, fps);
+            if (it) {
+                if (Math.abs((it.end.seconds - it.start.seconds) - d) > 0.5 / fps) { PR.setDur(it, t, d); }
+                made.push(it);
+            }
+            n++; t = fr(t + d);
+        }
+        try { pi.setOutPoint(L, 4); } catch (e4) { }
+        if (n > 1) { warns.push("FX3_LOOPED"); }
+        return made;
+    };
+    PR.fx3Above = function (seq, T, t0, d) {
+        var ti = PR.trackIdx(seq, T), n = seq.videoTracks.numTracks, i;
+        for (i = ti + 1; i < n; i++) { if (PR.trackFree(seq.videoTracks[i], t0, d)) { return seq.videoTracks[i]; } }
+        try {
+            app.enableQE();
+            qe.project.getActiveSequence().addTracks(1, n, 0);
+            if (seq.videoTracks.numTracks > n) { return seq.videoTracks[seq.videoTracks.numTracks - 1]; }
+        } catch (eQ) { }
+        throw new Fail("FX3_NOTRACK");
+    };
+    // Karışım modu: P.cx.blend ("auto" -> P.bm, öğenin varsayılanı); Normal ise dokunulmaz
+    PR.fx3Bm = function (P) {
+        var cx = P.cx || {}, b = String(cx.blend || P.blend || "auto");
+        if (b === "auto") { b = String(P.bm || "normal"); }
+        var v = PR.FX3_BM[b.toLowerCase().replace(/[^a-z]/g, "")];
+        return (v === undefined || v === 0) ? null : v;
+    };
+    PR.fx3Tune = function (seq, it, P, warns, el) {
+        var cx = P.cx || {}, o = PR.comp(it, "AE.ADBE Opacity", PR.N_OPC), bm = PR.fx3Bm(P);
+        if (el && cx.op !== undefined) {
+            var op = o ? PR.param(o, PR.N_OP, 0) : null;
+            try { op.setValue(clamp(PR.fx3Num(cx.op, 100), 0, 100), true); } catch (e1) { warns.push("FX3_PARAM"); }
+        }
+        if (bm !== null) {
+            var bp = o ? PR.param(o, PR.N_BM, 1) : null;
+            try { bp.setValue(bm, true); } catch (e2) { warns.push("FX3_BLEND"); }
+        }
+        if (!el) { return; }
+        var spd = PR.fx3Num(cx.spd, 100);
+        if (Math.abs(spd - 100) > 0.5) {
+            var q = PR.qeItem(seq, it), ok = false;
+            if (q) {
+                try { q.setSpeed(spd / 100, "", false, false, false); ok = true; } catch (e3) { }
+                if (!ok) { try { q.setSpeed(spd / 100); ok = true; } catch (e4) { } }
+            }
+            if (!ok) { warns.push("FX3_SPEED"); }
+        }
+        var tn = PR.fx3Num(cx.tint, 0);
+        if (tn > 0) {
+            var T = PR.fx3Add(seq, it, "tint", warns);
+            if (T) { PR.fx3Set(T, "tBlack", "#000000", warns); PR.fx3Set(T, "tWhite", cx.tintCol || "#FFFFFF", warns); PR.fx3Set(T, "tAmt", clamp(tn, 0, 100), warns); }
+        }
+    };
+    PR.fx3 = function (seq, P, warns) {
+        var fps = PR.fps(seq), cx = P.cx || {}, i, j, n = 0;
+        // Lisanslı video element: önce mevcut yol, sonra yeni klibe ayarlar
+        if (P.cat === "el") {
+            n = PR.el(seq, P, warns);
+            var fp = String(new File(P.file).fsName).replace(/\\/g, "/"), t = Math.max(0, PR.ph(seq));
+            for (i = 0; i < seq.videoTracks.numTracks; i++) {
+                var it0 = PR.fx3At(seq.videoTracks[i], t, fp, fps);
+                if (it0) { PR.fx3Tune(seq, it0, P, warns, true); }
+            }
+            return n;
+        }
+        if (P.cat === "look") {
+            var key = String(P.id).replace(/^look_/, "");
+            if (!PR.FX3L[key]) { throw new Fail("PR_NA", P.id); }
+            var SL = PR.fx3Sel(seq), Kp = PR.fx3Num(P.power, 2), K = cx.amt !== undefined ? clamp(PR.fx3Num(cx.amt, 60) / 30, 0.2, 3.4) : Kp;
+            if (!SL.use.length) { throw new Fail("NO_CLIP"); }
+            if (P.target === "adj" && !SL.adj.length) { warns.push("FX3_NOTADJ"); }
+            for (i = 0; i < SL.use.length; i++) { if (PR.FX3L[key](seq, SL.use[i], cx, K, warns)) { n++; } }
+            if (!n) { throw new Fail("FX3_QE"); }
+            return n;
+        }
+        // Kaplama: Premiere efektiyle (P.how "fx" ya da klip yoksa)
+        if (P.cat === "overlay" && !P.clip) {
+            if (!PR.FX3N[P.id]) { throw new Fail("PR_NA", P.id); }
+            var SN = PR.fx3Sel(seq);
+            if (!SN.use.length) { throw new Fail("NO_CLIP"); }
+            if (P.target === "adj" && !SN.adj.length) { warns.push("FX3_NOTADJ"); }
+            for (i = 0; i < SN.use.length; i++) { if (PR.FX3N[P.id](seq, SN.use[i], cx, warns)) { n++; } }
+            if (!n) { throw new Fail("FX3_QE"); }
+            return n;
+        }
+        if (!P.clip) { throw new Fail("AE_ONLY"); }
+        var f = new File(P.clip);
+        if (!f.exists) { throw new Fail("CLIP_MISSING", P.clip); }
+        var path = String(f.fsName).replace(/\\/g, "/"), L = Math.max(1 / fps, PR.fx3Num(P.clipDur, PR.fx3Num(P.dur, 5)));
+        var still = !!P.still, loop = !!P.loop && !still;
+        var pi = PR.importClip(f, still ? false : !!P.seqImg, fps);
+        if (!pi) { throw new Fail("CLIP_IMPORT"); }
+        var made = [];
+        if (P.target === "adj") {
+            var S = PR.fx3Sel(seq);
+            if (!S.use.length) { throw new Fail("NO_CLIP"); }
+            if (!S.adj.length) { warns.push("FX3_NOTADJ"); }
+            for (i = 0; i < S.use.length; i++) {
+                var T = S.use[i], a = T.start.seconds, d = T.end.seconds - a;
+                var tr = PR.fx3Above(seq, T, a, d), Ld = still ? d : L;
+                if (!loop && !still && L < d - 0.5 / fps) { warns.push("FX3_SHORT"); }
+                var m = PR.fx3Lay(seq, pi, tr, a, d, Ld, loop || still, path, fps, warns);
+                for (j = 0; j < m.length; j++) { made.push(m[j]); }
+            }
+        } else {
+            var sel = PR.fx3Sel(seq).all, t0 = Math.max(0, PR.ph(seq)), tot = Math.max(L, PR.fx3Num(P.fill, L));
+            if (!loop && !still) { tot = L; }
+            var tr2 = PR.clipTrack(seq, sel, t0, tot, warns);
+            made = PR.fx3Lay(seq, pi, tr2, t0, tot, still ? tot : L, loop || still, path, fps, warns);
+        }
+        for (i = 0; i < made.length; i++) { PR.fx3Tune(seq, made[i], P, warns, false); }
+        return made.length || 1;
+    };
     PR.run = function (P) {
         var seq = app.project.activeSequence;
         if (!seq) { throw new Fail("NO_SEQ"); }
         // v4.8: "Konum" — panelin çizdiği PNG ile (P.png); PNG yoksa (alan / yol vb.) eskisi gibi yalnız AE
         if (P.cat === "loc" && P.png) { var wL = []; return { n: PR.loc(seq, P, wL), warns: wL }; }
+        // v5.5 prfx3: arka plan / kaplama (hazır klip ya da Premiere efekti) / stil / lisanslı element ayarları
+        if (P.cat === "bg" || P.cat === "overlay" || P.cat === "look" || (P.cat === "el" && P.cx)) { var wX = []; return { n: PR.fx3(seq, P, wX), warns: wX }; }
         // v4.9: panelin ürettiği hazır klip (P.clip): yazı / şekil / sayaç / konum
-        if (P.clip && (P.cat === "text" || P.cat === "shape" || P.cat === "counter" || P.cat === "loc")) { var wC = []; return { n: PR.clip(seq, P, wC), warns: wC }; }
+        if (P.clip && (P.cat === "text" || P.cat === "shape" || P.cat === "counter" || P.cat === "loc" || P.cat === "band")) { var wC = []; return { n: PR.clip(seq, P, wC), warns: wC }; }
         if (P.cat === "counter" || P.cat === "fx" || P.cat === "overlay" || P.cat === "loc" || P.cat === "track" || P.cat === "bg" || P.cat === "look" || P.cat === "shape" || P.cat === "device") { throw new Fail("AE_ONLY"); }
         if (P.cat === "sfx") { var w0 = []; return { n: PR.sfx(seq, P, w0), warns: w0 }; }
         if (P.cat === "el") { var w1 = []; return { n: PR.el(seq, P, w1), warns: w1 }; }
@@ -6108,7 +6511,10 @@ var Moraj = (function () {
     AE.CU.kindOf = function (nm, note) {
         var m = /^FLUX:(sh|ct)=([A-Za-z0-9_]+)/.exec(String(note || "")), k, best = "", s;
         if (m) { return { kind: m[1] === "sh" ? "shape" : "counter", id: m[2] }; }
+        m = /^FLUX:bd=([A-Za-z0-9_]+)/.exec(String(note || "")); // v5.5 Reklam bandı
+        if (m) { return { kind: "band", id: m[1] }; }
         nm = String(nm || "");
+        if (/^FLUX Bant · /.test(nm)) { return { kind: "band", id: "" }; }
         if (/^FLUX Şekil · /.test(nm)) {
             s = nm.replace(/^FLUX Şekil · /, "");
             for (k in AE.SH_NAMES) {
@@ -6122,7 +6528,7 @@ var Moraj = (function () {
         return { kind: "", id: "" };
     };
     AE.CU.note = function (it) { try { return String(it.comment || ""); } catch (e) { return ""; } };
-    AE.CU.isItemComp = function (c) { return c && c instanceof CompItem && /^FLUX (Şekil|Sayaç|Yazı|Element|Efekt|Overlay|Kaplama|Cihaz)/.test(c.name); };
+    AE.CU.isItemComp = function (c) { return c && c instanceof CompItem && /^FLUX (Şekil|Sayaç|Yazı|Element|Efekt|Overlay|Kaplama|Cihaz|Bant)/.test(c.name); };
     AE.CU.addAll = function (out, c) { for (var i = 1; i <= c.numLayers; i++) { out.ls.push(c.layer(i)); } };
     // Katmanın öğe içindeki rolü (etiketler panelde bununla seçilir)
     AE.CU.part = function (X) {
@@ -6184,6 +6590,10 @@ var Moraj = (function () {
         return out;
     };
     // ---- okuma yardımcıları ----
+    // v5.5 Reklam bandı: görünen bant yazısı (Kaynak Metin ifadesi "FLUX:mirror") ayarlarını gizli Metin katmanından alır: listelenmez
+    AE.CU.mirror = function (X) {
+        try { if (!(X instanceof TextLayer)) { return false; } var sp = AE.CU.src(X); return !!(sp.expressionEnabled && /FLUX:mirror/.test(String(sp.expression))); } catch (e) { return false; }
+    };
     AE.CU.free = function (p) { try { return p && p.numKeys === 0 && !(p.expressionEnabled && p.expression); } catch (e) { return false; } };
     AE.CU.hex = function (v) { return "#" + hex2(v[0]) + hex2(v[1]) + hex2(v[2]); };
     AE.CU.fld = function (o) {
@@ -6353,7 +6763,7 @@ var Moraj = (function () {
             grp("Sayaç", -1, "counter", "counter", f);
         }
         for (i = 0; i < T.ls.length; i++) {
-            if (used[i] || i === T.outer) { continue; }
+            if (used[i] || i === T.outer || AE.CU.mirror(T.ls[i])) { continue; }
             X = T.ls[i]; f = [];
             ty = X instanceof TextLayer ? "text" : (X instanceof ShapeLayer ? "shape" : "layer");
             if (X instanceof TextLayer) { try { AE.CU.textFields(X, i, f); } catch (e1) { } }
@@ -6476,7 +6886,7 @@ var Moraj = (function () {
     AE.MOD = {};
     AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
     // prmgt: modüllerin host'a bağlandığı noktalar (mogrt.jsx: HOOK.mgt, HOOK.prCust)
-    var HOOK = {}, VERSION = "5.4.0";
+    var HOOK = {}, VERSION = "5.5.0";
     function ext(name, make) {
         AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic, PR: PR, app: APP, jstr: jstr, uniq: uniq, hook: HOOK, version: VERSION });
         return true;

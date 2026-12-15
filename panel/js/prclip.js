@@ -19,7 +19,7 @@
  */
 (function (root) {
   "use strict";
-  const CATS = ["text", "shape", "counter", "loc", "maps", "fx"]; // "fx": AE Elementler video klibi (js/prv-fx.js; fx.jsx yüklenemezse) // "maps": After Effects harita klibi (js/prv-maps.js, host AE.clipImport)
+  const CATS = ["text", "shape", "counter", "loc", "maps", "fx", "bg", "overlay", "look"]; // v5.5 prfx3: "bg" / "overlay" hazır klip (js/prv-bg.js, js/prv-ovl.js), "look" yalnız önizleme (previewOnly) // "fx": AE Elementler video klibi (js/prv-fx.js; fx.jsx yüklenemezse) // "maps": After Effects harita klibi (js/prv-maps.js, host AE.clipImport)
   const VER = 1; // önbellek anahtarına girer: çıktı biçimi değişirse eski dosyalar yeniden üretilir
 
   // ------------------------------------------------------------------ Node fs (CEP / Node)
@@ -46,7 +46,8 @@
       remove: (p) => { try { fs.unlinkSync(p); } catch (e) { } },
       // Yalnız kendi oluşturduğumuz .part klasörünü siler (içindeki FLUX_*.png dosyaları)
       rmdir: (p) => { try { fs.readdirSync(p).forEach((f) => { if (/^FLUX_.*\.png$/i.test(f)) fs.unlinkSync(p + "/" + f); }); fs.rmdirSync(p); } catch (e) { } },
-      writeFile: (p, u8) => { fs.writeFileSync(p, buf(u8)); return true; }
+      writeFile: (p, u8) => { fs.writeFileSync(p, buf(u8)); return true; },
+      read: (p) => { try { return fs.readFileSync(p, "utf8"); } catch (e) { return null; } } // v5.5 prcust: klip yan dosyası (.json)
     };
   }
 
@@ -202,7 +203,35 @@
     if (CATS.indexOf(cat) < 0) return null;
     const R = root.PRV_R && root.PRV_R[cat];
     if (typeof R !== "function") return null;
-    try { const d = R(id, P || {}); return d && typeof d.draw === "function" ? d : null; } catch (e) { return null; }
+    try { const d = R(id, P || {}); return d && typeof d.draw === "function" ? cxWrap(cat, d, P) : null; } catch (e) { return null; }
+  }
+  // v5.5 prcust: Özelleştir çekmecesinin genel alanları (P.cx.spd hız %, P.cx.op opaklık %) — yazı / şekil / sayaç / konum
+  // renderer'ları için burada uygulanır (önizleme ve MOV aynı yoldan geçer). Hız: zaman ölçeği (giriş + çıkış hızlanır,
+  // "Oto" süre kısalır); opaklık: kare ara tamponda çizilip tek alfa ile bindirilir (iç içe saydamlık doğru kalır).
+  const CX_GEN = ["text", "shape", "counter", "loc"];
+  let OPB = null;
+  function cxWrap(cat, d, P) {
+    const cx = (P && P.cx) || {};
+    if (CX_GEN.indexOf(cat) < 0 || d.cxSelf) return d;
+    const spd = Math.min(1000, Math.max(10, Number(cx.spd) > 0 ? Number(cx.spd) : 100)) / 100;
+    const op = cx.op === undefined || cx.op === null || cx.op === "" || isNaN(+cx.op) ? 1 : Math.min(1, Math.max(0, +cx.op / 100));
+    if (Math.abs(spd - 1) < 1e-6 && op >= 0.999) return d;
+    const D = Number(d.dur) > 0 ? Number(d.dur) / spd : d.dur;
+    return Object.assign({}, d, {
+      dur: D, spd, op,
+      draw(g, t, o) {
+        const o2 = Object.assign({}, o, { dur: (Number(o.dur) > 0 ? Number(o.dur) : D) * spd });
+        if (op >= 0.999) return d.draw(g, t * spd, o2);
+        if (op <= 0.001) return undefined;
+        const W = g.canvas.width, H = g.canvas.height;
+        if (!OPB || OPB.width !== W || OPB.height !== H) { OPB = document.createElement("canvas"); OPB.width = W; OPB.height = H; }
+        const b = OPB.getContext("2d");
+        b.setTransform(1, 0, 0, 1, 0, 0); b.globalAlpha = 1; b.globalCompositeOperation = "source-over"; b.filter = "none"; b.clearRect(0, 0, W, H);
+        b.save(); try { d.draw(b, t * spd, o2); } finally { b.restore(); }
+        g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = op; g.drawImage(OPB, 0, 0); g.restore();
+        return undefined;
+      }
+    });
   }
   const supports = (cat, id, P) => !!getDef(cat, id, P);
   function frameOpts(def, P, W, H, fps, dur) {
@@ -214,11 +243,16 @@
     g.save();
     try { def.draw(g, t, o); } finally { g.restore(); }
   }
-  function preview(canvas, cat, id, P, t) {
-    const def = getDef(cat, id, P); if (!def || !canvas) return false;
+  // opt (v5.5 prcust, isteğe bağlı): { dur: klip süresi (yoksa renderer önerisi), fps } — MOV ile aynı zamanlama
+  function frame(canvas, def, P, t, opt) {
+    if (!def || !canvas) return false;
+    opt = opt || {};
     const g = canvas.getContext("2d");
-    const dur = Math.max(0.1, Number(def.dur) || 3), o = frameOpts(def, P, canvas.width, canvas.height, 30, dur);
+    const dur = Math.max(0.1, Number(opt.dur) || Number(def.dur) || 3), o = frameOpts(def, P, canvas.width, canvas.height, Number(opt.fps) || 30, dur);
     try { drawFrame(g, def, Math.max(0, Math.min(dur - 1e-6, Number(t) || 0)), o); return true; } catch (e) { return false; }
+  }
+  function preview(canvas, cat, id, P, t, opt) {
+    return frame(canvas, getDef(cat, id, P), P, t, opt);
   }
 
   // ------------------------------------------------------------------ Ayar + önbellek
@@ -249,6 +283,24 @@
     return null;
   }
 
+  // v5.5 prcust: klibin yanına ayar dosyası (<taban>.json: tür, kimlik, P.cx) — "Seçili klibi güncelle" ayarları buradan geri okur
+  const metaPath = (p) => `${p.dir}/${p.base}.json`;
+  async function sidecar(io, p, cat, id, P) {
+    if (!io || !io.writeFile) return;
+    try {
+      const s = JSON.stringify({ v: 1, cat, id, cx: (P && P.cx) || {}, lang: (P && P.lang) || "" });
+      const u8 = root.TextEncoder ? new TextEncoder().encode(s) : enc(unescape(encodeURIComponent(s)));
+      await io.writeFile(metaPath(p), u8);
+    } catch (e) { }
+  }
+  // Medya yolundan (FLUX_<tür>_<kimlik>_<16 hex>.mov | .../FLUX_..._00000.png) tür + kimlik + yan dosya yolu
+  function parseClip(path) {
+    const s = String(path || "").replace(/\\/g, "/"), m = /(?:^|\/)(FLUX_([a-z0-9]+)_([^/]+)_([0-9a-f]{16}))(?:\.mov|\/\1_\d{5}\.png)$/i.exec(s);
+    if (!m) return null;
+    const at = s.lastIndexOf("/" + m[1] + (/\.mov$/i.test(s) ? ".mov" : "/")), dir = at < 0 ? "" : s.slice(0, at) + "/";
+    return { base: m[1], cat: m[2], id: m[3], key: m[4], meta: dir + m[1] + ".json" };
+  }
+
   let cancelFlag = false, running = 0;
   const cancel = () => { if (running) cancelFlag = true; };
 
@@ -258,6 +310,7 @@
     const io = opt.io || PRCLIP.io || nodeIO();
     const p = plan(cat, id, P, opt);
     if (!p) return { err: "ERR|AE_ONLY|" };
+    if (p.def.previewOnly) return { err: "ERR|PR_FXONLY|" + id }; // v5.5: stil = Premiere efektleri, klip üretilmez
     if (!io) return { err: "ERR|CLIP_NODE|" };
     if (!p.dir) return { err: "ERR|CLIP_WRITE|" };
     const hit = !opt.force && cached(cat, id, P, opt, io);
@@ -306,6 +359,7 @@
           await io.rename(part, p.folder);
         }
         prog(1, p.N);
+        await sidecar(io, p, cat, id, P);
         const v = { path: p.path, seqImg: p.fmt === "png", dur: p.dur, frames: p.N, cached: false, key: p.key };
         READY.set(p.key, v);
         return v;
@@ -326,11 +380,11 @@
   // PRCLIP.io: başka bir G/Ç (test / tarayıcı) verilebilir; exists() EŞZAMANLI olmalı (dragstart önbellek denetimi)
   const PRCLIP = root.PRCLIP = {
     io: null,
-    supports, render, preview, cancel, cached, key, plan,
+    supports, render, preview, frame, defOf: getDef, cancel, cached, key, plan,
     busy: () => running > 0,
     format: () => settings().fmt, setFormat,
     defDur: (cat, id, P) => { const d = getDef(cat, id, P); return d ? Number(d.dur) || 0 : 0; },
-    mov: { create: movCreate, timebase }, nodeIO, hash, stable, fontsReady,
+    mov: { create: movCreate, timebase }, nodeIO, hash, stable, fontsReady, parseClip,
     CATS
   };
 })(typeof window !== "undefined" ? window : globalThis);

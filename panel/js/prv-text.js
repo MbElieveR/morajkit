@@ -7,8 +7,55 @@
  */
 (function () {
   "use strict";
+  const root = window;
   const R = (window.PRV_R = window.PRV_R || {});
   const K = () => window.MORAJ || {};
+  /* ---- v5.5 prcust: Özelleştir değerleri (P.cx) + yazı tipi çözümü + PRV_PARAMS ortak alanları
+   *      (prv-text / prv-typo / prv-shape / prv-counter / prv-loc dosyalarında birebir aynı blok) ---- */
+  const CX = root.PRV_CX || (root.PRV_CX = (function () {
+    const HW = { hairline: [100, "Hakimi Hairline"], thin: [100], extralight: [200], ultralight: [200], light: [300], regular: [400], book: [400], normal: [400], roman: [400],
+      medium: [500], demibold: [600], semibold: [600], bold: [700], extrabold: [800], ultrabold: [800], heavy: [800], black: [900], extrablack: [900, "Hakimi ExtraBlack"], ultrablack: [900, "Hakimi ExtraBlack"] };
+    const has = (P, k) => !!(P && P.cx && typeof P.cx === "object" && P.cx[k] !== undefined && P.cx[k] !== null);
+    const get = (P, k, d) => (has(P, k) ? P.cx[k] : d);
+    const num = (P, k, d, lo, hi) => {
+      let v = has(P, k) && P.cx[k] !== "" ? Number(P.cx[k]) : Number(d);
+      if (!isFinite(v)) v = Number(d) || 0;
+      if (lo !== undefined) v = Math.max(lo, v); if (hi !== undefined) v = Math.min(hi, v);
+      return v;
+    };
+    const hex6 = (v) => { const s = String(v || "").trim(); return /^#?[0-9a-f]{6}$/i.test(s) ? ("#" + s.replace(/^#/, "")).toUpperCase() : ""; };
+    const col = (P, k, d) => hex6(get(P, k, "")) || hex6(d) || d;
+    const bool = (P, k, d) => { const v = get(P, k, d); return v === true || v === 1 || v === "1" || v === "on" || v === "true"; };
+    // Yazı tipi değeri -> { w, fam (CSS aile listesi, sonda base), it (italik), ps }
+    //   "ZTHakimi-Black" / "Hakimi Bold" (Hakimi ağırlıkları + lisanslı alt kümeler) | sistem fontu "Arial-BoldMT", "Segoe UI Semibold", "Georgia"
+    const STY = /[-\s]?(Hairline|Thin|ExtraLight|UltraLight|Light|Regular|Book|Normal|Roman|Medium|DemiBold|SemiBold|Bold|ExtraBold|UltraBold|Heavy|Black|ExtraBlack|UltraBlack)?[-\s]?(Italic|Oblique)?$/i;
+    function font(v, base, dw) {
+      base = base || '"Hakimi", "Segoe UI", sans-serif';
+      const s = String(v || "").replace(/["\;{}]/g, "").trim();
+      if (!s) return { w: dw || 700, fam: base, it: false, ps: "" };
+      const h = /^(?:ZT)?Hakimi(?:[-\s]?([A-Za-z]+))?$/i.exec(s);
+      if (h) { const q = HW[String(h[1] || "regular").toLowerCase()] || HW.regular; return { w: q[0], fam: (q[1] ? `"${q[1]}", ` : "") + '"Hakimi", ' + base, it: false, ps: s }; }
+      const t = s.replace(/(MT|PS)$/, ""), m = STY.exec(t), styled = !!(m && (m[1] || m[2]));
+      const fam = styled ? t.slice(0, m.index).trim() : t, q = (m && m[1] && HW[m[1].toLowerCase()]) || [styled ? 400 : (dw || 400)];
+      return { w: q[0], fam: `"${s}", ` + (fam && fam !== s ? `"${fam}", ` : "") + base, it: !!(m && m[2]), ps: s };
+    }
+    const css = (f, px) => `${f.it ? "italic " : ""}${f.w} ${(+px).toFixed(2)}px ${f.fam}`;
+    // Ortak "Genel" alanları: animasyon modu, hız, opaklık (hız / opaklık js/prclip.js'te uygulanır)
+    function gen(P, o) {
+      o = o || {};
+      const G = { g: "Genel", ge: "General" }, out = [];
+      if (!o.noMode) out.push(Object.assign({ k: "mode", t: "select", tr: "Animasyon", en: "Animation", opts: [["in", "Giriş", "In"], ["both", "Giriş + Çıkış", "In + Out"]],
+        def: P && (P.mode === "both" || P.mode === "out" || P.out === true) ? "both" : "in" }, G));
+      out.push(Object.assign({ k: "spd", t: "num", tr: "Hız", en: "Speed", def: 100, min: 25, max: 400, step: 5, unit: "%" }, G));
+      out.push(Object.assign({ k: "op", t: "num", tr: "Opaklık", en: "Opacity", def: 100, min: 0, max: 100, step: 1, unit: "%" }, G));
+      return out;
+    }
+    // P.cx.mode -> P.mode (renderer'lar eski alanı okur)
+    const mode = (P, d) => { const m = get(P, "mode", d); return m === "both" || m === "out" ? m : "in"; };
+    return { has, get, num, col, bool, font, css, gen, mode, hex6, HW };
+  })());
+  const PRM = (root.PRV_PARAMS = root.PRV_PARAMS || {});
+  /* ---- v5.5 prcust ortak blok sonu ---- */
 
   // ---------------- Eğriler (main.js / host.jsx ile aynı) ----------------
   function cubic(x1, y1, x2, y2) {
@@ -67,20 +114,24 @@
 
   // ---------------- Yerleşim (AE yeni başlık AE.titleSize: 55 px @1080 kısa kenar, kalınlık 900, izleme 10, ortalı, satır aralığı %120) ----------------
   // Harf konumları önek genişliklerinden (kerning dahil) ölçülür.
-  function layout(txt, o) {
+  // st (v5.5 prcust, P.cx): { fv: yazı tipi değeri ("" = panel fontu, 900), size (px @1080), trk (1/1000 em), lh (%) }
+  function layout(txt, o, st) {
+    st = st || {};
     const k = Math.min(o.W, o.H) / 1080, fam = o.font || '"Hakimi", "Segoe UI", sans-serif';
+    const F = st.fv ? CX.font(st.fv, fam, 900) : { w: 900, fam, it: false };
+    const size = st.size > 0 ? st.size : 55, tk = st.trk === undefined ? 10 : st.trk, lhp = st.lh > 0 ? st.lh : 120;
     let ready = "";
     try { ready = document.fonts ? document.fonts.status + document.fonts.size : ""; } catch (e) { ready = ""; }
-    const key = [txt, o.W, o.H, fam, ready].join("\u0001");
+    const key = [txt, o.W, o.H, fam, ready, F.w, F.fam, F.it, size, tk, lhp].join("\u0001");
     if (layout.c && layout.c.key === key) return layout.c.L;
     const m = measureCtx(), lines = txt.split("\n");
-    let fs = 55 * k; // cust2: eski 91.8'in ~%60'ı (AE ile aynı)
-    const fontAt = (s) => `900 ${s.toFixed(2)}px ${fam}`;
+    let fs = size * k; // cust2: eski 91.8'in ~%60'ı (AE ile aynı)
+    const fontAt = (s) => CX.css(F, s);
     m.font = fontAt(fs);
     let maxW = 0;
-    lines.forEach((ln) => { const n = Array.from(ln).length; maxW = Math.max(maxW, m.measureText(ln).width + Math.max(0, n - 1) * fs * 0.01); });
+    lines.forEach((ln) => { const n = Array.from(ln).length; maxW = Math.max(maxW, m.measureText(ln).width + Math.max(0, n - 1) * fs * tk / 1000); });
     if (maxW > o.W * 0.88) { fs *= (o.W * 0.88) / maxW; m.font = fontAt(fs); }
-    const trk = fs * 0.01, lh = fs * 1.2, capH = (m.measureText("H").actualBoundingBoxAscent || fs * 0.7);
+    const trk = fs * tk / 1000, lh = fs * lhp / 100, capH = (m.measureText("H").actualBoundingBoxAscent || fs * 0.7);
     const out = { fs, font: fontAt(fs), trk, lh, capH, k, lines: [], chars: [] };
     let idx = 0, word = 0, inkT = Infinity, inkB = -Infinity, inkL = Infinity, inkR = -Infinity;
     lines.forEach((ln, li) => {
@@ -164,8 +215,11 @@
     if (!item) return null;
     P = P || {};
     const pc = P.pace || (M.textPace && M.textPace.medium) || { cd: 0.65, st: 0.04, ld: 0.95, td: 0.06, title: 1.8, gd: 0.6, strong: false };
-    const mode = P.mode === "out" || P.mode === "both" ? P.mode : "in";
-    const txt = String(P.tpl == null ? "" : P.tpl).replace(/\r\n?/g, "\n").replace(/^\s+|\s+$/g, "") || "Başlık Yazısı";
+    const mode = CX.mode(P, P.mode);
+    const txt = String(CX.get(P, "txt", P.tpl == null ? "" : P.tpl)).replace(/\r\n?/g, "\n").replace(/^\s+|\s+$/g, "") || "Başlık Yazısı";
+    // v5.5 prcust: yazı tipi / boyut / renk / harf + satır aralığı (P.cx; yoksa AE ile aynı varsayılanlar)
+    const ST = { fv: String(CX.get(P, "font", "") || ""), size: CX.num(P, "size", 55, 4, 600), trk: CX.num(P, "trk", 10, -300, 3000), lh: CX.num(P, "lh", 120, 40, 400) };
+    const inkCol = CX.col(P, "col", "#FFFFFF");
     const nChars = Math.max(1, Array.from(txt).length);
     const ease = pc.strong ? "kinStrong" : "kin", chC = pc.strong ? CH.strong : CH.soft;
     let spec = P.spec;
@@ -184,7 +238,7 @@
     const HOLD = 2.5;
     const dur = +((mode !== "out" ? T : 0) + HOLD + (mode !== "in" ? T : 0)).toFixed(3);
     const mblur = kind === "swift" || (kind === "cine" && !!spec.mblur);
-    const boxed = !!P.boxed, boxCol = hexRgb(P.boxColor, "#111212"), accCol = hexRgb(P.boxAcc, "#ACDB3C");
+    const boxed = CX.bool(P, "boxed", !!P.boxed), boxCol = hexRgb(CX.col(P, "boxCol", P.boxColor), "#111212"), accCol = hexRgb(CX.col(P, "acc", P.boxAcc), "#ACDB3C");
 
     // Zaman penceresi (AE.textWindow; çıkış klibin sonunda biter — son kare tamamen kaybolmuş)
     function win(o, Tn) {
@@ -297,7 +351,7 @@
         const r = L.rect, pad = r.h * 0.18;
         c.beginPath(); c.rect(-1e5, r.t - pad, 2e5, r.h + pad * 2); c.clip();
       }
-      c.font = L.font; c.textAlign = "left"; c.textBaseline = "alphabetic"; c.fillStyle = "#fff";
+      c.font = L.font; c.textAlign = "left"; c.textBaseline = "alphabetic"; c.fillStyle = inkCol;
       const extra = S.trk * L.fs / 1000;
       let lastX = null, lastB = null;
       for (const ch of L.chars) {
@@ -320,7 +374,7 @@
       if (S.cursor !== null && S.cursor !== undefined) {
         const ln = L.lines[0];
         if (lastX === null) { lastX = charX(L, ln.cs[0] || { line: 0, x: 0, ci: 0 }, extra); lastB = base0 + ln.base; }
-        c.globalAlpha = 1; c.fillStyle = "#fff";
+        c.globalAlpha = 1; c.fillStyle = inkCol;
         c.fillRect(lastX + L.fs * 0.06, lastB - L.capH * 1.08, Math.max(2, L.fs * 0.055), L.capH * 1.26);
       }
       c.restore();
@@ -413,7 +467,7 @@
     function draw(g, t, o) {
       o = o || {};
       if (!o.W) { o = Object.assign({ W: g.canvas.width, H: g.canvas.height, fps: 30, dur }, o); }
-      const L = layout(txt, o);
+      const L = layout(txt, o, ST);
       const w = win(o, T);
       if (mblur && animating(t, w)) {
         // Hareket bulanıklığı: 180° obtüratör (faz -90), kare ortalı N örnek; yalnız dönüşüm örneklenir.
@@ -463,5 +517,24 @@
       compose(g, t, o, L);
     }
     return { dur, draw, T, kind };
+  };
+
+  // ---------------- v5.5 prcust: Özelleştir alanları (tools/PRCUST-API.md) ----------------
+  PRM.text = function (id, P) {
+    const item = (K().text || []).find((x) => x.id === id);
+    if (!item || item.typo) return null;
+    P = P || {};
+    const T = { g: "Yazı", ge: "Text" }, B = { g: "Kutu", ge: "Box" };
+    return [
+      Object.assign({ k: "txt", t: "text", multi: true, tr: "Metin", en: "Text", def: String(P.tpl == null ? "" : P.tpl) }, T),
+      Object.assign({ k: "font", t: "font", tr: "Yazı tipi", en: "Font", def: "ZTHakimi-Black" }, T),
+      Object.assign({ k: "size", t: "num", tr: "Boyut", en: "Size", def: 55, min: 8, max: 400, step: 1, unit: "px" }, T),
+      Object.assign({ k: "col", t: "color", tr: "Renk", en: "Color", def: "#FFFFFF" }, T),
+      Object.assign({ k: "trk", t: "num", tr: "Harf aralığı", en: "Tracking", def: 10, min: -200, max: 1500, step: 5 }, T),
+      Object.assign({ k: "lh", t: "num", tr: "Satır aralığı", en: "Leading", def: 120, min: 60, max: 260, step: 5, unit: "%" }, T),
+      Object.assign({ k: "boxed", t: "bool", tr: "Kutu", en: "Box", def: !!P.boxed }, B),
+      Object.assign({ k: "boxCol", t: "color", tr: "Kutu rengi", en: "Box color", def: CX.hex6(P.boxColor) || "#111212" }, B),
+      Object.assign({ k: "acc", t: "color", tr: "Alt çizgi rengi", en: "Underline color", def: CX.hex6(P.boxAcc) || "#ACDB3C" }, B)
+    ].concat(CX.gen(P));
   };
 })();
