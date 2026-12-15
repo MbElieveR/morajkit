@@ -13,7 +13,7 @@ Moraj.ext("fx", function (AE, H) {
     var KX = "thisComp.layer(\"Kontrol\")";
     var N = function (v) { return AE.n(v); };
 
-    // @FZLIB-BEGIN (tools/fx2d-sync.js üretir — elle değiştirmeyin; kaynak: js/fx2d-lib.js)
+    // FZLIB-BEGIN (tools/fx2d-sync.js üretir — elle değiştirmeyin; kaynak: js/fx2d-lib.js)
     var FZPARTS = [
         ["",
             "function fzH(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }"],
@@ -534,7 +534,7 @@ Moraj.ext("fx", function (AE, H) {
             "return R;",
             "}"]
     ];
-    // @FZLIB-END
+    // FZLIB-END
 
     var NAMES = { fx_lightning: "Elektrik", fx_bolt: "Şimşek", fx_arc: "Enerji Yayı", fx_dash: "Enerji Çizgileri", fx_charge: "Enerji Toplama",
         fx_fire: "Ateş", fx_explosion: "Patlama", fx_spark: "Kıvılcım", fx_impact: "Darbe",

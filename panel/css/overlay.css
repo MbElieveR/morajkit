@@ -32,17 +32,6 @@
 .ov-ph.ov-flk { animation: ov-flk .9s steps(1) infinite; }
 @keyframes ov-flk { 0% { filter: brightness(1); transform: translate(0, 0); } 11% { filter: brightness(1.12); transform: translate(.4px, -.4px); } 22% { filter: brightness(.93); } 33% { filter: brightness(1.06); transform: translate(-.4px, .3px); } 44% { filter: brightness(.78); } 55% { filter: brightness(1.1); transform: translate(0, -.5px); } 66% { filter: brightness(.97); } 77% { filter: brightness(1.15); transform: translate(.3px, .4px); } 88% { filter: brightness(.9); } }
 .ov-flkv { background: radial-gradient(ellipse at center, transparent 55%, rgba(20, 12, 6, .45) 100%); }
-/* Kenar yanığı (v4.6): koyu kenar (Çarp) + kenarda akan sıcak ışık (Ekran) + kenardan doğan parlama; hepsi yumuşak, basamaksız */
-.ov-burn { background: radial-gradient(ellipse 82% 86% at 50% 50%, transparent 58%, rgba(150, 62, 22, .45) 78%, #4A1606 94%, #230802 100%); mix-blend-mode: multiply; transform-origin: 50% 50%; animation: ov-burn 5s ease-in-out infinite alternate; }
-@keyframes ov-burn { from { transform: scale(1) rotate(0); } 50% { transform: scale(1.025, .99) rotate(.4deg); } to { transform: scale(.985, 1.02) rotate(-.3deg); } }
-.ov-bglow { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.018' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='3 0 0 0 -.95 2 0 0 0 -.85 .8 0 0 0 -.35 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 160px 160px; mix-blend-mode: screen;
-  -webkit-mask-image: radial-gradient(ellipse 80% 84% at 50% 50%, transparent 52%, rgba(0, 0, 0, .55) 72%, #000 92%); mask-image: radial-gradient(ellipse 80% 84% at 50% 50%, transparent 52%, rgba(0, 0, 0, .55) 72%, #000 92%);
-  animation: ov-bflow 6s linear infinite, ov-bpulse 1.9s ease-in-out infinite alternate; }
-@keyframes ov-bflow { from { background-position: 0 0; } to { background-position: 30px -160px; } }
-@keyframes ov-bpulse { from { opacity: .6; filter: brightness(1); } 45% { opacity: .95; filter: brightness(1.25); } to { opacity: .75; filter: brightness(1.05); } }
-.pv.ovl .ov-bflash { inset: auto; width: 120%; height: 150%; left: -60%; top: -50%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 214, 160, .95), rgba(255, 138, 42, .45) 45%, rgba(255, 138, 42, 0)); mix-blend-mode: screen; opacity: 0; animation: ov-bflash 5.6s ease-in-out infinite; }
-@keyframes ov-bflash { 0% { opacity: 0; transform: translate(0, 0); } 12% { opacity: .85; } 25% { opacity: 0; transform: translate(0, 0); } 26% { transform: translate(105%, 70%); } 37% { opacity: .7; } 50% { opacity: 0; transform: translate(105%, 70%); } 51% { transform: translate(15%, 85%); } 62% { opacity: .6; } 75% { opacity: 0; transform: translate(15%, 85%); } 76% { transform: translate(110%, 0); } 87% { opacity: .8; } 100% { opacity: 0; transform: translate(110%, 0); } }
 
 /* ---- Grunge ---- */
 .ov-grunge { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='240'%3E%3Cfilter id='n' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.028' numOctaves='6' seed='9'/%3E%3CfeColorMatrix type='matrix' values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E %3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='3.4' intercept='-1.2'/%3E%3CfeFuncG type='linear' slope='3.4' intercept='-1.2'/%3E%3CfeFuncB type='linear' slope='3.4' intercept='-1.2'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='400' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); background-size: 200% auto; mix-blend-mode: overlay; animation: ov-pulse 1s steps(12) infinite, ov-j3 2s steps(1) infinite; }
@@ -132,3 +121,113 @@
 .ov-spk path { fill: #fff; transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 4px rgba(255, 213, 138, .8)); animation: ov-spk 2s ease-in-out infinite; }
 .ov-spk path.w { fill: #FFD58A; }
 @keyframes ov-spk { 0%, 100% { transform: scale(0) rotate(-35deg); opacity: 0; } 50% { transform: scale(1) rotate(10deg); opacity: 1; } }
+
+/* ==== v5.2 (ovl3): çerçeve kaplamaları + ışık zerreleri + renk ışıması ==== */
+/* Vinyet / film kapısı: SVG maske (js/overlay-pv.js) — AE maskesiyle aynı oranlar */
+.ov-gate .wv { animation: ov-weave .66s steps(1) infinite; }
+@keyframes ov-weave { 0% { transform: translate(0, 0); } 12.5% { transform: translate(.2px, -.4px); } 25% { transform: translate(-.1px, .3px); } 37.5% { transform: translate(.15px, .5px); }
+  50% { transform: translate(-.2px, -.2px); } 62.5% { transform: translate(0, .4px); } 75% { transform: translate(.1px, -.5px); } 87.5% { transform: translate(-.15px, .1px); } }
+/* Sinema şeridi: duran karede bantlar içeride; oynarken çıkar ve yeniden kayarak girer (giriş ease-out, AE ile aynı) */
+.ov-lb b { position: absolute; left: 0; right: 0; height: 12.8%; background: #000; }
+.ov-lb b.t { top: 0; animation: ov-lbt 4.4s infinite; }
+.ov-lb b.b { bottom: 0; animation: ov-lbb 4.4s infinite; }
+.ov-lb b.t::after, .ov-lb b.b::before { content: ""; position: absolute; left: 0; right: 0; height: 1px; background: rgba(255, 255, 255, 0); }
+@keyframes ov-lbt { 0%, 52% { transform: translateY(0); animation-timing-function: cubic-bezier(.55, 0, .9, .45); } 66%, 74% { transform: translateY(-101%); animation-timing-function: cubic-bezier(.1, .55, .45, 1); } 92%, 100% { transform: translateY(0); } }
+@keyframes ov-lbb { 0%, 52% { transform: translateY(0); animation-timing-function: cubic-bezier(.55, 0, .9, .45); } 66%, 74% { transform: translateY(101%); animation-timing-function: cubic-bezier(.1, .55, .45, 1); } 92%, 100% { transform: translateY(0); } }
+/* Vizör REC */
+.ov-rec .fr path, .ov-rec .fr rect { fill: none; stroke: #fff; stroke-width: .75; stroke-linecap: butt; stroke-linejoin: miter; }
+.ov-rec .fr .x { stroke-width: .5; }
+.ov-rec .fr .bo { stroke-width: .45; }
+.ov-rec .bf { fill: #fff; }
+.ov-rec { filter: drop-shadow(0 0 1px rgba(0, 0, 0, .45)); }
+.ov-rec .dot { fill: #FF3B30; animation: ov-blink 1s steps(1) infinite; }
+@keyframes ov-blink { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.pv.ovl > b.ov-rtx { inset: auto; position: absolute; color: #fff; font: 600 7.5px/1 "Hakimi", "Segoe UI", sans-serif; letter-spacing: .3px; text-shadow: 0 0 2px rgba(0, 0, 0, .5); white-space: nowrap; }
+.pv.ovl > b.ov-rtx.rec { left: calc(6% / 1.778 * 1 + 7.6%); top: calc(10.6% + 1px); }
+.pv.ovl > b.ov-rtx.tc { right: calc(3.4% + 2.2%); top: calc(10.6% + 1px); font-variant-numeric: tabular-nums; }
+.pv.ovl > b.ov-rtx.inf { left: calc(3.4% + 2.2%); bottom: calc(10.2% - 1px); font-size: 5.6px; opacity: .92; }
+@property --ovs { syntax: "<integer>"; inherits: false; initial-value: 12; }
+@property --ovf { syntax: "<integer>"; inherits: false; initial-value: 7; }
+.ov-rtx.tc i { font-style: normal; }
+.ov-rtx.tc .s { counter-reset: s var(--ovs); animation: ov-tcs 10s steps(10) infinite; }
+.ov-rtx.tc .f { counter-reset: f var(--ovf); animation: ov-tcf 1s steps(25) infinite; }
+.ov-rtx.tc .s::after { content: counter(s, decimal-leading-zero); }
+.ov-rtx.tc .f::after { content: counter(f, decimal-leading-zero); }
+@keyframes ov-tcs { from { --ovs: 12; } to { --ovs: 22; } }
+@keyframes ov-tcf { from { --ovf: 0; } to { --ovf: 25; } }
+/* Işık zerreleri */
+.ov-motes { mix-blend-mode: screen; overflow: hidden; }
+.ov-motes b { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #FFF1D2; box-shadow: 0 0 3px rgba(255, 241, 210, .9);
+  animation: ov-mote var(--d) linear var(--dl) infinite, ov-twk calc(var(--d) * .37) ease-in-out var(--dl) infinite alternate; }
+.ov-motes b.bg { filter: blur(1.4px); opacity: .7; }
+@keyframes ov-mote { 0% { transform: translate(0, 10px); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(var(--dx), -26px); opacity: 0; } }
+@keyframes ov-twk { from { filter: brightness(.55); } to { filter: brightness(1.25); } }
+/* Renk ışıması: Yumuşak Işık gradyan + köşe ışıması */
+@property --ova { syntax: "<angle>"; inherits: false; initial-value: 122deg; }
+.ov-tint { background: linear-gradient(var(--ova), #FF8A4C 15%, #4C7DFF 85%); mix-blend-mode: soft-light; opacity: .7; animation: ov-tint 10s ease-in-out infinite alternate; }
+@keyframes ov-tint { from { --ova: 100deg; } to { --ova: 160deg; } }
+.pv.ovl .ov-tglow { inset: auto; left: -35%; top: -70%; width: 110%; height: 160%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 190, 150, .55), rgba(255, 138, 76, 0));
+  mix-blend-mode: screen; animation: ov-tglow 5s ease-in-out infinite alternate; }
+@keyframes ov-tglow { from { opacity: .55; transform: translate(0, 0); } to { opacity: .95; transform: translate(6%, 8%); } }
+
+/* ==== v5.2 (ovl3): yeni arka plan önizlemeleri (.pv.bgp.b2*; renkler --g1 / --g2 / --g3) ==== */
+.bgv .g2r, .bgv .g2n, .bgv .m2a, .bgv .m2b, .bgv .t2glow, .bgv .t2scan, .bgv .w2glow { left: 0; top: 0; right: 0; bottom: 0; }
+/* Grenli gradyan */
+@property --g2a { syntax: "<angle>"; inherits: false; initial-value: 133deg; }
+.bgv .g2r { background: linear-gradient(var(--g2a), var(--g2), var(--g3)); animation: g2a 8s ease-in-out infinite alternate; }
+@keyframes g2a { from { --g2a: 116deg; } to { --g2a: 150deg; } }
+.bgv .g2l { width: 72%; height: 128%; border-radius: 50%; background: var(--g1); filter: blur(22px); mix-blend-mode: screen; opacity: .34; }
+.bgv .g2l.a { left: -12%; top: -34%; animation: g2l 8s ease-in-out infinite; }
+.bgv .g2l.b { left: 46%; top: 14%; width: 56%; height: 100%; opacity: .22; animation: g2l 8s ease-in-out -4s infinite reverse; }
+@keyframes g2l { 0%, 100% { transform: translate(0, 0) scale(1); } 25% { transform: translate(8%, 6%) scale(1.08); } 50% { transform: translate(0, 12%) scale(1); } 75% { transform: translate(-8%, 6%) scale(.94); } }
+.bgv .g2n { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 60px 60px; mix-blend-mode: overlay; opacity: .55; animation: ov-j1 .5s steps(1) infinite; }
+/* Dalga katmanları */
+.pv.b2waves { background: var(--g3); }
+.bgv .w2glow { top: 0; height: 70%; background: radial-gradient(ellipse 70% 50% at 50% 76%, var(--g1), transparent); opacity: .14; }
+.bgv .wv { animation: w2 var(--d) linear infinite; }
+.bgv .wv .b { fill: var(--g2); }
+.bgv .wv .a { fill: var(--g1); }
+@keyframes w2 { from { transform: translateX(0); } to { transform: translateX(var(--lam)); } }
+/* Sıvı doku: iki eşikli türbülans maskesi (Renk 2 orta, Renk 1 parlak) Renk 3 üstünde akar */
+.pv.b2marble { background: var(--g3); }
+.bgv .m2a, .bgv .m2b { left: -40%; top: -40%; right: -40%; bottom: -40%;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='340'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008' numOctaves='3' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 3.2 0 0 0 -1.15'/%3E%3C/filter%3E%3Crect width='600' height='340' filter='url(%23n)'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; }
+.bgv .m2a { background: var(--g2); animation: m2 16s linear infinite; }
+.bgv .m2b { background: var(--g1); filter: blur(1px);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='340'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008' numOctaves='3' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 5 0 0 0 -2.6'/%3E%3C/filter%3E%3Crect width='600' height='340' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: m2 16s linear infinite; }
+@keyframes m2 { 0% { transform: rotate(0) translate(0, 0) scale(1); } 25% { transform: rotate(5deg) translate(-10px, 6px) scale(1.05); } 50% { transform: rotate(9deg) translate(-4px, 14px) scale(1.02); } 75% { transform: rotate(4deg) translate(8px, 6px) scale(.97); } 100% { transform: rotate(0) translate(0, 0) scale(1); } }
+.bgv .m2b { animation-direction: reverse; animation-duration: 12s; }
+/* Halka dalgası */
+.pv.b2rings { background: var(--g3); }
+.bgv .r2 circle { fill: none; animation: r2 4s linear infinite; }
+.bgv .r2 .c1 { stroke: var(--g1); } .bgv .r2 .c2 { stroke: var(--g2); }
+@keyframes r2 { 0% { r: 4px; stroke-width: .35px; opacity: 0; } 12% { opacity: .95; } 100% { r: 96px; stroke-width: 2.5px; opacity: 0; } }
+.bgv .ctr { fill: var(--g1); transform-box: fill-box; transform-origin: center; animation: r2c 2s ease-out infinite; filter: drop-shadow(0 0 3px var(--g1)); }
+.pv.b2rings .bgv .ctr { stroke: none; }
+@keyframes r2c { 0% { transform: scale(1.22); } 60%, 100% { transform: scale(1); } }
+/* Uçuşan şekiller */
+.pv.b2shapes { background: var(--g3); }
+.bgv .mv { animation: s2m var(--d) linear var(--dl) infinite; }
+@keyframes s2m { from { transform: translateY(100px); } to { transform: translateY(-10px); } }
+.bgv .sp { fill: none; stroke: var(--g1); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; transform-box: fill-box; transform-origin: center; }
+.bgv .sp > * { animation: s2r var(--d2) linear infinite; transform-box: fill-box; transform-origin: center; }
+.bgv .sp.k2 { stroke: var(--g2); }
+.bgv .sp .f { fill: var(--g1); stroke: none; }
+.bgv .sp.k2 .f { fill: var(--g2); }
+@keyframes s2r { to { transform: rotate(var(--r)); } }
+/* Tekno ızgara */
+.pv.b2tech { background: var(--g3); }
+.bgv .t2glow { background: radial-gradient(ellipse 55% 60% at 50% 50%, var(--g2), transparent); opacity: .75; }
+.bgv .t2m { left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; -webkit-mask-image: radial-gradient(ellipse 58% 64% at 50% 50%, #000 20%, transparent 100%); }
+.bgv .t2g { position: absolute; left: -25px; top: -25px; right: -25px; bottom: -25px; animation: t2 4s linear infinite; }
+.bgv .t2g i { position: absolute; inset: 0; display: block; }
+.bgv .t2g .mi { background-image: linear-gradient(90deg, var(--g1) 1px, transparent 1px), linear-gradient(var(--g1) 1px, transparent 1px); background-size: 6.25px 6.25px; opacity: .22; }
+.bgv .t2g .ma { background-image: linear-gradient(90deg, var(--g1) 1.4px, transparent 1.4px), linear-gradient(var(--g1) 1.4px, transparent 1.4px); background-size: 25px 25px; opacity: .55; }
+.bgv .t2g b { position: absolute; width: 4px; height: 4px; margin: -1.3px 0 0 -1.3px; background: var(--g1); box-shadow: 0 0 4px var(--g1); animation: t2n 4s ease-in-out infinite; }
+@keyframes t2 { from { transform: translate(0, 0); } to { transform: translate(25px, 25px); } }
+@keyframes t2n { 0%, 100% { opacity: 0; } 30%, 60% { opacity: 1; } }
+.bgv .t2scan { height: 1.5px; bottom: auto; background: var(--g1); opacity: .7; box-shadow: 0 0 5px var(--g1); animation: t2s 4s linear infinite; }
+@keyframes t2s { from { transform: translateY(-8px); } to { transform: translateY(130px); } }

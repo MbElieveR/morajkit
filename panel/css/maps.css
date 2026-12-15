@@ -124,7 +124,7 @@ body.tab-maps #cta { display: none; }
 .mp-pin .mp-n { width: 20px; height: 20px; font-size: 10.5px; }
 .mp-pin > div { min-width: 0; display: flex; flex-direction: column; }
 .mp-pin small { font-size: 10.5px; color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mp .mp-pname { min-width: 0; padding: 2px 4px; margin-left: -4px; border: 0; border-radius: 5px; background: none; color: var(--tx); font: 650 12.5px/1.3 inherit; outline: none; }
+.mp .mp-pname { min-width: 0; padding: 2px 4px; margin-left: -4px; border: 0; border-radius: 5px; background: none; color: var(--tx); width: 100%; font-family: inherit; font-size: 12.5px; font-weight: 650; line-height: 1.3; outline: none; }
 .mp .mp-pname:hover { background: var(--hov); } .mp .mp-pname:focus { background: var(--pg); box-shadow: inset 0 0 0 1px var(--ln2); }
 .mp-pin .icon { width: 24px; height: 24px; }
 .mp-pin .icon:disabled { opacity: .3; pointer-events: none; }
@@ -144,3 +144,45 @@ body.tab-maps #cta { display: none; }
 .mp-msg.busy { color: var(--tx2); font-variant-numeric: tabular-nums; }
 .mp-alt-t { color: var(--tx2); }
 .mp .mp-alt { display: inline-flex; align-items: center; height: 26px; margin: 4px 0 0 6px; padding: 0 10px; border-radius: 7px; font-size: 11.5px; font-weight: 700; background: #ACDB3C; color: #0A0C0C; border: 0; cursor: pointer; }
+/* ==== maps3: birleşik arama (çevrimiçi sonuçlar), sokak ölçeği durumu, Yakındakiler ==== */
+.mp .mp-rh { margin: 6px 8px 2px; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
+.mp .mp-r .mp-k svg.mp-gl { width: 14px; height: 14px; }
+.mp .mp-nom b { color: #ACDB3C; }
+.mp-smsg.busy { color: var(--tx2); } .mp-smsg.err { color: #E5484D; }
+.mp-loc { grid-template-columns: 22px minmax(0, 1fr) auto auto auto; }
+.mp-loc.st > div { cursor: pointer; }
+.mp-loc.ref { box-shadow: inset 0 0 0 1.5px #ACDB3C; }
+.mp-loc b { display: flex; align-items: center; gap: 5px; }
+.mp-gk { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; color: var(--tx2); font-style: normal; }
+.mp-gk svg { width: 14px; height: 14px; }
+.mp-loc small em { font-style: normal; font-weight: 700; color: #ACDB3C; }
+.mp-loc .mp-lnb svg { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.mp-loc .mp-lnb { opacity: .45; } .mp-loc .mp-lnb.on { opacity: 1; color: #ACDB3C; }
+.mp-osm { margin: -4px 2px 0; font-size: 11px; color: var(--mut); }
+.mp-osm[hidden] { display: none; }
+.mp-osm.ok { color: var(--tx2); } .mp-osm.busy { color: var(--tx2); } .mp-osm.err { color: #D9822B; } .mp-osm.warn { color: #D9822B; }
+.mp-osm.ok::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #ACDB3C; vertical-align: 1px; }
+.mp-nb { display: flex; flex-direction: column; gap: 8px; padding: 10px 11px; border-radius: 12px; background: var(--mpc); box-shadow: inset 0 0 0 1px var(--ln); }
+.mp-nb[hidden] { display: none; }
+.mp-nbh { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.mp-nbh b { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tx); }
+.mp-nbh small { font-size: 11px; color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-nbc { display: flex; flex-wrap: wrap; gap: 5px; }
+.mp .mp-chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px 0 7px; border: 0; border-radius: 999px; background: var(--pg); box-shadow: inset 0 0 0 1px var(--ln2); color: var(--tx); font: 600 11.5px/1 inherit; cursor: pointer; }
+.mp .mp-chip:hover { box-shadow: inset 0 0 0 1px #ACDB3C88; }
+.mp .mp-chip.on { background: #ACDB3C; color: #0A0C0C; box-shadow: none; }
+.mp .mp-chip:disabled { opacity: .55; cursor: default; }
+.mp .mp-chip svg { width: 14px; height: 14px; }
+.mp-nbl { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--tx2); cursor: pointer; }
+.mp-nbl input { accent-color: #ACDB3C; }
+.mp-nbr { display: flex; flex-direction: column; gap: 3px; max-height: 260px; overflow: auto; }
+.mp .mp-nbi { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto 22px; align-items: center; gap: 8px; padding: 5px 6px; border: 0; border-radius: 8px; background: none; color: var(--tx); text-align: left; cursor: pointer; }
+.mp .mp-nbi:hover { background: var(--hov); }
+.mp .mp-nbi > span { min-width: 0; display: flex; flex-direction: column; }
+.mp .mp-nbi b { font-size: 12px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp .mp-nbi small { font-size: 10.5px; color: var(--mut); }
+.mp .mp-nbi em { font-style: normal; font-weight: 700; font-size: 12px; font-variant-numeric: tabular-nums; color: #ACDB3C; }
+.mp .mp-nbi .mp-k { grid-row: auto; }
+.mp-nbp { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--pg); box-shadow: inset 0 0 0 1px var(--ln2); font: 700 13px/1 inherit; font-style: normal; color: var(--tx2); }
+.mp .mp-nbi:hover .mp-nbp { background: #ACDB3C; color: #0A0C0C; box-shadow: none; }
+.mp .mp-nbi.on { opacity: .55; cursor: default; } .mp .mp-nbi.on .mp-nbp { background: none; color: #ACDB3C; }

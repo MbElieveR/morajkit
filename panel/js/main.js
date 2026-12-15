@@ -10,7 +10,7 @@
   const DEF = { lang: "tr", theme: "light", tab: "home", textPace: "soft", mode: "in", camMode: "in", camSfx: "on", camPace: "soft", transPace: "medium",
     locColor: "mint", locSize: "m", locLabel: "", locSub: "", locAcc: "", locBox: "#111212", locInk: "#F4F7EC", vars: {},
     bgA: "#ACDB3C", bgB: "#3F5A12", bgC: "#0B0D0D", lookPace: "medium", uiScale: "m", txtBoxed: "off", txtBox: "#111212", txtAcc: "#ACDB3C", tpl: "", transSfx: "on",
-    shA: "#ACDB3C", shB: "#FFFFFF", shW: "mid", shPace: "medium", shLabel: "", favs: [],
+    shA: "#ACDB3C", shB: "#FFFFFF", shW: "mid", shPace: "medium", shLabel: "", shPack: "pre", favs: [],
     txtPack: "pre", ctA: "#ACDB3C", ctInk: "#FFFFFF", ctTo: "", ctDur: "2", ctLabel: "", fxCol: "auto", fxA: "#7FD8FF", fxB: "#FFFFFF", fxSize: "m", fxPace: "medium",
     elSize: "m", elFlip: "off", elLoop: "off", ovAmt: "mid", ovBlend: "auto", ovFps: "12", dvColor: "night", dvPace: "med", dvSize: "m", clickMode: "sel", seen: [], prTextMode: "clip" };
   const TABS = ["home", "lib", "tools", "fav", "text", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "bg", "look", "sfx", "maps"];
@@ -240,6 +240,7 @@
     shW: [["thin", "thin"], ["mid", "mid"], ["bold", "bold"]],
     shPace: [["soft", "soft"], ["medium", "medium"], ["strong", "strong"]],
     txtPack: [["pre", "packPre"], ["layer", "packLayer"]],
+    shPack: [["pre", "packPre"], ["layer", "packLayer"]], // cust2: şekil paketi
     ctDur: [["1", "d1"], ["2", "d2"], ["3", "d3"], ["5", "d5"]],
     fxCol: [["auto", "fxAuto"], ["own", "fxOwn"]],
     fxSize: [["s", "sizeS"], ["m", "sizeM"], ["l", "sizeL"]],
@@ -295,7 +296,7 @@
     document.body.classList.toggle("boxed", S.txtBoxed === "on");
     r.setProperty("--g1", S.bgA); r.setProperty("--g2", S.bgB); r.setProperty("--g3", S.bgC);
     $$("[data-pals] button").forEach((b) => { const c = K.palettes.find((x) => x.id === b.dataset.pal).c; b.classList.toggle("on", c[0] === S.bgA && c[1] === S.bgB && c[2] === S.bgC); });
-    $$(".cpick:not([data-k^='map.'])").forEach((b) => { $("i", b).style.background = S[b.dataset.k]; });
+    $$(".cpick:not([data-k^='map.']):not([data-k^='cust.'])").forEach((b) => { $("i", b).style.background = S[b.dataset.k]; });
     r.setProperty("--sa", S.shA); r.setProperty("--sb", S.shB);
     r.setProperty("--sw", { thin: 2, mid: 3, bold: 4.6 }[S.shW] || 3); r.setProperty("--shp", K.shapePace[S.shPace] || 1);
     r.setProperty("--cta", S.ctA); r.setProperty("--cti", S.ctInk); r.setProperty("--fxp", K.shapePace[S.fxPace] || 1);
@@ -512,7 +513,7 @@
       case "vhs": return many(3, (i) => `<i class="bl" style="--i:${i}"></i>`) + `<i class="scan"></i><i class="roll"></i><b class="play">PLAY ▶<br><small>00:00:12:07</small></b>`;
       case "retrogrid": return `<i class="sun"></i><i class="haze"></i><i class="floor"></i>`;
     }
-    return "";
+    return window.bgInner2 ? window.bgInner2(k) : ""; // v5.2 ovl3: yeni arka planlar js/overlay-pv.js
   }
   function bgPV(p) { return `<div class="pv bgp ${p.pv}"><div class="bgv">${bgInner(p.pv)}</div></div>`; }
   function lookPV(p) {
@@ -550,7 +551,7 @@
     cardN = 0; $("[data-list=counter]").innerHTML = ["num", "measure", "time"].map((s) => section(t.secs["ct_" + s], by(K.counter, s).map((p) => card("counter", p)).join(""))).join("");
     cardN = 0; $("[data-list=fx]").innerHTML = ["energy", "fire", "air"].map((s) => section(t.secs["fx_" + s], by(K.fx, s).map((p) => card("fx", p)).join(""))).join("");
     cardN = 0; $("[data-list=el]").innerHTML = ["fire", "energy", "smoke", "fun"].map((s) => section(t.secs["el_" + s], by(K.el || [], s).map((p) => card("el", p)).join(""))).join("");
-    if (K.overlay) { cardN = 0; $("[data-list=overlay]").innerHTML = ["film", "grunge", "light", "digital"].map((s) => section(t.secs["ov_" + s] || s, by(K.overlay, s).map((p) => card("overlay", p)).join(""))).join(""); }
+    if (K.overlay) { cardN = 0; $("[data-list=overlay]").innerHTML = ["film", "frame", "light", "grunge", "digital"].map((s) => section(t.secs["ov_" + s] || s, by(K.overlay, s).map((p) => card("overlay", p)).join(""))).join(""); }
     if (K.device) { cardN = 0; $("[data-list=device]").innerHTML = ["phone", "tablet", "laptop", "combo"].map((s) => section(t.secs["dv_" + s] || s, by(K.device, s).map((p) => card("device", p)).join(""))).join(""); }
     cardN = 0; $("[data-list=shape]").innerHTML = ["arrow", "mark", "ui", "burst"].map((s) => section(t.secs["sh_" + s], by(K.shape, s).map((p) => card("shape", p)).join(""))).join("");
     // Favoriler + öne çıkanlar + genel arama (Keşfet'te yazınca tüm kütüphane)
@@ -918,6 +919,8 @@
   const custClose = () => { $("#cust").hidden = true; document.body.classList.remove("custon"); };
   async function custLoad() {
     const t = T(), body = $("#custBody");
+    if (window.FluxCust && await window.FluxCust.load()) return; // cust2: ayrıntılı Özelleştir (js/cust.js); eski host ise düz liste
+    if (window.FluxCust) window.FluxCust.reset();
     $("#custTitle").textContent = t.custNone; $("#custMsg").textContent = "";
     if (!cep) { body.innerHTML = `<p class="dhelp">${t.custHelp}</p>`; return; }
     await ensureHost();
@@ -1010,7 +1013,7 @@
         pre: (en ? p.preEn : p.pre) || "", suf: p.suf || "", label: (S.ctLabel || "").trim() || (en ? p.labelEn : p.label) || "", sep: en ? "," : ".", lang: S.lang, pace: 1 };
     }
     if (cat === "fx") return { cat, id, color: S.fxCol === "own" ? S.fxA : null, color2: S.fxCol === "own" ? S.fxB : null, size: { s: .6, m: 1, l: 1.6 }[S.fxSize] || 1, pace: K.shapePace[S.fxPace] || 1 };
-    if (cat === "shape") return { cat, id, color: S.shA, color2: S.shB, width: K.shapeWidth[S.shW] || 10, pace: K.shapePace[S.shPace] || 1, label: (S.shLabel || "").trim() || T().btnPh };
+    if (cat === "shape") return { cat, id, color: S.shA, color2: S.shB, width: K.shapeWidth[S.shW] || 10, pace: K.shapePace[S.shPace] || 1, label: (S.shLabel || "").trim() || T().btnPh, pack: S.shPack };
     if (cat === "look") return { cat, id, power: K.lookPace[S.lookPace] || 2 };
     if (cat === "el") {
       const p = (K.el || []).find((x) => x.id === id) || {};
@@ -1048,6 +1051,10 @@
       // v4.8 Premiere Konum: öğe panelde PNG'ye çizilir, host içe aktarır (js/prloc.js)
       const P0 = Object.assign(payload(cat, id), extra || {}), pp = await window.PRLOC.prep(P0, evalScript);
       res = pp.err ? pp.err : String(await evalScript(`Moraj.run(${JSON.stringify(Object.assign(P0, pp))})`) || "");
+    } else if (!isPR && cat === "fx" && window.FluxFxClip && await fxNoMod()) {
+      // v5.2: fx.jsx AE'ye yüklenemediyse Elementler yine eklenir: panelde çizilen şeffaf video klip (js/prv-fx.js)
+      res = await window.FluxFxClip.run(id, payload(cat, id), (u) => status(t.pcProg(Math.round(u * 100)), "busy"));
+      if (/^OK\|/.test(res)) { const q = res.split("|"); q[2] = (q[2] ? q[2] + "," : "") + "FX_CLIP"; res = q.join("|"); }
     } else res = String(await evalScript(`Moraj.run(${JSON.stringify(Object.assign(payload(cat, id), extra || {}))})`) || "");
     c.classList.remove("busy");
     const parts = res.split("|");
@@ -1059,9 +1066,17 @@
       status(t.noHost, "warn");
     } else {
       let m = t.errors[parts[1]] || parts[1] || res;
+      // v5.2: NO_MOD -> modülün tam yükleme hatası (dosya / satır) da gösterilir
+      if (parts[1] === "NO_MOD") { const me = (window.FluxHost.modErr || {})[parts[2]] || window.FluxHost.hostErr || ""; parts[2] = parts[2] + ".jsx" + (me ? " — " + me : ""); }
       if (typeof m === "function") m = m(parts[2]);
       status(parts[1] === "EX" || parts[1] === "FX_PARAM" ? `${m} ${parts.slice(2).join("|")}` : m, "err");
     }
+  }
+
+  // v5.2: fx.jsx kayıtlı mı (yüklenemediyse Elementler video klip yoluna düşer)
+  async function fxNoMod() {
+    if (!cep || !window.PRCLIP || !window.PRCLIP.supports("fx", "fx_fire", {})) return false;
+    return String(await evalScript("(typeof Moraj === 'object' && Moraj && Moraj.has) ? Moraj.has('fx') : '0'") || "") !== "1";
   }
 
   // ---------------- v4.9 Premiere hazır klip (js/prclip.js + js/prv-*.js) ----------------
@@ -1261,7 +1276,7 @@
     $("#locLabel").placeholder = t.lblTextPh; $("#locSub").placeholder = t.lblSubPh;
     $("#locLabel").value = S.locLabel; $("#locSub").value = S.locSub;
     $("#tplText").placeholder = t.tplPh; $("#tplText").value = S.tpl || "";
-    $$(".cpick:not([data-k^='map.'])").forEach((b) => { $("span", b).textContent = t[b.dataset.lbl]; b.title = t.custom; });
+    $$(".cpick:not([data-k^='map.']):not([data-k^='cust.'])").forEach((b) => { $("span", b).textContent = t[b.dataset.lbl]; b.title = t.custom; });
     $("#steps").innerHTML = t.steps.map((s, i) => `<li><em>${i + 1}</em><div><b>${s[0]}</b><p>${s[1]}</p>${i === 0 ? `<button class="btn primary track" id="trackBtn" data-cat="track" data-id="track_camera"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="1.6"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3"/></svg>${t.trackBtn}</button>` : i === 1 ? `<button class="btn track gnd" id="groundBtn" data-cat="loc" data-id="ground"><svg viewBox="0 0 20 20"><path d="M2 14.5 8 11l10 3.5-6 3.5z"/><path d="M8 11V3.5M8 3.5l3 1.6-3 1.6"/></svg>${t.groundBtn}</button>` : ""}</div></li>`).join("");
     $$(".pane").forEach((p) => { p.classList.toggle("on", p.dataset.pane === S.tab); p.classList.toggle("stagger", !!stagger); });
     $$("[data-t]").forEach((el) => { el.textContent = t[el.dataset.t]; });
@@ -1304,7 +1319,8 @@
   let popK = null;
   // Haritalar "Özel" renkleri aynı seçiciyi kullanır: anahtar "map.<renk>" -> window.FluxMaps.getCol / setCol
   const isMapK = (k) => /^map\./.test(k || "") && !!window.FluxMaps;
-  const colGet = (k) => String((isMapK(k) ? window.FluxMaps.getCol(k.slice(4)) : S[k]) || "#000000");
+  const isCustK = (k) => /^cust\./.test(k || "") && !!window.FluxCust; // cust2: Özelleştir renkleri
+  const colGet = (k) => String((isCustK(k) ? window.FluxCust.getCol(k) : isMapK(k) ? window.FluxMaps.getCol(k.slice(4)) : S[k]) || "#000000");
   function openPop(btn) {
     const pop = $("#cpop"); popK = btn.dataset.k;
     const cur = colGet(popK);
@@ -1317,6 +1333,7 @@
   }
   const setCol = (c) => {
     if (!/^#[0-9a-fA-F]{6}$/.test(c)) return;
+    if (isCustK(popK)) { window.FluxCust.setCol(popK, c.toUpperCase()); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === colGet(popK))); return; }
     if (isMapK(popK)) { window.FluxMaps.setCol(popK.slice(4), c.toUpperCase()); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === colGet(popK))); return; }
     S[popK] = c.toUpperCase(); save(); applyVars(); $$('.card[data-cat="loc"]').forEach(refreshLoc); if (window.fx2dRecolor && S.fxCol === "own" && (popK === "fxA" || popK === "fxB")) window.fx2dRecolor(S.fxA, S.fxB); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === S[popK])); };
   document.addEventListener("click", (e) => {

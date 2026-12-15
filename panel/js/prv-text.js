@@ -65,7 +65,7 @@
     g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
   }
 
-  // ---------------- Yerleşim (AE yeni başlık: boyut H*0.085, kalınlık 900, izleme 10, ortalı, satır aralığı %120) ----------------
+  // ---------------- Yerleşim (AE yeni başlık AE.titleSize: 55 px @1080 kısa kenar, kalınlık 900, izleme 10, ortalı, satır aralığı %120) ----------------
   // Harf konumları önek genişliklerinden (kerning dahil) ölçülür.
   function layout(txt, o) {
     const k = Math.min(o.W, o.H) / 1080, fam = o.font || '"Menda", "Hakimi", "Segoe UI", sans-serif';
@@ -74,7 +74,7 @@
     const key = [txt, o.W, o.H, fam, ready].join("\u0001");
     if (layout.c && layout.c.key === key) return layout.c.L;
     const m = measureCtx(), lines = txt.split("\n");
-    let fs = 91.8 * k;
+    let fs = 55 * k; // cust2: eski 91.8'in ~%60'ı (AE ile aynı)
     const fontAt = (s) => `900 ${s.toFixed(2)}px ${fam}`;
     m.font = fontAt(fs);
     let maxW = 0;

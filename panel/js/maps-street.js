@@ -166,7 +166,10 @@
     if (!Array.isArray(J.elements)) throw new NetErr("OVP_BAD");
     return J;
   }
-  async function overpass(q) {
+  // Overpass görgü kuralı: aynı anda tek sorgu (yükleyici + Yakındakiler sıraya girer), sunucu başına 1 istek / sn, önbellek
+  let ovpQ = Promise.resolve();
+  function overpass(q) { const r = ovpQ.then(() => overpass1(q)); ovpQ = r.catch(() => { }); return r; }
+  async function overpass1(q) {
     const k = "o_" + hash(q), c = cGet(k, 7 * DAY);
     if (c) { try { return { J: JSON.parse(c), cached: true, size: c.length }; } catch (e) { } }
     let err = null;
@@ -189,33 +192,48 @@
   // ---------------- Kapsam + veri ----------------
   function aspect() { const a = (root.FluxMaps && root.FluxMaps.state && root.FluxMaps.state().aspect) || "16:9", p = a.split(":").map(Number); return p[0] / p[1] || 16 / 9; }
   // görünüm (pinler + yarıçap) -> indirme planı: veri kutusu görünümden %20 büyük (küçük eklemelerde yeniden indirme yok)
+  // v.r0: genişletilmemiş görünümün kısa yarı kenarı (sahnelerde veri kutusu 2 kata kadar büyür; yol ayrıntısı son kadraja göre)
   function plan(v, lay) {
-    const hx = Math.round(v.hx * 1.2), hy = Math.round(v.hy * 1.2), R = Math.min(v.hx, v.hy), bb = FM.osmBox(v.lat, v.lon, hx, hy);
+    const hx = Math.round(v.hx * 1.2), hy = Math.round(v.hy * 1.2), R = v.r0 || Math.min(v.hx, v.hy), bb = FM.osmBox(v.lat, v.lon, hx, hy);
     const sets = ["base"]; if (lay.stops) sets.push("stops"); if (lay.bldg && R <= 2000) sets.push("bldg");
     const res = R <= 2600;
     return { box: { lat: v.lat, lon: v.lon, hx, hy }, bb, sets, res, qs: sets.map((s) => FM.osmQuery(bb, s, R, false)), key: [v.lon.toFixed(5), v.lat.toFixed(5), hx, hy, sets.join("+")].join("|") };
   }
-  function view(asp) { return SS.pins.length ? FM.pinView(SS.pins, SS.R, asp || aspect()) : null; }
+  // pin kaynağı: Sokak / Yer listesi ya da sokak ölçeğindeki diğer sahneler (FluxMaps.streetSrc: { pins, R, ext, max })
+  function src() { const s = root.FluxMaps && root.FluxMaps.streetSrc ? root.FluxMaps.streetSrc() : null; return s || { pins: SS.pins, R: SS.R, ext: 1, max: MAXR, own: true }; }
+  // sahne kadrajının etrafındaki ek alan (küre yakınlaşması / eğik kamera için): veri kutusu en çok ~6 km yarı kenar
+  const extOf = (r0) => Math.max(1.25, Math.min(2, 6000 / Math.max(1, r0)));
+  function view(asp) {
+    const s = src(); if (!s.pins.length) return null;
+    const v = FM.pinView(s.pins, s.R, asp || loadAsp || aspect()); v.r0 = Math.min(v.hx, v.hy); v.max = s.max || MAXR;
+    if (!s.own) { const e = extOf(v.r0); v.hx = Math.round(v.hx * e); v.hy = Math.round(v.hy * e); }
+    return v;
+  }
   // eldeki veri bu görünümü karşılıyor mu (kutu içinde, aynı yol ayrıntısı, aynı ek katmanlar, çok büyük değil)
   function covers(c, v) {
     if (!c || !v) return false;
     const p = plan(v, SS.lay), d = FM.ll2m(v.lat, v.lon, c.box.lat, c.box.lon);
     return Math.abs(d[0]) + v.hx <= c.box.hx * 1.001 && Math.abs(d[1]) + v.hy <= c.box.hy * 1.001 && p.res === c.res && p.sets.join() === c.sets.join() && v.hx >= c.box.hx * 0.4;
   }
-  let want = 0;
-  async function load(force) {
+  let want = 0, loadAsp = 0;
+  // asp: klip için komp oranı (veri o kadrajı da kapsasın); yalnız bu yüklemede geçerli
+  async function load(force, asp) {
+    if (asp) { loadAsp = asp; try { return await load1(force); } finally { loadAsp = 0; } }
+    return load1(force);
+  }
+  async function load1(force) {
     const v = view();
     if (!v) { setStatus("", ""); refresh(); return; }
-    if (Math.min(v.hx, v.hy) > MAXR) { setStatus("err", "FAR"); refresh(); return; }
+    if (v.r0 > v.max) { setStatus("err", "FAR"); refresh(); return; }
     if (!force && covers(cur, v)) { if (status.k === "err" || status.k === "") status = { k: cur.info.stale ? "stale" : "ok", d: "" }; refresh(); return; }
     want++;
-    if (busy) return; // bitince "want" denetlenir
+    if (busy) { while (busy) await sleep(60); return; } // bitince "want" denetlenir
     busy = true; setStatus("busy", "");
     try {
       while (want) {
         want = 0;
         const vv = view(); if (!vv) break;
-        if (Math.min(vv.hx, vv.hy) > MAXR) { setStatus("err", "FAR"); break; }
+        if (vv.r0 > vv.max) { setStatus("err", "FAR"); break; }
         if (!force && covers(cur, vv)) { setStatus(cur.info.stale ? "stale" : "ok", ""); continue; }
         force = false;
         const p = plan(vv, SS.lay);
@@ -305,25 +323,23 @@
     [[0.5, 0.56, "gen"], [0.3, 0.4, "hosp"], [0.7, 0.36, "metro"]].forEach((q) => drawPinAt(ctx, m, { kind: q[2] }, 2, q[0] * W, q[1] * H, false));
   }
   let lastCam = null;
-  function draw(cv, m, t, h) {
-    const ctx = cv.getContext("2d"), W = m.W, H = m.H, p = m.pal, A = m.A, f = m.f, ST = FM.ST, E = FM.E, O = FM.O, z0 = m.z || 1;
-    ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
-    ctx.clearRect(0, 0, W, H); ctx.fillStyle = m.sty.bg; ctx.fillRect(0, 0, W, H);
-    if (m.empty) { placeholder(ctx, m); lastCam = null; return; }
-    const base = ctx.getTransform(), len = m.plan.len, C = FM.camAt(m.plan.K, t, W, H, 1 + 0.08 * E(t / len)), z = C[2], rz = Math.sqrt(z);
-    lastCam = C; m.lastCam = C; // klip çizimi (js/prv-maps.js) önizlemenin tıklama kamerasını bozmasın
-    const scr = (x, y) => [W / 2 + (x - C[0]) * z, H / 2 + (y - C[1]) * z];
+  // Altlık (zemin, su, park, yollar, raylı hatlar, duraklar, yazılar): C = [kadraj merkezi x, y (model px), yakınlık]; W x H çıkış.
+  // Sokak / Yer sahnesi ve sokak ölçeğindeki diğer sahneler (js/maps.js) bunu kullanır. o: { labels, alpha, noLab }
+  function base(ctx, m, t, C, W, H, o) {
+    o = o || {};
+    const p = m.pal, A = m.A, f = m.f, ST = FM.ST, E = FM.E, O = FM.O, z0 = m.z || 1, z = C[2], rz = Math.sqrt(z), al = o.alpha === undefined ? 1 : o.alpha;
+    const b0 = ctx.getTransform(), scr = (x, y) => [W / 2 + (x - C[0]) * z, H / 2 + (y - C[1]) * z];
+    const fade = (T0, D) => O((t - T0) / D) * al;
+    ctx.globalAlpha = fade(ST.land[0], ST.land[1]); ctx.fillStyle = p.ground; ctx.fillRect(0, 0, W, H);
     ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-C[0], -C[1]);
     ctx.lineJoin = "round"; ctx.lineCap = "round";
-    const fade = (T0, D) => O((t - T0) / D);
-    ctx.globalAlpha = fade(ST.land[0], ST.land[1]); ctx.fillStyle = p.ground; ctx.fillRect(-W * 0.15, -H * 0.15, W * 1.3, H * 1.3);
     ctx.globalAlpha = fade(ST.water[0], ST.water[1]);
     if (m.prk.length) { pth(ctx, m.prk, true); ctx.fillStyle = p.park; ctx.fill(); }
     for (const r of m.riv) { pth(ctx, [r.p], false); ctx.lineWidth = r.sw / rz; ctx.strokeStyle = p.water; ctx.stroke(); }
     if (m.wat.length) { pth(ctx, m.wat, true); ctx.fillStyle = p.water; ctx.fill("nonzero"); }
     if (m.bld.length) { ctx.globalAlpha = fade(ST.bld[0], ST.bld[1]); pth(ctx, m.bld, true); ctx.fillStyle = p.bldg; ctx.fill(); }
     if (m.adm.length) { ctx.globalAlpha = fade(ST.adm[0], ST.adm[1]) * 0.8; pth(ctx, m.adm, false); ctx.setLineDash([10 * f, 7 * f]); ctx.lineCap = "butt"; ctx.lineWidth = 1.6 * f; ctx.strokeStyle = p.adm; ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = "round"; }
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = al;
     for (const rc of FM.ROADS) {
       const L = m.roads[rc]; if (!L || !L.length) continue;
       const u = E((t - ST.road[rc]) / (A * ST.roadD)); if (u <= 0) continue;
@@ -332,12 +348,13 @@
     const ur = E((t - ST.rail) / (A * ST.railD));
     if (ur > 0) for (const g of m.rail) { pth(ctx, trimmed(g.p, ur), false); ctx.lineWidth = (g.k === "tram" ? 3 : 4.2) * f * z0 / rz; ctx.strokeStyle = g.col || p[g.k] || p.train; ctx.stroke(); }
     if (m.stp.length && t > ST.stops) { ctx.globalAlpha = fade(ST.stops, 0.5); ctx.beginPath(); for (const s of m.stp) { ctx.moveTo(s[0] + 2.5 * f, s[1]); ctx.arc(s[0], s[1], 2.5 * f, 0, Math.PI * 2); } ctx.fillStyle = p.se; ctx.fill(); ctx.globalAlpha = 1; }
-    ctx.setTransform(base);
+    ctx.setTransform(b0); ctx.globalAlpha = 1;
     // altlık yazıları (ana yol / semt adları): konumu haritayla, boyutu sabit (AE: ölçek / kamera)
-    if (m.lab.length && h.labelsOn()) {
+    if (m.lab.length && o.labels !== false && !o.noLab) {
       m.lab.forEach((lb, i) => {
         const T0 = ST.lab + i * ST.labStep; if (t < T0) return;
-        const a = O((t - T0) / 0.35) * (lb.k === "pl" ? 0.6 : lb.k === "rd" ? 0.85 : 1), dy = (1 - O((t - T0) / 0.45)) * 8 * f, q = scr(lb.x, lb.y);
+        const a = O((t - T0) / 0.35) * (lb.k === "pl" ? 0.6 : lb.k === "rd" ? 0.85 : 1) * al, dy = (1 - O((t - T0) / 0.45)) * 8 * f, q = scr(lb.x, lb.y);
+        if (q[0] < -400 * f || q[0] > W + 400 * f || q[1] < -100 * f || q[1] > H + 100 * f) return;
         ctx.save(); ctx.globalAlpha = a; ctx.translate(q[0], q[1] + dy); if (lb.a) ctx.rotate(lb.a * Math.PI / 180);
         ctx.font = `${lb.k === "pl" ? 700 : 600} ${lb.sz}px Menda, "ZT Hakimi", system-ui, sans-serif`;
         if ("letterSpacing" in ctx) ctx.letterSpacing = lb.caps ? (lb.sz * 0.12) + "px" : "0px";
@@ -347,11 +364,87 @@
       });
       if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
     }
+    return scr;
+  }
+  // atıf (sabit köşe; ODbL)
+  function attr(ctx, m, t, W, H, a) {
+    const f = m.f;
+    ctx.globalAlpha = FM.O((t - FM.ST.attr) / 0.5) * 0.7 * (a === undefined ? 1 : a); ctx.font = `500 ${Math.round(15 * f)}px Menda, system-ui, sans-serif`; ctx.textAlign = "right"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = m.pal.ink;
+    ctx.fillText((m.L || lang()) === "en" ? "© OpenStreetMap contributors" : "© OpenStreetMap katkıda bulunanlar", W - 22 * f, H - 20 * f); ctx.globalAlpha = 1;
+  }
+  function draw(cv, m, t, h) {
+    const ctx = cv.getContext("2d"), W = m.W, H = m.H, E = FM.E;
+    ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+    ctx.clearRect(0, 0, W, H); ctx.fillStyle = m.sty.bg; ctx.fillRect(0, 0, W, H);
+    if (m.empty) { placeholder(ctx, m); lastCam = null; return; }
+    const len = m.plan.len, C = FM.camAt(m.plan.K, t, W, H, 1 + 0.08 * E(t / len));
+    lastCam = C; m.lastCam = C; // klip çizimi (js/prv-maps.js) önizlemenin tıklama kamerasını bozmasın
+    const scr = base(ctx, m, t, C, W, H, { labels: h.labelsOn() });
     // pinler: liste sırasıyla tek tek
     m.pins.forEach((pp, i) => { const q = scr(pp.x, pp.y); drawPinAt(ctx, m, pp, t - m.plan.T[i], q[0], q[1], true); });
-    // atıf (sabit köşe)
-    ctx.globalAlpha = fade(ST.attr, 0.5) * 0.7; ctx.font = `500 ${Math.round(15 * f)}px Menda, system-ui, sans-serif`; ctx.textAlign = "right"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = p.ink;
-    ctx.fillText((m.L || lang()) === "en" ? "© OpenStreetMap contributors" : "© OpenStreetMap katkıda bulunanlar", W - 22 * f, H - 20 * f); ctx.globalAlpha = 1;
+    attr(ctx, m, t, W, H);
+  }
+
+  // ---------------- Sokak ölçeğindeki sahneler (Dünya Yakınlaşma, Konum Pini, Rota, Kamera Uçuşu) ----------------
+  // Model genişletilmiş sanal tuvalde kurulur (W·e x H·e, aynı px/m): merkezdeki W x H son kadrajdır; e (1.25–2) uzaklaşma ve eğik kamera payı.
+  // locs: [{ n, kind, lat, lon }], R: tek pin çevresindeki yarıçap (m). Veri kadrajı kapsamıyorsa null (sahne ülke ölçeğinde çizilir).
+  function sceneModel(st, W, H, L, sty, locs, R) {
+    if (!cur || !locs || !locs.length) return null;
+    const v0 = FM.pinView(locs, R || 1000, W / H), r0 = Math.min(v0.hx, v0.hy), e = extOf(r0);
+    const d = FM.ll2m(v0.lat, v0.lon, cur.box.lat, cur.box.lon);
+    if (Math.abs(d[0]) + v0.hx > cur.box.hx * 1.001 || Math.abs(d[1]) + v0.hy > cur.box.hy * 1.001) return null;
+    const f = Math.min(W, H) / 1080, WE = W * e, HE = H * e;
+    const pins = locs.map((p) => { const q = FM.ll2m(p.lat, p.lon, cur.box.lat, cur.box.lon); return { n: p.n, kind: p.kind, x: Math.round(q[0] * 10) / 10, y: Math.round(q[1] * 10) / 10 }; });
+    const m = FM.street(cur.U, WE, HE, { lay: SS.lay, labels: st.labels !== false, view: { x: d[0], y: d[1], hx: v0.hx * e, hy: v0.hy * e }, pins, names: ["mw", "pr"], f, zr: r0, zoom: (e * 1.08 - 1) * 100 });
+    return Object.assign(m, { VW: WE, VH: HE, W, H, e, f, sty, pal: FM.streetPal(sty), ll: locs.map((p) => ({ lat: +p.lat, lon: +p.lon })), vw: { x: d[0], y: d[1], hx: v0.hx, hy: v0.hy }, v0 });
+  }
+  // eldeki veri bu yerleri kapsıyor mu (sahne, verilen oranda)
+  function sceneCovers(locs, R, asp) {
+    if (!cur || !locs || !locs.length) return false;
+    const v0 = FM.pinView(locs, R || 1000, asp || aspect()), d = FM.ll2m(v0.lat, v0.lon, cur.box.lat, cur.box.lon);
+    return Math.abs(d[0]) + v0.hx <= cur.box.hx * 1.001 && Math.abs(d[1]) + v0.hy <= cur.box.hy * 1.001;
+  }
+
+  // ---------------- Yakındakiler (Overpass around:R; tek sorgu, önbellekli) ----------------
+  const NB = {
+    rail: { r: 5000, q: (A) => `nwr["railway"~"^(station|halt)$"]${A};nwr["public_transport"="station"]${A};node["railway"="tram_stop"]${A};` },
+    uni: { r: 8000, q: (A) => `nwr["amenity"~"^(university|college)$"]${A};` },
+    school: { r: 2500, q: (A) => `nwr["amenity"="school"]${A};` },
+    hosp: { r: 6000, q: (A) => `nwr["amenity"="hospital"]${A};nwr["healthcare"="hospital"]${A};` },
+    bus: { r: 800, q: (A) => `node["highway"="bus_stop"]${A};node["public_transport"="platform"]["bus"="yes"]${A};` },
+    mall: { r: 6000, q: (A) => `nwr["shop"="mall"]${A};` }
+  };
+  const NB_KIND = { rail: "train", uni: "uni", school: "school", hosp: "hosp", bus: "bus", mall: "mall" };
+  function nbQuery(lat, lon, cat) { const c = NB[cat]; return `[out:json][timeout:25];(${c.q(`(around:${c.r},${(+lat).toFixed(5)},${(+lon).toFixed(5)})`)});out tags center qt;`; }
+  // ham Overpass öğeleri -> en yakın N (düz çizgi / büyük daire mesafesi, m); aynı adlı istasyon girişleri / perönler tekilleşir
+  function nbRank(els, lat, lon, cat, L, N) {
+    N = N || 8; L = L || lang();
+    const out = [];
+    for (const e of els || []) {
+      const c = e.lat != null ? [e.lon, e.lat] : e.center ? [e.center.lon, e.center.lat] : null, tg = e.tags || {};
+      if (!c) continue;
+      let n = (L === "en" && tg["name:en"]) || tg.name || tg["name:tr"] || "";
+      if (!n && cat !== "bus") continue;
+      const kk = ["railway", "public_transport", "amenity", "healthcare", "highway", "shop"].find((k) => tg[k]) || "";
+      let kind = FM.pinKind(kk, tg[kk] || "", tg, n);
+      if (kind === "gen" || (cat !== "rail" && cat !== "bus")) kind = NB_KIND[cat];
+      if (cat === "rail" && kind === "bus") kind = "train";
+      out.push({ n: n || "", kind, k: kk, v: tg[kk] || "", lat: +c[1], lon: +c[0], d: FM.hav([+lon, +lat], c) * 1000, id: (e.type || "").charAt(0) + e.id });
+    }
+    out.sort((a, b) => a.d - b.d);
+    const res = [];
+    for (const x of out) {
+      if (x.d < 25) continue; // seçili yerin kendisi (ör. hastanenin kendisi aranmışsa) listelenmez
+      const nn = FM.norm(x.n);
+      if (res.some((y) => (nn ? FM.norm(y.n) === nn && FM.hav([x.lon, x.lat], [y.lon, y.lat]) < 0.6 : FM.hav([x.lon, x.lat], [y.lon, y.lat]) < 0.03))) continue;
+      res.push(x); if (res.length >= N) break;
+    }
+    return res;
+  }
+  async function nearby(lat, lon, cat, L) {
+    if (!NB[cat]) return { r: [], R: 0 };
+    const r = await overpass(nbQuery(lat, lon, cat));
+    return { r: nbRank(r.J.elements, lat, lon, cat, L), R: NB[cat].r, cached: !!r.cached };
   }
 
   // ---------------- AE yükü ----------------
@@ -374,7 +467,9 @@
     metro: '<path d="M4.5 15V5h2.6l2.9 4.1L12.9 5h2.6v10h-2.3V8.9L10 12.7 6.8 8.9V15z"/>',
     tram: '<path d="M6 7.5h8l.5.8v6.2h-9V8.3zM9.4 7.5V5.4H7V4.2h6v1.2h-2.4v2.1zM7.4 9v2.6h5.2V9zM6.6 15.2h1.8l-.9 1.8H5.7zm5 0h1.8l.9 1.8h-1.8z"/>',
     train: '<path d="M6 3.8h8l1 1v7.4l-1 .9H6l-1-.9V4.8zm1 1.6v3.4h6V5.4zm0 5v1.4h1.4v-1.4zm4.6 0v1.4H13v-1.4zM7.4 14h1.8l-1.3 2.4H6.1zm3.4 0h1.8l1.3 2.4h-1.8z"/>',
-    bus: '<path d="M4.8 4h10.4l.6.8v8.4H4.2V4.8zm.9 1.2v4h8.6v-4zm0 5.4v1.2h1.6v-1.2zm7 0v1.2h1.6v-1.2zM5 13.2h2.4V16H5zm7.6 0H15V16h-2.4z"/>'
+    bus: '<path d="M4.8 4h10.4l.6.8v8.4H4.2V4.8zm.9 1.2v4h8.6v-4zm0 5.4v1.2h1.6v-1.2zm7 0v1.2h1.6v-1.2zM5 13.2h2.4V16H5zm7.6 0H15V16h-2.4z"/>',
+    school: '<path d="m10 3.2 6.6 4.4H3.4zM4.6 8.6h10.8v8.2h-3.8v-3.6H8.4v3.6H4.6zm1.6 1.6v1.8h1.8v-1.8zm5.8 0v1.8h1.8v-1.8z"/>',
+    mall: '<path d="M4.4 7.2h11.2l.8 9.6H3.6zM7 7.2V6a3 3 0 0 1 6 0v1.2h-1.6V6a1.4 1.4 0 0 0-2.8 0v1.2z"/>'
   };
   const kIcon = (k) => `<svg viewBox="0 0 20 20" class="mp-gl">${SVG[k] || SVG.gen}</svg>`;
   const ICO = {
@@ -382,7 +477,7 @@
     up: '<svg viewBox="0 0 20 20"><path d="m5 12 5-5 5 5"/></svg>', down: '<svg viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></svg>',
     del: '<svg viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></svg>', plus: '<svg viewBox="0 0 20 20"><path d="M10 4.5v11M4.5 10h11"/></svg>'
   };
-  function setStatus(k, d) { status = { k, d }; renderStat(); }
+  function setStatus(k, d) { status = { k, d }; renderStat(); if (root.FluxMaps && root.FluxMaps.osmStat) root.FluxMaps.osmStat(); }
   function renderStat() {
     const s = el && $("#mpSStat", el); if (!s) return;
     const t = T(), E2 = (t.err || {});
@@ -396,6 +491,14 @@
       cls += status.k === "stale" ? " warn" : " ok";
     }
     s.className = cls; s.textContent = txt;
+  }
+  // sahnelerin durum satırı (js/maps.js #mpOsm): { k, d } + hazır metin
+  function statusOf() {
+    const t = T(), E2 = (t.err || {});
+    if (status.k === "busy") return { k: "busy", txt: t.loading || "…" };
+    if (status.k === "err") return { k: "err", d: status.d, txt: E2[status.d] || E2.OVP_NET || status.d };
+    if (cur) return { k: status.k === "stale" ? "stale" : "ok", txt: (cur.info.cached ? t.cached || "" : "") + (status.k === "stale" ? " · " + (t.stale || "") : "") };
+    return { k: "", txt: "" };
   }
   function renderRes(msg) {
     const r = el && $("#mpSRes", el); if (!r) return;
@@ -529,5 +632,7 @@
     return p;
   }
   root.FluxStreet = { ui, model, draw, payload, load, clickAt, geocode, reverse, overpass, ovpCheck, fromPhoton, fromNominatim, plan, view, covers, addPin, select,
+    base, attr, pinAt: drawPinAt, pinPath, sceneModel, sceneCovers, extOf, nearby, nbQuery, nbRank, NB, kIcon, typeName, statusOf, busy: () => busy,
+    photonDown: () => Date.now() < photonDown, setPhotonDown: () => { photonDown = Date.now() + 5 * 60000; },
     state: () => SS, data: () => cur, hasData: () => !!(cur && SS.pins.length && covers(cur, view())), _set: (O) => { cur = O; }, _photonUp: () => { photonDown = 0; } };
 })(typeof window !== "undefined" ? window : this);

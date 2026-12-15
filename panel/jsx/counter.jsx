@@ -62,11 +62,18 @@ Moraj.ext("counter", function (AE, H) {
             "try { " + nm + " = \"\" + thisComp.layer(" + AE.q(nm === "pre" ? "Ön Ek" : "Son Ek") + ").text.sourceText; } catch (err) { }\n" +
             "if (/^\\s*$/.test(" + nm + ")) { " + nm + " = \"\"; }\n";
     }
+    // cust2: binlik ayracı da kılavuz yazı katmanından ("Binlik Ayracı"; boş = ayraç yok). Ondalık işareti ayraçtan türetilir.
+    function sepText(B) {
+        return "var sep = " + AE.q(B.sep) + ";\n" +
+            "try { sep = \"\" + thisComp.layer(\"Binlik Ayracı\").text.sourceText; } catch (err) { }\n" +
+            "if (sep.length > 3) { sep = sep.substr(0, 3); }\n" +
+            "var dp = sep === \",\" ? \".\" : (sep === \".\" ? \",\" : " + AE.q(B.dp) + ");\n";
+    }
     function numberExpr(B, delay) {
         return FMT_FN + valExpr(delay) +
             "var n = Math.round(Math.min(Math.max(" + effV("Ondalık") + ", 0), 6));\n" +
-            guideText("pre", B.pre) + guideText("suf", B.suf) +
-            "pre + fmt(v, n, " + AE.q(B.sep) + ", " + AE.q(B.dp) + ") + suf";
+            guideText("pre", B.pre) + guideText("suf", B.suf) + sepText(B) +
+            "pre + fmt(v, n, sep, dp) + suf";
     }
     // Süre sayaçları için doğrusal (gerçek zamanlı) ilerleme
     function linExpr(delay) {
@@ -136,10 +143,19 @@ Moraj.ext("counter", function (AE, H) {
         var k = B.k;
         var A = txt(B, B.pre, 40 * k, "Ön Ek", { left: true, light: true, x: 40 * k, y: 60 * k });
         var Z = txt(B, B.suf, 40 * k, "Son Ek", { left: true, light: true, x: 40 * k, y: 115 * k });
+        var Y = txt(B, B.sep, 40 * k, "Binlik Ayracı", { left: true, light: true, x: 40 * k, y: 170 * k });
         try { A.guideLayer = true; } catch (e1) { }
         try { Z.guideLayer = true; } catch (e2) { }
-        B.edit.push(A, Z);
+        try { Y.guideLayer = true; } catch (e3) { }
+        B.edit.push(A, Z, Y);
     }
+    // cust2: zemin (arka halka / boş çubuk) rengi ayrı kontrol
+    function zemin(B, col) {
+        AE.colorCtl(B.K, "Zemin Rengi", col); B.ctl.push("Zemin Rengi");
+        return eff("Zemin Rengi");
+    }
+    // cust2: zaman biçimi (Biçim sürgüsü: 0 / 1 / 2)
+    function bicim(B, def) { AE.slider(B.K, "Biçim", def || 0); B.ctl.push("Biçim"); }
     function sliders(B, list) {
         for (var i = 0; i < list.length; i++) { AE.slider(B.K, list[i][0], list[i][1]); B.ctl.push(list[i][0]); }
     }
@@ -162,7 +178,8 @@ Moraj.ext("counter", function (AE, H) {
         var S = shapeL(B, "Halka");
         var g0 = AE.grp(S, "Arka Halka");
         AE.sEllipse(S, g0, [D, D]);
-        colStroke(B, S, g0, 1, w, 20);
+        var zi = colStroke(B, S, g0, 1, w, 20);
+        try { AE.gi(S, g0, zi).property("ADBE Vector Stroke Color").expression = zemin(B, B.acc); } catch (eZ) { }
         var g1 = AE.grp(S, "Halka");
         AE.sEllipse(S, g1, [D, D]);
         colStroke(B, S, g1, 1, w);
@@ -252,16 +269,19 @@ Moraj.ext("counter", function (AE, H) {
         var k = B.k, W = 420 * k, delay = 0.3;
         colors(B, true);
         sliders(B, [["Başlangıç", B.from], ["Bitiş", B.to], ["Süre", B.tdur]]);
+        bicim(B, 0);
         var X = txt(B, timeStr(B.to, true), 0.11 * B.H, "Süre Metni", { y: B.cy - 15 * k });
+        // Biçim: 0 = dd:ss.cc, 1 = dd:ss, 2 = ss:dd:ss
         srcText(X).expression = PAD_FN + linExpr(delay) +
-            "var c = Math.floor(Math.max(r, 0) * 100 + 0.000001);\n" +
+            "var c = Math.floor(Math.max(r, 0) * 100 + 0.000001), f = Math.round(" + effV("Biçim") + ");\n" +
             "var m = Math.floor(c / 6000), s = Math.floor(c / 100) % 60, cs = c % 100;\n" +
-            "p2(m) + \":\" + p2(s) + \".\" + p2(cs)";
+            "f === 1 ? p2(m) + \":\" + p2(s) : (f === 2 ? p2(Math.floor(m / 60)) + \":\" + p2(m % 60) + \":\" + p2(s) : p2(m) + \":\" + p2(s) + \".\" + p2(cs))";
         pop(X, 0, 0.35 * B.p, 92);
         var S = shapeL(B, "Çubuk", [B.cx - W / 2, B.cy + 85 * k]);
         var g0 = AE.grp(S, "Zemin");
         AE.sRect(S, g0, [W, 6 * k], [W / 2, 0], 3 * k);
-        colFill(B, S, g0, 2, 18);
+        var zf = colFill(B, S, g0, 2, 18);
+        try { AE.gi(S, g0, zf).property("ADBE Vector Fill Color").expression = zemin(B, B.ink); } catch (eZ) { }
         var g1 = AE.grp(S, "Dolgu");
         AE.sRect(S, g1, [W, 6 * k], [W / 2, 0], 3 * k);
         colFill(B, S, g1, 1);
@@ -273,6 +293,7 @@ Moraj.ext("counter", function (AE, H) {
         var k = B.k, delay = 0.3, D = 420 * k;
         colors(B, true);
         sliders(B, [["Başlangıç", B.from], ["Bitiş", B.to], ["Süre", B.tdur]]);
+        bicim(B, 0);
         var S = ring(B, D, 14 * k, linExpr(delay) + "(1 - t) * 100");
         pop(S, 0, 0.4 * B.p, 85);
         var cur = "var u = a > b ? Math.ceil(r - 0.0001) : Math.floor(r + 0.0001);\n";
@@ -280,8 +301,8 @@ Moraj.ext("counter", function (AE, H) {
             colExpr: linExpr(delay) + "Math.abs(r - b) <= 3 ? " + eff("Renk 1") + " : " + eff("Yazı Rengi")
         });
         srcText(X).expression = PAD_FN + linExpr(delay) + cur +
-            "var q = Math.max(Math.abs(u), 0);\n" +
-            "(u < 0 ? \"-\" : \"\") + p2(Math.floor(q / 60)) + \":\" + p2(q % 60)";
+            "var q = Math.max(Math.abs(u), 0), f = Math.round(" + effV("Biçim") + ");\n" +
+            "(u < 0 ? \"-\" : \"\") + (f === 1 ? \"\" + q : (f === 2 ? p2(Math.floor(q / 3600)) + \":\" + p2(Math.floor(q / 60) % 60) + \":\" + p2(q % 60) : p2(Math.floor(q / 60)) + \":\" + p2(q % 60)))";
         // Her saniyede küçük nabız
         AE.tf(X, "ADBE Scale").expression = linExpr(delay) +
             "var el = (time - " + AE.n(delay) + ") * Math.abs(b - a) / d, s = 100;\n" +
@@ -297,7 +318,8 @@ Moraj.ext("counter", function (AE, H) {
         var S = shapeL(B, "Süre Çubuğu", [0, y]);
         var g0 = AE.grp(S, "Zemin");
         AE.sRect(S, g0, [W, h], [W / 2, 0]);
-        AE.sFill(S, g0, [0.55, 0.55, 0.55], 55);
+        var zp = AE.sFill(S, g0, [0.55, 0.55, 0.55], 55);
+        try { AE.gi(S, g0, zp).property("ADBE Vector Fill Color").expression = zemin(B, [0.55, 0.55, 0.55]); } catch (eZ) { }
         var g1 = AE.grp(S, "Dolgu");
         AE.sRect(S, g1, [W, h], [W / 2, 0]);
         colFill(B, S, g1, 1);
@@ -412,6 +434,7 @@ Moraj.ext("counter", function (AE, H) {
         var fol = fluxFolder();
         if (fol) { try { pc.parentFolder = fol; } catch (e1) { } }
         B.pc = pc;
+        try { pc.comment = "FLUX:ct=" + id; } catch (eC) { }
         var K = pc.layers.addNull();
         K.name = "Kontrol";
         try { K.label = 2; } catch (e2) { }

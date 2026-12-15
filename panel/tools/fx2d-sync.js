@@ -24,12 +24,15 @@ for (const p of parts) {
   const users = parts.filter((q) => q !== p && q.lines.join("\n").indexOf(p.fn + "(") >= 0);
   if (users.length === 1 && users[0].key) p.key = users[0].key;
 }
-const B = "    // @FZLIB-BEGIN (tools/fx2d-sync.js üretir — elle değiştirmeyin; kaynak: js/fx2d-lib.js)\n";
-const E = "    // @FZLIB-END\n";
+const B = "    // FZLIB-BEGIN (tools/fx2d-sync.js üretir — elle değiştirmeyin; kaynak: js/fx2d-lib.js)\n";
+const E = "    // FZLIB-END\n";
 const block = B + "    var FZPARTS = [\n" + parts.map((p) => "        [" + JSON.stringify(p.key) + ",\n" + p.lines.map((l) => "            " + JSON.stringify(l)).join(",\n") + "]").join(",\n") +
   "\n    ];\n" + E;
-const i = jsx.indexOf(B), j = jsx.indexOf(E);
+// v5.2: işaretlerde "@" YOK — ExtendScript "// @..." yorumunu önişlemci direktifi sayar ve dosya $.evalFile ile yüklenmez.
+// Eski işaretli (// @FZLIB-...) dosya da bulunur ve yeni işaretle yazılır.
+const findM = (m) => { const k = jsx.indexOf(m); return k >= 0 ? [k, m.length] : [jsx.indexOf(m.replace("// ", "// @")), m.length + 1]; };
+const [i, bl] = findM(B), [j, el] = findM(E);
 if (i < 0 || j < 0) { console.error("işaretler bulunamadı: " + jsxPath); process.exit(2); }
-const out = "\uFEFF" + jsx.slice(0, i) + block + jsx.slice(j + E.length);
+const out = "\uFEFF" + jsx.slice(0, i) + block + jsx.slice(j + el);
 if (process.argv.includes("--check")) { if (out !== raw) { console.error("jsx/fx.jsx FZLIB güncel değil: node tools/fx2d-sync.js"); process.exit(1); } console.log("FZLIB güncel"); }
 else { fs.writeFileSync(jsxPath, out); console.log("FZLIB yazıldı: " + parts.length + " parça, " + parts.filter((p) => p.key).map((p) => p.key + (p.fn ? "/" + p.fn : "")).join(" ")); }

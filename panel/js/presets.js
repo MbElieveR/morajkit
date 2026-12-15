@@ -359,3 +359,31 @@ window.MORAJ.device = [
     { sec: "light", id: "ov_sparkle", tr: "Işıltı",           en: "Sparkle Glints",   kind: "pc", bm: "SCREEN", c: "#FFFFFF", c2: "#FFD58A", spd: true, isNew: true }
   );
 })();
+
+/* ==== v5.2 Kaplamalar + Arka planlar (ovl3): Kenar Yanığı kaldırıldı; çerçeve kaplamaları, ışık zerreleri, renk ışıması;
+ * altı yeni arka plan (hepsi "Hız" kaydırıcılı, döngülü). Kaplama önizlemeleri js/overlay-pv.js, arka plan önizlemeleri window.bgInner2. ==== */
+(function () {
+  const K = window.MORAJ;
+  if (!K) return;
+  const O = K.overlay;
+  if (O) {
+    const bi = O.findIndex((p) => p.id === "ov_burn");
+    if (bi >= 0) O.splice(bi, 1);
+    if (!O.some((p) => p.id === "ov_vignette")) O.push(
+      { sec: "frame", id: "ov_vignette",  tr: "Vinyet",          en: "Vignette",          kind: "pc", bm: "NORMAL",     isNew: true },
+      { sec: "frame", id: "ov_letterbox", tr: "Sinema Şeridi",   en: "Cinema Bars",       kind: "pc", bm: "NORMAL",     isNew: true },
+      { sec: "frame", id: "ov_gate",      tr: "Film Kapısı",     en: "Film Gate",         kind: "pc", bm: "NORMAL",     isNew: true },
+      { sec: "frame", id: "ov_rec",       tr: "Vizör REC",       en: "Viewfinder REC",    kind: "pc", bm: "NORMAL",     isNew: true },
+      { sec: "light", id: "ov_motes",     tr: "Işık Zerreleri",  en: "Floating Motes",    kind: "pc", bm: "SCREEN",     c: "#FFF1D2", spd: true, isNew: true },
+      { sec: "light", id: "ov_tint",      tr: "Renk Işıması",    en: "Color Glow",        kind: "pc", bm: "SOFT_LIGHT", c: "#FF8A4C", c2: "#4C7DFF", spd: true, isNew: true }
+    );
+  }
+  if (K.bg && !K.bg.some((p) => p.id === "bg_grain")) K.bg.push(
+    { sec: "soft", id: "bg_grain",  tr: "Grenli Gradyan",   en: "Grainy Gradient", pv: "b2grain",  isNew: true },
+    { sec: "soft", id: "bg_waves",  tr: "Dalga Katmanları", en: "Layered Waves",   pv: "b2waves",  isNew: true },
+    { sec: "soft", id: "bg_marble", tr: "Sıvı Doku",        en: "Liquid Marble",   pv: "b2marble", isNew: true },
+    { sec: "toon", id: "bg_rings",  tr: "Halka Dalgası",    en: "Ring Pulse",      pv: "b2rings",  isNew: true },
+    { sec: "toon", id: "bg_shapes", tr: "Uçuşan Şekiller",  en: "Floating Shapes", pv: "b2shapes", isNew: true },
+    { sec: "digi", id: "bg_tech",   tr: "Tekno Izgara",     en: "Tech Grid",       pv: "b2tech",   isNew: true }
+  );
+})();

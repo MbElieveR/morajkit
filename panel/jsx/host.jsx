@@ -2587,8 +2587,189 @@ var Moraj = (function () {
         AE.blend(O, "ADD");
         return [O];
     };
+    // ---- v5.2 (ovl3) arka planları: hepsi katmandaki "Hız" kaydırıcısıyla (%) akar; Hız 100'de 8 sn'de dikişsiz döngü.
+    //      Renkler Renk 1 / 2 / 3 (Özelleştir panelinden de değişir). Yalnız şekil katmanı + yerleşik efektler.
+    AE.bgT = function (B, own) {
+        var r = own ? "effect(\"Hız\")(1)" : "thisComp.layer(" + AE.q(B.S.name) + ").effect(\"Hız\")(1)";
+        return "var t = time * " + r + " / 100, w = Math.PI / 4;\n";
+    };
+    AE.bgSpeed = function (B) { try { AE.slider(B.S, "Hız", 100); } catch (e) { } };
+    AE.bgMix = function (a, b, u) {
+        return "var a = " + a + ", b = " + b + ";\n[a[0] + (b[0] - a[0]) * " + AE.n(u) + ", a[1] + (b[1] - a[1]) * " + AE.n(u) + ", a[2] + (b[2] - a[2]) * " + AE.n(u) + ", 1]";
+    };
+    AE.RX = { rShape: /^(ramp shape|rampa şekli|degrade şekli)$/i, rStart: /^(start of ramp|rampa başlangıcı|degrade başlangıcı)$/i, rStartC: /^(start colou?r|başlangıç rengi)$/i,
+        rEnd: /^(end of ramp|rampa sonu|degrade sonu)$/i, rEndC: /^(end colou?r|bitiş rengi)$/i, rScatter: /^(ramp scatter|rampa dağılımı|degrade dağılımı)$/i,
+        nAmt: /^(amount of noise|amount|gürültü miktarı|miktar)/i, nCol: /colou?r noise|renkli gürültü|renk gürültüsü/i };
+    // Grenli gradyan: yavaşça salınan çapraz gradyan (Renk 2 -> Renk 3) + süzülen Renk 1 ışığı + film greni ("Gren" kaydırıcısı)
+    AE.BG.grain = function (B, comp) {
+        var S = B.S, W = B.W, H = B.H, g, i;
+        AE.bgSpeed(B);
+        try { AE.slider(S, "Gren", 9); } catch (e0) { }
+        AE.full(B, "Zemin", 3);
+        var T = AE.bgT(B, true) + "var a = 0.75 + 0.3 * Math.sin(t * w), L = " + AE.n(H * 0.85) + ";\n";
+        AE.tryFx(S, "ADBE Ramp", "FLUX Gradyan", [["ADBE Ramp-0005", AE.RX.rShape, 1],
+            ["ADBE Ramp-0001", AE.RX.rStart, null, T + "[" + AE.n(W / 2) + " - Math.cos(a) * L, " + AE.n(H / 2) + " - Math.sin(a) * L]"],
+            ["ADBE Ramp-0002", AE.RX.rStartC, null, B.c(2)],
+            ["ADBE Ramp-0003", AE.RX.rEnd, null, T + "[" + AE.n(W / 2) + " + Math.cos(a) * L, " + AE.n(H / 2) + " + Math.sin(a) * L]"],
+            ["ADBE Ramp-0004", AE.RX.rEndC, null, B.c(3)],
+            ["ADBE Ramp-0006", AE.RX.rScatter, 25]]);
+        var GR = [["ADBE Noise-0001", AE.RX.nAmt, null, "clamp(thisComp.layer(" + AE.q(S.name) + ").effect(\"Gren\")(1), 0, 100)"], ["ADBE Noise-0002", AE.RX.nCol, 0]];
+        AE.tryFx(S, "ADBE Noise", "FLUX Gren", GR);
+        var G = AE.flat(comp, S.name + " Işık"), P = [[0.24, 0.3, 1.15, 0, 1], [0.8, 0.72, 0.9, 2.2, -1]];
+        for (i = 0; i < P.length; i++) {
+            g = AE.grp(G, "Işık " + (i + 1));
+            AE.sEllipse(G, g, [H * P[i][2], H * P[i][2]]);
+            AE.xFill(G, g, B.ref(1), i ? 32 : 48);
+            AE.gt(G, g, "ADBE Vector Position").expression = AE.bgT(B, false) + "[" + AE.n(W * P[i][0]) + " + Math.sin(t * w + " + AE.n(P[i][3]) + ") * " + AE.n(W * 0.1 * P[i][4]) + ", " +
+                AE.n(H * P[i][1]) + " + Math.cos(t * w + " + AE.n(P[i][3]) + ") * " + AE.n(H * 0.12) + "]";
+            AE.gt(G, g, "ADBE Vector Scale").expression = AE.bgT(B, false) + "var s = 100 + 12 * Math.sin(t * w * 2 + " + i + ");\n[s, s]";
+        }
+        AE.blur(G, H * 0.24);
+        AE.tryFx(G, "ADBE Noise", "FLUX Gren", GR);
+        AE.blend(G, "SCREEN");
+        AE.tf(G, "ADBE Opacity").setValue(75);
+        return [G];
+    };
+    // Dalga katmanları: arkadan öne dört yumuşak sinüs dalgası (Renk 1 -> Renk 2), gökyüzü Renk 3
+    AE.BG.waves = function (B) {
+        var S = B.S, W = B.W, H = B.H, i, g;
+        AE.bgSpeed(B);
+        // ilk grup en üstte çizilir: önden arkaya
+        var WV = [[0.8, 0.045, 2, 1, 0.3, 1], [0.67, 0.055, 1, -1, 1.7, 0.67], [0.54, 0.06, 2, 1, 2.9, 0.33], [0.41, 0.05, 1, -1, 4.2, 0]];
+        for (i = 0; i < WV.length; i++) {
+            var v = WV[i];
+            g = AE.grp(S, "Dalga " + (i + 1));
+            AE.sPath(S, g, [[0, 0], [W, 0], [W, H], [0, H]], null, null, true,
+                AE.bgT(B, true) + "var Wc = " + AE.n(W) + ", Hc = " + AE.n(H) + ", N = 18, X0 = -120, seg = (Wc + 240) / N;\n" +
+                "var y0 = Hc * " + AE.n(v[0]) + ", A = Hc * " + AE.n(v[1]) + ", K = 2 * Math.PI * " + v[2] + " / (Wc + 240), K2 = K * 2.5;\n" +
+                "var p1 = t * w * " + v[3] + " + " + AE.n(v[4]) + ", p2 = -t * w * " + (2 * v[3]) + " + " + AE.n(v[4] * 1.7) + ";\n" +
+                "var pts = [], ins = [], outs = [], j, x, y, d;\n" +
+                "for (j = 0; j <= N; j++) {\n  x = X0 + j * seg;\n  y = y0 + A * Math.sin(K * x + p1) + A * 0.35 * Math.sin(K2 * x + p2);\n" +
+                "  d = A * K * Math.cos(K * x + p1) + A * 0.35 * K2 * Math.cos(K2 * x + p2);\n" +
+                "  pts.push([x, y]); ins.push([-seg / 3, -d * seg / 3]); outs.push([seg / 3, d * seg / 3]);\n}\n" +
+                "pts.push([Wc + 120, Hc + 120]); ins.push([0, 0]); outs.push([0, 0]);\npts.push([X0, Hc + 120]); ins.push([0, 0]); outs.push([0, 0]);\n" +
+                "createPath(pts, ins, outs, true)");
+            AE.xFill(S, g, AE.bgMix(B.c(1), B.c(2), v[5]));
+        }
+        g = AE.grp(S, "Ufuk Işığı");
+        AE.sEllipse(S, g, [W * 1.4, H * 0.5], [W / 2, H * 0.38]);
+        AE.xFill(S, g, B.c(1), 14);
+        AE.full(B, "Gökyüzü", 3);
+    };
+    // Sıvı doku: döngülü Fractal Noise (spline) + Turbulent Displace, üç tona boyanır (Renk 1 parlak, Renk 2 orta, Renk 3 gölge)
+    AE.BG.marble = function (B) {
+        var S = B.S, W = B.W, H = B.H, k = B.k, T = AE.bgT(B, true);
+        AE.bgSpeed(B);
+        AE.full(B, "Zemin", 3);
+        AE.tryFx(S, "ADBE Fractal Noise", "FLUX Doku", [["ADBE Fractal Noise-0002", /^(noise type|gürültü türü)$/i, 4],
+            ["ADBE Fractal Noise-0004", /^(contrast|kontrast)$/i, 135], ["ADBE Fractal Noise-0005", /^(brightness|parlaklık)$/i, -4],
+            ["ADBE Fractal Noise-0006", /^(overflow|taşma)$/i, 1],
+            ["ADBE Fractal Noise-0010", /^(scale|ölçek)$/i, 620 * k],
+            ["ADBE Fractal Noise-0013", /^(offset turbulence|türbülans ofseti|kaydırma türbülansı)$/i, null, T + "[" + AE.n(W / 2) + " + Math.cos(t * w) * " + AE.n(H * 0.18) + ", " + AE.n(H / 2) + " + Math.sin(t * w) * " + AE.n(H * 0.18) + "]"],
+            ["ADBE Fractal Noise-0016", /^(complexity|karmaşıklık)$/i, 3], ["ADBE Fractal Noise-0018", /^(sub influence.*|alt etki.*)$/i, 45],
+            ["ADBE Fractal Noise-0026", /^(cycle evolution|evrimi döngüle|döngü evrimi|evrim döngüsü)$/i, 1],
+            ["ADBE Fractal Noise-0027", /^(cycle \(in revolutions\)|döngü.*\(.*\))$/i, 1],
+            ["ADBE Fractal Noise-0024", /^(evolution|evrim|gelişim)$/i, null, T + "t * 45"]]);
+        AE.tryFx(S, "ADBE Turbulent Displace", "FLUX Akış", [["x", /^(amount|miktar)$/i, 70], ["x", /^(size|boyut)$/i, 260 * k],
+            ["x", /^(complexity|karmaşıklık)$/i, 1.5],
+            ["x", /^(cycle evolution|evrimi döngüle|döngü evrimi|evrim döngüsü)$/i, 1], ["x", /^(cycle \(in revolutions\)|döngü.*\(.*\))$/i, 1],
+            ["x", /^(evolution|evrim|gelişim)$/i, null, T + "t * 45"]]);
+        AE.tryFx(S, "ADBE Tritone", "FLUX Ton", [["ADBE Tritone-0001", /^(highlights|vurgular|parlak alanlar)$/i, null, B.c(1)],
+            ["ADBE Tritone-0002", /^(midtones|orta tonlar)$/i, null, B.c(2)], ["ADBE Tritone-0003", /^(shadows|gölgeler)$/i, null, B.c(3)]]);
+    };
+    // Halka dalgası: merkezden dışa yayılan, kalınlaşıp sönen eş merkezli halkalar (Renk 1 / 2) + nabız gibi atan merkez
+    AE.BG.rings = function (B) {
+        var S = B.S, W = B.W, H = B.H, k = B.k, N = 8, i, g, maxD = Math.sqrt(W * W + H * H) * 1.08;
+        AE.bgSpeed(B);
+        g = AE.grp(S, "Merkez");
+        AE.sEllipse(S, g, [H * 0.1, H * 0.1]);
+        AE.xFill(S, g, B.c(1));
+        AE.gt(S, g, "ADBE Vector Position").setValue([W / 2, H / 2]);
+        AE.gt(S, g, "ADBE Vector Scale").expression = AE.bgT(B, true) + "var u = (t / 2) % 1, s = 100 + 22 * Math.exp(-u * 6);\n[s, s]";
+        for (i = 0; i < N; i++) {
+            g = AE.grp(S, "Halka " + (i + 1));
+            var ei = AE.sEllipse(S, g, [100, 100]), U = AE.bgT(B, true) + "var u = ((t / 4 + " + AE.n(i / N) + ") % 1 + 1) % 1;\n";
+            AE.gi(S, g, ei).property("ADBE Vector Ellipse Size").expression = U + "var d = " + AE.n(H * 0.1) + " + u * " + AE.n(maxD) + ";\n[d, d]";
+            var si = AE.xStroke(S, g, B.c(i % 2 ? 2 : 1), 10 * k);
+            AE.gi(S, g, si).property("ADBE Vector Stroke Width").expression = U + AE.n(4 * k) + " + u * " + AE.n(26 * k);
+            AE.gt(S, g, "ADBE Vector Position").setValue([W / 2, H / 2]);
+            AE.gt(S, g, "ADBE Vector Group Opacity").expression = U + "Math.min(1, u * 8) * Math.pow(1 - u, 0.8) * 100";
+        }
+        AE.full(B, "Zemin", 3);
+        AE.glow(S, 30 * k, 0.6);
+    };
+    // Uçuşan şekiller: halka, üçgen, artı, kare, nokta ve dalgacık; yavaşça yükselir, döner, alttan geri gelir (8 sn döngü)
+    AE.BG.shapes = function (B) {
+        var S = B.S, W = B.W, H = B.H, k = B.k, n = 16, i, g, r;
+        AE.bgSpeed(B);
+        for (i = 0; i < n; i++) {
+            var r1 = AE.rnd(i, 201), r2 = AE.rnd(i, 203), r3 = AE.rnd(i, 207), ty = i % 6, d = (46 + 44 * r3) * k, m = d * 1.2;
+            g = AE.grp(S, "Şekil " + (i + 1));
+            r = d / 2;
+            if (ty === 0) { AE.sEllipse(S, g, [d, d]); }
+            else if (ty === 1) { AE.shPoly(S, g, [[0, -r], [r * 0.87, r * 0.5], [-r * 0.87, r * 0.5]], true); }
+            else if (ty === 2) { AE.shPoly(S, g, [[-r, 0], [r, 0]], false); AE.shPoly(S, g, [[0, -r], [0, r]], false); }
+            else if (ty === 3) { AE.sRect(S, g, [d * 0.8, d * 0.8], [0, 0], 4 * k); }
+            else if (ty === 4) { AE.sEllipse(S, g, [d * 0.45, d * 0.45]); }
+            else { AE.shPoly(S, g, [[-r, 0], [-r / 2, -r / 3], [0, 0], [r / 2, -r / 3], [r, 0]], false); }
+            var col = B.c(i % 3 === 1 ? 2 : 1);
+            if (ty === 4) { AE.xFill(S, g, col); }
+            else { AE.xStroke(S, g, col, 7 * k); }
+            var kk = 1 + (i % 2), rot = [1, -1, 2, -2][i % 4], sw = 1 + (i % 3);
+            AE.gt(S, g, "ADBE Vector Position").expression = AE.bgT(B, true) + "var Bh = " + AE.n(H + 2 * m) + ", y = ((" + AE.n(r2) + " * Bh - t / 8 * Bh * " + kk + ") % Bh + Bh) % Bh - " + AE.n(m) + ";\n" +
+                "[" + AE.n(W * (0.04 + 0.92 * r1)) + " + Math.sin(t * w * " + sw + " + " + AE.n(r3 * 6.28) + ") * " + AE.n(H * 0.03) + ", y]";
+            AE.gt(S, g, "ADBE Vector Rotation").expression = AE.bgT(B, true) + AE.n(r2 * 360) + " + t * 45 * " + rot;
+        }
+        AE.full(B, "Zemin", 3);
+    };
+    // Tekno ızgara: kenarlara doğru sönen, çapraz kayan ince + kalın ızgara, ızgarayla kayan yanıp sönen düğümler ve tarama çizgisi
+    AE.BG.tech = function (B, comp) {
+        var S = B.S, W = B.W, H = B.H, k = B.k, g, i, sp = 60 * k, M = sp * 4;
+        AE.bgSpeed(B);
+        g = AE.grp(S, "Merkez Işığı");
+        AE.sEllipse(S, g, [W * 0.9, H * 0.9], [W / 2, H / 2]);
+        AE.xFill(S, g, B.c(2), 60);
+        AE.full(B, "Zemin", 3);
+        AE.blur(S, H * 0.2);
+        var G = AE.flat(comp, S.name + " Izgara"), ref = B.ref(1);
+        var OFF = AE.bgT(B, false) + "var o = (t / 8 * " + AE.n(M * 2) + ") % " + AE.n(M) + ";\n";
+        var GL = [["İnce Dikey", sp, 1.5, 22, 1], ["İnce Yatay", sp, 1.5, 22, 0], ["Kalın Dikey", M, 2.5, 55, 1], ["Kalın Yatay", M, 2.5, 55, 0]];
+        for (i = 0; i < GL.length; i++) {
+            var q = GL[i], vert = q[4] === 1;
+            g = AE.grp(G, q[0]);
+            AE.sRect(G, g, vert ? [q[2] * k, H + 4 * M] : [W + 4 * M, q[2] * k], [0, 0]);
+            AE.xFill(G, g, ref, q[3]);
+            AE.repeater(G, g, Math.ceil((vert ? W : H) / q[1]) + 6, vert ? [q[1], 0] : [0, q[1]]);
+            AE.gt(G, g, "ADBE Vector Position").expression = OFF + (vert ? "[" + AE.n(-M) + " + o, " + AE.n(H / 2) + "]" : "[" + AE.n(W / 2) + ", " + AE.n(-M) + " + o]");
+        }
+        var nx = Math.ceil(W / M) + 2, ny = Math.ceil(H / M) + 2;
+        for (i = 0; i < 7; i++) {
+            var cx = Math.floor(AE.rnd(i, 301) * nx), cy = Math.floor(AE.rnd(i, 303) * ny);
+            g = AE.grp(G, "Düğüm " + (i + 1));
+            AE.sRect(G, g, [10 * k, 10 * k], [0, 0]);
+            AE.xFill(G, g, ref);
+            AE.gt(G, g, "ADBE Vector Position").expression = OFF + "var A = " + AE.n((nx + 1) * M) + ", Bh = " + AE.n((ny + 1) * M) + ";\n" +
+                "[((" + AE.n(cx * M) + " + o) % A + A) % A - " + AE.n(M) + ", ((" + AE.n(cy * M) + " + o) % Bh + Bh) % Bh - " + AE.n(M) + "]";
+            AE.gt(G, g, "ADBE Vector Group Opacity").expression = AE.bgT(B, false) + "var p = Math.sin(t * w * " + (1 + i % 3) + " + " + AE.n(i * 1.9) + ");\nclamp(p * 160 - 40, 0, 100)";
+        }
+        g = AE.grp(G, "Tarama");
+        AE.sRect(G, g, [W * 1.3, 3 * k], [0, 0]);
+        AE.xFill(G, g, ref, 70);
+        AE.gt(G, g, "ADBE Vector Position").expression = AE.bgT(B, false) + "[" + AE.n(W / 2) + ", ((t / 4) % 1) * " + AE.n(H * 1.3) + " - " + AE.n(H * 0.15) + "]";
+        try {
+            var Mk = G.property("ADBE Mask Parade").addProperty("ADBE Mask Atom");
+            Mk.property("ADBE Mask Shape").expression = "var cx = " + AE.n(W / 2) + ", cy = " + AE.n(H / 2) + ", rx = " + AE.n(W * 0.6) + ", ry = " + AE.n(H * 0.66) + ", q = 0.5523;\n" +
+                "createPath([[cx, cy - ry], [cx + rx, cy], [cx, cy + ry], [cx - rx, cy]], [[-rx * q, 0], [0, -ry * q], [rx * q, 0], [0, ry * q]], [[rx * q, 0], [0, ry * q], [-rx * q, 0], [0, -ry * q]], true)";
+            try { Mk.property("ADBE Mask Feather").setValue([H * 0.4, H * 0.4]); } catch (e1) { }
+        } catch (e0) { }
+        AE.glow(G, 12 * k, 0.7);
+        return [G];
+    };
     AE.BG_NAMES = { mood: "Mood Işık", aurora: "Aurora", bokeh: "Bokeh", rays: "Çizgi Film Işınları", stripes: "Çizgili", dots: "Pop Noktalar",
         glitch: "Glitch", vhs: "VHS", grid: "Retro Izgara", hand: "El Çizimi", pastel: "Pastel Gradyan" };
+    // v5.2 (ovl3)
+    AE.BG_NAMES.grain = "Grenli Gradyan"; AE.BG_NAMES.waves = "Dalga Katmanları"; AE.BG_NAMES.marble = "Sıvı Doku";
+    AE.BG_NAMES.rings = "Halka Dalgası"; AE.BG_NAMES.shapes = "Uçuşan Şekiller"; AE.BG_NAMES.tech = "Tekno Izgara";
     AE.bg = function (comp, P, warns) {
         var key = String(P.id).replace(/^bg_/, "");
         if (!AE.BG[key]) { throw new Fail("UNKNOWN", P.id); }
@@ -3061,9 +3242,35 @@ var Moraj = (function () {
             L.moveToBeginning();
             try { L.inPoint = t0; L.outPoint = out; } catch (e0) { }
         }
+        // cust2: Paket = Prekompoz (varsayılan): öğenin tüm katmanları öğe adını taşıyan TEK prekompa
+        if (P.pack !== "layer") {
+            var PL = AE.packShape(comp, B, id, t0, out, warns);
+            if (PL) { B.made = [PL]; }
+        }
         for (i = 1; i <= comp.numLayers; i++) { try { comp.layer(i).selected = false; } catch (e1) { } }
         for (i = 0; i < B.made.length; i++) { try { B.made[i].selected = true; } catch (e2) { } }
         return B.made.length;
+    };
+    // Şekil öğesini prekompoze eder (katman sırası / zamanlama / ifadeler korunur; collapse ile vektör netliği)
+    AE.packShape = function (comp, B, id, t0, out, warns) {
+        var idx = [], i, top = 1e9, pc, nm = "FLUX Şekil · " + (AE.SH_NAMES[id] || id), k = 2, used = true;
+        for (i = 0; i < B.made.length; i++) { idx.push(B.made[i].index); if (B.made[i].index < top) { top = B.made[i].index; } }
+        try {
+            while (used && k < 500) {
+                used = false;
+                for (i = 1; i <= app.project.numItems; i++) { if (app.project.item(i).name === nm) { used = true; break; } }
+                if (used) { nm = "FLUX Şekil · " + (AE.SH_NAMES[id] || id) + " " + (k++); }
+            }
+        } catch (eN) { }
+        try { pc = comp.layers.precompose(idx, nm, true); } catch (eP) { warns.push("SH_PACK_FAIL"); return null; }
+        try { pc.comment = "FLUX:sh=" + id; } catch (eC) { }
+        var f = AE.fluxFolder(); if (f) { try { pc.parentFolder = f; } catch (eF) { } }
+        var PL = comp.layer(top);
+        try { PL.inPoint = t0; PL.outPoint = out; } catch (eI) { }
+        try { PL.collapseTransformation = true; } catch (eT) { }
+        try { PL.label = 9; } catch (eL) { }
+        warns.push("SH_PACKED");
+        return PL;
     };
     // ==== v3.6: Çizgi animasyonları — yol oluşturma anında bir kez hesaplanır, ifadeye bağlı değildir ====
     // Geçici bir null üzerinde ifade çalıştırıp sonucu okur (AE'nin kendi 3D matematiği), sonra null'ı siler
@@ -4251,7 +4458,7 @@ var Moraj = (function () {
         if (txt.length > 28) { txt = txt.substr(0, 28) + "…"; }
         var top = grp[0]; for (i = 1; i < grp.length; i++) { if (grp[i] < top) { top = grp[i]; } }
         var pc;
-        try { pc = comp.layers.precompose(grp, "FLUX Yazı · " + (txt || "Başlık"), true); }
+        try { pc = comp.layers.precompose(grp, "FLUX Yazı · " + (txt || "FLUX"), true); }
         catch (eP) { warns.push("PACK_FAIL"); return L; }
         var f = AE.fluxFolder(); if (f) { try { pc.parentFolder = f; } catch (eF) { } }
         var PL = comp.layer(top);
@@ -4279,9 +4486,12 @@ var Moraj = (function () {
         }
         return out;
     };
+    AE.TITLE_PX = 55;
+    AE.titleSize = function (comp) { return Math.max(8, Math.round(AE.TITLE_PX * Math.min(comp.width, comp.height) / 1080)); };
     AE.newTitle = function (comp, P) {
-        var str = String(P.tpl || "").replace(/^\s+|\s+$/g, "") || "Başlık Yazısı", H = comp.height;
-        var X = AE.newText(comp, str, Math.round(H * 0.085), [1, 1, 1], "FLUX · " + str, "head", 900);
+        var str = String(P.tpl || "").replace(/^\s+|\s+$/g, "") || "FLUX", H = comp.height;
+        // cust2: varsayılan boyut eskisinin ~%60'ı (1080p: 55 px); kısa kenara göre ölçeklenir (dikey kompta da makul). js/prv-text.js ile aynı.
+        var X = AE.newText(comp, str, AE.titleSize(comp), [1, 1, 1], "FLUX · " + str, "head", 900);
         AE.centerAnchor(X);
         AE.tf(X, "ADBE Position").setValue([comp.width / 2, H / 2]);
         var t = comp.time, d = Math.max(comp.frameDuration * 10, Math.min(5, comp.duration - t));
@@ -4414,7 +4624,8 @@ var Moraj = (function () {
         if (!f.exists) { throw new Fail("CLIP_MISSING", P.clip); }
         var fps = Number(P.fps) || 30, d = Math.max(1 / fps, Number(P.dur) || 5);
         var base = "FLUX Harita" + (P.name ? " · " + String(P.name).substring(0, 60) : "");
-        app.beginUndoGroup("FLUX: Harita klibi");
+        if (P.base) { base = String(P.base).substring(0, 80); } // v5.2: Elementler video klibi (js/prv-fx.js) aynı yolu kullanır
+        app.beginUndoGroup(P.base ? "FLUX: " + base : "FLUX: Harita klibi");
         try {
             if (!comp) {
                 comp = app.project.items.addComp("FLUX Harita", 1920, 1080, 1, Math.max(10, Math.ceil(d)), fps);
@@ -5881,6 +6092,381 @@ var Moraj = (function () {
         } finally { app.endUndoGroup(); }
         return n;
     };
+    // ==================================================================
+    //  cust2: AYRINTILI ÖZELLEŞTİR — öğenin tüm yazı / şekil / sayaç / kontrol ayarları prekompa girmeden
+    //  Moraj.cust('read2') -> {"v":2,"name","kind","id","fontApi","g":[{n,l,part,ty,f:[{id,k,r,n,v,...}]}]}
+    //  Moraj.cust('write2', [{id, v, all}]) -> "n|uyarılar"   Moraj.cust('fonts') -> [[ps, aile, stil], ...]
+    //  Alan kimliği (id): T:l:<alan>[:anahtar] yazı, E:l:e efekt, V:l:i.j.k:<c|w|o> vektör, L:l:<op|sp> katman
+    // ==================================================================
+    AE.CU = {};
+    // Öğenin türü / kimliği: proje öğesi notu (FLUX:sh=..., FLUX:ct=...) ya da addan
+    AE.CU.kindOf = function (nm, note) {
+        var m = /^FLUX:(sh|ct)=([A-Za-z0-9_]+)/.exec(String(note || "")), k, best = "", s;
+        if (m) { return { kind: m[1] === "sh" ? "shape" : "counter", id: m[2] }; }
+        nm = String(nm || "");
+        if (/^FLUX Şekil · /.test(nm)) {
+            s = nm.replace(/^FLUX Şekil · /, "");
+            for (k in AE.SH_NAMES) {
+                if (AE.SH_NAMES.hasOwnProperty(k) && s.indexOf(AE.SH_NAMES[k]) === 0 && AE.SH_NAMES[k].length > best.length) { best = AE.SH_NAMES[k]; m = k; }
+            }
+            return { kind: "shape", id: best ? m : "" };
+        }
+        if (/^FLUX Sayaç · /.test(nm)) { return { kind: "counter", id: "" }; }
+        if (/^FLUX (Yazı · |· )/.test(nm)) { return { kind: "text", id: "" }; }
+        if (/^(FLUX|Moraj)/.test(nm)) { return { kind: "other", id: "" }; }
+        return { kind: "", id: "" };
+    };
+    AE.CU.note = function (it) { try { return String(it.comment || ""); } catch (e) { return ""; } };
+    AE.CU.isItemComp = function (c) { return c && c instanceof CompItem && /^FLUX (Şekil|Sayaç|Yazı|Element|Efekt|Overlay|Kaplama|Cihaz)/.test(c.name); };
+    AE.CU.addAll = function (out, c) { for (var i = 1; i <= c.numLayers; i++) { out.ls.push(c.layer(i)); } };
+    // Katmanın öğe içindeki rolü (etiketler panelde bununla seçilir)
+    AE.CU.part = function (X) {
+        var n = String(X.name || "");
+        if (/ Yazı( \d+)?$/.test(n) && /^FLUX Şekil/.test(n)) { return "text"; }
+        if (/ İmleç( \d+)?$/.test(n)) { return "cursor"; }
+        if (/ · Kutu( \d+)?$/.test(n)) { return "box"; }
+        if (/^FLUX Şekil/.test(n)) { return "main"; }
+        return n.replace(/ \d+$/, "");
+    };
+    AE.custTargets2 = function () {
+        var comp = AE.findComp(), i, X;
+        if (!comp || !(comp instanceof CompItem)) { throw new Fail("NO_COMP"); }
+        var sel = comp.selectedLayers || [], out = { name: "", ls: [], outer: -1, kind: "", id: "", comp: comp };
+        var setK = function (nm, note) { var q = AE.CU.kindOf(nm, note); out.kind = q.kind; out.id = q.id; };
+        // Hiçbir şey seçili değil ama FLUX öğesinin prekompu açık: tüm öğe
+        if (!sel.length) {
+            if (AE.CU.isItemComp(comp)) { out.name = comp.name; AE.CU.addAll(out, comp); setK(comp.name, AE.CU.note(comp)); return out; }
+            throw new Fail("CUST_ONE");
+        }
+        if (sel.length > 1) {
+            for (i = 0; i < sel.length && i < 24; i++) { out.ls.push(sel[i]); if (!out.name && /^(FLUX|Moraj)/.test(sel[i].name)) { out.name = sel[i].name; } }
+            out.name = out.name || sel[0].name;
+            setK(out.name, "");
+            return out;
+        }
+        var L = sel[0], src = null, tag = "";
+        try { src = L.source; } catch (e) { src = null; }
+        try { tag = String(L.comment || ""); } catch (ec) { tag = ""; }
+        if (/^FLUX#/.test(tag) && !/^FLUX#(track|zemin)/.test(tag)) {
+            for (i = 1; i <= comp.numLayers; i++) {
+                X = comp.layer(i); var xc = "";
+                try { xc = String(X.comment || ""); } catch (ex) { xc = ""; }
+                if (xc === tag) { out.ls.push(X); }
+            }
+            for (i = 0; i < out.ls.length; i++) { if (!out.ls[i].shy) { out.name = out.ls[i].name; break; } }
+            setK(out.name, ""); out.kind = out.kind || "other";
+            return out;
+        }
+        if (src && src instanceof CompItem) {
+            out.name = src.name;
+            AE.CU.addAll(out, src);
+            out.ls.push(L); out.outer = out.ls.length - 1;
+            setK(src.name, AE.CU.note(src));
+            return out;
+        }
+        // Öğenin prekompu içindeki bir katman: tüm öğe (dış katman olmadan)
+        if (AE.CU.isItemComp(comp)) { out.name = comp.name; AE.CU.addAll(out, comp); setK(comp.name, AE.CU.note(comp)); return out; }
+        // Katman paketi: aynı öğenin kardeş katmanları (Abone Ol: buton + yazı + imleç; yazı + kutu)
+        var base = String(L.name).replace(/ (Yazı|İmleç)( \d+)?$/, "").replace(/ · Kutu( \d+)?$/, "");
+        out.name = base;
+        for (i = 1; i <= comp.numLayers; i++) {
+            X = comp.layer(i);
+            var xn = String(X.name);
+            if (X === L || xn === base || (/^FLUX Şekil/.test(base) && (xn === base + " Yazı" || xn === base + " İmleç")) || xn === base + " · Kutu") { out.ls.push(X); }
+        }
+        setK(base, "");
+        if (!out.kind && L instanceof TextLayer) { out.kind = "text"; }
+        return out;
+    };
+    // ---- okuma yardımcıları ----
+    AE.CU.free = function (p) { try { return p && p.numKeys === 0 && !(p.expressionEnabled && p.expression); } catch (e) { return false; } };
+    AE.CU.hex = function (v) { return "#" + hex2(v[0]) + hex2(v[1]) + hex2(v[2]); };
+    AE.CU.fld = function (o) {
+        var a = [], k;
+        for (k in o) {
+            if (!o.hasOwnProperty(k) || o[k] === undefined || o[k] === null) { continue; }
+            var v = o[k];
+            if (typeof v === "number") { a.push(jstr(k) + ":" + (isFinite(v) ? Math.round(v * 1000) / 1000 : 0)); }
+            else if (typeof v === "boolean") { a.push(jstr(k) + ":" + (v ? "true" : "false")); }
+            else if (isArr(v)) { var b = [], i; for (i = 0; i < v.length; i++) { b.push(jstr(v[i])); } a.push(jstr(k) + ":[" + b.join(",") + "]"); }
+            else { a.push(jstr(k) + ":" + jstr(v)); }
+        }
+        return "{" + a.join(",") + "}";
+    };
+    AE.CU.src = function (X) { return X.property("ADBE Text Properties").property("ADBE Text Document"); };
+    // Yazı katmanında Fill efekti rengi ifadeyle sürülüyorsa (sayaçlar) yazı dolgu rengi kontrolden gelir
+    AE.CU.fillFx = function (X) {
+        var E = null, j, q;
+        try { E = X.property("ADBE Effect Parade"); } catch (e) { return false; }
+        for (j = 1; E && j <= E.numProperties; j++) {
+            try { if (E.property(j).matchName === "ADBE Fill") { q = E.property(j).property("ADBE Fill-0002"); if (q && q.expressionEnabled && q.expression) { return true; } } } catch (e2) { }
+        }
+        return false;
+    };
+    AE.CU.just = function (td) {
+        var j = null;
+        try { j = td.justification; } catch (e) { return "c"; }
+        try { if (j === ParagraphJustification.LEFT_JUSTIFY) { return "l"; } if (j === ParagraphJustification.RIGHT_JUSTIFY) { return "r"; } } catch (e2) { }
+        return "c";
+    };
+    AE.CU.textFields = function (X, l, f) {
+        var sp = AE.CU.src(X), td, i, nk = 0, P = "T:" + l + ":";
+        try { nk = sp.numKeys; } catch (e0) { nk = 0; }
+        td = nk > 0 ? sp.keyValue(1) : sp.value;
+        var exprOn = false, guide = false;
+        try { exprOn = !!(sp.expressionEnabled && sp.expression); } catch (e1) { }
+        try { guide = !!X.guideLayer; } catch (e2) { }
+        // İçerik: anahtar kareli ve durumlar farklıysa her durum ayrı
+        if (!exprOn) {
+            var diff = false;
+            for (i = 2; i <= nk; i++) { try { if (String(sp.keyValue(i).text) !== String(td.text)) { diff = true; } } catch (e3) { } }
+            if (diff) { for (i = 1; i <= nk; i++) { f.push(AE.CU.fld({ id: P + "x:" + i, k: "t", r: "x:" + i, v: String(sp.keyValue(i).text) })); } }
+            else { f.push(AE.CU.fld({ id: P + "x", k: "t", r: "x", v: String(td.text) })); }
+        }
+        if (guide) { return; }
+        var font = "", fam = "", sty = "";
+        try { font = String(td.font); } catch (e4) { }
+        try { if (td.fontFamily) { fam = String(td.fontFamily); } if (td.fontStyle) { sty = String(td.fontStyle); } } catch (e5) { }
+        f.push(AE.CU.fld({ id: P + "font", k: "font", r: "font", v: font, fam: fam, sty: sty }));
+        var fs = 0, tr = 0, ld = 0, au = true;
+        try { fs = Number(td.fontSize); } catch (e6) { }
+        try { tr = Number(td.tracking); } catch (e7) { }
+        try { au = !!td.autoLeading; ld = Number(td.leading); } catch (e8) { }
+        if (au || !(ld > 0)) { ld = Math.round(fs * 1.2); }
+        f.push(AE.CU.fld({ id: P + "fs", k: "n", r: "fs", v: fs, min: 1, max: 1296, step: 1, u: "px" }));
+        f.push(AE.CU.fld({ id: P + "tr", k: "n", r: "tr", v: tr, min: -1000, max: 10000, step: 5 }));
+        f.push(AE.CU.fld({ id: P + "ld", k: "n", r: "ld", v: ld, min: 0, max: 5000, step: 1, u: "px" }));
+        if (!AE.CU.fillFx(X)) {
+            var fdiff = false, c1 = "";
+            try { c1 = AE.CU.hex(td.fillColor); } catch (e9) { c1 = "#FFFFFF"; }
+            for (i = 2; i <= nk; i++) { try { if (AE.CU.hex(sp.keyValue(i).fillColor) !== c1) { fdiff = true; } } catch (e10) { } }
+            if (fdiff) { for (i = 1; i <= nk; i++) { var ci = "#FFFFFF"; try { ci = AE.CU.hex(sp.keyValue(i).fillColor); } catch (e11) { } f.push(AE.CU.fld({ id: P + "fc:" + i, k: "c", r: "fc:" + i, v: ci })); } }
+            else { f.push(AE.CU.fld({ id: P + "fc", k: "c", r: "fc", v: c1 })); }
+        }
+        var st = false, sc = "#000000", sw = 0;
+        try { st = !!td.applyStroke; } catch (e12) { }
+        try { sc = AE.CU.hex(td.strokeColor); } catch (e13) { }
+        try { sw = st ? Number(td.strokeWidth) : 0; } catch (e14) { }
+        f.push(AE.CU.fld({ id: P + "sc", k: "c", r: "sc", v: sc }));
+        f.push(AE.CU.fld({ id: P + "sw", k: "n", r: "sw", v: sw, min: 0, max: 200, step: 0.5, u: "px" }));
+        var caps = false;
+        try { caps = !!td.allCaps; } catch (e15) { }
+        f.push(AE.CU.fld({ id: P + "ac", k: "b", r: "ac", v: caps }));
+        f.push(AE.CU.fld({ id: P + "ju", k: "j", r: "ju", v: AE.CU.just(td) }));
+    };
+    // Şekil içeriği: ifadesiz / anahtarsız dolgu ve kontur renkleri, kontur kalınlıkları (en çok 16)
+    AE.CU.vecFields = function (X, l, f) {
+        var root = null, cnt = { n: 0 };
+        try { root = AE.rootV(X); } catch (e) { return; }
+        var walk = function (g, path, gname, depth) {
+            var i, c, mn, p, nm;
+            for (i = 1; i <= g.numProperties && cnt.n < 16; i++) {
+                c = g.property(i); mn = c.matchName;
+                var pp = path ? path + "." + i : String(i);
+                if (mn === "ADBE Vector Group" && depth < 6) {
+                    var inner = null;
+                    try { inner = c.property("ADBE Vectors Group"); } catch (e1) { inner = null; }
+                    if (inner) { walk(inner, pp + "." + inner.propertyIndex, c.name, depth + 1); }
+                } else if (mn === "ADBE Vector Graphic - Fill" || mn === "ADBE Vector Graphic - Stroke") {
+                    var isF = mn === "ADBE Vector Graphic - Fill";
+                    nm = (gname ? gname + " · " : "") + (isF ? "#F" : "#S");
+                    try {
+                        p = c.property(isF ? "ADBE Vector Fill Color" : "ADBE Vector Stroke Color");
+                        if (AE.CU.free(p)) { f.push(AE.CU.fld({ id: "V:" + l + ":" + pp + ":c", k: "c", r: isF ? "vf" : "vs", n: nm, v: AE.CU.hex(p.value) })); cnt.n++; }
+                    } catch (e2) { }
+                    if (!isF) {
+                        try {
+                            p = c.property("ADBE Vector Stroke Width");
+                            if (AE.CU.free(p)) { f.push(AE.CU.fld({ id: "V:" + l + ":" + pp + ":w", k: "n", r: "vw", n: nm, v: Number(p.value), min: 0, max: 500, step: 0.5, u: "px" })); cnt.n++; }
+                        } catch (e3) { }
+                    }
+                }
+            }
+        };
+        walk(root, "", "", 0);
+    };
+    AE.CU.fxFields = function (X, l, f) {
+        var E = null, j;
+        try { E = X.property("ADBE Effect Parade"); } catch (e2) { E = null; }
+        for (j = 1; E && j <= E.numProperties; j++) {
+            var fxp = E.property(j), mn = fxp.matchName, q;
+            try {
+                q = fxp.property(1);
+                if (mn === "ADBE Color Control" && AE.CU.free(q)) {
+                    f.push(AE.CU.fld({ id: "E:" + l + ":" + j, k: "c", r: fxp.name, v: AE.CU.hex(q.value) }));
+                } else if (mn === "ADBE Slider Control" && AE.CU.free(q)) {
+                    f.push(AE.CU.fld({ id: "E:" + l + ":" + j, k: "n", r: fxp.name, v: Number(q.value), step: 0.1 }));
+                } else if (mn === "ADBE Checkbox Control" && AE.CU.free(q)) {
+                    f.push(AE.CU.fld({ id: "E:" + l + ":" + j, k: "b", r: fxp.name, v: !!q.value }));
+                }
+            } catch (e3) { }
+        }
+    };
+    AE.CU.layerFields = function (X, l, f, outer) {
+        var op = null;
+        try { op = AE.tf(X, "ADBE Opacity"); } catch (e) { op = null; }
+        if (AE.CU.free(op)) { f.push(AE.CU.fld({ id: "L:" + l + ":op", k: "n", r: "op", v: Number(op.value), min: 0, max: 100, step: 1, u: "%" })); }
+        else {
+            // Anahtar kareli opaklık (giriş/çıkış animasyonu): en yüksek değer gösterilir, yazınca tüm anahtarlar orantılı ölçeklenir
+            var mx = AE.CU.opMax(op);
+            if (mx > 0) { f.push(AE.CU.fld({ id: "L:" + l + ":opk", k: "n", r: "op", v: mx, min: 1, max: 100, step: 1, u: "%" })); }
+        }
+        if (outer) {
+            var st = 100;
+            try { st = Number(X.stretch) || 100; } catch (e2) { }
+            f.push(AE.CU.fld({ id: "L:" + l + ":sp", k: "n", r: "sp", v: Math.round(10000 / st), min: 10, max: 1000, step: 5, u: "%" }));
+        }
+    };
+    AE.CU.opMax = function (op) {
+        var mx = 0, i;
+        try {
+            if (!op || op.numKeys < 1 || (op.expressionEnabled && op.expression)) { return 0; }
+            for (i = 1; i <= op.numKeys; i++) { mx = Math.max(mx, Number(op.keyValue(i)) || 0); }
+        } catch (e) { return 0; }
+        return Math.round(mx * 10) / 10;
+    };
+    AE.custRead2 = function () {
+        var T = AE.custTargets2(), G = [], i, X, f, ty;
+        var grp = function (n, l, part, ty, f) { if (f.length) { G.push('{"n":' + jstr(n) + ',"l":' + l + ',"part":' + jstr(part) + ',"ty":' + jstr(ty) + ',"f":[' + f.join(",") + ']}'); } };
+        // Sayaç: Kontrol efektleri + kılavuz yazılar (ön ek / son ek / binlik ayracı) tek "Sayaç" grubunda, en üstte
+        var used = {};
+        if (T.kind === "counter") {
+            f = [];
+            for (i = 0; i < T.ls.length; i++) {
+                X = T.ls[i];
+                if (X.name === "Kontrol" && i !== T.outer) { AE.CU.fxFields(X, i, f); used[i] = 1; }
+            }
+            for (i = 0; i < T.ls.length; i++) {
+                X = T.ls[i];
+                var gd = false;
+                try { gd = !!X.guideLayer; } catch (eg) { }
+                if (X instanceof TextLayer && gd) {
+                    try { var g0 = AE.CU.src(X), v0 = g0.value.text; f.push(AE.CU.fld({ id: "T:" + i + ":x", k: "t", r: "g:" + X.name, v: String(v0), one: true })); } catch (et) { }
+                    used[i] = 1;
+                }
+            }
+            grp("Sayaç", -1, "counter", "counter", f);
+        }
+        for (i = 0; i < T.ls.length; i++) {
+            if (used[i] || i === T.outer) { continue; }
+            X = T.ls[i]; f = [];
+            ty = X instanceof TextLayer ? "text" : (X instanceof ShapeLayer ? "shape" : "layer");
+            if (X instanceof TextLayer) { try { AE.CU.textFields(X, i, f); } catch (e1) { } }
+            AE.CU.fxFields(X, i, f);
+            if (X instanceof ShapeLayer) { AE.CU.vecFields(X, i, f); }
+            if (f.length) { AE.CU.layerFields(X, i, f, false); }
+            grp(X.name, i, AE.CU.part(X), ty, f);
+        }
+        if (T.outer >= 0) {
+            f = [];
+            X = T.ls[T.outer];
+            AE.CU.layerFields(X, T.outer, f, true);
+            AE.CU.fxFields(X, T.outer, f);
+            grp(X.name, T.outer, "outer", "outer", f);
+        }
+        var api = false;
+        try { api = !!(app.fonts && app.fonts.allFonts); } catch (ea) { }
+        return '{"v":2,"name":' + jstr(T.name) + ',"kind":' + jstr(T.kind) + ',"id":' + jstr(T.id) + ',"fontApi":' + (api ? "true" : "false") + ',"g":[' + G.join(",") + ']}';
+    };
+    // ---- yazma ----
+    AE.CU.setTD = function (td, a, v) {
+        if (a === "x") { td.text = String(v); }
+        else if (a === "font") { td.font = String(v); }
+        else if (a === "fs") { td.fontSize = clamp(Number(v) || 1, 0.1, 1296); }
+        else if (a === "tr") { td.tracking = Number(v) || 0; }
+        else if (a === "ld") { try { td.autoLeading = false; } catch (e0) { } td.leading = Math.max(0, Number(v) || 0); }
+        else if (a === "fc") { try { td.applyFill = true; } catch (e1) { } td.fillColor = AE.rgb(v, [1, 1, 1]); }
+        else if (a === "sc") { td.strokeColor = AE.rgb(v, [0, 0, 0]); }
+        else if (a === "sw") {
+            var w = Math.max(0, Number(v) || 0);
+            td.applyStroke = w > 0;
+            if (w > 0) { td.strokeWidth = w; try { td.strokeOverFill = false; } catch (e2) { } }
+        }
+        else if (a === "ac") { td.allCaps = !!v; }
+        else if (a === "ju") { td.justification = v === "l" ? ParagraphJustification.LEFT_JUSTIFY : (v === "r" ? ParagraphJustification.RIGHT_JUSTIFY : ParagraphJustification.CENTER_JUSTIFY); }
+    };
+    // Kaynak Metin: anahtar kareli ise tüm anahtarlar (ya da yalnız q.), yoksa değer
+    AE.CU.writeText = function (X, a, v, q, warns) {
+        var sp = AE.CU.src(X), i, d;
+        if (sp.numKeys > 0) {
+            for (i = 1; i <= sp.numKeys; i++) {
+                if (q && i !== q) { continue; }
+                d = sp.keyValue(i); AE.CU.setTD(d, a, v); sp.setValueAtKey(i, d);
+            }
+        } else { d = sp.value; AE.CU.setTD(d, a, v); sp.setValue(d); }
+        if (a === "font") {
+            var back = "";
+            try { back = String((sp.numKeys > 0 ? sp.keyValue(q || 1) : sp.value).font); } catch (eb) { back = String(v); }
+            if (back !== String(v)) { warns.push("FONT_MISSING"); }
+        }
+        if (a === "ac") {
+            var bc = null;
+            try { bc = (sp.numKeys > 0 ? sp.keyValue(q || 1) : sp.value).allCaps; } catch (ec) { bc = null; }
+            if (bc !== null && bc !== undefined && !!bc !== !!v) { warns.push("CAPS_RO"); }
+        }
+    };
+    AE.CU.prop = function (X, path) {
+        var p = AE.rootV(X), a = String(path).split("."), i;
+        for (i = 0; i < a.length; i++) { p = p.property(Number(a[i])); if (!p) { return null; } }
+        return p;
+    };
+    AE.custWrite2 = function (W) {
+        var T = AE.custTargets2(), i, j, n = 0, warns = [];
+        app.beginUndoGroup("FLUX: Özelleştir");
+        try {
+            for (i = 0; i < W.length; i++) {
+                var w = W[i], a = String(w.id || "").split(":"), X = T.ls[Number(a[1])];
+                if (!X) { continue; }
+                try {
+                    if (a[0] === "T") {
+                        var q = a.length > 3 ? Number(a[3]) : 0, style = a[2] !== "x";
+                        if (w.all && style && !q) {
+                            for (j = 0; j < T.ls.length; j++) {
+                                var Y = T.ls[j], gd = false;
+                                try { gd = !!Y.guideLayer; } catch (eg) { }
+                                if (Y instanceof TextLayer && !gd) { AE.CU.writeText(Y, a[2], w.v, 0, warns); }
+                            }
+                        } else { AE.CU.writeText(X, a[2], w.v, q, warns); }
+                    } else if (a[0] === "E") {
+                        var P1 = X.property("ADBE Effect Parade").property(Number(a[2])).property(1);
+                        if (P1.propertyValueType === PropertyValueType.COLOR) { P1.setValue(AE.c4(AE.rgb(w.v, [1, 1, 1]))); }
+                        else if (typeof w.v === "boolean") { P1.setValue(w.v ? 1 : 0); }
+                        else { P1.setValue(Number(w.v) || 0); }
+                    } else if (a[0] === "V") {
+                        var G = AE.CU.prop(X, a[2]);
+                        if (!G) { continue; }
+                        var isF = G.matchName === "ADBE Vector Graphic - Fill";
+                        if (a[3] === "c") { G.property(isF ? "ADBE Vector Fill Color" : "ADBE Vector Stroke Color").setValue(AE.c4(AE.rgb(w.v, [1, 1, 1]))); }
+                        else if (a[3] === "w") { G.property("ADBE Vector Stroke Width").setValue(Math.max(0, Number(w.v) || 0)); }
+                    } else if (a[0] === "L") {
+                        if (a[2] === "op") { AE.tf(X, "ADBE Opacity").setValue(clamp(Number(w.v), 0, 100)); }
+                        else if (a[2] === "opk") {
+                            var O = AE.tf(X, "ADBE Opacity"), m0 = AE.CU.opMax(O), qk;
+                            if (m0 > 0) { for (qk = 1; qk <= O.numKeys; qk++) { O.setValueAtKey(qk, clamp(O.keyValue(qk) * clamp(Number(w.v), 0, 100) / m0, 0, 100)); } }
+                        }
+                        else if (a[2] === "sp") { X.stretch = 10000 / clamp(Number(w.v) || 100, 10, 1000); }
+                    }
+                    n++;
+                } catch (eW) { warns.push("CUST_FAIL"); }
+            }
+        } finally { app.endUndoGroup(); }
+        return n + "|" + uniq(warns).join(",");
+    };
+    // Kurulu fontlar (AE 24+ app.fonts.allFonts: aileye göre gruplu Font dizileri). API yoksa boş dizi.
+    AE.custFonts = function () {
+        var out = [], all = null, i, j, F;
+        try { all = app.fonts.allFonts; } catch (e) { all = null; }
+        if (!all) { return "[]"; }
+        for (i = 0; i < all.length && out.length < 8000; i++) {
+            var grp = all[i];
+            if (grp && grp.postScriptName !== undefined) { grp = [grp]; }
+            for (j = 0; grp && j < grp.length; j++) {
+                F = grp[j];
+                try { out.push("[" + jstr(F.postScriptName) + "," + jstr(F.familyName) + "," + jstr(F.styleName) + "]"); } catch (e2) { }
+            }
+        }
+        return "[" + out.join(",") + "]";
+    };
     // Eklenti modülleri (ayrı dosyalar: counter.jsx, fx.jsx): Moraj.ext("counter", function (AE, H) { return function (comp, P, warns, list) {...}; })
     AE.MOD = {};
     AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
@@ -5892,6 +6478,9 @@ var Moraj = (function () {
         try {
             if (APP !== "aftereffects") { return "ERR|AE_ONLY|"; }
             if (op === "read") { return "OK|" + AE.custRead(); }
+            if (op === "read2") { return "OK|" + AE.custRead2(); }
+            if (op === "write2") { return "OK|" + AE.custWrite2(W || []); }
+            if (op === "fonts") { return "OK|" + AE.custFonts(); }
             return "OK|" + AE.custWrite(W || []);
         } catch (e) {
             if (e instanceof Fail) { return "ERR|" + e.code + "|" + e.detail; }
@@ -5910,5 +6499,5 @@ var Moraj = (function () {
             return "ERR|EX|" + String(e);
         }
     }
-    return { run: run, cust: cust, ext: ext, info: info, ping: function () { return APP; }, has: function (nm) { return AE.MOD[nm] ? "1" : "0"; }, mods: function () { var k, r = []; for (k in AE.MOD) { if (AE.MOD.hasOwnProperty(k)) { r.push(k); } } return r.join(","); }, feats: "mapclip", version: "5.1.0" };
+    return { run: run, cust: cust, ext: ext, info: info, ping: function () { return APP; }, has: function (nm) { return AE.MOD[nm] ? "1" : "0"; }, mods: function () { var k, r = []; for (k in AE.MOD) { if (AE.MOD.hasOwnProperty(k)) { r.push(k); } } return r.join(","); }, feats: "mapclip,fxclip", version: "5.2.0" };
 })();

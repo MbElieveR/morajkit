@@ -18,7 +18,7 @@
  */
 Moraj.ext("maps", function (AE, H) {
     var Fail = H.Fail, clamp = H.clamp;
-    // @MAPLIB-BEGIN (tools/maps-sync.js üretir — elle değiştirmeyin; kaynak: js/maps-lib.js)
+    // MAPLIB-BEGIN (tools/maps-sync.js üretir — elle değiştirmeyin; kaynak: js/maps-lib.js)
     var FMAP = (function () {
         var PI = Math.PI, D2R = PI / 180, R2D = 180 / PI, RE = 6371.0088, MI = 0.621371192;
         var M = {};
@@ -96,6 +96,20 @@ Moraj.ext("maps", function (AE, H) {
         };
         M.dist = function (km, unit) { return unit === "mi" ? km * MI : km; };
         M.fmtDist = function (km, unit, lang) { return M.fmtNum(M.dist(km, unit), lang) + (unit === "mi" ? " mi" : " km"); };
+        // Kisa mesafe (sokak olcegi, metre): 850 m / 1,2 km / 12 km (tr ondalik virgul); mil: 0.5 mi / 850 ft
+        M.fmtM = function (m, unit, lang) {
+            var dec = lang === "en" ? "." : ",", r, k;
+            m = Math.abs(Number(m) || 0);
+            if (unit === "mi") {
+                k = m / 1609.344;
+                if (k < 0.1) { return M.fmtNum(Math.round(m * 3.28084 / 10) * 10, lang) + " ft"; }
+                return (k < 10 ? String(Math.round(k * 10) / 10).replace(".", dec) : M.fmtNum(k, lang)) + " mi";
+            }
+            r = m < 100 ? Math.round(m) : Math.round(m / 10) * 10;
+            if (r < 1000) { return r + " m"; }
+            k = m / 1000;
+            return (k < 10 ? String(Math.round(k * 10) / 10).replace(".", dec) : M.fmtNum(k, lang)) + " km";
+        };
         // ---------------- Mercator ----------------
         function mY(lat) { lat = clamp(lat, -85, 85) * D2R; return Math.log(Math.tan(PI / 4 + lat / 2)); }
         function mLat(y) { return (2 * Math.atan(Math.exp(y)) - PI / 2) * R2D; }
@@ -861,8 +875,9 @@ Moraj.ext("maps", function (AE, H) {
         M.street = function (O, W, H, o) {
             o = o || {};
             var V = o.view || { x: 0, y: 0, hx: O.hx, hy: O.hy }, ox = V.x || 0, oy = V.y || 0;
-            var lay = o.lay || M.osmDef(), f = Math.min(W, H) / 1080, k = Math.max(W / (2 * V.hx), H / (2 * V.hy)), cx = W / 2, cy = H / 2;
-            var R = Math.min(V.hx, V.hy), z = clamp(Math.pow(1000 / R, 0.3), 0.75, 1.3), pad = 24 * f, i, j;
+            // o.f: olcek birimi (genisletilmis sanal tuval icin cikis boyutundan), o.zr: yol kalinligi icin yaricap (m)
+            var lay = o.lay || M.osmDef(), f = o.f || Math.min(W, H) / 1080, k = Math.max(W / (2 * V.hx), H / (2 * V.hy)), cx = W / 2, cy = H / 2;
+            var R = Math.min(V.hx, V.hy), z = clamp(Math.pow(1000 / (o.zr || R), 0.3), 0.75, 1.3), pad = 24 * f, i, j;
             var m = { W: W, H: H, f: f, k: k, z: z, R: R, ox: ox, oy: oy, pins: [], roads: {}, rail: [], st: [], poi: [], adm: [], wat: [], riv: [], prk: [], bld: [], stp: [], lab: [], rw: {} };
             for (i = 0; i < M.ROADS.length; i++) { m.rw[M.ROADS[i]] = Math.round(RW[M.ROADS[i]] * f * z * 100) / 100; }
             function T(p) { var o2 = [], q; for (q = 0; q < p.length; q++) { o2.push([cx + (p[q][0] - ox) * k, cy + (p[q][1] - oy) * k]); } return o2; }
@@ -1042,12 +1057,14 @@ Moraj.ext("maps", function (AE, H) {
         M.ll2m = function (lat, lon, lat0, lon0) { return [(lon - lon0) * Math.cos(lat0 * D2R) * MLON, -(lat - lat0) * MLAT]; };
         M.m2ll = function (x, y, lat0, lon0) { return [lat0 - y / MLAT, lon0 + x / (Math.cos(lat0 * D2R) * MLON)]; };
         // OSM sinif / tur (+ Nominatim extratags, ad) -> pin simgesi
-        M.PIN_K = ["gen", "hosp", "uni", "metro", "tram", "train", "bus"];
+        M.PIN_K = ["gen", "hosp", "uni", "metro", "tram", "train", "bus", "school", "mall"];
         M.pinKind = function (k, v, ex, n) {
             ex = ex || {}; k = String(k || ""); v = String(v || "");
             var nm = M.norm(n || "");
             if (v === "hospital" || v === "clinic" || k === "healthcare" || ex.healthcare === "hospital") { return "hosp"; }
             if (v === "university" || v === "college") { return "uni"; }
+            if (v === "school" || v === "kindergarten") { return "school"; }
+            if (v === "mall" || v === "department_store") { return "mall"; }
             if (v === "subway_entrance" || ex.station === "subway" || ex.station === "light_rail" || ex.subway === "yes" || ex.light_rail === "yes") { return "metro"; }
             if (v === "tram_stop" || ex.tram === "yes" || ex.station === "tram") { return "tram"; }
             if (v === "bus_stop" || v === "bus_station" || ex.bus === "yes") { return "bus"; }
@@ -1072,7 +1089,10 @@ Moraj.ext("maps", function (AE, H) {
             tram: [["p", [[-5.2, -4], [5.2, -4], [5.8, -3], [5.8, 4.6], [-5.8, 4.6], [-5.8, -3]]], ["p", [[-0.7, -4], [0.7, -4], [0.7, -6.4], [3.6, -6.4], [3.6, -7.8], [-3.6, -7.8], [-3.6, -6.4], [-0.7, -6.4]]],
                 ["p", [[-4.2, 5.2], [-2, 5.2], [-3.2, 7.8], [-5.4, 7.8]]], ["p", [[4.2, 5.2], [2, 5.2], [3.2, 7.8], [5.4, 7.8]]], ["b", rc(-3.8, -2.4, 3.8, 1.2)]],
             bus: [["p", [[-6, -7], [6, -7], [6.8, -6], [6.8, 4.2], [-6.8, 4.2], [-6.8, -6]]], ["p", rc(-5.8, 4.2, -2.8, 7.4)], ["p", rc(2.8, 4.2, 5.8, 7.4)],
-                ["b", rc(-5.2, -5.4, 5.2, -0.8)], ["b", rc(-5.2, 1, -3, 2.6)], ["b", rc(3, 1, 5.2, 2.6)]]
+                ["b", rc(-5.2, -5.4, 5.2, -0.8)], ["b", rc(-5.2, 1, -3, 2.6)], ["b", rc(3, 1, 5.2, 2.6)]],
+            school: [["p", [[0, -7.6], [7.4, -2.6], [-7.4, -2.6]]], ["p", rc(-6.2, -2.6, 6.2, 7)], ["b", rc(-1.6, 2.2, 1.6, 7)], ["b", rc(-4.8, -0.8, -2.4, 1.4)], ["b", rc(2.4, -0.8, 4.8, 1.4)]],
+            mall: [["p", [[-6.4, -3.6], [6.4, -3.6], [7.2, 7.2], [-7.2, 7.2]]], ["p", [[-3.6, -3.6], [-3.6, -5.4], [-2.2, -7.4], [2.2, -7.4], [3.6, -5.4], [3.6, -3.6], [2.2, -3.6], [2.2, -5], [1.4, -6], [-1.4, -6], [-2.2, -5], [-2.2, -3.6]]],
+                ["b", [[-2.6, -1.4], [2.6, -1.4], [2.6, -0.2], [-2.6, -0.2]]]]
         };
         // pin olculeri (f): govde yaricapi, bas merkezinin yuksekligi, goz yaricapi, isaret olcegi
         M.PINS = { r: 20, h: 50, eye: 12.5, gs: 0.88, sz: 30, drop: 0.55, gap: 0.6, tr: 1.1, hold: 1.4, z: 1.8 };
@@ -1173,7 +1193,42 @@ Moraj.ext("maps", function (AE, H) {
             return o.replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").replace(/^ +| +$/g, "");
         };
         // "41.01, 28.97" / "41.01 28.97" / "41°N 29°E" / "41K 29D" -> [lon, lat] ya da null (ilk sayı enlem)
+        // Derece-dakika-saniye: 38\u00b030'05.6"N 27\u00b003'09.5"E / 38 30 5.6 K 27 3 9.5 D / N 38 30.09 E 27 3.16 -> [lon, lat] ya da null
+        M.parseDMS = function (s) {
+            s = String(s || "").toUpperCase().replace(/[\u2032\u2019\u00b4`]/g, "'").replace(/[\u2033\u201d\u201c]/g, "\"").replace(/\u00ba/g, "\u00b0");
+            if (!/^[\s\d.,\u00b0'":;\/NSKGEWDB+-]+$/.test(s)) { return null; }
+            var tk = s.match(/-?\d+(?:[.,]\d+)?|[NSKGEWDB]/g), nums = 0, i, g = [], cur = { n: [], h: "" }, pre = "";
+            if (!tk) { return null; }
+            for (i = 0; i < tk.length; i++) { if (/\d/.test(tk[i])) { nums++; } }
+            if (nums < 3 && !/['"]/.test(s) && !/^\s*[NSKG]/.test(s)) { return null; }
+            for (i = 0; i < tk.length; i++) {
+                var t = tk[i];
+                if (/\d/.test(t)) {
+                    if (cur.n.length >= 3) { g.push(cur); cur = { n: [], h: "" }; }
+                    if (pre && !cur.n.length) { cur.h = pre; pre = ""; }
+                    cur.n.push(parseFloat(t.replace(",", ".")));
+                } else if (cur.n.length && !cur.h) { cur.h = t; g.push(cur); cur = { n: [], h: "" }; }
+                else if (cur.n.length) { g.push(cur); cur = { n: [], h: "" }; pre = t; }
+                else { pre = t; }
+            }
+            if (cur.n.length) { g.push(cur); }
+            if (g.length === 1 && g[0].n.length >= 4 && g[0].n.length % 2 === 0) { var h2 = g[0].n.length / 2; g = [{ n: g[0].n.slice(0, h2), h: "" }, { n: g[0].n.slice(h2), h: g[0].h }]; }
+            if (g.length !== 2) { return null; }
+            function val(x) {
+                var d = x.n[0], neg = d < 0 || x.h === "S" || x.h === "G" || x.h === "W" || x.h === "B";
+                if ((x.n[1] !== undefined && (x.n[1] < 0 || x.n[1] >= 60)) || (x.n[2] !== undefined && (x.n[2] < 0 || x.n[2] >= 60))) { return NaN; }
+                var v = Math.abs(d) + (x.n[1] || 0) / 60 + (x.n[2] || 0) / 3600;
+                return neg ? -v : v;
+            }
+            var a = g[0], b = g[1];
+            if (/[EWDB]/.test(a.h) && !/[EWDB]/.test(b.h)) { var tt = a; a = b; b = tt; }
+            var lat = val(a), lon = val(b);
+            if (!(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180)) { return null; }
+            return [Math.round(lon * 1e7) / 1e7, Math.round(lat * 1e7) / 1e7];
+        };
         M.parseLL = function (s) {
+            var nn = String(s || "").match(/\d+(?:[.,]\d+)?/g), dms = /['"\u2032\u2033]|\d\s*\u00b0\s*\d/.test(String(s || "")) || (nn && nn.length >= 4) || /^\s*[NSKGnskg]\s*\d/.test(String(s || "")) ? M.parseDMS(s) : null;
+            if (dms) { return dms; }
             s = String(s || "").toUpperCase();
             // ondalık virgül ("41,01 28,97"): sayılar boşlukla ayrılmışsa virgül ondalıktır
             if (/\d,\d+\s+-?\d/.test(s) && s.indexOf(".") < 0) { s = s.replace(/(\d),(\d)/g, "$1.$2"); }
@@ -1188,7 +1243,7 @@ Moraj.ext("maps", function (AE, H) {
         };
         return M;
     })();
-    // @MAPLIB-END
+    // MAPLIB-END
 
     var NAMES = {
         globe: ["Dünya Yakınlaşma", "Globe Zoom"], country: ["Ülke Vurgusu", "Country Highlight"], pin: ["Konum Pini", "Location Pin"],

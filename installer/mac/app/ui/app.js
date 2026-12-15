@@ -187,7 +187,7 @@
     var q = new URLSearchParams(location.search);
     if (m.cmd === "status") setTimeout(function () {
       FLUX.status({ apps: { AEFT: ["Adobe After Effects 2025"], PPRO: q.get("ppro") === "0" ? [] : ["Adobe Premiere Pro 2025"] },
-        running: { AEFT: q.get("running") === "1", PPRO: false }, installed: q.get("installed") || "4.6.0", payload: "5.1.0",
+        running: { AEFT: q.get("running") === "1", PPRO: false }, installed: q.get("installed") || "4.6.0", payload: "5.2.0",
         payloadOk: true, licFiles: 60, legacy: q.get("legacy") === "1" });
     }, 30);
     if (m.cmd === "install" || m.cmd === "uninstall") {

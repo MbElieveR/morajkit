@@ -1385,3 +1385,162 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     }
   };
 })();
+
+/* ==== maps3: Haritalar — her sahnede dünyadaki herhangi bir yer (sokak / adres / yer / koordinat), sokak ölçeği + Yakındakiler ==== */
+(function () {
+  const I = window.I18N;
+  I.tr.tabSub.maps = "Küre yakınlaşma, ülke vurgusu, konum pini, rota ve kamera uçuşu: ülkeden sokağa, dünyadaki her yer için animasyonlu harita";
+  I.en.tabSub.maps = "Globe zoom, country highlight, location pin, route and flyover: animated maps for any place on Earth, from country to street";
+  I.tr.toolT.maps = ["Haritalar", "Ülke, şehir, sokak, adres, yer ya da koordinat ara; animasyonlu harita sahnesi kur"];
+  I.en.toolT.maps = ["Maps", "Search a country, city, street, address, place or coordinates; build an animated map scene"];
+  Object.assign(I.tr.maps, {
+    searchPh: "Ülke, şehir, sokak, adres, yer ya da koordinat… (ör. Anadolu Caddesi Çiğli, 38.50156, 27.05265)",
+    hint: "Yerler birbirine yakın sokak / adres / yer ise sahne OpenStreetMap sokak altlığı üzerinde çizilir; ülke ve şehirler ülke ölçeğinde kalır. Önizleme = video.",
+    noLoc: "Yer ekle: yukarıdan ara (ülke, şehir, sokak, adres, yer, koordinat) ya da haritaya tıkla.",
+    src: "Ülke ölçeği: Natural Earth (kamu malı, çevrimdışı). Sokak ölçeği: © OpenStreetMap katkıda bulunanlar (ODbL) — arama Photon / Nominatim, veri Overpass API."
+  });
+  I.tr.maps.scenes.globe = ["Dünya Yakınlaşma", "Küre döner, ülkeden şehre ve sokağa kesintisiz yakınlaşır"];
+  I.tr.maps.scenes.pin = ["Konum Pini", "Pin düşer, radar dalgaları; sokak ölçeğinde mesafe çizgileri"];
+  I.tr.maps.scenes.route = ["Rota", "Güzergâh çizilir, nokta ilerler, mesafe sayar (m / km)"];
+  I.tr.maps.scenes.fly = ["Kamera Uçuşu", "Eğik 2.5D harita, kamera pinler arasında uçar"];
+  Object.assign(I.en.maps, {
+    searchPh: "Country, city, street, address, place or coordinates… (e.g. Anadolu Caddesi Cigli, 38.50156, 27.05265)",
+    hint: "When places are nearby streets / addresses / places the scene is drawn on an OpenStreetMap street base; countries and cities stay at country scale. Preview = video.",
+    noLoc: "Add a place: search above (country, city, street, address, place, coordinates) or click the map.",
+    src: "Country scale: Natural Earth (public domain, offline). Street scale: © OpenStreetMap contributors (ODbL) — search Photon / Nominatim, data Overpass API."
+  });
+  I.en.maps.scenes.globe = ["Globe Zoom", "The globe spins, then zooms continuously from country to city to street"];
+  I.en.maps.scenes.pin = ["Location Pin", "Pins drop with radar waves; distance lines at street scale"];
+  I.en.maps.scenes.route = ["Route", "The path draws on, a dot travels, the distance counts (m / km)"];
+  I.en.maps.scenes.fly = ["Flyover", "Tilted 2.5D map, the camera flies between pins"];
+  I.tr.maps.pick = { searching: "İnternette aranıyor…", online: "Sokak / adres / yer (OpenStreetMap)", nom: "İnternette ara: “%s”", nomH: "Enter · Nominatim (OpenStreetMap)",
+    none: "İnternette sonuç bulunamadı.", err: "Arama servisine ulaşılamadı. İnternet bağlantısını kontrol edip tekrar dene.", max: "En fazla 12 yer eklenebilir." };
+  I.en.maps.pick = { searching: "Searching online…", online: "Street / address / place (OpenStreetMap)", nom: "Search online: “%s”", nomH: "Enter · Nominatim (OpenStreetMap)",
+    none: "No online results.", err: "Search service unreachable. Check the connection and try again.", max: "Up to 12 places." };
+  I.tr.maps.sx = { radius: "Çevre", on: "Sokak ölçeği · OpenStreetMap", wait: "Sokak ölçeği: OpenStreetMap verisi bekleniyor (o zamana kadar ülke ölçeği)…",
+    far: "Yerler tek sokak haritası için birbirinden çok uzak.", flat: "Sahne ülke ölçeğinde çiziliyor." };
+  I.en.maps.sx = { radius: "Surroundings", on: "Street scale · OpenStreetMap", wait: "Street scale: waiting for OpenStreetMap data (country scale until then)…",
+    far: "The places are too far apart for one street map.", flat: "The scene is drawn at country scale." };
+  const kTR = { metro: "Metro", train: "Tren / İZBAN", tram: "Tramvay", bus: "Otobüs durağı", uni: "Üniversite", school: "Okul", hosp: "Hastane", mall: "AVM", gen: "Yer" };
+  const kEN = { metro: "Metro", train: "Train / commuter rail", tram: "Tram", bus: "Bus stop", uni: "University", school: "School", hosp: "Hospital", mall: "Shopping mall", gen: "Place" };
+  I.tr.maps.nb = { name: "Ad (haritada görünür)", h: "Yakındakiler", from: "%s çevresinde", refT: "Yakındakiler için bu yeri seç", line: "Mesafe çizgisi (aç / kapa)",
+    cats: { rail: "Metro / İZBAN / tren", uni: "Üniversite", school: "Okul", hosp: "Hastane", bus: "Otobüs durağı", mall: "AVM" }, kinds: kTR,
+    lineOpt: "Eklenen yere ana pinden mesafe çizgisi", busy: "OpenStreetMap'te aranıyor (Overpass)…", none: "%r içinde bulunamadı.",
+    hint: "Bir tür seç: en yakın yerler düz çizgi mesafesiyle listelenir, tıkla ve pin olarak ekle.", err: "Yakındaki yerler alınamadı. Biraz sonra tekrar dene." };
+  I.en.maps.nb = { name: "Name (shown on the map)", h: "Nearby", from: "around %s", refT: "Pick this place for Nearby", line: "Distance line (on / off)",
+    cats: { rail: "Metro / rail station", uni: "University", school: "School", hosp: "Hospital", bus: "Bus stop", mall: "Mall" }, kinds: kEN,
+    lineOpt: "Distance line from the main pin to added places", busy: "Searching OpenStreetMap (Overpass)…", none: "None found within %r.",
+    hint: "Pick a type: the nearest places are listed with straight-line distance; click to add as a pin.", err: "Couldn't fetch nearby places. Try again shortly." };
+})();
+
+/* ==== cust2: ayrıntılı Özelleştir (js/cust.js + host AE.custRead2/custWrite2), şekil paketi, şablon yazısı "FLUX" ==== */
+(function () {
+  const I = window.I18N;
+  I.tr.tplPh = "FLUX"; I.en.tplPh = "FLUX";
+  Object.assign(I.tr.warns, { SH_PACKED: "Şekil tek prekompoz olarak eklendi: ayarlarını Özelleştir'den değiştir", SH_PACK_FAIL: "Şekil prekompoz yapılamadı, katmanlar olarak bırakıldı" });
+  Object.assign(I.en.warns, { SH_PACKED: "Shape added as a single precomp: change its settings in Customize", SH_PACK_FAIL: "Couldn't precompose the shape, left as layers" });
+  const TIMER = ["dk:sn.sl", "dk:sn", "sa:dk:sn"], TIMER_EN = ["mm:ss.cc", "mm:ss", "hh:mm:ss"];
+  I.tr.cu = {
+    kind: { text: "Yazı", shape: "Şekil", counter: "Sayaç", other: "FLUX öğesi", "": "Katman" },
+    all: "Stil değişikliklerini tüm yazılara uygula", fontSearch: "Font ara…", fontPs: "PostScript adı (ör. Arial-BoldMT)", fontNone: "Eşleşen font yok", fontLoading: "Fontlar okunuyor…",
+    fontApi: "Bu After Effects sürümü font listesini vermiyor: PostScript adını yaz.", drag: "Sürükle: değeri değiştir (Shift: 10 kat)", saving: "Uygulanıyor…",
+    open: "Göster", hide: "Gizle", none: "—", ju: { l: "Sola", c: "Ortaya", r: "Sağa" },
+    warn: { FONT_MISSING: "Bu font After Effects'te bulunamadı (yazı eski fontuyla kaldı)", CAPS_RO: "Bu After Effects sürümünde “Tümü büyük harf” betikle değiştirilemiyor", CUST_FAIL: "Bazı ayarlar uygulanamadı" },
+    groups: { counter: "Sayaç ayarları", outer: "Genel", text: "Yazı", cursor: "İmleç", box: "Kutu", main: "Şekil", Kontrol: "Kontrol",
+      "Sayı": "Sayı", "Etiket": "Etiket", "Halka": "Halka", "Yıldız": "Yıldız", "Çubuk": "Çubuk", "Süre Çubuğu": "Süre çubuğu", "Süre Metni": "Süre yazısı", "Başlık": "Başlık", "Alt Yazı": "Alt yazı", "Çizgi": "Çizgi" },
+    f: { x: "Metin", font: "Yazı tipi", fs: "Boyut", tr: "Harf aralığı", ld: "Satır aralığı", fc: "Dolgu rengi", sc: "Kontur rengi", sw: "Kontur kalınlığı", ac: "Tümü büyük harf", ju: "Hizalama",
+      op: "Opaklık", sp: "Hız", vf: "dolgu rengi", vs: "kontur rengi", vw: "kontur kalınlığı", key: (n) => n + ". durum",
+      "g:Ön Ek": "Ön ek", "g:Son Ek": "Son ek", "g:Binlik Ayracı": "Binlik ayracı" },
+    e: { "Renk 1": "Ana renk", "Renk 2": "İkinci renk", "Renk 3": "Üçüncü renk", "Kalınlık": "Çizgi kalınlığı", "Başlangıç": "Başlangıç değeri", "Bitiş": "Bitiş değeri", "Süre": "Süre (sn)",
+      "Ondalık": "Ondalık basamak", "Yazı Rengi": "Yazı rengi", "Zemin Rengi": "Zemin rengi", "Biçim": "Zaman biçimi", "Hız": "Hız", "Boyut": "Boyut", "Parlaklık": "Parlaklık", "Gölge Rengi": "Gölge rengi",
+      "Dolgu Rengi": "Dolgu rengi", "Çizgi Rengi": "Çizgi rengi", "Kutu Rengi": "Kutu rengi", "Çizgi Kalınlığı": "Çizgi kalınlığı", "Köşe Yuvarlaklığı": "Köşe yuvarlaklığı", "Dolgu Opaklığı": "Dolgu opaklığı", "Ölçek": "Ölçek", "Opaklık": "Opaklık", "Çizim": "Çizim" },
+    // bağlam: "<tür>:<id>|<parça>|<alan>" -> etiket (null = gizle)
+    ctx: {
+      "shape:subscribe|main": "Buton", "shape:subscribe|text": "Buton yazısı",
+      "shape:subscribe|main|Renk 1": "Buton rengi", "shape:subscribe|main|Renk 3": "Abone olunca buton rengi", "shape:subscribe|main|Renk 2": null, "shape:subscribe|main|Kalınlık": null,
+      "shape:subscribe|text|x:1": "Buton yazısı", "shape:subscribe|text|x:2": "Abone olunca yazı", "shape:subscribe|text|fc:1": "Yazı rengi", "shape:subscribe|text|fc:2": "Abone olunca yazı rengi",
+      "shape:subscribe|cursor|Renk 2": "İmleç rengi", "shape:subscribe|cursor|Renk 1": "Tıklama dalgası rengi", "shape:subscribe|cursor|Kalınlık": "Dalga kalınlığı",
+      "shape:cursor|main": "İmleç", "shape:cursor|main|Renk 2": "İmleç rengi", "shape:cursor|main|Renk 1": "Tıklama dalgası rengi", "shape:cursor|main|Kalınlık": "Dalga kalınlığı",
+      "cursor|vs": "İmleç kenar rengi", "cursor|vw": "İmleç kenar kalınlığı",
+      "shape:like|main|Renk 1": "Kalp rengi", "shape:like|main|Renk 2": "Işın rengi", "shape:bell|main|Renk 1": "Zil rengi", "shape:check|main|Renk 1": "İşaret rengi",
+      "counter:ct_label|counter|Renk 1": "Çizgi rengi", "counter:ct_price|counter|Renk 1": "Başlık rengi", "counter:ct_percent|counter|Renk 1": "Halka rengi", "counter:ct_percent|counter|Zemin Rengi": "Halka zemini",
+      "counter:ct_rating|counter|Renk 1": "Yıldız rengi", "counter:ct_timer|counter|Renk 1": "Çubuk rengi", "counter:ct_timer|counter|Zemin Rengi": "Çubuk zemini", "counter:ct_countdown|counter|Renk 1": "Halka rengi (son 3 sn yazı)",
+      "counter:ct_countdown|counter|Zemin Rengi": "Halka zemini", "counter:ct_progress|counter|Renk 1": "Çubuk rengi", "counter:ct_progress|counter|Zemin Rengi": "Çubuk zemini",
+      "counter:ct_timer|counter|Süre": "Süre (sn, gerçek zaman)", "counter:ct_countdown|counter|Süre": "Süre (sn, gerçek zaman)"
+    },
+    opts: { "counter:ct_timer|Biçim": TIMER, "counter:ct_countdown|Biçim": ["dk:sn", "sn", "sa:dk:sn"] }
+  };
+  I.en.cu = {
+    kind: { text: "Text", shape: "Shape", counter: "Counter", other: "FLUX item", "": "Layer" },
+    all: "Apply style changes to all texts", fontSearch: "Search fonts…", fontPs: "PostScript name (e.g. Arial-BoldMT)", fontNone: "No matching font", fontLoading: "Reading fonts…",
+    fontApi: "This After Effects version doesn't list fonts: type the PostScript name.", drag: "Drag to change (Shift: 10×)", saving: "Applying…",
+    open: "Show", hide: "Hide", none: "—", ju: { l: "Left", c: "Center", r: "Right" },
+    warn: { FONT_MISSING: "Font not found in After Effects (text kept its previous font)", CAPS_RO: "“All caps” can't be changed by script in this After Effects version", CUST_FAIL: "Some settings couldn't be applied" },
+    groups: { counter: "Counter settings", outer: "General", text: "Text", cursor: "Cursor", box: "Box", main: "Shape", Kontrol: "Controls",
+      "Sayı": "Number", "Etiket": "Label", "Halka": "Ring", "Yıldız": "Star", "Çubuk": "Bar", "Süre Çubuğu": "Progress bar", "Süre Metni": "Time text", "Başlık": "Title", "Alt Yazı": "Subtitle", "Çizgi": "Line" },
+    f: { x: "Text", font: "Font", fs: "Size", tr: "Tracking", ld: "Leading", fc: "Fill color", sc: "Stroke color", sw: "Stroke width", ac: "All caps", ju: "Alignment",
+      op: "Opacity", sp: "Speed", vf: "fill color", vs: "stroke color", vw: "stroke width", key: (n) => "state " + n,
+      "g:Ön Ek": "Prefix", "g:Son Ek": "Suffix", "g:Binlik Ayracı": "Thousands separator" },
+    e: { "Renk 1": "Main color", "Renk 2": "Second color", "Renk 3": "Third color", "Kalınlık": "Line width", "Başlangıç": "Start value", "Bitiş": "End value", "Süre": "Duration (s)",
+      "Ondalık": "Decimals", "Yazı Rengi": "Text color", "Zemin Rengi": "Track color", "Biçim": "Time format", "Hız": "Speed", "Boyut": "Size", "Parlaklık": "Brightness", "Gölge Rengi": "Shadow color",
+      "Dolgu Rengi": "Fill color", "Çizgi Rengi": "Line color", "Kutu Rengi": "Box color", "Çizgi Kalınlığı": "Line width", "Köşe Yuvarlaklığı": "Corner roundness", "Dolgu Opaklığı": "Fill opacity", "Ölçek": "Scale", "Opaklık": "Opacity", "Çizim": "Draw" },
+    ctx: {
+      "shape:subscribe|main": "Button", "shape:subscribe|text": "Button text",
+      "shape:subscribe|main|Renk 1": "Button color", "shape:subscribe|main|Renk 3": "Subscribed button color", "shape:subscribe|main|Renk 2": null, "shape:subscribe|main|Kalınlık": null,
+      "shape:subscribe|text|x:1": "Button text", "shape:subscribe|text|x:2": "Subscribed text", "shape:subscribe|text|fc:1": "Text color", "shape:subscribe|text|fc:2": "Subscribed text color",
+      "shape:subscribe|cursor|Renk 2": "Cursor color", "shape:subscribe|cursor|Renk 1": "Click ripple color", "shape:subscribe|cursor|Kalınlık": "Ripple width",
+      "shape:cursor|main": "Cursor", "shape:cursor|main|Renk 2": "Cursor color", "shape:cursor|main|Renk 1": "Click ripple color", "shape:cursor|main|Kalınlık": "Ripple width",
+      "cursor|vs": "Cursor outline color", "cursor|vw": "Cursor outline width",
+      "shape:like|main|Renk 1": "Heart color", "shape:like|main|Renk 2": "Ray color", "shape:bell|main|Renk 1": "Bell color", "shape:check|main|Renk 1": "Mark color",
+      "counter:ct_label|counter|Renk 1": "Line color", "counter:ct_price|counter|Renk 1": "Title color", "counter:ct_percent|counter|Renk 1": "Ring color", "counter:ct_percent|counter|Zemin Rengi": "Ring track",
+      "counter:ct_rating|counter|Renk 1": "Star color", "counter:ct_timer|counter|Renk 1": "Bar color", "counter:ct_timer|counter|Zemin Rengi": "Bar track", "counter:ct_countdown|counter|Renk 1": "Ring color (last 3 s text)",
+      "counter:ct_countdown|counter|Zemin Rengi": "Ring track", "counter:ct_progress|counter|Renk 1": "Bar color", "counter:ct_progress|counter|Zemin Rengi": "Bar track",
+      "counter:ct_timer|counter|Süre": "Duration (s, real time)", "counter:ct_countdown|counter|Süre": "Duration (s, real time)"
+    },
+    opts: { "counter:ct_timer|Biçim": TIMER_EN, "counter:ct_countdown|Biçim": ["mm:ss", "ss", "hh:mm:ss"] }
+  };
+})();
+
+/* ==== v5.2 Kaplamalar + Arka planlar (ovl3) ==== */
+(function () {
+  const I = window.I18N;
+  if (!I || !I.tr || !I.en) return;
+  const put = (l, k, o) => { I[l][k] = Object.assign(I[l][k] || {}, o); };
+  put("tr", "secs", { ov_frame: "Çerçeve ve vinyet" });
+  put("en", "secs", { ov_frame: "Frames & vignette" });
+  put("tr", "ovItems", { ov_vignette: "Vinyet", ov_letterbox: "Sinema Şeridi", ov_gate: "Film Kapısı", ov_rec: "Vizör REC", ov_motes: "Işık Zerreleri", ov_tint: "Renk Işıması" });
+  put("en", "ovItems", { ov_vignette: "Vignette", ov_letterbox: "Cinema Bars", ov_gate: "Film Gate", ov_rec: "Viewfinder REC", ov_motes: "Floating Motes", ov_tint: "Color Glow" });
+  put("tr", "ovDesc", {
+    ov_vignette: "Kenarları yumuşakça koyulaştırır: miktar, boyut, yumuşaklık, yuvarlaklık ve renk ayarlı",
+    ov_letterbox: "Üst / alt sinema bantları içeri kayar (oran 2.39, giriş süresi, isteğe bağlı çıkış)",
+    ov_gate: "Yuvarlak köşeli film penceresi, yumuşak kenar, hafif kapı sallanması",
+    ov_rec: "Köşe çerçeveleri, yanıp sönen REC, akan zaman kodu, pil ve çekim bilgisi",
+    ov_motes: "Işıkta süzülen, yanıp sönen ince toz zerrecikleri",
+    ov_tint: "Yavaşça dönen iki renkli yumuşak gradyan ışıma"
+  });
+  put("en", "ovDesc", {
+    ov_vignette: "Softly darkens the edges: amount, size, softness, roundness and color",
+    ov_letterbox: "Top / bottom cinema bars slide in (2.39 ratio, intro time, optional outro)",
+    ov_gate: "Rounded film gate window with soft edges and subtle gate weave",
+    ov_rec: "Corner brackets, blinking REC, running timecode, battery and shot info",
+    ov_motes: "Fine dust motes drifting and twinkling in the light",
+    ov_tint: "Slowly turning two-color soft gradient glow"
+  });
+  put("tr", "ovCtl", { "Miktar": "Miktar", "Boyut": "Boyut", "Yumuşaklık": "Yumuşaklık", "Yuvarlaklık": "Yuvarlaklık", "Renk": "Renk", "Oran": "En-boy oranı",
+    "Giriş Süresi": "Giriş süresi (sn)", "Çıkış Animasyonu": "Çıkış animasyonu", "Çizgi Opaklığı": "Kenar çizgisi", "Çizgi Rengi": "Kenar çizgisi rengi",
+    "Kenar Payı": "Kenar payı (%)", "Köşe Yuvarlaklığı": "Köşe yuvarlaklığı (%)", "Işık Düşüşü": "Işık düşüşü", "Köşe Uzunluğu": "Köşe uzunluğu (%)",
+    "Kalınlık": "Çizgi kalınlığı", "Yanıp Sönme": "Yanıp sönme (Hz)", "Çerçeve Rengi": "Çerçeve rengi", "REC Rengi": "REC rengi", "Gren": "Gren" });
+  put("en", "ovCtl", { "Miktar": "Amount", "Boyut": "Size", "Yumuşaklık": "Softness", "Yuvarlaklık": "Roundness", "Renk": "Color", "Oran": "Aspect ratio",
+    "Giriş Süresi": "Intro time (s)", "Çıkış Animasyonu": "Outro animation", "Çizgi Opaklığı": "Edge line", "Çizgi Rengi": "Edge line color",
+    "Kenar Payı": "Margin (%)", "Köşe Yuvarlaklığı": "Corner radius (%)", "Işık Düşüşü": "Light falloff", "Köşe Uzunluğu": "Corner length (%)",
+    "Kalınlık": "Line width", "Yanıp Sönme": "Blink (Hz)", "Çerçeve Rengi": "Frame color", "REC Rengi": "REC color", "Gren": "Grain" });
+  I.tr.ovFpsHint = "Toz, gren, çizik ve parazitin kaç fps ile titreyeceği. 12 fps eski film hissi verir; 24 daha akıcıdır. Işık kaplamalarında (sızıntı, flare, bokeh, huzme, ışıltı, zerre, renk ışıması) Hız, akış hızıdır (%) ve hareket hep yumuşaktır. Çerçevelerin (vinyet, sinema şeridi, film kapısı, vizör) kendi kontrolleri vardır; karışımları her zaman Normal'dir.";
+  I.en.ovFpsHint = "How many fps dust, grain, scratches and static jitter at. 12 fps feels like old film; 24 is smoother. For the light overlays (leak, flare, bokeh, rays, glints, motes, color glow) Speed is the drift speed (%) and motion is always smooth. Frames (vignette, cinema bars, film gate, viewfinder) have their own controls and always use Normal blending.";
+})();
+
+// ---- v5.2 fxdiag: Elementler video klip yedeği + Modül tanısı ----
+(function () {
+  const I = window.I18N; if (!I) return;
+  Object.assign(I.tr.warns, { FX_CLIP: "Efekt modülü (fx.jsx) yüklenemediği için öğe şeffaf video klip olarak eklendi — ayrıntı: Ayarlar → Modül tanısı" });
+  Object.assign(I.en.warns, { FX_CLIP: "The effects module (fx.jsx) failed to load, so the element was added as a transparent video clip — details: Settings → Module diagnostics" });
+})();
