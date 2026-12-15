@@ -1,8 +1,8 @@
 {
-  "version": "5.3.0",
-  "ref": "1b75fc0d7a944615df005a1a35ac910a6161f871",
+  "version": "5.4.0",
+  "ref": "c03eb9ba8b2200e781541edb5a535624ac20261a",
   "notes": {
-    "tr": "Premiere'de düzenlenebilir şablonlar: yazı, şekil ve sayaçlar Temel Grafikler şablonu olarak eklenir ve Özelleştir'den düzenlenir (şablonlar After Effects'te FLUX → Ayarlar → Premiere şablonlarını hazırla ile üretilir). 9 yeni tipografi seti. Varsayılan yazı fontu artık Hakimi.",
-    "en": "Editable templates in Premiere: texts, shapes and counters are added as Essential Graphics templates and edited in Customize (prepare them in After Effects via FLUX → Settings → Prepare Premiere templates). 9 new typography sets. Default text font is now Hakimi."
+    "tr": "Premiere şablonları düzeltildi ve her sekans boyutunda çalışıyor (yatay, dikey, kare, 4:5, 4K); şablon yoksa Premiere yazısıyla iç içe sekans. Haritalar: yürüme/otobüs/İZBAN/metro süreleri, ikonlu pinler, ana pine logo, Dünya Yakınlaşma ülke/şehir/sokakta biter. Not: Premiere şablonlarını After Effects'te yeniden hazırla.",
+    "en": "Premiere templates fixed and work at any sequence size (landscape, portrait, square, 4:5, 4K); nested-sequence fallback with Premiere text. Maps: walk/bus/train/metro times, icon pins, logo on main pin, Globe Zoom ends at country/city/street. Note: re-prepare Premiere templates in After Effects."
   }
 }
