@@ -1,8 +1,8 @@
 {
-  "version": "5.4.0",
-  "ref": "c03eb9ba8b2200e781541edb5a535624ac20261a",
+  "version": "5.5.0",
+  "ref": "dbbf5b125f795d4579652e62639431bb7a960bdf",
   "notes": {
-    "tr": "Premiere şablonları düzeltildi ve her sekans boyutunda çalışıyor (yatay, dikey, kare, 4:5, 4K); şablon yoksa Premiere yazısıyla iç içe sekans. Haritalar: yürüme/otobüs/İZBAN/metro süreleri, ikonlu pinler, ana pine logo, Dünya Yakınlaşma ülke/şehir/sokakta biter. Not: Premiere şablonlarını After Effects'te yeniden hazırla.",
-    "en": "Premiere templates fixed and work at any sequence size (landscape, portrait, square, 4:5, 4K); nested-sequence fallback with Premiere text. Maps: walk/bus/train/metro times, icon pins, logo on main pin, Globe Zoom ends at country/city/street. Note: re-prepare Premiere templates in After Effects."
+    "tr": "Premiere: yazı, tipografi, şekil, sayaç, konum işareti, arka plan, kaplama ve stiller eklemeden önce Özelleştir'den ayarlanıp hazır klip olarak eklenir; kaplama ve stiller seçili ayar katmanına uygulanabilir; Cihazlar yalnız After Effects'te. Yeni: Reklam bandı (yapay zeka bilgilendirme metinleriyle kayan alt bant, her boyutta, iki programda).",
+    "en": "Premiere: texts, typography, shapes, counters, location markers, backgrounds, overlays and looks are customized before insertion and added as ready clips; overlays and looks can be applied to a selected adjustment layer; Devices are After Effects only. New: Disclaimer band (scrolling bottom band with AI disclosure texts, any size, both apps)."
   }
 }
