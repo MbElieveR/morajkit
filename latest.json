@@ -1,8 +1,8 @@
 {
-  "version": "5.1.0",
-  "ref": "521c6d51fbe3c7b60fac76b801754fe334b80d3b",
+  "version": "5.2.0",
+  "ref": "5b7c3dcdbf3f9b9f2d23c712d34d5b5679e207ce",
   "notes": {
-    "tr": "Haritalar artık 'Video klip' olarak da eklenebiliyor: önizlemedeki harita aynen şeffaf video olarak kompozisyona konuyor (ek modül gerekmiyor).",
-    "en": "Maps can now be added as a 'Video clip': the previewed map is placed in your comp as a transparent video (no extra module needed)."
+    "tr": "Haritalarda her sahneye sokak, adres, mekân veya koordinat yazılabiliyor; Yakındakiler (metro/İZBAN, okul, hastane, durak...) mesafeleriyle. Ayrıntılı Özelleştir (font, boyut, renkler, sayaç ayarları), şekiller için Prekompoz paketi, 'FLUX' şablon yazısı. Yeni çerçeve/vinyet kaplamaları ve 6 arka plan. Elementler ekleme düzeltmesi ve Ayarlar → Modül tanısı.",
+    "en": "Maps: every scene accepts streets, addresses, places or coordinates; Nearby (metro, schools, hospitals, stops...) with distances. Detailed Customize (font, size, colors, counter settings), Precomp pack for shapes, 'FLUX' template text. New frame/vignette overlays and 6 backgrounds. Elements add fix and Settings → Module diagnostics."
   }
 }
