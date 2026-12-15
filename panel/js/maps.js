@@ -289,7 +289,7 @@
     if (OPT(m).labels === false || t < T0) return;
     const f = m.f, sz = Math.round((size || 34) * f), u = FM.O((t - T0) / 0.45);
     ctx.globalAlpha = FM.O((t - T0) / 0.35);
-    ctx.font = `${bold ? 800 : 700} ${sz}px Menda, "ZT Hakimi", system-ui, sans-serif`;
+    ctx.font = `${bold ? 800 : 700} ${sz}px Hakimi, "ZT Hakimi", system-ui, sans-serif`;
     const w = ctx.measureText(s).width, cy = y - lift - (1 - u) * 14 * f, bh = sz * 1.3, bw = w + sz * 1.1;
     ctx.fillStyle = rgba(m.sty.box, 0.92);
     ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - bw / 2, cy - bh / 2, bw, bh, bh / 2); else ctx.rect(x - bw / 2, cy - bh / 2, bw, bh); ctx.fill();
@@ -508,7 +508,7 @@
     if (a <= 0) return;
     const f = m.f * (k || 1), sz = Math.round(27 * f), p = m.pal;
     ctx.save(); ctx.globalAlpha = a;
-    ctx.font = `800 ${sz}px Menda, "ZT Hakimi", system-ui, sans-serif`;
+    ctx.font = `800 ${sz}px Hakimi, "ZT Hakimi", system-ui, sans-serif`;
     const w = ctx.measureText(txt).width, bh = sz * 1.45, bw = w + sz * 1.3, dy = (1 - FM.O(a)) * 8 * f;
     ctx.shadowColor = "rgba(0,0,0,.28)"; ctx.shadowBlur = 14 * f; ctx.shadowOffsetY = 4 * f;
     ctx.fillStyle = p.mw; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - bw / 2, y - bh / 2 + dy, bw, bh, bh / 2); else ctx.rect(x - bw / 2, y - bh / 2 + dy, bw, bh); ctx.fill();
@@ -630,7 +630,7 @@
       let ang = 0; if (lb.a) { const r2 = lb.a * Math.PI / 180, q2 = cam([lb.x + Math.cos(r2) * 40, lb.y + Math.sin(r2) * 40]); if (q2[2] > near) { const s3 = scr(q2); ang = Math.atan2(s3[1] - sp[1], s3[0] - sp[0]); if (Math.abs(ang) > Math.PI / 2) ang += Math.PI; } }
       ctx.save(); ctx.globalAlpha = O((t - T0) / 0.35) * (lb.k === "pl" ? 0.6 : 0.85) * Math.min(1, (k - 0.5) / 0.2); ctx.translate(sp[0], sp[1]); ctx.rotate(ang);
       const sz = lb.sz * Math.min(1.25, k);
-      ctx.font = `${lb.k === "pl" ? 700 : 600} ${sz}px Menda, "ZT Hakimi", system-ui, sans-serif`; if ("letterSpacing" in ctx) ctx.letterSpacing = lb.caps ? (sz * 0.12) + "px" : "0px";
+      ctx.font = `${lb.k === "pl" ? 700 : 600} ${sz}px Hakimi, "ZT Hakimi", system-ui, sans-serif`; if ("letterSpacing" in ctx) ctx.letterSpacing = lb.caps ? (sz * 0.12) + "px" : "0px";
       ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineWidth = Math.max(2, sz * 0.16) * 2; ctx.strokeStyle = p.ground; ctx.strokeText(lb.t, 0, 0); ctx.fillStyle = p.ink; ctx.fillText(lb.t, 0, 0); ctx.restore();
     });
     if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";

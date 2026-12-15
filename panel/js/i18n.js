@@ -1544,3 +1544,85 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
   Object.assign(I.tr.warns, { FX_CLIP: "Efekt modülü (fx.jsx) yüklenemediği için öğe şeffaf video klip olarak eklendi — ayrıntı: Ayarlar → Modül tanısı" });
   Object.assign(I.en.warns, { FX_CLIP: "The effects module (fx.jsx) failed to load, so the element was added as a transparent video clip — details: Settings → Module diagnostics" });
 })();
+
+/* ==== v5.3 Tipografi setleri (typo) + varsayılan yazı fontu ZT Hakimi ==== */
+(function () {
+  const I = window.I18N; if (!I || !I.tr || !I.en) return;
+  const put = (l, k, o) => { I[l][k] = Object.assign(I[l][k] || {}, o); };
+  put("tr", "secs", { typo: "Tipografi setleri" });
+  put("en", "secs", { typo: "Typography sets" });
+  Object.assign(I.tr.warns, { TY_PACKED: "Tipografi seti tek prekompoz olarak eklendi: her satırın metni, fontu, boyutu ve rengi Özelleştir'de",
+    TY_FONT: "ZT Hakimi'nin bu ağırlığı kurulu değil: en yakın kurulu font kullanıldı (Araçlar → Fontlar)", TY_MASK: "Maske eklenemedi", TY_ACC: "Vurgu kelimesi ayarlanamadı" });
+  Object.assign(I.en.warns, { TY_PACKED: "Typography set added as a single precomp: each line's text, font, size and color are in Customize",
+    TY_FONT: "This ZT Hakimi weight isn't installed: the nearest installed font was used (Tools → Fonts)", TY_MASK: "Couldn't add the mask", TY_ACC: "Couldn't set the accent word" });
+  if (I.tr.cu && I.en.cu) {
+    Object.assign(I.tr.cu.e, { "Vurgu Rengi": "Vurgu rengi", "Vurgu Kelime": "Vurgulu kelime (sıra, 0 = yok)" });
+    Object.assign(I.en.cu.e, { "Vurgu Rengi": "Accent color", "Vurgu Kelime": "Accent word (index, 0 = none)" });
+    Object.assign(I.tr.cu.groups, { "Üst Satır": "Üst satır", "Alt Satır": "Alt satır", "Açıklama": "Açıklama", "Birim": "Birim", "Çubuk": "Vurgu çubuğu", "Çizgi Üst": "Üst çizgi", "Çizgi Alt": "Alt çizgi", "Kontrol": "Kontrol" });
+    Object.assign(I.en.cu.groups, { "Üst Satır": "Top line", "Alt Satır": "Bottom line", "Açıklama": "Description", "Birim": "Unit", "Çubuk": "Accent bar", "Çizgi Üst": "Top rule", "Çizgi Alt": "Bottom rule", "Kontrol": "Controls" });
+  }
+  if (I.tr.fonts && I.en.fonts) {
+    Object.assign(I.tr.fonts, { roleHead: "Panel başlıkları", roleBody: "Tüm yazılar ve önizlemeler (AE / Premiere)" });
+    Object.assign(I.en.fonts, { roleHead: "Panel headings", roleBody: "All texts and previews (AE / Premiere)" });
+  }
+})();
+/* ==== prmgt: Premiere düzenlenebilir şablonları (MOGRT) — js/prmgt.js, jsx/mogrt.jsx, Premiere Özelleştir ==== */
+(function () {
+  const I = window.I18N; if (!I) return;
+  const MISS = "Bu öğenin Premiere şablonu henüz hazır değil: After Effects'te FLUX → Ayarlar → Premiere şablonlarını hazırla";
+  const MISS_EN = "This item's Premiere template isn't ready yet: in After Effects open FLUX → Settings → Prepare Premiere templates";
+  Object.assign(I.tr, { prtMgt: "Düzenlenebilir şablon" });
+  Object.assign(I.en, { prtMgt: "Editable template" });
+  Object.assign(I.tr.errors, {
+    MGT_MISSING: MISS, MGT_API: (v) => "Bu After Effects sürümü (" + (v || "?") + ") şablon dışa aktaramıyor: After Effects CC 2018 (15.0) ya da üstü gerekir.",
+    MGT_API_PR: "Bu Premiere Pro sürümü betikle şablon ekleyemiyor (sequence.importMGT): Premiere Pro 2019 (13.0) ya da üstü gerekir. Hazır klip modunu kullan.",
+    MGT_EXPORT: (d) => "Şablon dışa aktarılamadı" + (d ? ": " + d : "") + ".", MGT_IMPORT: (d) => "Şablon zaman çizelgesine eklenemedi" + (d ? ": " + d : "") + ".",
+    MGT_CAT: (d) => "Bu öğe türü için Premiere şablonu üretilemiyor (" + d + ").", MGT_NOAE: "After Effects açık değil: şablonları After Effects'te FLUX → Ayarlar'dan hazırla.", MGT_NOBT: "BridgeTalk kullanılamıyor.",
+    PR_ONLY: "Bu işlem yalnızca Premiere Pro'da çalışır.",
+    PR_CUST_SEL: "Zaman çizelgesinde bir FLUX şablon klibi (ya da yazı klibi) seç, sonra Yenile'ye bas.",
+    PR_CUST_NOMGT: "Seçili klip bir Temel Grafikler şablonu değil. FLUX öğesini “Düzenlenebilir şablon” modunda ekle ya da Premiere yazısını Temel Grafikler panelinden düzenle."
+  });
+  Object.assign(I.en.errors, {
+    MGT_MISSING: MISS_EN, MGT_API: (v) => "This After Effects version (" + (v || "?") + ") can't export templates: After Effects CC 2018 (15.0) or later is required.",
+    MGT_API_PR: "This Premiere Pro version can't add templates by script (sequence.importMGT): Premiere Pro 2019 (13.0) or later is required. Use ready clip mode.",
+    MGT_EXPORT: (d) => "Couldn't export the template" + (d ? ": " + d : "") + ".", MGT_IMPORT: (d) => "Couldn't add the template to the timeline" + (d ? ": " + d : "") + ".",
+    MGT_CAT: (d) => "Premiere templates can't be made for this item type (" + d + ").", MGT_NOAE: "After Effects isn't running: prepare the templates in After Effects via FLUX → Settings.", MGT_NOBT: "BridgeTalk isn't available.",
+    PR_ONLY: "This works in Premiere Pro only.",
+    PR_CUST_SEL: "Select a FLUX template clip (or a text clip) on the timeline, then press Refresh.",
+    PR_CUST_NOMGT: "The selected clip isn't an Essential Graphics template. Add the FLUX item in “Editable template” mode, or edit Premiere text in the Essential Graphics panel."
+  });
+  Object.assign(I.tr.warns, { MGT_SCALED: "Şablon sekans boyutuna ölçeklendi (Hareket › Ölçek)", MGT_OLDNAMES: "Bu After Effects sürümünde özellik adları değiştirilemedi", PR_OWN_GENERIC: "Bu yazı efektinin Premiere karşılığı yok: genel giriş / çıkış animasyonu uygulandı" });
+  Object.assign(I.en.warns, { MGT_SCALED: "Template scaled to the sequence size (Motion › Scale)", MGT_OLDNAMES: "Property names couldn't be set in this After Effects version", PR_OWN_GENERIC: "This text effect has no Premiere version: a generic in / out animation was applied" });
+  I.tr.mgt = {
+    setL: "Premiere şablonları", go: "Premiere şablonlarını hazırla", all: "Tümünü yeniden üret", stop: "Durdur", size: { h: "Yatay 1920×1080", v: "Dikey 1080×1920" },
+    count: (a, n) => a + " / " + n + " şablon hazır", prCount: (n) => n + " düzenlenebilir şablon hazır (After Effects'te üretildi).",
+    prNone: "Henüz şablon yok: " + MISS.replace(/^.*: /, "") + ".", noHost: "Şablon modülü (mogrt.jsx) yüklenemedi — Ayarlar → Modül tanısı.",
+    prog: (i, n, nm) => i + " / " + n + " · " + nm, done: (ok, bad, stop) => (stop ? "Durduruldu: " : "") + ok + " şablon hazırlandı" + (bad ? ", " + bad + " öğe hata verdi:" : "."),
+    allReady: "Tüm şablonlar zaten hazır. Değişiklik yaptıysan “Tümünü yeniden üret”.",
+    aeHelp: "Yazı, şekil ve sayaçların her biri Temel Grafikler şablonu (.mogrt) olarak kullanıcı klasörüne yazılır; açık projen değişmez (geçici öğeler silinir). Tek öğe için: karta sağ tıkla.",
+    missL: "Şablon yoksa", miss: { clip: "Hazır klibe geç", warn: "Yalnız uyar" },
+    prHelp: "Şablonlar After Effects'te üretilir ve Premiere'de After Effects kurulu olmasını gerektirir. Eklenen klibi seçip Özelleştir'den ya da Temel Grafikler panelinden düzenle.",
+    missing: MISS, fellBack: "hazır video klip eklendi", asking: (s) => "After Effects'te şablon hazırlanıyor… " + s + " sn",
+    badge: "Şablon", badgeT: "Düzenlenebilir Premiere şablonu hazır", one: "Bu öğenin Premiere şablonunu üret", oneBusy: "Premiere şablonu hazırlanıyor…", oneDone: "Premiere şablonu hazırlandı",
+    hint: "Düzenlenebilir şablon: öğe oynatma imlecine Temel Grafikler klibi olarak eklenir. Klibi seçip Özelleştir'den (ya da Premiere'in Temel Grafikler panelinden) metni, rengi, boyutu ve değerleri değiştir."
+  };
+  I.en.mgt = {
+    setL: "Premiere templates", go: "Prepare Premiere templates", all: "Rebuild all", stop: "Stop", size: { h: "Landscape 1920×1080", v: "Portrait 1080×1920" },
+    count: (a, n) => a + " / " + n + " templates ready", prCount: (n) => n + " editable templates ready (made in After Effects).",
+    prNone: "No templates yet: " + MISS_EN.replace(/^.*: /, "") + ".", noHost: "The template module (mogrt.jsx) failed to load — Settings → Module diagnostics.",
+    prog: (i, n, nm) => i + " / " + n + " · " + nm, done: (ok, bad, stop) => (stop ? "Stopped: " : "") + ok + " templates prepared" + (bad ? ", " + bad + " items failed:" : "."),
+    allReady: "All templates are already prepared. Changed something? Use “Rebuild all”.",
+    aeHelp: "Each text, shape and counter is written as an Essential Graphics template (.mogrt) to your user folder; your open project is not changed (temporary items are removed). For a single item: right-click its card.",
+    missL: "If missing", miss: { clip: "Use ready clip", warn: "Only warn" },
+    prHelp: "Templates are made in After Effects and need After Effects installed for Premiere to use them. Select the added clip and edit it in Customize or the Essential Graphics panel.",
+    missing: MISS_EN, fellBack: "a ready video clip was added", asking: (s) => "Preparing the template in After Effects… " + s + " s",
+    badge: "Template", badgeT: "Editable Premiere template ready", one: "Make this item's Premiere template", oneBusy: "Preparing the Premiere template…", oneDone: "Premiere template prepared",
+    hint: "Editable template: the item is added at the playhead as an Essential Graphics clip. Select it and change text, color, size and values in Customize (or Premiere's Essential Graphics panel)."
+  };
+  if (I.tr.cu) {
+    Object.assign(I.tr.cu.kind, { mgt: "Premiere şablonu", prtext: "Premiere yazısı" }); Object.assign(I.en.cu.kind, { mgt: "Premiere template", prtext: "Premiere text" });
+    Object.assign(I.tr.cu.f, { sz: "Ölçek (%)" }); Object.assign(I.en.cu.f, { sz: "Scale (%)" });
+    Object.assign(I.tr.cu, { fontPr: "Premiere font listesi vermiyor: PostScript adını yaz (ör. Arial-BoldMT).", prMgt: "Seçili Premiere şablon klibi — değişiklikler klibe hemen uygulanır.", prText: "Premiere'in kendi yazısı: metni betikle değiştirmek desteklenmiyor; Temel Grafikler panelinden düzenle ya da FLUX yazı efekti için “Seçili klibime uygula” modunu kullan." });
+    Object.assign(I.en.cu, { fontPr: "Premiere doesn't list fonts: type the PostScript name (e.g. Arial-BoldMT).", prMgt: "Selected Premiere template clip — changes apply to the clip immediately.", prText: "Premiere's own text: changing it by script isn't supported; edit it in the Essential Graphics panel, or use “Apply to my selected clip” for a FLUX text effect." });
+  }
+})();

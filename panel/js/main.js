@@ -34,6 +34,10 @@
   }
   if (!S.locAcc) S.locAcc = "#ACDB3C";
   S.prClipDur = S.prClipDur || "auto"; S.prClipFmt = S.prClipFmt === "png" ? "png" : "mov"; // v4.9 Premiere hazır klip
+  // prmgt: Premiere çıktı modu — düzenlenebilir şablon (MOGRT) varsayılan; eski "Hazır klip" seçimi bir kez şablona taşınır
+  S.prOutMode = S.prOutMode === "clip" ? "clip" : "mgt";
+  if (!S.prmgt1) { if (S.prTextMode !== "own") S.prTextMode = "mgt"; S.prmgt1 = 1; }
+  if (["mgt", "clip", "own"].indexOf(S.prTextMode) < 0) S.prTextMode = "mgt";
   S.prLocIn = S.prLocIn || "pop"; S.prLocDur = S.prLocDur || "5"; S.prLocOut = S.prLocOut || "on"; S.prLocSize = S.prLocSize || "m"; // v4.8 Premiere Konum
   if (!S.vars || typeof S.vars !== "object") S.vars = {};
   const save = () => localStorage.setItem("moraj.v3", JSON.stringify(S));
@@ -63,7 +67,7 @@
     if (modsOK) return;
     // Yüklenemeyen modül sessizce yutulmaz: hata FluxHost.modErr'e yazılır, bir sonraki çağrıda yeniden denenir
     const err = {};
-    for (const m of ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps"]) {
+    for (const m of ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps", "typo", "mogrt"]) {
       const r = String(await evalScript(loadSrc(extPath() + "/jsx/" + m + ".jsx")) || "");
       if (r !== "1") err[m] = r.replace(/^0\|/, "");
     }
@@ -71,7 +75,8 @@
     modsOK = !Object.keys(err).length;
   }
   // İfade Kütüphanesi / Akıllı Keyframe (js/expr.js, js/keys.js) aynı köprüyü kullanır
-  window.FluxHost = { cep: !!cep, evalScript: (s) => evalScript(s), ensureHost: () => ensureHost(), loadSrc: (p) => loadSrc(p), extPath: () => extPath(), resetMods: () => { modsOK = false; } };
+  window.FluxHost = { cep: !!cep, evalScript: (s) => evalScript(s), ensureHost: () => ensureHost(), loadSrc: (p) => loadSrc(p), extPath: () => extPath(), resetMods: () => { modsOK = false; },
+    payload: (c, i) => payload(c, i), prMode: (c) => (c === "text" ? S.prTextMode : S.prOutMode) }; // prmgt: js/prmgt.js
   function extPath() {
     if (!cep) return "";
     let p = decodeURIComponent(cep.getSystemPath("extension") || "").replace(/^file:\/{2,3}/, "");
@@ -259,8 +264,10 @@
     prClipDur: [["auto", "pcAuto"], ["3", "d3"], ["5", "d5"], ["8", "d8"], ["10", "d10"]], // v4.9
     prTextMode: [["clip", "prtClip"], ["own", "prtOwn"]] // v4.9 Premiere yazı: hazır klip / seçili klibime uygula
   };
+  // prmgt: Premiere çıktısı — düzenlenebilir şablon (MOGRT) / hazır klip (/ yazıda seçili klibime uygula)
+  OPTS.prTextMode = [["mgt", "prtMgt"]].concat(OPTS.prTextMode); OPTS.prOutMode = [["mgt", "prtMgt"], ["clip", "prtClip"]];
   // v4.9: Premiere yazı modu — "own" iken seçili klibe uygulama ipucu görünür
-  function prTxtSync() { const h = $("#prOwnHint"); if (h) h.hidden = !(isPR && S.prTextMode === "own"); }
+  function prTxtSync() { const h = $("#prOwnHint"); if (h) h.hidden = !(isPR && S.prTextMode === "own"); if (window.FluxMGT) window.FluxMGT.sync(); }
   const SW = { mint: "#35D6C8", lav: "#B9A9E8", white: "#F4F2FF", indigo: "#4b51c4" };
   const DVSW = { night: "#2E3036", silver: "#C9CDD3", white: "#F1F2F4" };
   function renderOpts() {
@@ -282,7 +289,7 @@
     if (key === "locColor") applyVars();
     if (["transPace", "textPace", "camMode", "camSfx", "transSfx", "txtBoxed"].includes(key)) { buildKeyframes(); renderLists(); }
     if (key === "shPace" || key === "fxPace" || key === "fxCol" || key === "ctDur") renderLists();
-    if (key === "prTextMode") { prTxtSync(); renderLists(); }
+    if (key === "prTextMode" || key === "prOutMode") { prTxtSync(); renderLists(); }
   });
 
   function applyVars() {
@@ -326,6 +333,7 @@
   const scene = (k) => `<div class="scene ${k}"><i class="sun"></i><i class="m1"></i><i class="m2"></i><i class="gr"></i></div>`;
   function loopMs(cat, p) {
     const tp = K.textPace[S.textPace], n = (p.text || SAMPLE).length;
+    if (cat === "text" && p.typo && window.FluxTypo) return window.FluxTypo.loopMs(p);
     if (cat === "text" && p.cine) return cineT(p) * 1000 + 900;
     if (cat === "text") {
       const m = { fadeUp: tp.cd + (n - 1) * tp.st, blurIn: tp.cd + (n - 1) * tp.st, pop: tp.cd * 0.95 + (n - 1) * tp.st, drop: tp.cd + (n - 1) * tp.st,
@@ -349,7 +357,8 @@
     const t = T(), main = S.lang === "tr" ? p.tr : p.en, sub = S.lang === "tr" && p.tr !== p.en ? p.en : "";
     let pv = "";
     const dur = Math.max(300, loopMs(cat, p) - 900);
-    if (cat === "text") pv = `<div class="pv txt ${p.cine ? "cine cine-" + p.cine : p.pv}">${textPV(p)}${timeline(cat, p)}</div>`;
+    if (cat === "text" && p.typo && window.FluxTypo) pv = window.FluxTypo.pvHTML(p); // v5.3 tipografi seti: canlı Hakimi önizleme (js/prv-typo.js)
+    else if (cat === "text") pv = `<div class="pv txt ${p.cine ? "cine cine-" + p.cine : p.pv}">${textPV(p)}${timeline(cat, p)}</div>`;
     if (cat === "camera") pv = `<div class="pv cam ${camPV(p)}">${scene("a")}${timeline(cat, p)}</div>`;
     if (cat === "trans" && p.wipe) pv = `<div class="pv wpe" data-w="${p.id}">${scene("b")}${scene("a")}</div>`;
     else if (cat === "trans" && p.sec === "dyn") pv = `<div class="pv cam ${/^s360/.test(p.pv) ? p.pv + " out both" : /bSlide/.test(p.pv) ? p.pv : p.pv + " both"}">${scene("a")}</div>`;
@@ -535,7 +544,7 @@
   function renderLists() {
     const t = T(); cardN = 0;
     const by = (list, sec) => list.filter((p) => p.sec === sec);
-    $("[data-list=text]").innerHTML = (cardN = 0, "") + section(t.secs.cine, by(K.text, "cine").map((p) => card("text", p)).join("")) +
+    $("[data-list=text]").innerHTML = (cardN = 0, "") + section(t.secs.typo, by(K.text, "typo").map((p) => card("text", p)).join("")) + section(t.secs.cine, by(K.text, "cine").map((p) => card("text", p)).join("")) +
       section(t.secs.block, by(K.text, "block").map((p) => card("text", p)).join("")) +
       section(t.secs.char, by(K.text, "char").map((p) => card("text", p)).join(""));
     cardN = 0; $("[data-list=camera]").innerHTML = ["move"].map((s) => section(t.secs[s], by(K.camera, s).map((p) => card("camera", p)).join(""))).join("");
@@ -593,6 +602,7 @@
       c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); const r = c.getBoundingClientRect(); splash(c, { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }, true); apply(c); } });
       if (PICK && PICK.cat === c.dataset.cat && PICK.id === c.dataset.id) c.classList.add("picked");
     });
+    if (window.FluxMGT) window.FluxMGT.mark(); // prmgt: "Şablon" rozeti
   }
 
 
@@ -990,7 +1000,8 @@
     if (cat === "text") {
       const p = K.text.find((x) => x.id === id), P = { cat, id, pack: S.txtPack, mode: S.mode, pace: K.textPace[S.textPace], tpl: (S.tpl || "").trim() || T().tplPh, boxed: S.txtBoxed === "on", boxColor: S.txtBox, boxAcc: S.txtAcc };
       if (p && p.cine) { const c = K.cine[p.cine]; P.spec = { T: +c.T(P.pace).toFixed(3), tracks: c.tracks, echo: !!c.echo, mblur: !!c.mblur }; }
-      if (isPR && S.prTextMode === "own") P.prOwn = true; // v4.9: kendi klibine Hareket/Opaklık anahtarlarıyla (PR.ownAnim)
+      if (p && p.typo && window.FluxTypo) { P.typo = window.FluxTypo.payload(id, { lang: S.lang, tpl: S.tpl, txtAcc: S.txtAcc, pace: P.pace }); P.lang = S.lang; } // v5.3
+      if (!P.typo && isPR && S.prTextMode === "own") P.prOwn = true; // v4.9: kendi klibine Hareket/Opaklık anahtarlarıyla (PR.ownAnim)
       return P;
     }
     if (cat === "camera") {
@@ -1038,8 +1049,14 @@
     if (c.classList.contains("busy")) return;
     c.classList.add("busy"); status(t.working, "busy");
     await ensureHost();
-    let res;
-    if (isPR && pcOK(cat, id)) {
+    let res, mgtNote = "";
+    // prmgt: düzenlenebilir şablon (js/prmgt.js); şablon yoksa not + aşağıdaki hazır klip yolu
+    if (mgtOn(cat)) {
+      const m = await window.FluxMGT.place(cat, id, payload(cat, id), (msg) => status(msg, "busy"));
+      if (m.res) res = m.res; else if (m.note) mgtNote = m.note;
+    }
+    if (res !== undefined) { /* şablon eklendi ya da hata */ }
+    else if (isPR && pcOK(cat, id)) {
       // v4.9 Premiere hazır klip: kareler panelde çizilir, şeffaf MOV / PNG dizisi olarak yazılır, host içe aktarır
       const P0 = payload(cat, id), I2 = await pcSeq(true);
       if (I2.err) res = I2.err;
@@ -1060,6 +1077,7 @@
     const parts = res.split("|");
     if (parts[0] === "OK") {
       const w = (parts[2] || "").split(",").filter(Boolean).map((x) => t.warns[x] || x);
+      if (mgtNote) w.unshift(mgtNote);
       status([t.done(+parts[1])].concat(w).join("  ·  "), w.length ? "warn" : "ok");
       c.classList.add("done"); setTimeout(() => c.classList.remove("done"), 1100);
     } else if (parts[1] === "NOHOST") {
@@ -1069,7 +1087,7 @@
       // v5.2: NO_MOD -> modülün tam yükleme hatası (dosya / satır) da gösterilir
       if (parts[1] === "NO_MOD") { const me = (window.FluxHost.modErr || {})[parts[2]] || window.FluxHost.hostErr || ""; parts[2] = parts[2] + ".jsx" + (me ? " — " + me : ""); }
       if (typeof m === "function") m = m(parts[2]);
-      status(parts[1] === "EX" || parts[1] === "FX_PARAM" ? `${m} ${parts.slice(2).join("|")}` : m, "err");
+      status((mgtNote ? mgtNote + "  ·  " : "") + (parts[1] === "EX" || parts[1] === "FX_PARAM" ? `${m} ${parts.slice(2).join("|")}` : m), "err");
     }
   }
 
@@ -1082,8 +1100,9 @@
   // ---------------- v4.9 Premiere hazır klip (js/prclip.js + js/prv-*.js) ----------------
   // Renderer dosyası olmayan tür / öğe eski yolda kalır (yazı: seçili klibe animasyon; konum: PRLOC PNG; şekil/sayaç: AE_ONLY).
   const PC_CATS = ["text", "shape", "counter", "loc"];
+  const mgtOn = (cat) => isPR && !!window.FluxMGT && window.FluxMGT.cats().indexOf(cat) >= 0 && (cat === "text" ? S.prTextMode : S.prOutMode) === "mgt"; // prmgt
   const pcHas = (cat) => isPR && !!window.PRCLIP && !!window.PRV_R && typeof window.PRV_R[cat] === "function";
-  const pcOK = (cat, id) => { if (!pcHas(cat) || PC_CATS.indexOf(cat) < 0) return false; if (cat === "text" && S.prTextMode === "own") return false; /* v4.9: seçili klibime uygula */ try { return window.PRCLIP.supports(cat, id, payload(cat, id)); } catch (e) { return false; } };
+  const pcOK = (cat, id) => { if (!pcHas(cat) || PC_CATS.indexOf(cat) < 0) return false; if (cat === "text" && S.prTextMode === "own" && !(window.FluxTypo && window.FluxTypo.isTypo(id))) return false; /* v4.9: seçili klibime uygula */ try { return window.PRCLIP.supports(cat, id, payload(cat, id)); } catch (e) { return false; } };
   let pcInfo = null, pcInfoT = 0;
   async function pcSeq(fresh) {
     if (!fresh && pcInfo && Date.now() - pcInfoT < 5000) return pcInfo;
@@ -1104,6 +1123,7 @@
   // ile bırakılan dosyanın içe aktarılıp aktarılmadığı (Premiere 15+); (2) Windows'ta text/uri-list biçimi;
   // (3) bırakılan klibin "FLUX Klipler" kutusu yerine kök kutuya düşmesi (beklenen: Premiere'in kendi davranışı).
   function pcReady(c) {
+    if (mgtOn(c.dataset.cat)) { const p = window.FluxMGT.pathSync(c.dataset.cat, c.dataset.id); if (p) return { path: p, mgt: true }; } // prmgt: şablon dosyası
     if (!pcInfo || !window.PRCLIP) return null;
     try { return window.PRCLIP.cached(c.dataset.cat, c.dataset.id, payload(c.dataset.cat, c.dataset.id), pcOpts(c.dataset.cat, pcInfo)); } catch (e) { return null; }
   }

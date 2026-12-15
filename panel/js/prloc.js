@@ -38,8 +38,8 @@
   const SIZE = { s: 0.7, m: 1, l: 1.4 };
   const fam = () => {
     let f = "";
-    try { f = getComputedStyle(document.documentElement).getPropertyValue("--fh").trim(); } catch (e) { }
-    return f || '"Menda", "Hakimi", "Segoe UI", sans-serif';
+    try { f = getComputedStyle(document.documentElement).getPropertyValue("--fp").trim() || getComputedStyle(document.documentElement).getPropertyValue("--fb").trim(); } catch (e) { } // v5.3: Hakimi
+    return f || '"Hakimi", "Segoe UI", sans-serif';
   };
   function rgba(hex, a) {
     const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "")); if (!m) return `rgba(255,255,255,${a})`;

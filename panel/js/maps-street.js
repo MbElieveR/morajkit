@@ -299,7 +299,7 @@
     if (p.lb && labels) {
       const a = O((u - 0.45) / 0.35); if (a > 0) {
         const dy = (1 - O((u - 0.45) / 0.45)) * 10 * f, bx = x + p.lb.x, by = y + p.lb.y + dy;
-        ctx.font = `700 ${p.sz}px Menda, "ZT Hakimi", system-ui, sans-serif`;
+        ctx.font = `700 ${p.sz}px Hakimi, "ZT Hakimi", system-ui, sans-serif`;
         const bw = ctx.measureText(p.t).width + p.sz * 1.1, bh = p.sz * 1.3;
         ctx.globalAlpha = a * 0.92; ctx.fillStyle = pal.box; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx - bw / 2, by - bh / 2, bw, bh, bh / 2); else ctx.rect(bx - bw / 2, by - bh / 2, bw, bh); ctx.fill();
         ctx.globalAlpha = a; ctx.fillStyle = pal.ink; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(p.t, bx, by + p.sz * 0.04);
@@ -356,7 +356,7 @@
         const a = O((t - T0) / 0.35) * (lb.k === "pl" ? 0.6 : lb.k === "rd" ? 0.85 : 1) * al, dy = (1 - O((t - T0) / 0.45)) * 8 * f, q = scr(lb.x, lb.y);
         if (q[0] < -400 * f || q[0] > W + 400 * f || q[1] < -100 * f || q[1] > H + 100 * f) return;
         ctx.save(); ctx.globalAlpha = a; ctx.translate(q[0], q[1] + dy); if (lb.a) ctx.rotate(lb.a * Math.PI / 180);
-        ctx.font = `${lb.k === "pl" ? 700 : 600} ${lb.sz}px Menda, "ZT Hakimi", system-ui, sans-serif`;
+        ctx.font = `${lb.k === "pl" ? 700 : 600} ${lb.sz}px Hakimi, "ZT Hakimi", system-ui, sans-serif`;
         if ("letterSpacing" in ctx) ctx.letterSpacing = lb.caps ? (lb.sz * 0.12) + "px" : "0px";
         ctx.textAlign = lb.al === 1 ? "left" : lb.al === -1 ? "right" : "center"; ctx.textBaseline = "middle";
         ctx.lineWidth = Math.max(2, lb.sz * 0.16) * 2; ctx.strokeStyle = p.ground; ctx.lineJoin = "round"; ctx.strokeText(lb.t, 0, 0);
@@ -369,7 +369,7 @@
   // atıf (sabit köşe; ODbL)
   function attr(ctx, m, t, W, H, a) {
     const f = m.f;
-    ctx.globalAlpha = FM.O((t - FM.ST.attr) / 0.5) * 0.7 * (a === undefined ? 1 : a); ctx.font = `500 ${Math.round(15 * f)}px Menda, system-ui, sans-serif`; ctx.textAlign = "right"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = m.pal.ink;
+    ctx.globalAlpha = FM.O((t - FM.ST.attr) / 0.5) * 0.7 * (a === undefined ? 1 : a); ctx.font = `500 ${Math.round(15 * f)}px Hakimi, system-ui, sans-serif`; ctx.textAlign = "right"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = m.pal.ink;
     ctx.fillText((m.L || lang()) === "en" ? "© OpenStreetMap contributors" : "© OpenStreetMap katkıda bulunanlar", W - 22 * f, H - 20 * f); ctx.globalAlpha = 1;
   }
   function draw(cv, m, t, h) {

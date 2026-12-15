@@ -1,0 +1,27 @@
+/* FLUX prmgt — Premiere düzenlenebilir şablonları (js/prmgt.js) */
+/* Kart rozeti: bu öğenin şablonu hazır */
+.card .mgtb { position: absolute; left: 10px; top: 10px; z-index: 4; padding: 3px 7px 2px; border-radius: 999px; font: 700 9px/1.2 var(--fb, inherit); letter-spacing: .08em; text-transform: uppercase; font-style: normal;
+  color: var(--acc-ink, #111212); background: var(--acc, #ACDB3C); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); pointer-events: none; }
+.card .mgtb[hidden] { display: none; }
+/* Ayarlar satırı */
+#mgtSet .mgt { display: grid; gap: 8px; }
+#mgtSet .updrow { display: flex; flex-wrap: wrap; gap: 6px; }
+#mgtSet .btn { padding: 7px 11px; white-space: nowrap; }
+#mgtSet .btn[disabled] { opacity: .45; pointer-events: none; }
+#mgtSet .mgt-note { margin: 0; font-size: 11px; line-height: 1.5; color: var(--mut, var(--tx2)); }
+#mgtSet .mgt-note code { display: block; margin-top: 2px; font-size: 10px; opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mgtSet .mgt-msg { margin: 0; font-size: 11.5px; font-weight: 600; color: var(--tx); }
+#mgtSet .mgt-msg:empty { display: none; }
+#mgtSet .mgt-prog { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; }
+#mgtSet .mgt-prog[hidden] { display: none; }
+#mgtSet .mgt-prog i { grid-column: 1 / -1; display: block; height: 6px; border-radius: 6px; background: var(--s2, rgba(127, 127, 127, .18)); overflow: hidden; }
+#mgtSet .mgt-prog b { display: block; height: 100%; width: 0; border-radius: 6px; background: var(--acc, #ACDB3C); transition: width .25s; }
+#mgtSet .mgt-prog span { font-size: 11px; color: var(--tx2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mgtSet .mgt-miss { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 11px; color: var(--tx2); }
+/* AE kart sağ tık menüsü */
+.mgt-menu { position: fixed; z-index: 99; min-width: 220px; padding: 5px; border-radius: 10px; background: var(--s1, #1b1e1e); border: 1px solid var(--bd, rgba(127, 127, 127, .3)); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.mgt-menu button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px; background: none; color: var(--tx); font: 12px/1.3 inherit; font-family: inherit; text-align: left; cursor: pointer; }
+.mgt-menu button:hover, .mgt-menu button:focus-visible { background: var(--s2, rgba(127, 127, 127, .16)); outline: none; }
+/* Özelleştir (Premiere): salt okunur metin + not */
+#custBody .cu-ro { margin: 0; padding: 7px 9px; border-radius: 8px; background: var(--s2, rgba(127, 127, 127, .12)); font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; color: var(--tx); }
+#custBody .cu-prn { margin: 2px 0 8px; }

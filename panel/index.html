@@ -23,6 +23,8 @@
   <link rel="stylesheet" href="css/maps.css">
   <link rel="stylesheet" href="css/cust.css">
   <link rel="stylesheet" href="css/diag.css">
+  <link rel="stylesheet" href="css/typo.css">
+  <link rel="stylesheet" href="css/prmgt.css">
   <style id="dyn"></style>
 </head>
 <body>
@@ -129,6 +131,7 @@
         <section class="pane" data-pane="text">
           <div class="toolbar prOnly prTxtBar" hidden><div class="ctl"><label data-t="prTxtMode"></label><div class="seg" data-opt="prTextMode"></div></div></div>
           <p class="hint" id="prOwnHint" hidden data-t="prOwnHint"></p>
+          <p class="hint mgthint" data-mgthint="text" hidden></p>
           <div class="toolbar">
             <div class="ctl"><label data-t="tempo"></label><div class="seg" data-opt="textPace"></div></div>
             <div class="ctl"><label data-t="anim"></label><div class="seg" data-opt="mode"></div></div>
@@ -189,6 +192,8 @@
             <div class="ctl aeOnly"><label data-t="pack"></label><div class="seg" data-opt="shPack"></div></div>
             <div class="ctl"><label data-t="btnText" for="shLabel"></label><input class="inp" id="shLabel" type="text" maxlength="24" spellcheck="false"></div>
           </div>
+          <div class="toolbar prOnly prTxtBar" hidden><div class="ctl"><label data-t="prTxtMode"></label><div class="seg" data-opt="prOutMode"></div></div></div>
+          <p class="hint mgthint" data-mgthint="shape" hidden></p>
           <div class="pcbar prOnly" data-pc="shape" hidden>
             <div class="ctl"><label data-t="pcDur"></label><div class="seg" data-opt="prClipDur"></div></div>
             <p class="pcnote" data-t="pcNote"></p>
@@ -204,6 +209,8 @@
             <div class="ctl"><label data-t="ctDur"></label><div class="seg" data-opt="ctDur"></div></div>
             <div class="ctl"><label data-t="lblText" for="ctLabel"></label><input class="inp" id="ctLabel" type="text" maxlength="30" spellcheck="false"></div>
           </div>
+          <div class="toolbar prOnly prTxtBar" hidden><div class="ctl"><label data-t="prTxtMode"></label><div class="seg" data-opt="prOutMode"></div></div></div>
+          <p class="hint mgthint" data-mgthint="counter" hidden></p>
           <div class="pcbar prOnly" data-pc="counter" hidden>
             <div class="ctl"><label data-t="pcDur"></label><div class="seg" data-opt="prClipDur"></div></div>
             <p class="pcnote" data-t="pcNote"></p>
@@ -307,6 +314,7 @@
       <div class="srow"><label id="setL3"></label><div class="seg" id="setLang"></div></div>
       <div class="srow"><label id="setL4"></label><div class="seg" id="setClick"></div></div>
       <div class="srow prOnly" hidden><label id="setL6"></label><div class="seg" id="setClipFmt"></div></div>
+      <div class="srow" hidden><label id="setL8"></label><div id="mgtSet"></div></div>
       <div class="srow"><label id="setL7"></label><div class="updrow"><button class="btn ghost" id="setDiag"></button></div></div>
       <div class="srow"><label id="setL5"></label><div class="updrow"><button class="btn ghost" id="setFb"></button></div></div>
       <div class="srow upd"><label id="updL"></label><div class="updrow"><button class="btn ghost" id="updCheck"></button></div><p class="updmsg" id="updMsg"></p></div>
@@ -338,12 +346,14 @@
   <script src="js/prv-shape.js"></script>
   <script src="js/prv-counter.js"></script>
   <script src="js/prv-loc.js"></script>
+  <script src="js/prv-typo.js"></script>
   <script src="js/device-pv.js"></script>
   <script src="js/home-tools.js"></script>
   <script src="js/fx2d-lib.js"></script>
   <script src="js/fx2d-pv.js"></script>
   <script src="js/cust.js"></script>
   <script src="js/prv-fx.js"></script>
+  <script src="js/prmgt.js"></script>
   <script src="js/main.js"></script>
   <script src="js/fonts.js"></script>
   <script src="js/organize.js"></script>

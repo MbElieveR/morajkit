@@ -1,0 +1,10 @@
+/* FLUX v5.3 — Tipografi setleri + önizleme fontu.
+ * --fp: tüm önizlemelerde ve üretilen yazılarda (AE / Premiere klip) kullanılan aile: ZT Hakimi.
+ * Arayüz başlıkları (--fh) Menda kalabilir; önizleme kutularının (.pv), vitrin çizimlerinin (.ha) ve konum
+ * kaplamalarının (.ov) içinde --fh, --fp'ye eşitlenir. */
+:root { --fp: "Hakimi", "Segoe UI", system-ui, sans-serif; }
+.pv, .ha, .ov { --fh: var(--fp); }
+/* Tipografi kartı: yazılar videonun üstünde durur -> her temada koyu "ekran" */
+.pv.typo { background: radial-gradient(120% 120% at 50% 0%, #22262A 0%, #111414 58%, #0A0C0C 100%); }
+.pv.typo canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
+.pv.typo::before { display: none; }

@@ -91,7 +91,7 @@
       return pts.map((q) => { const x = q[0] * sx, y = q[1] * sy; return [x * c - y * n + (o.x || 0), x * n + y * c + (o.y || 0)]; });
     };
     // ---- yazı ----
-    const fontOf = (o) => (o && o.font) || '"Menda", "Hakimi", "Segoe UI", sans-serif';
+    const fontOf = (o) => (o && o.font) || '"Hakimi", "Segoe UI", sans-serif';
     const bodyOf = (o) => '"Hakimi", ' + fontOf(o);
     const CAP = 0.358; // büyük harf / rakam yüksekliğinin yarısı (em), AE ile aynı
     function tw(g, s, size, fam, w, track) {

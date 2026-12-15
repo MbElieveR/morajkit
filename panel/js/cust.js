@@ -87,8 +87,9 @@
     if (!groups.length) { body.innerHTML = `<p class="dhelp">${t.custEmpty}</p>`; return; }
     const nText = d.g.filter((g) => g.ty === "text" && g.f.some((f) => f.r === "font")).length;
     let h = `<div class="cu-top"><em class="cu-kind">${esc(u.kind[d.kind] || u.kind[""])}</em>`;
-    if (nText > 1) h += `<label class="cu-all"><input type="checkbox" id="cuAll" ${st.all ? "checked" : ""}><i></i><span>${esc(u.all)}</span></label>`;
+    if (nText > 1 && !d.pr) h += `<label class="cu-all"><input type="checkbox" id="cuAll" ${st.all ? "checked" : ""}><i></i><span>${esc(u.all)}</span></label>`;
     h += `</div>`;
+    if (d.pr) h += `<p class="cu-note cu-prn">${esc(d.kind === "prtext" ? u.prText : u.prMgt)}</p>`; // prmgt: Premiere şablon klibi / Premiere yazısı
     h += groups.map(({ g, gi, f }) => {
       const title = groupTitle(g), sub = g.part === "counter" ? "" : subName(g.n, title);
       return `<section class="cu-g" data-gi="${gi}" data-ty="${esc(g.ty)}"><header class="cu-gh" role="button" tabindex="0"><i class="cu-ic ${esc(g.ty)}"></i><b>${esc(title)}</b>${sub && sub !== title ? `<small>${esc(sub)}</small>` : ""}<svg class="cu-chev" viewBox="0 0 20 20"><path d="m6 8 4 4 4-4"/></svg></header>
@@ -103,9 +104,10 @@
       if (f.one) return `<label class="cu-f cu-row"><span class="cu-l">${lab}</span><input class="cu-in cu-txt1" data-fid="${id}" data-r="${esc(f.r)}" type="text" spellcheck="false" value="${esc(v)}"></label>`;
       return `<label class="cu-f cu-col"><span class="cu-l">${lab}</span><textarea class="cu-in" data-fid="${id}" data-r="${esc(f.r)}" rows="${Math.min(4, Math.max(1, lines))}" spellcheck="false">${esc(v)}</textarea></label>`;
     }
+    if (f.k === "ro") return `<div class="cu-f cu-col"><span class="cu-l">${lab}</span><p class="cu-ro">${esc(v)}</p></div>`; // prmgt: salt okunur
     if (f.k === "font") {
       const nm = fontName(f);
-      if (!st.d.fontApi) return `<label class="cu-f cu-col"><span class="cu-l">${lab}</span><input class="cu-in cu-ps" data-fid="${id}" data-r="font" type="text" spellcheck="false" placeholder="${esc(u.fontPs)}" value="${esc(v)}"><small class="cu-note">${esc(u.fontApi)}</small></label>`;
+      if (!st.d.fontApi) return `<label class="cu-f cu-col"><span class="cu-l">${lab}</span><input class="cu-in cu-ps" data-fid="${id}" data-r="font" type="text" spellcheck="false" placeholder="${esc(u.fontPs)}" value="${esc(v)}"><small class="cu-note">${esc(st.d.pr ? u.fontPr : u.fontApi)}</small></label>`;
       return `<div class="cu-f cu-col"><span class="cu-l">${lab}</span><button class="cu-font" data-fid="${id}" data-r="font" type="button" title="${esc(v)}"><span style="font-family:${esc(cssFam(f.fam))}">${esc(nm)}</span><svg viewBox="0 0 20 20"><path d="m6 8 4 4 4-4"/></svg></button></div>`;
     }
     if (f.k === "c") {

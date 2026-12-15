@@ -387,3 +387,78 @@ window.MORAJ.device = [
     { sec: "digi", id: "bg_tech",   tr: "Tekno Izgara",     en: "Tech Grid",       pv: "b2tech",   isNew: true }
   );
 })();
+
+/* ==== v5.3 Tipografi setleri (typo): ince üst satır + kalın blok başlık kompozisyonları, tümü ZT Hakimi ailesi ====
+ * Yazı kategorisinde "typo" bölümü (standart yazı öğesi: cat "text", id "ty_*"; MOGRT yolu da K.text'ten dolaşır).
+ * Tanım tek yerde: panel önizlemesi + Premiere hazır klibi (js/prv-typo.js) ve After Effects üreticisi (jsx/typo.jsx,
+ * tanımı payload'daki P.typo ile alır) aynı alanları kullanır.
+ *   W: ağırlık adı -> [CSS ağırlığı, PostScript adı, ek web ailesi (lisanslı alt küme yoksa "Hakimi"ye düşer)]
+ *   set: al "c" (orta) | "l" (sol), D varsayılan süre (sn), bar: sol dikey vurgu çubuğu
+ *   öğe: k "t" yazı | "r" ince çizgi; n katman adı; tr/en metin; w ağırlık; fs boyut (px, 1080 kısa kenar); trk harf aralığı (1/1000 em);
+ *        c "ink" | "acc" renk; o opaklık çarpanı; a animasyon (rise: maskeden yükselme, up: süzülerek, track: harf aralığı daralması,
+ *        chars: harf harf, fade, wipe: çizgi açılması); dl/du giriş gecikmesi/süresi (sn, Orta tempo); g alttaki boşluk (px);
+ *        h: 1 başlık satırı (şablon yazısı buraya); ac vurgulu kelime (1'den); len/th çizgi uzunluğu/kalınlığı (px), full: blok genişliği oranı */
+(function () {
+  const K = window.MORAJ;
+  if (!K || K.typo) return;
+  K.typo = {
+    W: {
+      Hairline: [100, "ZTHakimi-Hairline", "Hakimi Hairline"], Thin: [100, "ZTHakimi-Thin"], ExtraLight: [200, "ZTHakimi-ExtraLight"],
+      Light: [300, "ZTHakimi-Light"], Regular: [400, "ZTHakimi-Regular"], Medium: [500, "ZTHakimi-Medium"], DemiBold: [600, "ZTHakimi-DemiBold"],
+      Bold: [700, "ZTHakimi-Bold"], ExtraBold: [800, "ZTHakimi-ExtraBold"], Black: [900, "ZTHakimi-Black"], ExtraBlack: [900, "ZTHakimi-ExtraBlack", "Hakimi ExtraBlack"]
+    },
+    sets: [
+      { id: "ty_legacy", tr: "Yarım Asır", en: "Half Century", al: "c", D: 5, items: [
+        { k: "t", n: "Üst Satır", tr: "1977'den Bugüne:", en: "Since 1977:", w: "Thin", fs: 40, trk: 60, a: "track", dl: 0, du: 1.2, g: 18 },
+        { k: "t", n: "Başlık 1", tr: "Yarım Asırlık", en: "Half a Century of", w: "Black", fs: 88, trk: -10, a: "rise", dl: 0.3, du: 0.9, g: 6, h: 1 },
+        { k: "t", n: "Başlık 2", tr: "Mühendislik Mirası", en: "Engineering Heritage", w: "Black", fs: 88, trk: -10, a: "rise", dl: 0.45, du: 0.9, g: 0, h: 1 }] },
+      { id: "ty_divider", tr: "Ayırıcı Çizgi", en: "Divider Line", al: "c", D: 5, items: [
+        { k: "t", n: "Üst Satır", tr: "1977'DEN BUGÜNE", en: "SINCE 1977", w: "Light", fs: 28, trk: 420, o: 0.9, a: "track", dl: 0, du: 1.3, g: 24 },
+        { k: "r", n: "Çizgi", len: 96, th: 2, c: "acc", a: "wipe", dl: 0.2, du: 0.9, g: 28 },
+        { k: "t", n: "Başlık 1", tr: "Yarım Asırlık", en: "Half a Century of", w: "ExtraBold", fs: 78, trk: -5, a: "rise", dl: 0.35, du: 0.9, g: 4, h: 1 },
+        { k: "t", n: "Başlık 2", tr: "Mühendislik Mirası", en: "Engineering Heritage", w: "ExtraBold", fs: 78, trk: -5, a: "rise", dl: 0.5, du: 0.9, g: 0, h: 1 }] },
+      { id: "ty_sidebar", tr: "Sol Vurgu Çubuğu", en: "Side Accent Bar", al: "l", D: 5, bar: { th: 6, gap: 34, c: "acc", dl: 0, du: 0.8 }, items: [
+        { k: "t", n: "Üst Satır", tr: "1977'den Bugüne", en: "Since 1977", w: "Regular", fs: 34, trk: 20, o: 0.72, a: "up", dl: 0.15, du: 0.9, g: 16 },
+        { k: "t", n: "Başlık 1", tr: "Yarım Asırlık", en: "Half a Century of", w: "Bold", fs: 84, trk: -15, a: "rise", dl: 0.3, du: 0.9, g: 4, h: 1 },
+        { k: "t", n: "Başlık 2", tr: "Mühendislik Mirası", en: "Engineering Heritage", w: "Bold", fs: 84, trk: -15, a: "rise", dl: 0.42, du: 0.9, g: 0, h: 1 }] },
+      { id: "ty_accent", tr: "Vurgulu Kelime", en: "Accent Word", al: "c", D: 5, items: [
+        { k: "t", n: "Üst Satır", tr: "1977'den Bugüne:", en: "Since 1977:", w: "Light", fs: 38, trk: 10, a: "up", dl: 0, du: 0.9, g: 16 },
+        { k: "t", n: "Başlık 1", tr: "Yarım Asırlık", en: "Half a Century of", w: "ExtraBlack", fs: 90, trk: -20, a: "chars", dl: 0.25, du: 0.75, g: 4, h: 1 },
+        { k: "t", n: "Başlık 2", tr: "Mühendislik Mirası", en: "Engineering Heritage", w: "ExtraBlack", fs: 90, trk: -20, a: "chars", dl: 0.5, du: 0.75, g: 0, h: 1, ac: 2 }] },
+      { id: "ty_layers", tr: "Üç Katman", en: "Three Tiers", al: "c", D: 5.5, items: [
+        { k: "t", n: "Etiket", tr: "KURULUŞ 1977", en: "EST. 1977", w: "DemiBold", fs: 26, trk: 460, c: "acc", a: "track", dl: 0, du: 1.2, g: 20 },
+        { k: "t", n: "Başlık 1", tr: "Yarım Asırlık Miras", en: "Half a Century Legacy", w: "Black", fs: 92, trk: -15, a: "rise", dl: 0.25, du: 0.95, g: 26, h: 1 },
+        { k: "r", n: "Çizgi", len: 64, th: 2, o: 0.55, a: "wipe", dl: 0.6, du: 0.8, g: 26 },
+        { k: "t", n: "Açıklama", tr: "Kuşaktan kuşağa güvenle inşa edilen mühendislik", en: "Engineering built on trust, generation after generation", w: "Light", fs: 32, trk: 10, o: 0.8, a: "up", dl: 0.75, du: 0.9, g: 0 }] },
+      { id: "ty_number", tr: "50 Yıl", en: "50 Years", al: "c", D: 5.5, items: [
+        { k: "t", n: "Sayı", tr: "50", en: "50", w: "ExtraBlack", fs: 250, trk: -30, a: "rise", dl: 0, du: 1.0, g: 14, h: 1 },
+        { k: "t", n: "Birim", tr: "YIL", en: "YEARS", w: "Bold", fs: 42, trk: 640, c: "acc", a: "track", dl: 0.3, du: 1.2, g: 26 },
+        { k: "t", n: "Açıklama", tr: "Yarım asırlık mühendislik mirası", en: "Half a century of engineering heritage", w: "Light", fs: 34, trk: 10, o: 0.82, a: "up", dl: 0.6, du: 0.9, g: 0 }] },
+      { id: "ty_tracking", tr: "Harf Aralığı", en: "Tracking Reveal", al: "c", D: 5, items: [
+        { k: "t", n: "Üst Satır", tr: "1977'den Bugüne", en: "Since 1977", w: "Hairline", fs: 46, trk: 180, a: "track", dl: 0, du: 1.4, g: 14 },
+        { k: "t", n: "Başlık 1", tr: "Mühendislik Mirası", en: "Engineering Heritage", w: "ExtraBold", fs: 86, trk: 0, a: "track", dl: 0.2, du: 1.4, g: 20, h: 1 },
+        { k: "t", n: "Açıklama", tr: "yarım asırlık deneyim", en: "half a century of experience", w: "ExtraLight", fs: 32, trk: 140, o: 0.75, a: "fade", dl: 0.7, du: 1.0, g: 0 }] },
+      { id: "ty_underline", tr: "Alt Çizgili", en: "Underlined", al: "l", D: 5, items: [
+        { k: "t", n: "Üst Satır", tr: "1977'den Bugüne:", en: "Since 1977:", w: "ExtraLight", fs: 38, trk: 0, a: "up", dl: 0, du: 0.9, g: 12 },
+        { k: "t", n: "Başlık 1", tr: "Yarım Asırlık", en: "Half a Century of", w: "Black", fs: 92, trk: -20, a: "rise", dl: 0.2, du: 0.9, g: 4, h: 1 },
+        { k: "t", n: "Başlık 2", tr: "Mühendislik Mirası", en: "Engineering Heritage", w: "Black", fs: 92, trk: -20, a: "rise", dl: 0.35, du: 0.9, g: 30, h: 1, ac: 1 },
+        { k: "r", n: "Çizgi", len: 140, th: 5, c: "acc", a: "wipe", dl: 0.7, du: 0.9, g: 0 }] },
+      { id: "ty_frame", tr: "Çerçeveli Başlık", en: "Framed Title", al: "c", D: 5.5, items: [
+        { k: "r", n: "Çizgi Üst", len: 0, full: 1, th: 1.5, o: 0.6, a: "wipe", dl: 0, du: 1.1, g: 30 },
+        { k: "t", n: "Üst Satır", tr: "YARIM ASIRLIK MİRAS", en: "HALF A CENTURY LEGACY", w: "Medium", fs: 26, trk: 380, c: "acc", a: "track", dl: 0.2, du: 1.2, g: 18 },
+        { k: "t", n: "Başlık 1", tr: "Mühendislik", en: "Engineering", w: "Black", fs: 118, trk: -20, a: "rise", dl: 0.35, du: 1.0, g: 18, h: 1 },
+        { k: "t", n: "Alt Satır", tr: "1977 — 2027", en: "1977 — 2027", w: "Thin", fs: 40, trk: 160, a: "track", dl: 0.55, du: 1.2, g: 30 },
+        { k: "r", n: "Çizgi Alt", len: 0, full: 1, th: 1.5, o: 0.6, a: "wipe", dl: 0.15, du: 1.1, g: 0 }] }
+    ]
+  };
+  const L = K.text || (K.text = []);
+  K.typo.sets.forEach((s) => { if (!L.some((p) => p.id === s.id)) L.push({ sec: "typo", id: s.id, tr: s.tr, en: s.en, typo: true, isNew: true }); });
+})();
+// ---- prmgt: Premiere düzenlenebilir şablonları (js/prmgt.js) ----
+// "Premiere şablonlarını hazırla" yazı / şekil / sayaç öğelerinin hepsini dolaşır; başka bir türün (ör. yeni tipografi
+// setleri ayrı bir kategoriyse) öğelerinin de şablonu üretilsin isteniyorsa tür adı buraya eklenir (AE.MOD[tür] gerekir).
+// Tek bir öğeyi dışarıda bırakmak için öğeye noMgt: true yazılır.
+(function () {
+  const K = window.MORAJ; if (!K) return;
+  if (!Array.isArray(K.mgtCats)) K.mgtCats = [];
+})();

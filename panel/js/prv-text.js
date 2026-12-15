@@ -68,7 +68,7 @@
   // ---------------- Yerleşim (AE yeni başlık AE.titleSize: 55 px @1080 kısa kenar, kalınlık 900, izleme 10, ortalı, satır aralığı %120) ----------------
   // Harf konumları önek genişliklerinden (kerning dahil) ölçülür.
   function layout(txt, o) {
-    const k = Math.min(o.W, o.H) / 1080, fam = o.font || '"Menda", "Hakimi", "Segoe UI", sans-serif';
+    const k = Math.min(o.W, o.H) / 1080, fam = o.font || '"Hakimi", "Segoe UI", sans-serif';
     let ready = "";
     try { ready = document.fonts ? document.fonts.status + document.fonts.size : ""; } catch (e) { ready = ""; }
     const key = [txt, o.W, o.H, fam, ready].join("\u0001");

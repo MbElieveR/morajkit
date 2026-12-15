@@ -167,8 +167,8 @@
   const safe = (s) => String(s || "").replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 40);
   function fam() {
     let f = "";
-    try { f = getComputedStyle(document.documentElement).getPropertyValue("--fh").trim(); } catch (e) { }
-    return f || '"Menda", "Hakimi", "Segoe UI", sans-serif';
+    try { f = getComputedStyle(document.documentElement).getPropertyValue("--fp").trim() || getComputedStyle(document.documentElement).getPropertyValue("--fb").trim(); } catch (e) { } // v5.3: önizleme / üretim fontu Hakimi (css/typo.css)
+    return f || '"Hakimi", "Segoe UI", sans-serif';
   }
   async function fontsReady(font) {
     try {

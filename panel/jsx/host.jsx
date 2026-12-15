@@ -1185,8 +1185,8 @@ var Moraj = (function () {
     };
     AE.sTrim = function (S, gi) { return AE.gadd(S, gi, "ADBE Vector Filter - Trim"); };
     AE.trimP = function (S, gi, ii, which) { return AE.gi(S, gi, ii).property(which === "start" ? "ADBE Vector Trim Start" : "ADBE Vector Trim End"); };
-    // ---- Yazı tipleri: önizlemedeki FLUX fontları (başlık Menda, metin ZT Hakimi), yoksa güzel bir sistem fontu ----
-    //  role: "head" (başlık / büyük yazılar: Menda → Hakimi) | "body" (sayaç rakamları, etiket, gövde: Hakimi)
+    // ---- Yazı tipleri: önizlemedeki FLUX fontu ZT Hakimi (v5.3: başlıklar da), yoksa güzel bir sistem fontu ----
+    //  role: "head" (başlık / büyük yazılar) | "body" (sayaç rakamları, etiket, gövde) — ikisi de Hakimi, yalnız varsayılan ağırlık farklı
     //  w: ağırlık (100–950). Menda PostScript adları panel webfont'larının ad tablosundan (Menda-Medium … Menda-Black),
     //  Hakimi adları masaüstü TTF'lerden (ZTHakimi-Thin … ZTHakimi-ExtraBlack) okundu.
     AE.FONT_MENDA = { 500: "Menda-Medium", 600: "Menda-SemiBold", 700: "Menda-Bold", 800: "Menda-ExtraBold", 900: "Menda-Black" };
@@ -1214,7 +1214,7 @@ var Moraj = (function () {
     AE.fontCands = function (role, w) {
         w = Number(w) || (role === "body" ? 600 : 800);
         var L = [], s = AE.FONT_SYS[AE.isMac() ? "mac" : "win"], i;
-        if (role !== "body") { L = L.concat(nearW(AE.FONT_MENDA, w).slice(0, 3)); }
+        // v5.3: üretilen tüm yazılar (başlık dahil) ZT Hakimi; yoksa sistem fontu (Menda yalnız panel arayüzü başlıklarında)
         L = L.concat(nearW(AE.FONT_HAKIMI, w).slice(0, 3));
         var sys = w >= 650 ? s.bold : (w >= 500 ? s.mid : s.light);
         for (i = 0; i < sys.length; i++) { L.push(sys[i]); }
@@ -4656,7 +4656,7 @@ var Moraj = (function () {
         }
         return 1;
     };
-    AE.MODS = ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps"];
+    AE.MODS = ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps", "typo"];
     AE.run = function (P) {
         // Harita klibi: modül dağıtımından ÖNCE (maps.jsx yüklenmemiş olsa da çalışır)
         if (P.cat === "mapclip") { var wc = []; return { n: AE.clipImport(P, wc), warns: wc }; }
@@ -4699,6 +4699,10 @@ var Moraj = (function () {
                 n = wl.length; list = wl;
             } else if (P.cat === "trans") {
                 n = AE.transFx(comp, list, P.id, P, warns); noReveal = true;
+            } else if (P.cat === "text" && P.typo) {
+                // v5.3 Tipografi setleri (jsx/typo.jsx): çok satırlı set, seçili katmana değil yeni öğe olarak
+                if (!AE.MOD.typo) { throw new Fail("NO_MOD", "typo"); }
+                n = AE.MOD.typo(comp, P, warns, list); noReveal = true;
             } else if (P.cat === "text") {
                 var tl = [];
                 for (i = 0; i < list.length; i++) { if (list[i] instanceof TextLayer) { tl.push(list[i]); } }
@@ -5058,7 +5062,7 @@ var Moraj = (function () {
     PR.PACE_DEF = { ld: 0.95, title: 1.8, gd: 0.6, strong: false };
     PR.ownSpec = function (id, P) {
         if (P.spec && P.spec.tracks && P.spec.tracks.length) { return { T: Number(P.spec.T) || 1, tracks: P.spec.tracks, echo: !!P.spec.echo }; }
-        var o = PR.OWN[id];
+        var o = PR.OWN[id] || (/^ty_/.test(String(id)) ? PR.OWN.rise_line : null); // v5.3 tipografi seti: kendi klibine satır yükselişi
         if (!o) { return null; }
         var pc = P.pace || PR.PACE_DEF, base = Number(pc[o.t[0]]);
         if (!(base > 0)) { base = PR.PACE_DEF[o.t[0]]; }
@@ -5114,7 +5118,8 @@ var Moraj = (function () {
     };
     PR.ownAnim = function (seq, clip, id, P, fps, warns) {
         var S = PR.ownSpec(id, P);
-        if (!S) { throw new Fail("UNKNOWN", id); }
+        // prmgt: Premiere karşılığı tanımlanmamış (ör. yeni tipografi) yazı efekti: genel giriş / çıkış (Yukarı Süzül eğrileri)
+        if (!S) { S = PR.ownSpec("fade_up", { pace: P.pace }); warns.push("PR_OWN_GENERIC"); }
         var mode = (P.mode === "out" || P.mode === "both") ? P.mode : "in";
         var win = PR.ownWindows(seq, clip, S.T, mode, fps), D = win.D;
         var c = PR.ctx(seq, clip, win.rest);
@@ -6470,12 +6475,20 @@ var Moraj = (function () {
     // Eklenti modülleri (ayrı dosyalar: counter.jsx, fx.jsx): Moraj.ext("counter", function (AE, H) { return function (comp, P, warns, list) {...}; })
     AE.MOD = {};
     AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
+    // prmgt: modüllerin host'a bağlandığı noktalar (mogrt.jsx: HOOK.mgt, HOOK.prCust)
+    var HOOK = {}, VERSION = "5.3.0";
     function ext(name, make) {
-        AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic });
+        AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic, PR: PR, app: APP, jstr: jstr, uniq: uniq, hook: HOOK, version: VERSION });
         return true;
+    }
+    // prmgt: Premiere şablonları (jsx/mogrt.jsx) — modül yüklenmediyse açık hata
+    function mgt(op, A) {
+        if (!HOOK.mgt) { return "ERR|NO_MOD|mogrt"; }
+        return HOOK.mgt(op, A);
     }
     function cust(op, W) {
         try {
+            if (APP === "premierepro" && HOOK.prCust) { return HOOK.prCust(op, W); } // prmgt: seçili şablon klibi
             if (APP !== "aftereffects") { return "ERR|AE_ONLY|"; }
             if (op === "read") { return "OK|" + AE.custRead(); }
             if (op === "read2") { return "OK|" + AE.custRead2(); }
@@ -6499,5 +6512,5 @@ var Moraj = (function () {
             return "ERR|EX|" + String(e);
         }
     }
-    return { run: run, cust: cust, ext: ext, info: info, ping: function () { return APP; }, has: function (nm) { return AE.MOD[nm] ? "1" : "0"; }, mods: function () { var k, r = []; for (k in AE.MOD) { if (AE.MOD.hasOwnProperty(k)) { r.push(k); } } return r.join(","); }, feats: "mapclip,fxclip", version: "5.2.1" };
+    return { run: run, cust: cust, ext: ext, info: info, mgt: mgt, ping: function () { return APP; }, has: function (nm) { return AE.MOD[nm] ? "1" : "0"; }, mods: function () { var k, r = []; for (k in AE.MOD) { if (AE.MOD.hasOwnProperty(k)) { r.push(k); } } return r.join(","); }, feats: "mapclip,fxclip,mogrt", version: VERSION };
 })();
