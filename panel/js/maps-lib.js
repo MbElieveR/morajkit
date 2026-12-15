@@ -338,8 +338,10 @@ var FMAP = (function () {
             var lr = M.lonRange(lons);
             bb = [lr[0], s, lr[1], n];
         }
+        // v5.4 Dünya Yakınlaşma hedefi: P.zb (sığdırılacak kutu) / P.zm (en dar görünen km) sahnenin varsayılanını ezer
+        if (P.zb && P.zb.length === 4) { bb = [P.zb[0], P.zb[1], P.zb[2], P.zb[3]]; }
         // tek nokta (şehir) çerçevesi sahnenin en dar km'sine göre; ülke kendi kutusuyla
-        return { bb: bb, min: S.min, pad: S.pad, arc: arc };
+        return { bb: bb, min: P.zm > 0 ? P.zm : S.min, pad: S.pad, arc: arc };
     };
     // Rota: ardışık konumlar arası büyük daire, kısa bacaklarda hafif kavis (ekranda) -> { ll: [[lon,lat]], legs: [km], idx: [bacak başı nokta no] }
     M.route = function (L) {
@@ -367,7 +369,7 @@ var FMAP = (function () {
         var g = M.region(P), bb = g.bb, lc = (bb[0] + bb[2]) / 2, yS = mY(bb[1]), yN = mY(bb[3]), yc = (yS + yN) / 2;
         var mk = (g.min || 0) / RE / Math.max(0.05, Math.cos(mLat(yc) * D2R));
         var h = Math.max((bb[2] - bb[0]) * D2R, yN - yS, mk) / (1 - 2 * g.pad) / 2;
-        h = h * (P.id === "fly" ? 3.4 : 1.9);
+        h = h * (P.id === "fly" ? 3.4 : (P.zx > 0 ? P.zx : 1.9));
         h = Math.min(h, PI * 1.05);
         var hd = h * R2D;
         return { bb: [lc - hd, mLat(yc - h), lc + hd, mLat(yc + h)], lod: hd > 40 ? "110" : "50", span: hd * 2 };
@@ -1081,6 +1083,15 @@ var FMAP = (function () {
             if (k === "public_transport" && v === "platform") { return "bus"; }
             return "train";
         }
+        // v5.4: etiket yoksa (Photon / elle) addan: hastane, universite, okul / lise, AVM, IZBAN, metro, otobus duragi
+        if (k === "highway" || k === "place" || k === "boundary" || k === "landuse") { return "gen"; }
+        if (/(^| )(hastane|hastanesi|hospital|klinik|clinic)( |$)/.test(nm)) { return "hosp"; }
+        if (/(^| )(universite|universitesi|university|fakultesi|kampus|kampusu|campus)( |$)/.test(nm)) { return "uni"; }
+        if (/(^| )(okul|okulu|lise|lisesi|ilkokulu|ortaokulu|koleji|school)( |$)/.test(nm)) { return "school"; }
+        if (/(^| )(avm|mall|alisveris merkezi)( |$)/.test(nm)) { return "mall"; }
+        if (/(^| )izban( |$)/.test(nm)) { return "train"; }
+        if (/(^| )(metro|metrosu)( |$)/.test(nm)) { return "metro"; }
+        if (/(^| )(otobus duragi|bus stop)( |$)/.test(nm)) { return "bus"; }
         return "gen";
     };
     // pin basindaki isaret: [renk ("p" pin / "b" kutu), kapali cokgen] (birim: f; +-8)
@@ -1102,7 +1113,7 @@ var FMAP = (function () {
             ["b", [[-2.6, -1.4], [2.6, -1.4], [2.6, -0.2], [-2.6, -0.2]]]]
     };
     // pin olculeri (f): govde yaricapi, bas merkezinin yuksekligi, goz yaricapi, isaret olcegi
-    M.PINS = { r: 20, h: 50, eye: 12.5, gs: 0.88, sz: 30, drop: 0.55, gap: 0.6, tr: 1.1, hold: 1.4, z: 1.8 };
+    M.PINS = { r: 20, h: 50, eye: 14.5, gs: 1.05, sz: 30, drop: 0.55, gap: 0.6, tr: 1.1, hold: 1.4, z: 1.8 };
     // gorunum: tum pinler + pay ya da ilk pin cevresinde yaricap (hangisi buyukse); merkez = pinlerin kutusunun ortasi
     M.pinView = function (pins, R, asp) {
         asp = asp > 0 ? asp : 16 / 9;

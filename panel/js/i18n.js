@@ -1626,3 +1626,77 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     Object.assign(I.en.cu, { fontPr: "Premiere doesn't list fonts: type the PostScript name (e.g. Arial-BoldMT).", prMgt: "Selected Premiere template clip — changes apply to the clip immediately.", prText: "Premiere's own text: changing it by script isn't supported; edit it in the Essential Graphics panel, or use “Apply to my selected clip” for a FLUX text effect." });
   }
 })();
+
+/* ==== maps4: Haritalar — süre bilgisi (yürüme / otobüs / tren / metro), ikonlu pinler + renkler, proje logosu, yakınlaşma ölçeği (js/maps-plus.js) ==== */
+(function () {
+  const I = window.I18N;
+  I.tr.maps.px = {
+    h: "Pinler ve logo", main: "Logo ana pinde görünür", up: "Proje logosu yükle (PNG)", upH: "Şeffaf PNG · dosya yalnız bu bilgisayarda okunur, hiçbir yere yüklenmez",
+    replace: "Logoyu değiştir", rmLogo: "Logoyu kaldır", shape: { round: "Yuvarlak", free: "Serbest" }, bg: { light: "Açık zemin", dark: "Koyu zemin" },
+    all: "Tüm pinler", pin: "Pin", icon: "İkon", color: "Renk", kind: "Tür", reset: "Stil rengine dön", edit: "Pin ayarları: tür, renk, süre",
+    time: "Süre", timeOpt: "Süreler", min: "dk", manual: "Dakikayı elle yaz (boş: otomatik)",
+    modes: { walk: "Yürüme", bus: "Otobüs", train: "İZBAN", metro: "Metro" },
+    est: "Yürüme: OpenStreetMap yürüme rotası (OSRM). ≈ işaretliler tahmindir (kuş uçuşu × dolambaç, tipik hız + bekleme). Dakikayı elle düzeltebilirsin.",
+    noOsrm: "Rota servisine ulaşılamadı: süreler tahmini (≈ kuş uçuşu × 1,3, yürüme 4,8 km/sa; otobüs 18 km/sa + bekleme; metro / İZBAN 35 km/sa + istasyona yürüme).",
+    noLeg: "Süre, Rota'da sıradaki pin için ve Konum Pini'nde mesafe çizgisi açık pinler için (ana pinden) gösterilir.",
+    errAny: "Logo okunamadı.", err: { NOTPNG: "Yalnız PNG logo kabul edilir (şeffaf arka plan için).", BADPNG: "PNG dosyası açılamadı.", READ: "Dosya okunamadı." }
+  };
+  I.en.maps.px = {
+    h: "Pins & logo", main: "The logo appears on the main pin", up: "Upload project logo (PNG)", upH: "Transparent PNG · read on this computer only, never uploaded",
+    replace: "Replace logo", rmLogo: "Remove logo", shape: { round: "Round", free: "Free form" }, bg: { light: "Light base", dark: "Dark base" },
+    all: "All pins", pin: "Pin", icon: "Icon", color: "Color", kind: "Type", reset: "Back to style color", edit: "Pin settings: type, color, travel time",
+    time: "Time", timeOpt: "Travel times", min: "min", manual: "Type minutes manually (empty: automatic)",
+    modes: { walk: "Walk", bus: "Bus", train: "Train", metro: "Metro" },
+    est: "Walking: OpenStreetMap walking route (OSRM). Values marked ≈ are estimates (straight line × detour, typical speed + waiting). You can correct the minutes.",
+    noOsrm: "Routing service unreachable: times are estimates (≈ straight line × 1.3, walking 4.8 km/h; bus 18 km/h + wait; metro / rail 35 km/h + walk to station).",
+    noLeg: "Times show for the next pin on a Route, and for pins with a distance line (from the main pin) in Location Pin.",
+    errAny: "Couldn't read the logo.", err: { NOTPNG: "Only PNG logos are accepted (for a transparent background).", BADPNG: "Couldn't open the PNG file.", READ: "Couldn't read the file." }
+  };
+  I.tr.maps.scenes.globe = ["Dünya Yakınlaşma", "Küre döner; ülkede, şehirde ya da sokakta biter (girilen yerin türüne göre)"];
+  I.en.maps.scenes.globe = ["Globe Zoom", "The globe spins and ends on the country, city or street (by the place's type)"];
+})();
+/* ==== v5.4 mgt2: şablon tanısı, her boyut, iç içe (Premiere yazısı) yedeği ==== */
+(function () {
+  const I = window.I18N; if (!I || !I.tr.mgt || !I.en.mgt) return;
+  Object.assign(I.tr.errors, {
+    MGT_IMPORT: (d) => "Şablon zaman çizelgesine eklenemedi" + (d ? ": " + d : "") + ". Premiere'in şablonu açabilmesi için After Effects kurulu olmalı; şablonu After Effects'te yeniden üret (Ayarlar → Tümünü yeniden üret).",
+    MGT_BAD: (d) => "Şablon dosyası geçersizdi ve silindi" + (d ? " (" + d + ")" : "") + ". After Effects'te FLUX → Ayarlar → Premiere şablonlarını hazırla ile yeniden üret.",
+    MGT_UNSAVED: (d) => "After Effects şablonu dışa aktarmadı (proje hiç kaydedilmemiş olabilir: AE dışa aktarırken kaydetmeyi sorar). Projeyi bir kez kaydedip yeniden dene." + (d ? " (" + d + ")" : ""),
+    MGT_LOCKED: "Tüm video izleri kilitli: bir izin kilidini aç.",
+    MGT_NEST_SRC: "İç içe yazı için kaynak yok: zaman çizelgesinde bir Premiere yazı (ya da grafik / logo) klibi seç. Premiere'in yerleşik yazı şablonu (Basic Title) bulunamadı."
+  });
+  Object.assign(I.en.errors, {
+    MGT_IMPORT: (d) => "Couldn't add the template to the timeline" + (d ? ": " + d : "") + ". Premiere needs After Effects installed to open the template; rebuild it in After Effects (Settings → Rebuild all).",
+    MGT_BAD: (d) => "The template file was invalid and has been removed" + (d ? " (" + d + ")" : "") + ". Rebuild it in After Effects via FLUX → Settings → Prepare Premiere templates.",
+    MGT_UNSAVED: (d) => "After Effects didn't export the template (the project may never have been saved: AE asks to save when exporting). Save the project once and try again." + (d ? " (" + d + ")" : ""),
+    MGT_LOCKED: "All video tracks are locked: unlock a track.",
+    MGT_NEST_SRC: "No source for the nested text: select a Premiere text (or graphic / logo) clip on the timeline. Premiere's built-in text template (Basic Title) wasn't found."
+  });
+  Object.assign(I.tr.warns, {
+    MGT_SAVED: "After Effects projesi şablon dışa aktarımı için kaydedildi", MGT_NOSAVE: "After Effects projesi kaydedilemedi (AE kaydetmeyi sorabilir)",
+    MGT_FONTS: "Bazı fontlar Adobe Fonts'tan değil: Premiere'in çalıştığı bilgisayarda kurulu olmalı", MGT_FIT: "Bu boyutta şablon yok: en yakın oran kadraja sığdırıldı",
+    MGT_RETRY: "Şablon ikinci biçimle eklendi", MGT_LATE: "Şablon gecikmeli eklendi",
+    MGT_NEST: "İç içe sekans: yazıyı içine girip Premiere'de düzenle; animasyon Premiere anahtar kareleriyle", MGT_NEST_NATIVE: "Premiere'in yerleşik yazı şablonu eklendi: metni Temel Grafikler'de değiştir",
+    MGT_NEST_FLAT: "İç içe sekans oluşturulamadı: animasyon klibin kendisine uygulandı", MGT_NEST_PART: "Bazı parçalar canlandırılamadı", MGT_NEST_KEEP: "Özgün klip kaldırılamadı"
+  });
+  Object.assign(I.en.warns, {
+    MGT_SAVED: "The After Effects project was saved for the template export", MGT_NOSAVE: "The After Effects project couldn't be saved (AE may ask to save)",
+    MGT_FONTS: "Some fonts aren't from Adobe Fonts: they must be installed where Premiere runs", MGT_FIT: "No template in this size: the closest aspect was fitted to the frame",
+    MGT_RETRY: "Template added with the second call form", MGT_LATE: "Template added with a delay",
+    MGT_NEST: "Nested sequence: step inside to edit the text in Premiere; animated with Premiere keyframes", MGT_NEST_NATIVE: "Premiere's built-in text template was added: change the text in Essential Graphics",
+    MGT_NEST_FLAT: "Couldn't create a nested sequence: the animation was applied to the clip itself", MGT_NEST_PART: "Some parts couldn't be animated", MGT_NEST_KEEP: "The original clip couldn't be removed"
+  });
+  Object.assign(I.tr.mgt.size, { s: "Kare 1080×1080", p: "Dikey 4:5 1080×1350", k: "4K 3840×2160" });
+  Object.assign(I.en.mgt.size, { s: "Square 1080×1080", p: "Portrait 4:5 1080×1350", k: "4K 3840×2160" });
+  Object.assign(I.tr.mgt, {
+    miss: { nest: "Premiere yazısı (iç içe)", clip: "Hazır klibe geç", warn: "Yalnız uyar" }, nesting: "Premiere yazısıyla iç içe sekans hazırlanıyor…",
+    sizeHelp: "Birden çok boyut seçebilirsin. Premiere'de sekans boyutunda şablon yoksa: After Effects açıksa o boyutta üretilir, değilse en yakın oran kadraja sığdırılır.",
+    prHelp: "Şablonlar After Effects'te üretilir ve Premiere'de After Effects kurulu olmasını gerektirir. Şablon yoksa yazılar Premiere'in kendi yazısıyla iç içe sekans olarak gelir (AE gerekmez, her boyutta çalışır). Eklenen klibi seçip Özelleştir'den ya da Temel Grafikler panelinden düzenle."
+  });
+  Object.assign(I.en.mgt, {
+    miss: { nest: "Premiere text (nested)", clip: "Use ready clip", warn: "Only warn" }, nesting: "Preparing a nested sequence with Premiere text…",
+    sizeHelp: "You can pick several sizes. In Premiere, if there's no template in the sequence size: with After Effects running it's made in that size, otherwise the closest aspect is fitted to the frame.",
+    prHelp: "Templates are made in After Effects and need After Effects installed for Premiere to use them. Without a template, texts come as a nested sequence with Premiere's own text (no AE needed, works in every size). Select the added clip and edit it in Customize or the Essential Graphics panel."
+  });
+  if (I.tr.cu && I.tr.cu.kind) { I.tr.cu.kind.nest = "FLUX iç içe sekans"; I.en.cu.kind.nest = "FLUX nested sequence"; }
+})();

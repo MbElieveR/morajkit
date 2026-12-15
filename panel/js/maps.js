@@ -95,10 +95,17 @@
   function isoAt(lon, lat) { let iso = countryAt(lon, lat); if (!iso) { const p = nearest(lon, lat, 60); iso = p ? p.iso : ""; } return iso; }
   // çevrimiçi arama sonucu (Photon / Nominatim, js/maps-street.js) -> konum. Şehir / il / ülke türleri ülke ölçeğinde kalır.
   const CITYV = /^(country|state|region|province|county|city|town|municipality|island|archipelago)$/;
+  // v5.4: düzey geocoder türünden (FluxMapsPlus.geoLevel): ülke -> çevrimdışı ülke (kutusuyla), bölge / şehir -> yakınlaşma kutusu (zb), diğer -> sokak
   function placeLoc(r, lang) {
-    const lvl = (r.k === "place" && CITYV.test(r.v)) || (r.k === "boundary" && r.v === "administrative") ? "city" : "street";
-    const n = String(r.n || "").slice(0, 70), sub = [r.type, r.sub].filter(Boolean).join(" · ");
-    return { k: "place", lvl, kind: FM.pinKind(r.k, r.v, r.ex, r.n), tr: n, en: n, n, lon: +r.lon, lat: +r.lat, iso: isoAt(+r.lon, +r.lat), sub, on: 1 };
+    const X = root.FluxMapsPlus, lvl = X ? X.geoLevel(r) : ((r.k === "place" && CITYV.test(r.v)) || (r.k === "boundary" && r.v === "administrative") ? "city" : "street");
+    const n = String(r.n || "").slice(0, 70), sub = [r.type, r.sub].filter(Boolean).join(" · "), iso = isoAt(+r.lon, +r.lat);
+    if (lvl === "country") {
+      const nn = FM.norm(n), c = data().C.find((x) => [x.tr, x.en, x.nm].some((y) => FM.norm(y) === nn)) || data().byIso[iso];
+      if (c) return Object.assign(toLoc({ k: "country", c }, lang), { on: 1 });
+    }
+    const o = { k: "place", lvl, kind: lvl === "street" ? FM.pinKind(r.k, r.v, r.ex, r.n) : "gen", tr: n, en: n, n, lon: +r.lon, lat: +r.lat, iso, sub, on: 1 };
+    if (r.bb && r.bb.length === 4 && lvl !== "street") { const b = r.bb.map((v) => Math.round(+v * 1e4) / 1e4); if (lvl === "country") o.bb = b; else o.zb = b; }
+    return o;
   }
   // en yakın şehir (km sınırı) — haritaya tıklayınca
   function nearest(lon, lat, km) {
@@ -144,6 +151,9 @@
     const P = { cat: "maps", id, locs: locs.map((L) => { const o = { k: L.k, n: L.n, lon: L.lon, lat: L.lat }; if (L.bb) o.bb = L.bb; return o; }),
       style: st.style === "custom" || FM.STY[st.style] ? st.style : "dark", dur: +st.dur || FM.SCN[id].A, unit: st.unit === "mi" ? "mi" : "km", grid: st.grid !== false, labels: st.labels !== false, dist: st.dist !== false, lang, hiIso, hiName: hc ? cname(hc, lang) : "" };
     if (P.style === "custom") P.cust = custOf(st);
+    if (st.zm > 0) P.zm = +st.zm; // v5.4 Dünya Yakınlaşma hedefi (zoomModel)
+    if (st.zb && st.zb.length === 4) P.zb = st.zb.slice();
+    if (st.zx > 0) P.zx = +st.zx;
     // Ülke Vurgusu + sokak ölçeğinde bir yer: ülke vurgulanır, yerin kendisine pin düşer
     const L0 = (st.locs || [])[0];
     if (id === "country" && L0 && L0.lvl === "street") P.place = { n: lang === "en" ? L0.en : L0.tr, lon: +L0.lon, lat: +L0.lat, kind: L0.kind || "gen" };
@@ -192,7 +202,7 @@
   // ---------------- Durum ----------------
   const KEY = "flux.maps";
   // out: yalnız "clip" (v5.2: "Düzenlenebilir katmanlar" gizli; kod duruyor). sR: sokak ölçeğinde tek yer çevresindeki yarıçap (m)
-  const DEF = { scene: "globe", style: "flux", unit: "km", grid: true, labels: true, dist: true, dur: 0, aspect: "16:9", locs: null, cust: null, out: "clip", clipDur: 0, sR: 1000, nbLine: true, nbRef: null, lid: 1 };
+  const DEF = { scene: "globe", style: "flux", unit: "km", grid: true, labels: true, dist: true, dur: 0, aspect: "16:9", locs: null, cust: null, out: "clip", clipDur: 0, sR: 1000, nbLine: true, nbRef: null, lid: 1, time: true, pinC: "", icC: "", logo: null };
   let S = Object.assign({}, DEF);
   try { Object.assign(S, JSON.parse((root.localStorage && root.localStorage.getItem(KEY)) || "{}")); } catch (e) { }
   if (!S.cust || typeof S.cust !== "object") S.cust = null;
@@ -216,18 +226,37 @@
     if (st.scene === "street") { const sty = FM.style(st.style === "custom" || FM.STY[st.style] ? st.style : "dark", st.style === "custom" ? custOf(st) : null); const ms = root.FluxStreet ? root.FluxStreet.model(st, W, H, L, sty) : { street: true, empty: true, P: { id: "street", locs: [] }, W, H, A: FM.SCN.street.A, sty, pal: FM.streetPal(sty), f: Math.min(W, H) / 1080 }; ms.o = st; ms.L = L; return ms; }
     // yerler sokak ölçeğindeyse (birbirine yakın sokak / adres / yer) ve OpenStreetMap verisi geldiyse: sokak altlığı üzerinde sahne
     if (streetWant(st)) { const ms = streetModel(st, W, H, L); if (ms) return ms; }
+    // v5.4 Dünya Yakınlaşma: ülke -> ülke çerçevesi; bölge / şehir (ve OSM verisi gelmemiş sokak) -> küre, ülke, sonra o ölçeğe kesintisiz yakınlaşma
+    if (st.scene === "globe" && (st.locs || []).length && lvlOf(st.locs[0]) !== "country" && root.FluxMapsPlus) { const mz = zoomModel(st, W, H, L); if (mz) return mz; }
     return flatModel(st, W, H, L);
   }
-  function flatModel(st, W, H, L) {
+  // pin görünümü (v5.4): tür, pin / ikon rengi (pin başına > tümü > stil), ana pinde logo; logolu pinin etiketi yukarı / yana kayar
+  function pinMeta(x, st, main) {
+    const X = root.FluxMapsPlus, lg = st.logo, img = main && lg && lg.id && X ? X.logoImg(lg.id) : null;
+    return { kind: FM.GLYPH[x && x.kind] ? x.kind : "gen", col: FM.hex(x && x.col) || FM.hex(st.pinC) || "", ic: FM.hex(x && x.ic) || FM.hex(st.icC) || "", logo: img ? { img, shape: lg.shape === "free" ? "free" : "round", bg: lg.bg === "dark" ? "dark" : "light" } : null };
+  }
+  function pinStyle(pins, locs, st, main, f) {
+    const X = root.FluxMapsPlus;
+    (pins || []).forEach((p, i) => {
+      Object.assign(p, pinMeta(locs[i] || {}, st, i === main));
+      if (p.logo && p.lb && X) { const e = X.logoExtra(p.logo, f); if (p.lb.s === 0) p.lb.y -= e[0]; else if (p.lb.s === 1) { p.lb.x += e[1]; p.lb.y -= e[0] * 0.5; } else if (p.lb.s === 2) { p.lb.x -= e[1]; p.lb.y -= e[0] * 0.5; } }
+    });
+    return pins;
+  }
+  // ana pin: Konum Pini'nde Yakındakiler referansı (liste: yeşil çerçeveli), diğer sahnelerde ilk yer
+  function mainIdx(st, U) { if (st.scene !== "pin") return 0; const i = U.findIndex((x) => x.id !== undefined && x.id === st.nbRef && lvlOf(x) === "street"); return i >= 0 ? i : Math.max(0, U.findIndex((x) => lvlOf(x) === "street")); }
+  function flatModel(st, W, H, L, xo) {
     const P = payload(st, L);
     const m = { P, W, H, id: st.scene, sty: FM.style(P.style, P.cust), A: +st.dur || FM.SCN[st.scene].A, o: st, L };
     if (!P.locs.length) return m;
     const v = FM.frame(P, W, H), f = Math.min(W, H) / 1080, fly = st.scene === "fly";
     m.v = v; m.f = f;
-    const ext = fly ? Math.max(W, H) * 2.4 : 40 * f;
+    const U0 = st.locs || [], mi = mainIdx(st, U0);
+    m.pm = (st.scene === "globe" || st.scene === "country" ? U0.slice(0, 1) : U0).map((x, i) => pinMeta(x, st, i === mi));
+    const ext = fly ? Math.max(W, H) * 2.4 : (xo && xo.ext) || 40 * f;
     m.land = geoOf(P).map((g) => ({ iso: g.iso, b: g.b, r: FM.screen(v, g.ll, { pad: ext, tol: 0.7 * Math.max(1, f), min: 4 * f * f }) })).filter((g) => g.r.length);
     m.hi = (m.land.find((g) => g.iso === P.hiIso) || {}).r || [];
-    m.grid = FM.grid(v, fly ? ext : 20);
+    m.grid = FM.grid(v, fly || (xo && xo.ext) ? ext : 20);
     m.pts = P.locs.map((l) => FM.pt(v, l.lon, l.lat));
     if (st.scene === "route" && P.locs.length > 1) {
       const r = FM.route(P.locs), rs = FM.routeScreen(v, r);
@@ -267,22 +296,25 @@
     ctx.bezierCurveTo(x + r, y - h + r * 0.75, x + r * 0.35, y - r * 0.6, x, y);
     ctx.closePath();
   }
-  function drawPin(ctx, m, x, y, T0, t, D) {
+  // pm: pin görünümü (pinMeta): tür ikonu, renkler, logo
+  function drawPin(ctx, m, x, y, T0, t, D, pm) {
     if (t < T0) return;
-    const f = m.f, u = (t - T0) / D, dy = (1 - FM.B(u)) * 160 * f;
+    const f = m.f, u = (t - T0) / D, dy = (1 - FM.B(u)) * 160 * f, X = root.FluxMapsPlus, pc = (pm && FM.hex(pm.col)) || m.sty.pin;
     ctx.globalAlpha = Math.min(1, (t - T0) * 8);
-    pinPath(ctx, x, y - dy, f); ctx.fillStyle = m.sty.pin; ctx.fill();
-    ctx.beginPath(); ctx.arc(x, y - dy - 50 * f, 8.4 * f, 0, Math.PI * 2); ctx.fillStyle = m.sty.box; ctx.fill();
+    if (X) X.pinBody(ctx, x, y - dy, f, { kind: (pm && pm.kind) || "gen", pin: pc, ic: (pm && FM.hex(pm.ic)) || pc, bg: m.sty.box, logo: pm && pm.logo });
+    else { pinPath(ctx, x, y - dy, f); ctx.fillStyle = pc; ctx.fill(); ctx.beginPath(); ctx.arc(x, y - dy - 50 * f, 8.4 * f, 0, Math.PI * 2); ctx.fillStyle = m.sty.box; ctx.fill(); }
     ctx.globalAlpha = 1;
   }
-  function drawWaves(ctx, m, x, y, T0, t, n, per) {
-    const f = m.f;
+  // logolu pinde etiket daha yukarıda
+  const liftOf = (m, pm, base) => base + (pm && pm.logo && root.FluxMapsPlus ? root.FluxMapsPlus.logoExtra(pm.logo, m.f)[0] : 0);
+  function drawWaves(ctx, m, x, y, T0, t, n, per, pm) {
+    const f = m.f, pc = (pm && FM.hex(pm.col)) || m.sty.pin;
     if (t >= T0) { const s = FM.O((t - T0) / 0.3); ctx.beginPath(); ctx.ellipse(x, y, 17 * f * s, 17 * f * s * 0.42, 0, 0, Math.PI * 2); ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fill(); }
     for (let i = 0; i < n; i++) {
       const xx = (t - T0) / per - i / n; if (xx < 0) continue;
       const ph = xx - Math.floor(xx), r = 120 * f * ph;
       ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, Math.PI * 2);
-      ctx.globalAlpha = 1 - ph; ctx.fillStyle = rgba(m.sty.pin, 0.1); ctx.fill(); ctx.lineWidth = 3 * f; ctx.strokeStyle = m.sty.pin; ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.globalAlpha = 1 - ph; ctx.fillStyle = rgba(pc, 0.1); ctx.fill(); ctx.lineWidth = 3 * f; ctx.strokeStyle = pc; ctx.stroke(); ctx.globalAlpha = 1;
     }
   }
   function drawLabel(ctx, m, s, x, y, T0, t, lift, size, bold) {
@@ -316,6 +348,7 @@
   function draw(cv, m, t) {
     if (m.street) { if (root.FluxStreet) root.FluxStreet.draw(cv, m, t, m.o && m.o !== S ? Object.assign({}, SH, { labelsOn: () => m.o.labels !== false }) : SH); return; }
     if (m.sx) { drawStreetScene(cv, m, t); return; }
+    if (m.cz) { drawZoom(cv, m, t); return; }
     const ctx = cv.getContext("2d"), W = m.W, H = m.H, s = m.sty, A = m.A, f = m.f || 1;
     ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
     ctx.fillStyle = s.bg; ctx.fillRect(0, 0, W, H);
@@ -326,9 +359,9 @@
     ctx.translate(W / 2, H / 2); ctx.scale(push, push); ctx.translate(-W / 2, -H / 2);
     if (m.id === "globe") {
       drawGlobe(ctx, m, t);
-      const p = m.pts[0];
-      drawWaves(ctx, m, p[0], p[1], A + 0.3, t, 2, 1.8); drawPin(ctx, m, p[0], p[1], A, t, 0.55);
-      drawLabel(ctx, m, m.P.locs[0].n, p[0], p[1], A + 0.2, t, 100 * f);
+      const p = m.pts[0], pm = (m.pm || [])[0];
+      drawWaves(ctx, m, p[0], p[1], A + 0.3, t, 2, 1.8, pm); drawPin(ctx, m, p[0], p[1], A, t, 0.55, pm);
+      drawLabel(ctx, m, m.P.locs[0].n, p[0], p[1], A + 0.2, t, liftOf(m, pm, 100 * f));
     } else {
       drawFlat(ctx, m, 1);
       if (m.id === "country") {
@@ -340,17 +373,17 @@
         }
         const p = m.pts[0];
         if (m.pp) { // sokak ölçeğindeki yer: ülke adı ortada, yerin pini kendi konumunda
-          const q = m.pp, T0 = 0.2 + A * 0.85;
-          drawWaves(ctx, m, q[0], q[1], T0 + 0.3, t, 2, 1.8); drawPin(ctx, m, q[0], q[1], T0, t, 0.55);
-          drawLabel(ctx, m, m.P.place.n, q[0], q[1], T0 + 0.2, t, 100 * f);
+          const q = m.pp, T0 = 0.2 + A * 0.85, pm = (m.pm || [])[0];
+          drawWaves(ctx, m, q[0], q[1], T0 + 0.3, t, 2, 1.8, pm); drawPin(ctx, m, q[0], q[1], T0, t, 0.55, pm);
+          drawLabel(ctx, m, m.P.place.n, q[0], q[1], T0 + 0.2, t, liftOf(m, pm, 100 * f));
           const far = Math.hypot(p[0] - q[0], p[1] - q[1]) > 150 * f;
           drawLabel(ctx, m, m.P.locs[0].n, far ? p[0] : q[0], far ? p[1] : q[1] + 70 * f, 0.2 + A * 0.75, t, 0, far ? 58 : 44, true);
         } else drawLabel(ctx, m, m.P.locs[0].n, p[0], p[1], 0.2 + A * 0.75, t, 0, 58, true);
       } else if (m.id === "pin") {
         m.pts.forEach((p, i) => {
-          const T0 = 0.3 + i * 0.45;
-          drawWaves(ctx, m, p[0], p[1], T0 + 0.25 + 0.4 * A, t, 3, 1.8); drawPin(ctx, m, p[0], p[1], T0, t, Math.max(0.2, A * 0.65));
-          drawLabel(ctx, m, m.P.locs[i].n, p[0], p[1], T0 + 0.2 + 0.4 * A, t, 100 * f);
+          const T0 = 0.3 + i * 0.45, pm = (m.pm || [])[i];
+          drawWaves(ctx, m, p[0], p[1], T0 + 0.25 + 0.4 * A, t, 3, 1.8, pm); drawPin(ctx, m, p[0], p[1], T0, t, Math.max(0.2, A * 0.65), pm);
+          drawLabel(ctx, m, m.P.locs[i].n, p[0], p[1], T0 + 0.2 + 0.4 * A, t, liftOf(m, pm, 100 * f));
         });
       } else if (m.id === "route" && m.route) {
         const u = FM.routeU(t, A);
@@ -392,6 +425,70 @@
       ctx.globalAlpha = 1;
     }
   }
+  // ---------------- v5.4 Dünya Yakınlaşma: küre -> ülke -> bölge / şehir (çevrimdışı Natural Earth) ----------------
+  // g: küre + ülke ölçeği modeli (eski Dünya Yakınlaşma), m2: hedef ölçekte düz harita (geniş geometri: yakınlaşma sırasında kadrajı doldurur).
+  // Yakınlaşma logaritmik ölçekte; hedef ilk üçte birde ekran ortasına kayar, m2 g'nin üstünde belirir (aynı kıyı, daha ince ayrıntı).
+  function chaikin(r, n) { for (let k = 0; k < n; k++) { const o = []; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } r = o; } return r; }
+  function zoomModel(st, W, H, L) {
+    const X = root.FluxMapsPlus, L0 = st.locs[0], zt = X.zoomTarget(L0);
+    if (zt.lvl === "country") return null;
+    const g = flatModel(Object.assign({}, st, { scene: "globe", locs: [L0] }), W, H, L);
+    if (!g.v) return null;
+    const st2 = Object.assign({}, st, { scene: "pin", locs: [Object.assign({}, L0, { bb: null })], zm: zt.km * (1 - 2 * FM.SCN.pin.pad), zb: zt.bb, zx: 4.6, nbRef: L0.id });
+    const m2 = flatModel(st2, W, H, L, { ext: Math.max(W, H) * 1.6 });
+    if (!m2.v) return null;
+    // veri 0,01° adımlı: hedef ölçekte adım birkaç pikseli geçerse kıyılar yumuşatılır (basamaklı görünmesin)
+    const step = 0.01 * FM.D2R * m2.v.k, it = step > 9 ? 2 : step > 3 ? 1 : 0;
+    if (it) m2.land.forEach((gg) => { gg.r = gg.r.map((r) => chaikin(r, it)); });
+    // hedef ölçekte bağlam: kadrajdaki en kalabalık birkaç yerleşim (çevrimdışı yer listesi), çakışmasız
+    const towns = [], f2 = m2.f, cpt = m2.pts[0], taken = [[cpt[0] - 220 * f2, cpt[1] - 170 * f2, cpt[0] + 220 * f2, cpt[1] + 40 * f2]];
+    data().P.filter((p) => FM.hav([p.lon, p.lat], [+L0.lon, +L0.lat]) > 4).map((p) => [p, FM.pt(m2.v, p.lon, p.lat)])
+      .filter((e) => e[1][0] > 90 * f2 && e[1][0] < W - 90 * f2 && e[1][1] > 60 * f2 && e[1][1] < H - 60 * f2).sort((a, b) => b[0].pop - a[0].pop).forEach((e) => {
+        if (towns.length >= 7) return;
+        const n = L === "en" ? e[0].en : e[0].tr, sz = 25 * f2, w = FM.textW(n, sz) * 1.12 + 24 * f2, q = e[1], r = [q[0] - 10 * f2, q[1] - sz, q[0] + w, q[1] + sz];
+        if (taken.some((t) => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1])) return;
+        taken.push(r); towns.push({ n, x: q[0], y: q[1], sz });
+      });
+    m2.towns = towns;
+    const S2 = m2.v.k / g.v.k, c2 = FM.px(g.v, g.v.l0 + FM.wrap(m2.v.l0 - g.v.l0), m2.v.lat0);
+    const G1 = g.A, Zd = Math.max(1.6, Math.min(3.4, 1.1 + Math.log(Math.max(1.01, S2)) * 0.5)), len = G1 + Zd + 2.4;
+    return { cz: true, id: "globe", g, m2, S2, c2, G1, Zd, W, H, f: m2.f, v: m2.v, sty: g.sty, A: g.A, o: st, L, lvl: zt.lvl, km: zt.km, T0: G1 + Zd - 0.25,
+      pts: m2.pts, pm: m2.pm, P: { id: "street", scene: "globe", locs: [L0], len: Math.round(len * 100) / 100 } };
+  }
+  function drawZoom(cv, m, t) {
+    const ctx = cv.getContext("2d"), W = m.W, H = m.H, g = m.g, m2 = m.m2, f = m.f, s = m.sty;
+    ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+    ctx.fillStyle = s.bg; ctx.fillRect(0, 0, W, H);
+    g.sty = m.sty; m2.sty = m.sty;
+    if (t <= m.G1) { drawGlobe(ctx, g, t); return; }
+    const w = FM.E((t - m.G1) / m.Zd), sc = Math.exp(Math.log(m.S2) * w), pc = FM.E(Math.min(1, w * 3));
+    const o = [m.c2[0] + (W / 2 - m.c2[0]) * pc, m.c2[1] + (H / 2 - m.c2[1]) * pc], r = sc / m.S2;
+    const a = Math.max(0, Math.min(1, (Math.log(r) - Math.log(0.55)) / (Math.log(0.9) - Math.log(0.55)))), b0 = ctx.getTransform();
+    if (a < 1) {
+      ctx.translate(W / 2, H / 2); ctx.scale(sc, sc); ctx.translate(-(m.c2[0] - (o[0] - W / 2) / sc), -(m.c2[1] - (o[1] - H / 2) / sc));
+      drawFlat(ctx, Object.assign({}, g, { f: g.f / sc }), 1);
+      const ha = 0.7 * (1 - FM.E(Math.min(1, w * 3.5)));
+      if (g.hi.length && ha > 0) { polys(ctx, g.hi); ctx.fillStyle = rgba(s.acc, ha); ctx.fill(); ctx.lineWidth = 3 * g.f / sc; ctx.strokeStyle = rgba(s.acc, ha / 0.7); ctx.stroke(); }
+      ctx.setTransform(b0); ctx.globalAlpha = 1;
+    }
+    if (a > 0) {
+      ctx.translate(o[0], o[1]); ctx.scale(r, r); ctx.translate(-W / 2, -H / 2);
+      drawFlat(ctx, Object.assign({}, m2, { f: m2.f / r }), a);
+      ctx.setTransform(b0); ctx.globalAlpha = 1;
+    }
+    if (OPT(m).labels !== false) (m2.towns || []).forEach((tw, i) => {
+      const T1 = m.T0 - 0.5 + i * 0.07; if (t < T1) return;
+      const x = o[0] + (tw.x - W / 2) * r, y = o[1] + (tw.y - H / 2) * r;
+      ctx.save(); ctx.globalAlpha = FM.O((t - T1) / 0.4) * 0.8;
+      ctx.beginPath(); ctx.arc(x, y, 5 * f, 0, Math.PI * 2); ctx.fillStyle = s.ink; ctx.fill(); ctx.lineWidth = 2 * f; ctx.strokeStyle = s.sea; ctx.stroke();
+      ctx.font = `600 ${tw.sz}px Hakimi, "ZT Hakimi", system-ui, sans-serif`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.lineWidth = tw.sz * 0.3; ctx.strokeStyle = s.land; ctx.lineJoin = "round"; ctx.strokeText(tw.n, x + 12 * f, y); ctx.fillStyle = s.ink; ctx.fillText(tw.n, x + 12 * f, y);
+      ctx.restore();
+    });
+    const p = m.pts[0], q = [o[0] + (p[0] - W / 2) * r, o[1] + (p[1] - H / 2) * r], pm = (m.pm || [])[0];
+    drawWaves(ctx, m, q[0], q[1], m.T0 + 0.3, t, 2, 1.8, pm); drawPin(ctx, m, q[0], q[1], m.T0, t, 0.55, pm);
+    drawLabel(ctx, m, locName(m.P.locs[0], m.L || lang()), q[0], q[1], m.T0 + 0.2, t, liftOf(m, pm, 100 * f));
+  }
   // E(x) = y tersi (jsx/maps.jsx einv ile aynı)
   function einv(y) { y = Math.min(1, Math.max(0, y)); return y < 0.5 ? Math.pow(y / 4, 1 / 3) : 1 - Math.pow(2 * (1 - y), 1 / 3) / 2; }
   // Kamera uçuşu: AE kamerasıyla aynı geometri (POI, eğim, uzaklık; zoom = W × 1.3889)
@@ -432,8 +529,9 @@
     m.fp.forEach((p, i) => {
       const q = cam([p[0], p[1]]); if (q[2] < near) return;
       const sp = scr(q), k = Math.max(0.35, Math.min(2.2, c.Z / q[2])), T0 = FM.FLY_IN + i * (FM.FLY_HOLD + A) - 0.2, mm = Object.assign({}, m, { f: f * k });
-      drawWaves(ctx, mm, sp[0], sp[1], T0, t, 2, 1.8); drawPin(ctx, mm, sp[0], sp[1], T0, t, 0.5);
-      drawLabel(ctx, Object.assign({}, m, { f: f * k }), m.P.locs[i].n, sp[0], sp[1], T0 + 0.15, t, 100 * f * k, 40);
+      const pm = (m.pm || [])[i];
+      drawWaves(ctx, mm, sp[0], sp[1], T0, t, 2, 1.8, pm); drawPin(ctx, mm, sp[0], sp[1], T0, t, 0.5, pm);
+      drawLabel(ctx, mm, m.P.locs[i].n, sp[0], sp[1], T0 + 0.15, t, liftOf(mm, pm, 100 * f * k), 40);
     });
   }
 
@@ -464,7 +562,8 @@
     const sty = FM.style(st.style === "custom" || FM.STY[st.style] ? st.style : "dark", st.style === "custom" ? custOf(st) : null);
     const ms = FS.sceneModel(st, W, H, L, sty, U.map((x) => ({ n: locName(x, L), kind: FM.GLYPH[x.kind] ? x.kind : "gen", lat: +x.lat, lon: +x.lon })), sR(st));
     if (!ms) return null;
-    const A = +st.dur || FM.SCN[id].A, Ab = Math.max(1.6, A), n = ms.pins.length;
+    pinStyle(ms.pins, U, st, mainIdx(st, U), ms.f);
+    const A = +st.dur || FM.SCN[id].A, Ab = Math.max(1.6, A), n = ms.pins.length, X = root.FluxMapsPlus, tOn = st.time !== false && !!X;
     Object.assign(ms, { sx: id, id, A, Ab, o: st, L, sp: [] });
     let len;
     if (id === "pin") {
@@ -473,7 +572,8 @@
       U.forEach((x, i) => {
         if (!x.ln || x.to === undefined) return;
         const j = U.findIndex((y) => y.id === x.to); if (j < 0 || j === i) return;
-        ms.sp.push({ a: j, b: i, d: FM.hav([+U[j].lon, +U[j].lat], [+x.lon, +x.lat]) * 1000, T0: Math.max(ms.T[i], ms.T[j]) + 0.5 });
+        const d = FM.hav([+U[j].lon, +U[j].lat], [+x.lon, +x.lat]) * 1000;
+        ms.sp.push({ a: j, b: i, d, T0: Math.max(ms.T[i], ms.T[j]) + 0.5, tt: tOn ? X.legTimes(U[j], x, d) : [] }); // v5.4 süreler (ana pin -> bu pin)
       });
       len = Math.max(FM.pinPlan(ms, Ab, false).len, ms.sp.reduce((a, q) => Math.max(a, q.T0 + 2.6), 0));
     } else if (id === "route") {
@@ -481,6 +581,7 @@
       for (let i = 1; i < n; i++) L0.push(L0[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
       ms.fr = L0.map((v) => (L0[n - 1] ? v / L0[n - 1] : 0));
       ms.legs = []; for (let i = 1; i < n; i++) ms.legs.push(FM.hav([+U[i - 1].lon, +U[i - 1].lat], [+U[i].lon, +U[i].lat]) * 1000);
+      ms.legT = ms.legs.map((d, i) => (tOn ? X.legTimes(U[i], U[i + 1], d) : [])); // v5.4 bacak süreleri (modlar varış pininden)
       ms.R0 = 1.15;
       ms.T = ms.fr.map((fr, i) => (i ? ms.R0 + A * einv(fr) - 0.3 : ms.R0 - 0.55));
       len = ms.R0 + A + 2.6;
@@ -504,16 +605,49 @@
   }
   const labelsOn = (m) => OPT(m).labels !== false;
   // mesafe yazısı (hap): sokak ölçeğinde m / km
-  function distPill(ctx, m, txt, x, y, a, k) {
+  // hap yarı genişlik / yarı yükseklik tahmini (px)
+  function pillEst(m, txt, tt) {
+    const X = root.FluxMapsPlus, sz = 27 * m.f, L = m.L || lang();
+    let w = txt ? FM.textW(txt, sz) * 1.1 : 0; (tt || []).forEach((q) => { w += sz * 1.9 + FM.textW(X ? X.fmtT(q, L) : "", sz * 0.92) * 1.1; });
+    return [w / 2 + sz * 0.8, sz * 0.85];
+  }
+  // v5.4: ana pin logoluysa mesafe hapı çizgi boyunca logodan uzağa kayar (0.5 -> en çok 0.8)
+  function pillU(m, pa, a, b, txt, tt) {
+    const X = root.FluxMapsPlus; if (!X || !pa || !pa.logo) return 0.5;
+    const f = m.f, sz = 27 * f, PS = FM.PINS, ex = X.logoExtra(pa.logo, f), L = m.L || lang();
+    let w = txt ? FM.textW(txt, sz) * 1.1 : 0; (tt || []).forEach((q) => { w += sz * 1.9 + FM.textW(X.fmtT(q, L), sz * 0.92) * 1.1; });
+    const bw = w / 2 + sz * 0.8, bh = sz * 0.8, hw = PS.r * f + ex[1] + 8 * f, R = [a[0] - hw, a[1] - (PS.h + PS.r) * f - ex[0] - 8 * f, a[0] + hw, a[1] + 10 * f];
+    for (let u = 0.5; u <= 0.8001; u += 0.05) { const x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u; if (x + bw < R[0] || x - bw > R[2] || y + bh < R[1] || y - bh > R[3]) return u; }
+    return 0.8;
+  }
+  // v5.4: tt (süreler) varsa mesafenin yanında ulaşım ikonu + dakika: "910 m | [yürüme] 12 dk  [metro] ≈9 dk"; txt boşsa yalnız süreler
+  function distPill(ctx, m, txt, x, y, a, k, tt) {
     if (a <= 0) return;
-    const f = m.f * (k || 1), sz = Math.round(27 * f), p = m.pal;
+    tt = tt || [];
+    if (!txt && !tt.length) return;
+    const f = m.f * (k || 1), sz = Math.round(27 * f), p = m.pal, X = root.FluxMapsPlus, L = m.L || lang();
     ctx.save(); ctx.globalAlpha = a;
-    ctx.font = `800 ${sz}px Hakimi, "ZT Hakimi", system-ui, sans-serif`;
-    const w = ctx.measureText(txt).width, bh = sz * 1.45, bw = w + sz * 1.3, dy = (1 - FM.O(a)) * 8 * f;
+    const F1 = `800 ${sz}px Hakimi, "ZT Hakimi", system-ui, sans-serif`, F2 = `700 ${Math.round(sz * 0.92)}px Hakimi, "ZT Hakimi", system-ui, sans-serif`;
+    const is = sz * 1.08, gi = sz * 0.22, gs = sz * 0.62, segs = [];
+    let w = 0;
+    if (txt) { ctx.font = F1; const tw = ctx.measureText(txt).width; segs.push({ t: txt, w: tw }); w += tw; }
+    ctx.font = F2;
+    tt.forEach((q, i) => { const s2 = X ? X.fmtT(q, L) : q.v + ""; const tw = ctx.measureText(s2).width; if (w > 0) w += i || txt ? gs : 0; segs.push({ m: q.m, t: s2, w: tw }); w += is + gi + tw; });
+    const bh = sz * 1.45, bw = w + sz * 1.3, dy = (1 - FM.O(a)) * 8 * f, ink = FM.lum(p.mw) > 0.55 ? "#0B0D0E" : "#FFFFFF";
     ctx.shadowColor = "rgba(0,0,0,.28)"; ctx.shadowBlur = 14 * f; ctx.shadowOffsetY = 4 * f;
     ctx.fillStyle = p.mw; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - bw / 2, y - bh / 2 + dy, bw, bh, bh / 2); else ctx.rect(x - bw / 2, y - bh / 2 + dy, bw, bh); ctx.fill();
     ctx.shadowColor = "transparent";
-    ctx.fillStyle = FM.lum(p.mw) > 0.55 ? "#0B0D0E" : "#FFFFFF"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(txt, x, y + dy + sz * 0.05);
+    ctx.fillStyle = ink; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    let cx = x - w / 2;
+    const yc = y + dy;
+    segs.forEach((g, i) => {
+      if (i) {
+        if (i === 1 && txt) { ctx.globalAlpha = a * 0.35; ctx.fillRect(cx + gs / 2 - Math.max(1, 1.5 * f) / 2, yc - sz * 0.42, Math.max(1, 1.5 * f), sz * 0.84); ctx.globalAlpha = a; }
+        cx += gs;
+      }
+      if (g.m) { if (X) X.micon(ctx, g.m, cx, yc - is / 2, is, ink); cx += is + gi; ctx.font = F2; } else ctx.font = F1;
+      ctx.fillText(g.t, cx, yc + sz * 0.05); cx += g.w;
+    });
     ctx.restore();
   }
   const unitOf = (m) => (OPT(m).unit === "mi" ? "mi" : "km");
@@ -539,7 +673,8 @@
       ctx.setLineDash([3 * f, 11 * f]); ctx.lineWidth = 5.5 * f; ctx.strokeStyle = m.pal.mw; ctx.stroke(); ctx.setLineDash([]);
       ctx.beginPath(); ctx.arc(e[0], e[1], 6 * f, 0, Math.PI * 2); ctx.fillStyle = m.pal.mw; ctx.fill();
       ctx.restore();
-      distPill(ctx, m, FM.fmtM(q.d, unitOf(m), m.L || lang()), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, FM.O((t - q.T0 - 0.55) / 0.4));
+      const dt = OPT(m).dist !== false ? FM.fmtM(q.d, unitOf(m), m.L || lang()) : "", pu = pillU(m, m.pins[q.a], a, b, dt, q.tt);
+      distPill(ctx, m, dt, a[0] + (b[0] - a[0]) * pu, a[1] + (b[1] - a[1]) * pu, FM.O((t - q.T0 - 0.55) / 0.4), 1, q.tt);
     }
     m.pins.forEach((pp, i) => FS.pinAt(ctx, m, pp, t - m.T[i], P[i][0], P[i][1], labelsOn(m)));
     FS.attr(ctx, m, t, W, H);
@@ -554,13 +689,23 @@
     if (a0 > 0) { ctx.globalAlpha = a0; line(ctx, P); ctx.setLineDash([2 * f, 13 * f]); ctx.lineWidth = 5 * f; ctx.strokeStyle = rgba(p.mw, 0.75); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
     if (u > 0) { const q = partial(P, u); line(ctx, q); ctx.lineWidth = 13 * f; ctx.strokeStyle = rgba(p.box, 0.8); ctx.stroke(); line(ctx, q); ctx.lineWidth = 7 * f; ctx.strokeStyle = p.mw; ctx.stroke(); }
     ctx.restore();
-    if (OPT(m).dist !== false) {
+    if (OPT(m).dist !== false || (m.legT || []).some((x) => x.length)) {
+      // v5.4: haplar (mesafe + süre) birbirini örtmesin: her bacakta ortadan başlayıp çizgi boyunca kayar (son metne göre; kareden bağımsız)
+      const PS = FM.PINS, placed = P.map((q) => [q[0] - (PS.r + 4) * f, q[1] - (PS.h + PS.r + 4) * f, q[0] + (PS.r + 4) * f, q[1] + 4 * f]), pos = m.legs.map((d, i) => {
+        const a = P[i], b = P[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], dl = Math.hypot(dx, dy) || 1, e = pillEst(m, OPT(m).dist !== false ? FM.fmtM(d, unitOf(m), m.L || lang()) : "", (m.legT || [])[i]);
+        let nx = -dy / dl, ny = dx / dl; if (ny > 0) { nx = -nx; ny = -ny; }
+        let best = null;
+        for (const uu of [0.5, 0.4, 0.6, 0.32, 0.68, 0.25, 0.75]) {
+          const x = a[0] + dx * uu + nx * 34 * f, y = a[1] + dy * uu + ny * 34 * f, r = [x - e[0], y - e[1], x + e[0], y + e[1]];
+          if (!best) best = [x, y, r];
+          if (!placed.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) { best = [x, y, r]; break; }
+        }
+        placed.push(best[2]); return best;
+      });
       for (let i = 0; i < m.legs.length; i++) {
         const lu = m.fr[i + 1] > m.fr[i] ? Math.min(1, Math.max(0, (u - m.fr[i]) / (m.fr[i + 1] - m.fr[i]))) : 1;
         if (u <= m.fr[i] && i > 0) continue;
-        const a = P[i], b = P[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], dl = Math.hypot(dx, dy) || 1;
-        let nx = -dy / dl, ny = dx / dl; if (ny > 0) { nx = -nx; ny = -ny; }
-        distPill(ctx, m, FM.fmtM(m.legs[i] * FM.O(lu), unitOf(m), m.L || lang()), (a[0] + b[0]) / 2 + nx * 34 * f, (a[1] + b[1]) / 2 + ny * 34 * f, FM.O((t - m.R0 - (i ? A * einv(m.fr[i]) : 0)) / 0.35));
+        distPill(ctx, m, OPT(m).dist !== false ? FM.fmtM(m.legs[i] * FM.O(lu), unitOf(m), m.L || lang()) : "", pos[i][0], pos[i][1], FM.O((t - m.R0 - (i ? A * einv(m.fr[i]) : 0)) / 0.35), 1, (m.legT || [])[i]);
       }
     }
     if (u > 0 && u < 1) {
@@ -806,15 +951,83 @@
     cardRaf = requestAnimationFrame(cardLoop);
   }
   const LNI = '<svg viewBox="0 0 20 20"><circle cx="4.5" cy="15.5" r="1.8"/><circle cx="15.5" cy="4.5" r="1.8"/><path d="M6 14 14 6" stroke-dasharray="2 2.4"/></svg>';
+  // v5.4: süre bacağı -> çıkış yeri (Rota: önceki yer; Konum Pini: mesafe çizgisi açıksa ana pin)
+  function legFrom(L, i, scene) {
+    if (!L || lvlOf(L) !== "street") return null;
+    if ((scene || S.scene) === "route") { const a = S.locs[i - 1]; return a && lvlOf(a) === "street" ? a : null; }
+    if ((scene || S.scene) === "pin" && L.to !== undefined && L.ln) { const a = S.locs.find((y) => y.id === L.to); return a && lvlOf(a) === "street" ? a : null; }
+    return null;
+  }
+  const PX = () => T().px || {};
+  let edId = null;
+  function timesTxt(a, L) {
+    const X = root.FluxMapsPlus; if (!X || !a || S.time === false) return "";
+    return X.legTimes(a, L).map((q) => `<span class="mp-tt">${X.msvg(q.m)}${esc(X.fmtT(q, lang()))}</span>`).join("");
+  }
   function locRow(L, i) {
-    const n = lang() === "en" ? L.en : L.tr, tn = T().nb || {}, st = lvlOf(L) === "street", ref = st && nbRefLoc() === L;
+    const n = lang() === "en" ? L.en : L.tr, tn = T().nb || {}, px = PX(), st = lvlOf(L) === "street", main = nbRefLoc(), ref = st && main === L;
     const r = L.to !== undefined ? S.locs.find((y) => y.id === L.to) : null;
     const d = r ? FM.fmtM(FM.hav([+r.lon, +r.lat], [+L.lon, +L.lat]) * 1000, S.unit === "mi" ? "mi" : "km", lang()) : "";
-    return `<div class="mp-loc${st ? " st" : ""}${ref ? " ref" : ""}" data-i="${i}"><i class="mp-n">${i + 1}</i>` +
-      `<div${st ? ` data-ref="${i}" title="${esc(tn.refT || "")}"` : ""}><b>${st && L.kind ? `<i class="mp-gk">${kindIcon(L)}</i>` : ""}${st ? `<input class="mp-pname" data-lname="${i}" value="${esc(n)}" spellcheck="false" title="${esc(tn.name || "")}">` : esc(n)}</b><small>${d ? `<em>${esc(d)}</em> · ` : ""}${esc(L.sub || "")} · ${fmtLL(L.lon, L.lat)}</small></div>` +
-      (r ? `<button class="icon mp-lnb${L.ln ? " on" : ""}" data-ln="${i}" title="${esc(tn.line || "")}">${LNI}</button>` : "<span></span>") +
+    const lnOk = r || (st && main && !ref && S.scene !== "route"), a = legFrom(L, i), tt = a ? timesTxt(a, L) : "", ed = edId === L.id;
+    const sw = (L.col || S.pinC) ? ` style="--pc:${FM.hex(L.col) || FM.hex(S.pinC)}"` : "";
+    return `<div class="mp-loc${st ? " st" : ""}${ref ? " ref" : ""}${ed ? " ed" : ""}" data-i="${i}"><i class="mp-n">${i + 1}</i>` +
+      `<button class="mp-kb${L.col || S.pinC ? " c" : ""}" data-ed="${i}" title="${esc(px.edit || "")}"${sw}>${kindIcon(Object.assign({ lvl: "street" }, L))}</button>` +
+      `<div${st ? ` data-ref="${i}" title="${esc(tn.refT || "")}"` : ""}><b>${st ? `<input class="mp-pname" data-lname="${i}" value="${esc(n)}" spellcheck="false" title="${esc(tn.name || "")}">` : esc(n)}</b>` +
+      `<small>${[d ? `<em>${esc(d)}</em>` : "", tt, esc(L.sub || ""), fmtLL(L.lon, L.lat)].filter(Boolean).join(" · ")}</small></div>` +
+      (lnOk ? `<button class="icon mp-lnb${L.ln ? " on" : ""}" data-ln="${i}" title="${esc(tn.line || "")}">${LNI}</button>` : "<span></span>") +
       `<button class="icon mp-up" data-up="${i}" title="${esc(T().up || "")}" ${i ? "" : "disabled"}><svg viewBox="0 0 20 20"><path d="m5 12 5-5 5 5"/></svg></button>` +
-      `<button class="icon mp-x" data-del="${i}" title="${esc(T().remove || "")}"><svg viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div>`;
+      `<button class="icon mp-x" data-del="${i}" title="${esc(T().remove || "")}"><svg viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div>` + (ed ? locEd(L, i) : "");
+  }
+  // pin ayarları (satırın altında): tür, pin / ikon rengi, süre modları + elle dakika
+  function locEd(L, i) {
+    const X = root.FluxMapsPlus, px = PX(), kn = (T().nb || {}).kinds || {}, mn = px.modes || {}, a = legFrom(L, i);
+    if (!X) return "";
+    const kinds = X.KINDS.map((k) => `<button class="mp-kd${(L.kind || "gen") === k ? " on" : ""}" data-pk="${k}" title="${esc(kn[k] || k)}">${root.FluxStreet ? root.FluxStreet.kIcon(k) : k}</button>`).join("");
+    const pc = FM.hex(L.col) || FM.hex(S.pinC) || FM.style(S.style, custOf(S)).pin, ic = FM.hex(L.ic) || FM.hex(S.icC) || pc;
+    let tm = "";
+    if (a) {
+      const ms = X.modesOf(L), d = FM.hav([+a.lon, +a.lat], [+L.lon, +L.lat]) * 1000, cur = X.legTimes(a, Object.assign({}, L, { modes: X.MODES, tm: {} }), d);
+      tm = `<div class="mp-pr mp-tms"><span>${esc(px.time || "")}</span><div>` + X.MODES.map((m) => {
+        const on = ms.indexOf(m) >= 0, e = cur.find((q) => q.m === m), v = L.tm && +L.tm[m] > 0 ? Math.round(+L.tm[m]) : "";
+        return `<div class="mp-tm${on ? " on" : ""}"><button data-md="${m}" title="${esc(mn[m] || m)}">${X.msvg(m)}<b>${esc(mn[m] || m)}</b></button>` +
+          `<input type="number" min="1" max="999" step="1" data-tm="${m}" value="${v}" placeholder="${e ? (e.ap ? "≈" : "") + e.v : ""}" title="${esc(px.manual || "")}"${on ? "" : " disabled"}><em>${esc(px.min || "dk")}</em></div>`;
+      }).join("") + `</div></div><p class="mp-pnote">${esc(X.osrmState() === "down" ? px.noOsrm || "" : px.est || "")}</p>`;
+    } else tm = `<p class="mp-pnote">${esc(px.noLeg || "")}</p>`;
+    return `<div class="mp-ped" data-pe="${i}"><div class="mp-pr"><span>${esc(px.kind || "")}</span><div class="mp-kinds">${kinds}</div></div>` +
+      `<div class="mp-pr"><span>${esc(px.color || "")}</span><div class="cpicks"><button class="cpick" data-k="map.p${L.id}"><i style="background:${pc}"></i><span>${esc(px.pin || "")}</span></button>` +
+      `<button class="cpick" data-k="map.i${L.id}"><i style="background:${ic}"></i><span>${esc(px.icon || "")}</span></button></div>${L.col || L.ic ? `<button class="mp-lnk" data-pcr="${i}">${esc(px.reset || "")}</button>` : ""}</div>` + tm + `</div>`;
+  }
+  // Pinler ve logo (tüm sahneler): proje logosu (PNG, yerel), tüm pinlerin / ikonların rengi
+  function renderPinX() {
+    const el = $("#mpPinX"); if (!el) return;
+    const X = root.FluxMapsPlus; el.hidden = !X; if (!X) return;
+    const px = PX(), lg = logoSt(), raw = X.logo(), def = FM.style(S.style, custOf(S)).pin;
+    const logoUI = lg ? `<label class="mp-lth" title="${esc(px.replace || "")}"><input type="file" id="mpLogoIn" accept="image/png,.png" hidden><img src="${raw.url}" alt=""></label>` +
+        `<div class="mp-lop"><div class="seg mp-seg">${["round", "free"].map((k) => `<button data-lsh="${k}" class="${lg.shape === k ? "on" : ""}">${esc((px.shape || {})[k] || k)}</button>`).join("")}</div>` +
+        (lg.shape === "round" ? `<div class="seg mp-seg">${["light", "dark"].map((k) => `<button data-lbg="${k}" class="${lg.bg === k ? "on" : ""}">${esc((px.bg || {})[k] || k)}</button>`).join("")}</div>` : "") + `</div>` +
+        `<button class="icon mp-x" data-lrm="1" title="${esc(px.rmLogo || "")}"><svg viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></svg></button>`
+      : `<label class="mp-lup"><input type="file" id="mpLogoIn" accept="image/png,.png" hidden><svg viewBox="0 0 20 20"><path d="M10 13.5V4m0 0L6.5 7.5M10 4l3.5 3.5M4 13v2.5h12V13"/></svg><span><b>${esc(px.up || "")}</b><small>${esc(px.upH || "")}</small></span></label>`;
+    el.innerHTML = `<div class="mp-nbh"><b>${esc(px.h || "")}</b><small>${esc(px.main || "")}</small></div><div class="mp-logo">${logoUI}</div><p class="mp-smsg mp-lmsg" id="mpLogoMsg"></p>` +
+      `<div class="mp-pr"><span>${esc(px.all || "")}</span><div class="cpicks"><button class="cpick" data-k="map.pinAll"><i style="background:${FM.hex(S.pinC) || def}"></i><span>${esc(px.pin || "")}</span></button>` +
+      `<button class="cpick" data-k="map.icAll"><i style="background:${FM.hex(S.icC) || FM.hex(S.pinC) || def}"></i><span>${esc(px.icon || "")}</span></button></div>${S.pinC || S.icC ? `<button class="mp-lnk" data-pcall="1">${esc(px.reset || "")}</button>` : ""}</div>`;
+  }
+  async function logoFile(file) {
+    const X = root.FluxMapsPlus, px = PX(), m = $("#mpLogoMsg");
+    try { const lg = await X.setLogoFile(file); S.logo = { id: lg.id, shape: (S.logo && S.logo.shape) || "round", bg: (S.logo && S.logo.bg) || "light" }; save(); renderPinX(); rebuild(); renderCards(); }
+    catch (e) { if (m) { m.textContent = (px.err || {})[e.message] || px.errAny || String(e.message); m.className = "mp-smsg mp-lmsg err"; } }
+  }
+  // OSRM yürüme rotaları (yalnız sokak ölçeğinde, görünen bacaklar; sırayla, önbellekli)
+  let tmT = 0;
+  function timesLoad() {
+    const X = root.FluxMapsPlus; if (!X || S.time === false || !streetWant(S)) return;
+    S.locs.forEach((L, i) => {
+      const a = legFrom(L, i); if (!a || X.modesOf(L).indexOf("walk") < 0 || (L.tm && +L.tm.walk > 0) || X.owOf(a, L)) return;
+      X.walkRoute(a, L).then((v) => {
+        if (!v || S.locs.indexOf(L) < 0) { if (!v && edId !== null) renderLocs(); return; }
+        const k = X.walkKey(a, L), o = Object.assign({}, L.ow || {}); o[k] = v; const ks = Object.keys(o); ks.slice(0, Math.max(0, ks.length - 4)).forEach((x) => delete o[x]); L.ow = o;
+        save(); clearTimeout(tmT); tmT = setTimeout(() => { renderLocs(); rebuild(); cardM = {}; renderCards(); }, 120);
+      });
+    });
   }
   function streetUI() {
     const on = S.scene === "street", sb = $("#mpStreet");
@@ -831,7 +1044,7 @@
     el.innerHTML = S.locs.length ? S.locs.map(locRow).join("") : `<p class="mp-empty">${esc(t.noLoc || "")}</p>`;
     const need = { route: 2 }[S.scene] || 1, w = $("#mpWarn");
     if (w) { w.textContent = S.locs.length < need ? t.need2 || "" : ((S.scene === "globe" || S.scene === "country") && S.locs.length > 1 ? t.firstOnly || "" : ""); }
-    renderNb(); osmStat();
+    renderNb(); osmStat(); renderPinX();
   }
   const kindIcon = (r) => (r.k === "place" || r.lvl === "street") && root.FluxStreet ? root.FluxStreet.kIcon(r.kind || "gen") : ICON[r.k === "country" ? "country" : "pin"];
   function renderResults() {
@@ -882,18 +1095,35 @@
     resI = 0; mergeRes(); renderResults();
   }
   const MAXL = 12;
+  // v5.4 yer ekleri (yakınlaşma kutusu, süre modları / elle dakika / OSRM yürüme sonucu, pin / ikon rengi): durum ve klip anlık kopyası aynı alanları taşır
+  function locX(x, o) {
+    if (x.zb && x.zb.length === 4) o.zb = x.zb.slice();
+    if (Array.isArray(x.modes)) o.modes = x.modes.slice();
+    if (x.tm && typeof x.tm === "object") { const t = {}; Object.keys(x.tm).forEach((k) => { if (+x.tm[k] > 0) t[k] = Math.round(+x.tm[k]); }); if (Object.keys(t).length) o.tm = t; }
+    if (x.ow && typeof x.ow === "object") o.ow = Object.assign({}, x.ow);
+    if (FM.hex(x.col)) o.col = FM.hex(x.col);
+    if (FM.hex(x.ic)) o.ic = FM.hex(x.ic);
+    return o;
+  }
+  // logo durumu: S.logo { id, shape, bg } yalnız depodaki (FluxMapsPlus) logo aynıysa; ok: görüntü çözüldü (klip önbellek anahtarı)
+  function logoSt() {
+    const X = root.FluxMapsPlus, lg = X && X.logo();
+    if (!S.logo || !lg || lg.id !== S.logo.id) return null;
+    return { id: lg.id, shape: S.logo.shape === "free" ? "free" : "round", bg: S.logo.bg === "dark" ? "dark" : "light", ok: !!lg.img };
+  }
   function addLoc(L, keep) {
     if (!L) return null;
     if (S.locs.length >= MAXL) { flashW((T().pick || {}).max || ""); return null; }
     const x = { id: S.lid++, k: L.k, lvl: L.lvl || lvlOf(L), tr: L.tr, en: L.en, lon: +L.lon, lat: +L.lat, iso: L.iso || "", bb: L.bb || null, sub: L.sub || "" };
     if (L.kind && L.kind !== "gen") x.kind = L.kind;
     if (L.to !== undefined) { x.to = L.to; x.ln = !!L.ln; }
+    locX(L, x);
     S.locs.push(x);
     if (!keep) { results = []; offR = []; onl = { q: "", r: [], st: "" }; renderResults(); const q = $("#mpQ"); if (q) q.value = ""; }
     changed();
     return x;
   }
-  function changed() { save(); renderLocs(); rebuild(); renderCards(); osmLoad(); }
+  function changed() { save(); renderLocs(); rebuild(); renderCards(); osmLoad(); timesLoad(); }
   function flashW(msg) { const w = $("#mpWarn"); if (!w) return; w.textContent = msg; clearTimeout(flashW.t); flashW.t = setTimeout(() => renderLocs(), 3500); }
   function renderCards() {
     const t = T(), el = $("#mpCards"); if (!el) return;
@@ -917,10 +1147,29 @@
     el.innerHTML = `<div class="mp-ch"><b>${esc(L.h || "")}</b><small>${esc(S.style === "custom" ? (L.on || "") : (L.from || "").replace("%s", (t.styles && t.styles[S.style]) || S.style))}</small></div>` +
       `<div class="cpicks">${FM.CUST.map((k) => `<button class="cpick" data-k="map.${k}" title="${esc(L[k] || k)}"><i style="background:${c[k]}"></i><span>${esc(L[k] || k)}</span></button>`).join("")}</div>`;
   }
-  function getCol(k) { return custOf(S)[k] || "#000000"; }
-  let recolT = 0;
+  // v5.4 pin renkleri: "pinAll" / "icAll" (tümü), "p<id>" / "i<id>" (pin başına)
+  const pinColK = (k) => /^(pinAll|icAll|[pi]\d+)$/.test(k);
+  function getCol(k) {
+    if (pinColK(k)) {
+      const def = FM.style(S.style, custOf(S)).pin, all = FM.hex(S.pinC) || def;
+      if (k === "pinAll") return all; if (k === "icAll") return FM.hex(S.icC) || all;
+      const x = S.locs.find((y) => String(y.id) === k.slice(1)) || {};
+      return k[0] === "p" ? FM.hex(x.col) || all : FM.hex(x.ic) || FM.hex(S.icC) || FM.hex(x.col) || all;
+    }
+    return custOf(S)[k] || "#000000";
+  }
+  let recolT = 0, pinT = 0;
   function setCol(k, v) {
-    v = FM.hex(v); if (!v || FM.CUST.indexOf(k) < 0) return;
+    v = FM.hex(v); if (!v) return;
+    if (pinColK(k)) {
+      if (k === "pinAll") S.pinC = v; else if (k === "icAll") S.icC = v;
+      else { const x = S.locs.find((y) => String(y.id) === k.slice(1)); if (!x) return; x[k[0] === "p" ? "col" : "ic"] = v; }
+      save();
+      $$(`.cpick[data-k="map.${k}"] i`).forEach((b) => { b.style.background = v; });
+      clearTimeout(pinT); pinT = setTimeout(() => { rebuild(); renderLocs(); cardM = {}; renderCards(); }, 60);
+      return;
+    }
+    if (FM.CUST.indexOf(k) < 0) return;
     S.cust = custOf(S); S.cust[k] = v; if (k === "acc") S.cust.pin = v;
     S.style = "custom"; save();
     // canlı önizleme: geometri aynı, yalnız renkler
@@ -936,7 +1185,7 @@
     el.innerHTML = `<label class="mp-o"><span>${esc(t.dur || "")}</span><input type="range" id="mpDur" min="0.4" max="8" step="0.1" value="${d}"><em id="mpDurV">${d.toFixed(1)} s</em></label>` +
       `<div class="mp-o"><span>${esc(t.unit || "")}</span><div class="seg mp-seg">${["km", "mi"].map((u) => `<button data-unit="${u}" class="${S.unit === u ? "on" : ""}">${u}</button>`).join("")}</div></div>` +
       (streetWant(S) ? `<div class="mp-o"><span>${esc((t.sx || {}).radius || "")}</span><div class="seg mp-seg">${FM.OSM_R.map((r) => `<button data-sr="${r}" class="${sR(S) === r ? "on" : ""}">${r < 1000 ? r + " m" : r / 1000 + " km"}</button>`).join("")}</div></div>` : "") +
-      `<div class="mp-tg">${(S.scene === "street" ? [["labels", t.labels]] : [["grid", t.grid], ["labels", t.labels], ["dist", t.dist]]).map((o) => `<label><input type="checkbox" data-opt="${o[0]}"${S[o[0]] !== false ? " checked" : ""}><span>${esc(o[1] || o[0])}</span></label>`).join("")}</div>`;
+      `<div class="mp-tg">${(S.scene === "street" ? [["labels", t.labels]] : [["grid", t.grid], ["labels", t.labels], ["dist", t.dist]].concat(S.scene === "pin" || S.scene === "route" ? [["time", (t.px || {}).timeOpt]] : [])).map((o) => `<label><input type="checkbox" data-opt="${o[0]}"${S[o[0]] !== false ? " checked" : ""}><span>${esc(o[1] || o[0])}</span></label>`).join("")}</div>`;
   }
   function renderAsp() { $$(".mp-asp button").forEach((b) => b.classList.toggle("on", b.dataset.asp === S.aspect)); }
   function build(pane) {
@@ -950,7 +1199,7 @@
         <p class="mp-hint" id="mpHint"></p></div>
       <div class="mp-col">
         <div class="mp-search"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4 4"/></svg><input id="mpQ" type="text" autocomplete="off" spellcheck="false"><div class="mp-res" id="mpRes" hidden></div></div>
-        <div class="mp-locs" id="mpLocs"></div><p class="mp-warn" id="mpWarn"></p><p class="mp-osm" id="mpOsm" hidden></p><div class="mp-nb" id="mpNb" hidden></div><div class="mp-street" id="mpStreet" hidden></div>
+        <div class="mp-locs" id="mpLocs"></div><p class="mp-warn" id="mpWarn"></p><p class="mp-osm" id="mpOsm" hidden></p><div class="mp-nb" id="mpNb" hidden></div><div class="mp-pinx" id="mpPinX"></div><div class="mp-street" id="mpStreet" hidden></div>
         <h4 class="mp-h" id="mpHScn"></h4><div class="mp-cards" id="mpCards"></div>
         <h4 class="mp-h" id="mpHSty"></h4><div class="mp-styles" id="mpStyles"></div><div class="mp-cust" id="mpCust"></div>
         <div class="mp-opts" id="mpOpts"></div>
@@ -990,7 +1239,18 @@
       if (e.target.closest("[data-nom]")) { online(q.value.trim(), "nominatim"); return; }
       const dl = e.target.closest("[data-del]"); if (dl) { S.locs.splice(+dl.dataset.del, 1); changed(); return; }
       const up = e.target.closest("[data-up]"); if (up) { const i = +up.dataset.up; if (i > 0) { const x = S.locs[i]; S.locs[i] = S.locs[i - 1]; S.locs[i - 1] = x; changed(); } return; }
-      const ln = e.target.closest("[data-ln]"); if (ln) { const x = S.locs[+ln.dataset.ln]; if (x) { x.ln = !x.ln; changed(); } return; }
+      const ln = e.target.closest("[data-ln]"); if (ln) { const x = S.locs[+ln.dataset.ln], rf0 = nbRefLoc(); if (x) { if (x.to === undefined && rf0 && rf0 !== x) { x.to = rf0.id; x.ln = true; } else x.ln = !x.ln; changed(); } return; }
+      const ed = e.target.closest("[data-ed]"); if (ed) { const x = S.locs[+ed.dataset.ed]; edId = x && edId !== x.id ? x.id : null; renderLocs(); return; }
+      const pe = e.target.closest("[data-pe]"), px0 = pe && S.locs[+pe.dataset.pe];
+      if (px0) {
+        const pk = e.target.closest("[data-pk]"); if (pk) { px0.kind = pk.dataset.pk; if (!Array.isArray(px0.modes)) delete px0.modes; changed(); return; }
+        const md = e.target.closest("[data-md]"); if (md && root.FluxMapsPlus) { const X = root.FluxMapsPlus, cur = X.modesOf(px0), m = md.dataset.md; px0.modes = X.MODES.filter((q) => (q === m ? cur.indexOf(m) < 0 : cur.indexOf(q) >= 0)); changed(); return; }
+        if (e.target.closest("[data-pcr]")) { delete px0.col; delete px0.ic; changed(); return; }
+      }
+      if (e.target.closest("[data-pcall]")) { S.pinC = ""; S.icC = ""; changed(); return; }
+      const lsh = e.target.closest("[data-lsh]"); if (lsh && S.logo) { S.logo.shape = lsh.dataset.lsh; save(); renderPinX(); rebuild(); renderCards(); return; }
+      const lbg = e.target.closest("[data-lbg]"); if (lbg && S.logo) { S.logo.bg = lbg.dataset.lbg; save(); renderPinX(); rebuild(); renderCards(); return; }
+      if (e.target.closest("[data-lrm]")) { if (root.FluxMapsPlus) root.FluxMapsPlus.clearLogo(); S.logo = null; save(); renderPinX(); rebuild(); renderCards(); return; }
       const rf = e.target.closest("[data-ref]"); if (rf) {
         const x = S.locs[+rf.dataset.ref], inp = e.target.classList.contains("mp-pname"), cur = nbRefLoc();
         if (x && !(inp && cur && cur.id === x.id)) { S.nbRef = x.id; save(); nbRes = null; renderLocs(); if (inp) { const q = $(`[data-lname="${rf.dataset.ref}"]`); if (q) q.focus(); } }
@@ -998,7 +1258,7 @@
       const nc = e.target.closest("[data-nbc]"); if (nc) { nbGo(nc.dataset.nbc); return; }
       const na = e.target.closest("[data-nba]"); if (na) { nbAdd(+na.dataset.nba); return; }
       const sr = e.target.closest("[data-sr]"); if (sr) { S.sR = +sr.dataset.sr; save(); renderOpts(); rebuild(); renderCards(); osmLoad(); return; }
-      const c = e.target.closest(".mp-card"); if (c) { S.scene = c.dataset.s; S.dur = 0; save(); $$(".mp-card", pane).forEach((x) => x.classList.toggle("on", x === c)); renderOpts(); renderLocs(); rebuild(); play(true); osmLoad(); return; }
+      const c = e.target.closest(".mp-card"); if (c) { S.scene = c.dataset.s; S.dur = 0; save(); $$(".mp-card", pane).forEach((x) => x.classList.toggle("on", x === c)); renderOpts(); renderLocs(); rebuild(); play(true); osmLoad(); timesLoad(); return; }
       const st = e.target.closest("[data-st]"); if (st) {
         const k = st.dataset.st;
         // hazır stil seçilince özel renkler ondan doldurulur (oradan ince ayar); "Özel" mevcut özel renkleri kullanır
@@ -1014,7 +1274,10 @@
     });
     pane.addEventListener("change", (e) => {
       if (e.target.id === "mpNbLine") { S.nbLine = e.target.checked; save(); return; }
-      const o = e.target.dataset.opt; if (o) { S[o] = e.target.checked; save(); if (M && M.sx) rebuild(); else frame(); cardM = {}; renderCards(); }
+      if (e.target.id === "mpLogoIn") { const fl = e.target.files && e.target.files[0]; if (fl) logoFile(fl); return; }
+      const tmi = e.target.dataset && e.target.dataset.tm, pe2 = e.target.closest("[data-pe]");
+      if (tmi && pe2) { const x = S.locs[+pe2.dataset.pe]; if (x) { const v = Math.round(+e.target.value); x.tm = Object.assign({}, x.tm || {}); if (v > 0) x.tm[tmi] = Math.min(999, v); else delete x.tm[tmi]; changed(); } return; }
+      const o = e.target.dataset.opt; if (o) { S[o] = e.target.checked; save(); if (M && M.sx) rebuild(); else frame(); cardM = {}; renderCards(); if (o === "time") { renderLocs(); timesLoad(); } }
     });
     pane.addEventListener("input", (e) => {
       const li = e.target.dataset && e.target.dataset.lname;
@@ -1091,8 +1354,9 @@
   // panelde çizilen harita için anlık durum (PRCLIP önbellek anahtarı da budur)
   function clipPayload() {
     const L = lang(), id = S.scene, en = L === "en";
-    const st = { scene: id, locs: (S.locs || []).map((x) => { const o = { k: x.k, lvl: lvlOf(x), tr: x.tr, en: x.en, lon: +x.lon, lat: +x.lat, iso: x.iso || "", bb: x.bb || null, sub: x.sub || "" }; if (x.id !== undefined) o.id = x.id; if (x.kind) o.kind = x.kind; if (x.to !== undefined) { o.to = x.to; o.ln = !!x.ln; } return o; }),
-      style: S.style === "custom" || FM.STY[S.style] ? S.style : "dark", cust: custOf(S), dur: +S.dur || 0, unit: S.unit === "mi" ? "mi" : "km", grid: S.grid !== false, labels: S.labels !== false, dist: S.dist !== false, sR: sR(S) };
+    const st = { scene: id, locs: (S.locs || []).map((x) => { const o = { k: x.k, lvl: lvlOf(x), tr: x.tr, en: x.en, lon: +x.lon, lat: +x.lat, iso: x.iso || "", bb: x.bb || null, sub: x.sub || "" }; if (x.id !== undefined) o.id = x.id; if (x.kind) o.kind = x.kind; if (x.to !== undefined) { o.to = x.to; o.ln = !!x.ln; } locX(x, o); return o; }),
+      style: S.style === "custom" || FM.STY[S.style] ? S.style : "dark", cust: custOf(S), dur: +S.dur || 0, unit: S.unit === "mi" ? "mi" : "km", grid: S.grid !== false, labels: S.labels !== false, dist: S.dist !== false, sR: sR(S),
+      nbRef: S.nbRef, time: S.time !== false, pinC: FM.hex(S.pinC), icC: FM.hex(S.icC), logo: logoSt() };
     let name = "", street = null;
     // sokak ölçeği: önbellek anahtarı veriyle değişsin (veri gelmeden çizilen ülke ölçeği klibi yeniden kullanılmasın)
     if (id !== "street" && streetWant(st) && root.FluxStreet) { const d = root.FluxStreet.data(); street = { key: (d && d.key) || "", lay: Object.assign({}, root.FluxStreet.state().lay) }; }
@@ -1139,7 +1403,7 @@
     let last = 0;
     try {
       const res = await MC.run({
-        dur: +S.clipDur || 0, prepare: streetFit,
+        dur: +S.clipDur || 0, prepare: async (I) => { if (root.FluxMapsPlus) await root.FluxMapsPlus.logoReady(); await streetFit(I); },
         onProgress: (u) => { const now = Date.now(); if (now - last > 80 || u >= 1) { last = now; say(typeof tc.prog === "function" ? tc.prog(Math.round(u * 100)) : Math.round(u * 100) + "%", "busy"); } },
         onImport: () => say(tc.importing || "…", "busy")
       });
@@ -1169,7 +1433,7 @@
     // dil değiştiyse adlar
     S.locs.forEach((L) => { if (L.k === "city" || L.k === "country") { const c = L.k === "country" ? data().byIso[L.iso] : null; L.sub = c ? (lang() === "en" ? "Country" : "Ülke") : L.sub; } });
     renderLocs(); renderStyles(); renderOpts(); renderAsp(); renderCards();
-    rebuild(); osmLoad();
+    rebuild(); osmLoad(); timesLoad();
   }
   // Sokak verisi geldiğinde (maps-street.js): önizleme + kart
   function refresh() {
@@ -1179,7 +1443,10 @@
     osmStat();
   }
   root.FluxMaps = { render, search, payload, model, draw, clipPayload, goClip, goLayers, countryAt, nearest, data, state: () => S, getCol, setCol, custOf, refresh, frame: () => frame(),
-    streetSrc, streetWant, osmStat, placeLoc, addLoc, online, nbGo, nbAdd, nbState: () => nb, playing: () => playing };
+    streetSrc, streetWant, osmStat, placeLoc, addLoc, online, nbGo, nbAdd, nbState: () => nb, playing: () => playing,
+    pinStyle, pinMeta, legFrom, timesLoad, logoFile, zoomModel, M: () => M,
+    // logo görüntüsü çözülünce (açılışta localStorage'dan): önizleme + kartlar
+    logoLoaded: () => { if (!built) return; rebuild(); cardM = {}; renderCards(); renderPinX(); } };
   // main.js ilk render()'ı bu dosyadan önce çalışır: sekme açıksa burada kur
   if (doc) setTimeout(render, 0);
 })(typeof window !== "undefined" ? window : this);

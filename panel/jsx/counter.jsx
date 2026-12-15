@@ -403,7 +403,7 @@ Moraj.ext("counter", function (AE, H) {
         var D = DEF[id], en = P.lang === "en", t0 = comp.time, i;
         var p = Number(P.pace);
         p = p > 0 ? clamp(p, 0.3, 3) : 1;
-        var W = comp.width, Hh = comp.height, k = Hh / 1080;
+        var W = comp.width, Hh = comp.height, k = Math.min(W, Hh) / 1080; // v5.4: kısa kenar (dikey kompta taşmaz)
         var sep = str(P.sep, en ? "," : ".");
         var dp = en ? "." : ",";
         if (dp === sep) { dp = sep === "." ? "," : "."; }

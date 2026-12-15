@@ -462,3 +462,10 @@ window.MORAJ.device = [
   const K = window.MORAJ; if (!K) return;
   if (!Array.isArray(K.mgtCats)) K.mgtCats = [];
 })();
+// ---- v5.4 mgt2: Elementler (fx) de Premiere şablonu olarak üretilir: tamamen shape katmanı + Kontrol null'ındaki
+// Renk / Slider kontrolleri (Renk 1-2, Gölge Rengi, Parlaklık, Boyut, Hız — fx.jsx'in kendi eklediği) Temel Grafikler özelliği olur.
+// Kaplamalar (overlay) video / doku dosyası kullanır: şablona gömmek büyük dosya demek, Premiere'de klip olarak eklenir.
+(function () {
+  const K = window.MORAJ; if (!K || !Array.isArray(K.mgtCats)) return;
+  if (K.mgtCats.indexOf("fx") < 0) K.mgtCats.push("fx");
+})();

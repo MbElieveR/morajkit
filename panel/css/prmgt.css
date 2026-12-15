@@ -25,3 +25,9 @@
 /* Özelleştir (Premiere): salt okunur metin + not */
 #custBody .cu-ro { margin: 0; padding: 7px 9px; border-radius: 8px; background: var(--s2, rgba(127, 127, 127, .12)); font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; color: var(--tx); }
 #custBody .cu-prn { margin: 2px 0 8px; }
+/* v5.4 mgt2: çoklu boyut seçimi (5 düğme sarar) */
+#mgtSet .mgt-size { display: flex; flex-wrap: wrap; gap: 4px; }
+#mgtSet .mgt-size button { flex: 1 1 auto; white-space: nowrap; }
+#mgtSet .mgt-miss .seg { flex-wrap: wrap; }
+/* v5.4: Ayarlar uzadı (boyut seçimi + notlar): küçük panelde kaydırılabilir, Tamam her zaman erişilebilir */
+#set .sheet { max-height: calc(100vh - 24px); overflow: auto; overscroll-behavior: contain; }

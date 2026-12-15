@@ -3212,7 +3212,7 @@ var Moraj = (function () {
     AE.shape = function (comp, P, warns) {
         var id = String(P.id || "").replace(/^sh_/, "");
         if (!AE.SH[id]) { throw new Fail("UNKNOWN", P.id); }
-        var k = comp.height / 1080, t0 = comp.time, p = Number(P.pace), w = Number(P.width), i;
+        var k = Math.min(comp.width, comp.height) / 1080, /* v5.4: dikey kompta taşmasın */ t0 = comp.time, p = Number(P.pace), w = Number(P.width), i;
         p = p > 0 ? clamp(p, 0.3, 3) : 1;
         w = w > 0 ? clamp(w, 0.5, 200) : 10;
         var tb = AE.shTarget(comp, t0);
@@ -6476,7 +6476,7 @@ var Moraj = (function () {
     AE.MOD = {};
     AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
     // prmgt: modüllerin host'a bağlandığı noktalar (mogrt.jsx: HOOK.mgt, HOOK.prCust)
-    var HOOK = {}, VERSION = "5.3.0";
+    var HOOK = {}, VERSION = "5.4.0";
     function ext(name, make) {
         AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic, PR: PR, app: APP, jstr: jstr, uniq: uniq, hook: HOOK, version: VERSION });
         return true;

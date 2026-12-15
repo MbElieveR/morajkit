@@ -109,7 +109,9 @@
       const p = f.properties || {}, c = (f.geometry && f.geometry.coordinates) || [];
       const n = p.name || [p.street, p.housenumber].filter(Boolean).join(" ") || p.city || "";
       const sub = [p.name && p.street ? p.street : "", p.district || p.locality || "", p.city && p.city !== n ? p.city : (p.county || ""), p.state, p.country].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(", ");
-      return { n, sub, type: typeName(p.osm_key, p.osm_value, L), k: p.osm_key || "", v: p.osm_value || "", lon: +c[0], lat: +c[1], id: (p.osm_type || "") + (p.osm_id || "") };
+      // v5.4: Photon "type" (country / state / city / district / street / house ...) + extent [batı, kuzey, doğu, güney] -> yakınlaşma ölçeği
+      const e = Array.isArray(p.extent) && p.extent.length === 4 ? [+p.extent[0], +p.extent[3], +p.extent[2], +p.extent[1]] : null;
+      return { n, sub, type: typeName(p.osm_key, p.osm_value, L), k: p.osm_key || "", v: p.osm_value || "", at: p.type || "", bb: e && e.every(isFinite) ? e : null, cc: String(p.countrycode || "").toUpperCase(), lon: +c[0], lat: +c[1], id: (p.osm_type || "") + (p.osm_id || "") };
     }).filter((r) => r.n && isFinite(r.lon) && isFinite(r.lat));
   }
   function fromNominatim(J, L) {
@@ -117,7 +119,9 @@
       const a = r.address || {}, n = r.name || [a.road || a.pedestrian || a.footway, a.house_number].filter(Boolean).join(" ") || a.neighbourhood || a.suburb || String(r.display_name || "").split(",")[0];
       const sub = [a.road, a.suburb || a.neighbourhood || a.quarter, a.town || a.city_district || a.county, a.city || a.province || a.state, a.country].filter(Boolean).filter((x, i, arr) => x !== n && arr.indexOf(x) === i).join(", ");
       const ex = {}; if (r.extratags) ["station", "subway", "light_rail", "tram", "bus", "train", "healthcare"].forEach((x) => { if (r.extratags[x]) ex[x] = String(r.extratags[x]); });
-      return { n, sub, type: typeName(r.category, r.type, L), k: r.category || "", v: r.type || "", ex, lon: +r.lon, lat: +r.lat, id: (r.osm_type || "").charAt(0).toUpperCase() + (r.osm_id || "") };
+      // v5.4: addresstype / place_rank / boundingbox [güney, kuzey, batı, doğu] -> yakınlaşma ölçeği
+      const b = Array.isArray(r.boundingbox) && r.boundingbox.length === 4 ? [+r.boundingbox[2], +r.boundingbox[0], +r.boundingbox[3], +r.boundingbox[1]] : null;
+      return { n, sub, type: typeName(r.category, r.type, L), k: r.category || "", v: r.type || "", ex, at: r.addresstype || "", rank: +r.place_rank || 0, bb: b && b.every(isFinite) ? b : null, cc: String(a.country_code || "").toUpperCase(), lon: +r.lon, lat: +r.lat, id: (r.osm_type || "").charAt(0).toUpperCase() + (r.osm_id || "") };
     }).filter((r) => r.n && isFinite(r.lon) && isFinite(r.lat));
   }
   // src: "photon" | "nominatim"; dönen: { r: sonuçlar, src, cached }
@@ -261,6 +265,7 @@
     if (!cur || !v || status.k === "err" && !covers(cur, v)) { m0.empty = true; return m0; }
     const d = FM.ll2m(v.lat, v.lon, cur.box.lat, cur.box.lon);
     const m = FM.street(cur.U, W, H, { lay: SS.lay, labels: st.labels !== false, view: { x: d[0], y: d[1], hx: v.hx, hy: v.hy }, pins: pinsM(), names: ["mw", "pr"] });
+    if (root.FluxMaps && root.FluxMaps.pinStyle) root.FluxMaps.pinStyle(m.pins, SS.pins.map((p) => ({ kind: p.kind })), st, 0, m.f);
     m.plan = FM.pinPlan(m, A, SS.cam);
     m.vw = { x: d[0], y: d[1], hx: v.hx, hy: v.hy };
     m0.P.len = m.plan.len;
@@ -293,8 +298,8 @@
   // u: pinin kendi zamanı (AE: time - inPoint); x, y ekran px (pin boyu kamera ölçeğinden bağımsız)
   function drawPinAt(ctx, m, p, u, x, y, labels) {
     if (u < 0) return;
-    const f = m.f, pal = m.pal, PS = FM.PINS, O = FM.O;
-    for (let j = 0; j < 2; j++) { const w = (u - 0.4 - j * 0.45) / 1.4; if (w < 0 || w >= 1) continue; ctx.globalAlpha = 1 - w; ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, 120 * f * w), 0, Math.PI * 2); ctx.fillStyle = rgba(pal.pin, 0.1); ctx.fill(); ctx.lineWidth = 3 * f; ctx.strokeStyle = pal.pin; ctx.stroke(); }
+    const f = m.f, pal = m.pal, PS = FM.PINS, O = FM.O, pc = FM.hex(p.col) || pal.pin, X = root.FluxMapsPlus;
+    for (let j = 0; j < 2; j++) { const w = (u - 0.4 - j * 0.45) / 1.4; if (w < 0 || w >= 1) continue; ctx.globalAlpha = 1 - w; ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, 120 * f * w), 0, Math.PI * 2); ctx.fillStyle = rgba(pc, 0.1); ctx.fill(); ctx.lineWidth = 3 * f; ctx.strokeStyle = pc; ctx.stroke(); }
     const ss = O(u / 0.3); ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.ellipse(x, y, Math.max(0.1, 17 * f * ss), Math.max(0.1, 17 * f * ss * 0.42), 0, 0, Math.PI * 2); ctx.fillStyle = "#000"; ctx.fill();
     if (p.lb && labels) {
       const a = O((u - 0.45) / 0.35); if (a > 0) {
@@ -307,9 +312,9 @@
     }
     const dy = (1 - FM.B(u / PS.drop)) * 160 * f;
     ctx.globalAlpha = Math.min(1, u * 8);
-    pinPath(ctx, x, y - dy, f); ctx.fillStyle = pal.pin; ctx.fill();
-    ctx.beginPath(); ctx.arc(x, y - dy - PS.h * f, PS.eye * f, 0, Math.PI * 2); ctx.fillStyle = pal.box; ctx.fill();
-    glyph(ctx, p.kind, x, y - dy - PS.h * f, PS.gs * f, pal);
+    // v5.4: tür ikonu + pin / ikon rengi + ana pinde logo (js/maps-plus.js)
+    if (X) X.pinBody(ctx, x, y - dy, f, { kind: p.kind, pin: pc, ic: FM.hex(p.ic) || pc, bg: pal.box, logo: p.logo });
+    else { pinPath(ctx, x, y - dy, f); ctx.fillStyle = pc; ctx.fill(); ctx.beginPath(); ctx.arc(x, y - dy - PS.h * f, PS.eye * f, 0, Math.PI * 2); ctx.fillStyle = pal.box; ctx.fill(); glyph(ctx, p.kind, x, y - dy - PS.h * f, PS.gs * f, pal); }
     ctx.globalAlpha = 1;
   }
   function placeholder(ctx, m) {
@@ -631,7 +636,7 @@
     } catch (e) { flash((t.err && t.err.GEO) || ""); }
     return p;
   }
-  root.FluxStreet = { ui, model, draw, payload, load, clickAt, geocode, reverse, overpass, ovpCheck, fromPhoton, fromNominatim, plan, view, covers, addPin, select,
+  root.FluxStreet = { http, ui, model, draw, payload, load, clickAt, geocode, reverse, overpass, ovpCheck, fromPhoton, fromNominatim, plan, view, covers, addPin, select,
     base, attr, pinAt: drawPinAt, pinPath, sceneModel, sceneCovers, extOf, nearby, nbQuery, nbRank, NB, kIcon, typeName, statusOf, busy: () => busy,
     photonDown: () => Date.now() < photonDown, setPhotonDown: () => { photonDown = Date.now() + 5 * 60000; },
     state: () => SS, data: () => cur, hasData: () => !!(cur && SS.pins.length && covers(cur, view())), _set: (O) => { cur = O; }, _photonUp: () => { photonDown = 0; } };

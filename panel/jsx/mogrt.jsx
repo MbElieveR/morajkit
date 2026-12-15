@@ -157,6 +157,88 @@ Moraj.ext("mogrt", function (AE, H) {
         var f = new File(path);
         try { f.encoding = "UTF-8"; if (!f.open("w")) { return false; } f.write(s); f.close(); return true; } catch (e) { try { f.close(); } catch (e2) { } return false; }
     };
+    // ------------------------------------------------------------------
+    //  v5.4 .mogrt dosya denetimi. ExtendScript'te new File(yol) var olan bir KLASÖRÜ gösteriyorsa Folder döner
+    //  (exists = true). v5.3 AE'de exportAsMotionGraphicsTemplate'e dosya yolu veriyordu; belgeye göre ikinci
+    //  bağımsız değişken KLASÖRDÜR ve dosya adı motionGraphicsTemplateName'den gelir -> "<anahtar>.mogrt" adında bir
+    //  klasör oluşuyor, Premiere'de importMGT(klasör) null dönüyordu (MGT_IMPORT). Bu yardımcılar geçerliliği denetler,
+    //  eski klasörleri onarır.
+    // ------------------------------------------------------------------
+    MG.isDir = function (o) { return !!o && typeof o.getFiles === "function"; };
+    MG.stat = function (path) {
+        var f = new File(path), st = { path: String(path), ex: false, dir: false, size: 0, zip: false, def: false, kind: "" }, head = "", tail = "";
+        try { st.ex = !!f.exists; } catch (e) { st.ex = false; }
+        if (!st.ex) { return st; }
+        if (MG.isDir(f)) { st.dir = true; return st; }
+        try { st.size = Number(f.length) || 0; } catch (eL) { st.size = 0; }
+        if (st.size <= 0) { return st; }
+        try {
+            f.encoding = "BINARY";
+            if (f.open("r")) {
+                head = String(f.read(4) || "");
+                // ZIP merkez dizini (dosya adları) sondadır: son ~64 KB okunur
+                try { f.seek(st.size > 66000 ? st.size - 66000 : 0, 0); } catch (eS) { }
+                tail = String(f.read(66000) || "");
+                f.close();
+            }
+        } catch (eR) { try { f.close(); } catch (eC) { } }
+        st.zip = head.length >= 4 && head.charCodeAt(0) === 0x50 && head.charCodeAt(1) === 0x4B && head.charCodeAt(2) === 3 && head.charCodeAt(3) === 4;
+        st.def = tail.indexOf("definition.json") >= 0;
+        st.kind = tail.indexOf("project.aegraphic") >= 0 ? "ae" : (tail.indexOf(".prgraphic") >= 0 ? "pr" : "");
+        return st;
+    };
+    MG.valid = function (st) { return !!(st && st.ex && !st.dir && st.size > 0 && st.zip && st.def); };
+    MG.yn = function (b) { return b ? "evet" : "hayır"; };
+    MG.desc = function (st) {
+        if (!st.ex) { return "dosya yok (" + st.path + ")"; }
+        if (st.dir) { return "dosya değil KLASÖR (" + st.path + ")"; }
+        return "dosya " + st.size + " B, zip " + MG.yn(st.zip) + ", definition.json " + MG.yn(st.def) + (st.kind ? ", yapan " + (st.kind === "ae" ? "After Effects" : "Premiere") : "");
+    };
+    MG.dname = function (o) { var n = String(o.name); try { n = decodeURI(n); } catch (e) { } return n; };
+    // Bozuk / geçersiz önbellek girdisi silinir (panel yeniden üretir)
+    MG.drop = function (key) {
+        var exts = [".mogrt", ".json"], i, f;
+        for (i = 0; i < exts.length; i++) { try { f = new File(MG.path(key, exts[i])); if (f.exists && !MG.isDir(f)) { f.remove(); } } catch (e) { } }
+        delete MG.manCache[key];
+    };
+    // Klasörün içindeki dosyalar (bir düzey) ve kendisi silinir
+    MG.rmdir = function (F) {
+        var fs2 = [], i;
+        if (!F || !F.exists) { return true; }
+        try { fs2 = F.getFiles() || []; } catch (e) { fs2 = []; }
+        for (i = 0; i < fs2.length; i++) { try { if (MG.isDir(fs2[i])) { MG.rmdir(fs2[i]); } else { fs2[i].remove(); } } catch (eR) { } }
+        try { F.remove(); } catch (eF) { }
+        return !F.exists;
+    };
+    // v5.3 önbelleği: "<anahtar>.mogrt" KLASÖRÜ -> içindeki geçerli .mogrt dosyası "<anahtar>.mogrt" olarak taşınır
+    MG.fixLegacy = function (key) {
+        var path = MG.path(key), o = new File(path), fs2 = [], i, src = null, tmp = MG.path(key, ".mogrt.tmp"), T;
+        if (!o.exists || !MG.isDir(o)) { return false; }
+        try { fs2 = o.getFiles() || []; } catch (e) { fs2 = []; }
+        for (i = 0; i < fs2.length && !src; i++) {
+            if (!MG.isDir(fs2[i]) && /\.mogrt$/i.test(MG.dname(fs2[i])) && MG.valid(MG.stat(fs2[i].fsName))) { src = fs2[i]; }
+        }
+        if (src) {
+            try { T = new File(tmp); if (T.exists) { T.remove(); } } catch (eT) { }
+            try { if (!src.copy(tmp)) { src = null; } } catch (eC) { src = null; }
+        }
+        MG.rmdir(o);
+        if (!src) { return false; }
+        T = new File(tmp);
+        if ((new File(path)).exists) { try { T.remove(); } catch (eX) { } return false; }
+        try { T.rename(key + ".mogrt"); } catch (eN) { }
+        return MG.valid(MG.stat(path));
+    };
+    // Dosya sistemi için güvenli şablon adı (AE dosya adını Temel Grafikler adından türetir)
+    MG.fname = function (s) { return String(s).replace(/[\\\/:\*\?"<>\|\u0000-\u001f]/g, "-").replace(/^\s+|\s+$/g, "").substring(0, 80) || "FLUX"; };
+    // Büyük sayıyı bilimsel gösterim olmadan tam sayı dizgesine çevirir (ExtendScript 1e15 üstünü "1e+15" yazar)
+    MG.digits = function (n) {
+        n = Math.round(Number(n));
+        if (!isFinite(n) || n <= 0) { return "0"; }
+        var s = "", q;
+        while (n > 0) { q = Math.floor(n / 10); s = String(Math.round(n - q * 10) % 10) + s; n = q; }
+        return s;
+    };
     MG.manCache = {};
     MG.man = function (key) {
         if (MG.manCache[key]) { return MG.manCache[key]; }
@@ -181,10 +263,15 @@ Moraj.ext("mogrt", function (AE, H) {
         return null;
     };
     MG.list = function () {
-        var d = MG.dir(false), keys = [], fs, i, bt = false, api = false;
+        var d = MG.dir(false), keys = [], bad = [], fixed = [], fs, i, bt = false, api = false, nm, len;
         if (d.exists) {
             try { fs = d.getFiles("*.mogrt") || []; } catch (e) { fs = []; }
-            for (i = 0; i < fs.length; i++) { keys.push(String(fs[i].name).replace(/\.mogrt$/i, "")); }
+            for (i = 0; i < fs.length; i++) {
+                nm = MG.dname(fs[i]).replace(/\.mogrt$/i, "");
+                if (MG.isDir(fs[i])) { if (MG.fixLegacy(nm)) { keys.push(nm); fixed.push(nm); } else { bad.push(nm); } continue; }
+                try { len = Number(fs[i].length) || 0; } catch (eL) { len = 0; }
+                if (len > 0) { keys.push(nm); } else { bad.push(nm); }
+            }
         }
         if (APP === "premierepro") {
             try { bt = typeof BridgeTalk !== "undefined" && !!BridgeTalk.isRunning && !!BridgeTalk.isRunning("aftereffects"); } catch (eB) { bt = false; }
@@ -192,7 +279,9 @@ Moraj.ext("mogrt", function (AE, H) {
         } else if (APP === "aftereffects") {
             try { api = parseFloat(app.version) >= 15; } catch (eV) { api = false; }
         }
-        return { dir: String(d.fsName).replace(/\\/g, "/"), ver: MG.VER, app: APP, keys: keys, bt: bt, api: api };
+        var pv = "";
+        try { pv = String(app.version); } catch (eV2) { pv = ""; }
+        return { dir: String(d.fsName).replace(/\\/g, "/"), ver: MG.VER, app: APP, appVer: pv, keys: keys, bad: bad, fixed: fixed, bt: bt, api: api };
     };
 
     // ------------------------------------------------------------------
@@ -376,17 +465,58 @@ Moraj.ext("mogrt", function (AE, H) {
         }
         return kill.length;
     };
+    // Dışa aktarılan dosyayı bekler: AE dışa aktarmayı bitirdikten sonra da dosyayı bir süre yazabilir (canlı gözlem:
+    // çağrı döndükten 10+ sn sonra). Geçerli (zip + definition.json) ve boyutu iki yoklamada aynı olan ilk .mogrt döner.
+    MG.waitOut = function (F, ms) {
+        var n = Math.max(1, Math.ceil((Number(ms) || 60000) / 250)), k, fs2, i, f, st, last = -1;
+        for (k = 0; k <= n; k++) {
+            f = null;
+            try { fs2 = F.getFiles("*.mogrt") || []; } catch (e) { fs2 = []; }
+            for (i = 0; i < fs2.length; i++) { if (!MG.isDir(fs2[i])) { f = fs2[i]; break; } }
+            if (f) {
+                st = MG.stat(f.fsName);
+                if (MG.valid(st) && (st.size === last || k === n)) { return f; }
+                last = MG.valid(st) ? st.size : -1;
+            }
+            if (k < n) { try { $.sleep(250); } catch (eS) { } }
+        }
+        return null;
+    };
+    // Adobe Fonts dışı fontlar (AE 24+ app.fonts): AE dışa aktarırken uyarı penceresi gösterebilir; Premiere'in
+    // çalıştığı bilgisayarda kurulu olmaları gerekir
+    MG.fontCheck = function (tpl, warns) {
+        var bad = [], i, X, fn, m;
+        try { if (!app.fonts || typeof app.fonts.getFontsByPostScriptName !== "function") { return bad; } } catch (e) { return bad; }
+        for (i = 1; i <= tpl.numLayers; i++) {
+            X = tpl.layer(i);
+            if (!(X instanceof TextLayer)) { continue; }
+            try {
+                fn = String(AE.CU.src(X).value.font);
+                m = app.fonts.getFontsByPostScriptName(fn);
+                if (m && m.length && m[0].isFromAdobeFonts === false && !inArr(bad, fn)) { bad.push(fn); }
+            } catch (e2) { }
+        }
+        if (bad.length) { warns.push("MGT_FONTS"); }
+        return bad;
+    };
+    MG.save = function (pf) { try { app.project.save(pf); return true; } catch (e) { return false; } };
     MG.build = function (A) {
         if (APP !== "aftereffects") { throw new Fail("AE_ONLY"); }
         var P = A.P || {}, cat = String(P.cat || A.cat || ""), id = String(P.id || A.id || "");
         if (!cat || !id) { throw new Fail("MGT_CAT", cat + ":" + id); }
         var W = Math.round(clamp(Number(A.W) || 1920, 16, 8192)), Hh = Math.round(clamp(Number(A.H) || 1080, 16, 8192)), fps = clamp(Number(A.fps) || 30, 1, 120);
-        var key = MG.key(cat, id, W, Hh), dir = MG.dir(true), path = String(dir.fsName).replace(/\\/g, "/") + "/" + key + ".mogrt", f = new File(path);
-        if (f.exists && !A.force) { return "OK|skip|" + path + "|"; }
-        var name = String(A.name || id).substring(0, 60), dur = clamp(Number(A.dur) || 5, 1, 120);
-        var before = {}, i, warns = [], prev = null, err = null, man = null, tpl = null;
+        var key = MG.key(cat, id, W, Hh), dir = MG.dir(true), dp = String(dir.fsName).replace(/\\/g, "/"), path = dp + "/" + key + ".mogrt";
+        if (MG.isDir(new File(path))) { MG.fixLegacy(key); }
+        var st0 = MG.stat(path);
+        if (st0.ex && !A.force && MG.valid(st0)) { return "OK|skip|" + path + "|"; }
+        var name = String(A.name || id).substring(0, 60), dur = clamp(Number(A.dur) || 5, 1, 120), tplName = MG.fname("FLUX · " + name);
+        var before = {}, i, warns = [], prev = null, err = null, man = null, tpl = null, pf = null, saved = false;
         for (i = 1; i <= app.project.numItems; i++) { before[app.project.item(i).id] = 1; }
         try { prev = app.project.activeItem; } catch (eP) { prev = null; }
+        try { pf = app.project.file; } catch (ePf) { pf = null; }
+        // Dışa aktarma HEDEF KLASÖRE yazar (dosya adı = şablon adı): öğeye özel boş bir ara klasör kullanılır
+        var stage = new Folder(dp + "/_stage_" + key);
+        MG.rmdir(stage); MG.mkdirs(String(stage.fsName).replace(/\\/g, "/"));
         AE._fok = {}; AE._fchk = false; AE.fontLog = [];
         app.beginUndoGroup("FLUX: Premiere şablonu");
         try {
@@ -398,23 +528,41 @@ Moraj.ext("mogrt", function (AE, H) {
             tpl = MG.tplOf(comp);
             if (tpl !== comp) { try { tpl.parentFolder = F; } catch (eF2) { } }
             man = MG.ess(tpl, cat, tpl.name, warns);
-            try { tpl.motionGraphicsTemplateName = "FLUX · " + name; } catch (eN) { }
-            if (f.exists) { try { f.remove(); } catch (eR) { } }
-            var ok = false;
-            try { ok = tpl.exportAsMotionGraphicsTemplate(true, f.fsName) !== false; } catch (eX) { throw new Fail("MGT_EXPORT", String(eX)); }
-            if (!ok || !(new File(path)).exists) { throw new Fail("MGT_EXPORT", key); }
+            try { tpl.motionGraphicsTemplateName = tplName; } catch (eN) { }
+            var tdur = Number(tpl.duration) || dur;
+            MG.fontCheck(tpl, warns);
+            // Belge: proje son kayıttan beri değiştiyse AE dışa aktarırken "kaydet" sorar. Kayıtlı projede önce kaydedilir;
+            // hiç kaydedilmemiş projede pencereler bastırılır (sorulursa dışa aktarma iptal olabilir -> MGT_UNSAVED)
+            if (pf) { saved = MG.save(pf); if (!saved) { warns.push("MGT_NOSAVE"); } }
+            var ok = null, xerr = "", sup = false;
+            if (!pf) { try { app.beginSuppressDialogs(); sup = true; } catch (eB) { sup = false; } }
+            try { ok = tpl.exportAsMotionGraphicsTemplate(true, String(stage.fsName)); } catch (eX) { xerr = String(eX); }
+            if (sup) { try { app.endSuppressDialogs(false); } catch (eE) { } }
+            // AE 25.1: başarılı dışa aktarmadan sonra komp nesnesi "geçersiz" olabilir: bir daha dokunulmaz
+            tpl = null;
+            var out = MG.waitOut(stage, A.wait);
+            if (!out) { throw new Fail(pf || ok === true ? "MGT_EXPORT" : "MGT_UNSAVED", "dönüş " + ok + (xerr ? ", hata " + xerr : "") + ", klasörde .mogrt yok (" + stage.fsName + ")"); }
+            try { var old = new File(path); if (old.exists) { if (MG.isDir(old)) { MG.rmdir(old); } else { old.remove(); } } } catch (eO) { }
+            var cp = false;
+            try { cp = out.copy(path); } catch (eCp) { cp = false; }
+            if (!cp) { throw new Fail("MGT_EXPORT", "kopyalanamadı: " + path); }
+            var st = MG.stat(path);
+            if (!MG.valid(st)) { MG.drop(key); throw new Fail("MGT_BAD", key + " — " + MG.desc(st)); }
             var mid = cat === "shape" ? id.replace(/^sh_/, "") : id;
-            var M = { v: 1, key: key, name: name, tpl: "FLUX · " + name, cat: cat, id: mid, pid: id, W: W, H: Hh, dur: Number(tpl.duration) || dur, host: H.version, props: man };
+            var M = { v: 2, key: key, name: name, tpl: tplName, cat: cat, id: mid, pid: id, W: W, H: Hh, dur: tdur, size: st.size, host: H.version, props: man };
             MG.writeText(MG.path(key, ".json"), MG.str(M));
             MG.manCache[key] = M;
         } catch (e) { err = e; }
         finally {
             MG.cleanup(before);
+            MG.rmdir(stage);
             app.endUndoGroup();
+            // Diskteki proje geçici öğeler olmadan yeniden kaydedilir (kullanıcının durumu)
+            if (saved) { MG.save(pf); warns.push("MGT_SAVED"); }
             if (prev && prev instanceof CompItem) { try { prev.openInViewer(); } catch (eV) { } }
         }
         if (err) {
-            try { if (f.exists) { f.remove(); } } catch (eD) { }
+            try { var fe = new File(path); if (fe.exists && !MG.valid(MG.stat(path))) { MG.drop(key); } } catch (eD) { }
             throw err;
         }
         return "OK|built|" + path + "|" + H.uniq(warns).join(",");
@@ -446,39 +594,122 @@ Moraj.ext("mogrt", function (AE, H) {
         }
         return n - 1;
     };
+    MG.locked = function (tr) { try { return !!(tr && tr.isLocked && tr.isLocked()); } catch (e) { return false; } };
+    // Tüm video izlerindeki kliplerin kimlikleri (importMGT'nin eklediği yeni klibi bulmak için)
+    MG.snap = function (seq) {
+        var s = { ids: {}, n: [], t: 0 }, i, j, tr, c;
+        for (i = 0; i < seq.videoTracks.numTracks; i++) {
+            tr = seq.videoTracks[i]; s.n.push(tr.clips.numItems);
+            for (j = 0; j < tr.clips.numItems; j++) { c = tr.clips[j]; try { s.ids[String(c.nodeId)] = 1; } catch (e) { } }
+        }
+        return s;
+    };
+    // importMGT dönüşü (TrackItem) ya da HERHANGİ bir izde önceki anlık görüntüde olmayan klip
+    MG.newClip = function (seq, s, r) {
+        var i, j, tr, c, nid;
+        if (r && typeof r === "object") {
+            try { if (r.start && r.end && (r.nodeId === undefined || !s.ids[String(r.nodeId)])) { return r; } } catch (eR) { }
+        }
+        for (i = 0; i < seq.videoTracks.numTracks; i++) {
+            tr = seq.videoTracks[i];
+            for (j = 0; j < tr.clips.numItems; j++) {
+                c = tr.clips[j];
+                try { nid = c.nodeId; } catch (eN) { nid = undefined; }
+                if (nid !== undefined && nid !== null && String(nid) !== "" && !s.ids[String(nid)]) { return c; }
+            }
+            // nodeId okunamıyorsa: klip sayısı artan iz
+            if (i < s.n.length && tr.clips.numItems > s.n[i]) {
+                for (j = 0; j < tr.clips.numItems; j++) { try { if (tr.clips[j].nodeId === undefined) { return tr.clips[j]; } } catch (eU) { } }
+            }
+        }
+        return null;
+    };
+    // Hedef iz: imleçte boş ve kilitsiz; yoksa QE ile yeni iz
+    MG.pickTrack = function (seq, clips, t, d, warns) {
+        var tr = PR.clipTrack(seq, clips, t, d, warns), i, n;
+        if (!MG.locked(tr) && PR.trackFree(tr, t, d)) { return tr; }
+        n = seq.videoTracks.numTracks;
+        for (i = n - 1; i >= 0; i--) { if (!MG.locked(seq.videoTracks[i]) && PR.trackFree(seq.videoTracks[i], t, d)) { return seq.videoTracks[i]; } }
+        try { app.enableQE(); qe.project.getActiveSequence().addTracks(1, n, 0); } catch (eQ) { }
+        if (seq.videoTracks.numTracks > n && !MG.locked(seq.videoTracks[seq.videoTracks.numTracks - 1])) { return seq.videoTracks[seq.videoTracks.numTracks - 1]; }
+        if (!MG.locked(tr)) { return tr; }
+        for (i = n - 1; i >= 0; i--) { if (!MG.locked(seq.videoTracks[i])) { warns.push("CLIP_NOTRACK"); return seq.videoTracks[i]; } }
+        throw new Fail("MGT_LOCKED");
+    };
+    MG.audioIdx = function (seq) {
+        var i, n = 0;
+        try { n = seq.audioTracks.numTracks; } catch (e) { n = 0; }
+        for (i = 0; i < n; i++) { if (!MG.locked(seq.audioTracks[i])) { return i; } }
+        return 0;
+    };
+    // Belgelenen imza: importMGT(yol, zaman TİK DİZGESİ, video izi 0 tabanlı, ses izi 0 tabanlı) -> TrackItem.
+    // Bazı sürümlerde boş döner / sessizce eklemez: sırayla farklı biçimler denenir.
+    MG.tries = function (seq, f, t, vi) {
+        var fps = PR.fps(seq), tb = 0, a = [], p0 = String(f.fsName), alt;
+        try { tb = parseFloat(seq.timebase); } catch (e) { tb = 0; }
+        var tk = String(PR.T(t).ticks), fr = tb > 0 ? MG.digits(Math.round(t * fps) * tb) : tk;
+        a.push(["A", p0, tk, vi, 0]);
+        a.push(["B", p0, fr, vi, MG.audioIdx(seq)]);
+        alt = p0.indexOf("\\") >= 0 ? p0.replace(/\\/g, "/") : (/^[A-Za-z]:\//.test(p0) ? p0.replace(/\//g, "\\") : "");
+        if (alt) { a.push(["C", alt, fr, vi, 0]); }
+        a.push(["D", p0, fr, vi, 0]);
+        return a;
+    };
+    // Şablon sekanstan farklı boyuttaysa: kadraja sığdır (Hareket › Ölçek); oran farklıysa ayrı uyarı
+    MG.fit = function (seq, ti, M, warns) {
+        if (!ti || !M || !M.W || !M.H) { return; }
+        var sw = Number(seq.frameSizeHorizontal), sh = Number(seq.frameSizeVertical), k = Math.min(sw / M.W, sh / M.H);
+        if (!(k > 0) || Math.abs(k - 1) <= 0.01) { return; }
+        try {
+            var m = PR.motion(ti), sp = m ? PR.param(m, PR.N_SCALE, 1) : null;
+            if (sp) { sp.setValue(Math.round(k * 1000) / 10, true); warns.push(Math.abs(sw / sh - M.W / M.H) > 0.01 ? "MGT_FIT" : "MGT_SCALED"); }
+        } catch (eS) { }
+    };
+    MG.pend = null;
     MG.place = function (A) {
         if (APP !== "premierepro") { throw new Fail("PR_ONLY"); }
         var seq = app.project.activeSequence;
         if (!seq) { throw new Fail("NO_SEQ"); }
-        var key = String(A.key || ""), path = MG.path(key), f = new File(path);
-        if (!key || !f.exists) { throw new Fail("MGT_MISSING", key); }
+        var key = String(A.key || ""), path = MG.path(key), st = MG.stat(path);
+        if (key && st.dir) { MG.fixLegacy(key); st = MG.stat(path); }
+        if (!key || !st.ex) { throw new Fail("MGT_MISSING", key); }
+        if (!MG.valid(st)) { MG.drop(key); throw new Fail("MGT_BAD", key + " — " + MG.desc(st)); }
         if (typeof seq.importMGT !== "function") { throw new Fail("MGT_API_PR"); }
-        var fps = PR.fps(seq), warns = [], t = PR.ph(seq), i, M = MG.man(key);
+        var warns = [], t = PR.ph(seq), M = MG.man(key), f = new File(path), k;
         if (t < 0) { t = 0; }
         var d = Number(A.dur) || (M && Number(M.dur)) || 5;
-        var clips = MG.selClips(seq), tr = PR.clipTrack(seq, clips, t, d, warns), vi = 0;
-        vi = MG.trackIdx(seq, tr);
-        var before = tr.clips.numItems, ti = null, emsg = "";
-        try { ti = seq.importMGT(f.fsName, PR.T(t).ticks, vi, 0); } catch (eI) { ti = null; emsg = String(eI); }
-        // Dönüş değeri (TrackItem) bazı sürümlerde boş: izde imleçte başlayan yeni klip aranır
+        var clips = MG.selClips(seq), tr = MG.pickTrack(seq, clips, t, d, warns), vi = MG.trackIdx(seq, tr);
+        var s0 = MG.snap(seq), tries = MG.tries(seq, f, t, vi), log = [], ti = null;
+        for (k = 0; k < tries.length && !ti; k++) {
+            var a = tries[k], r = null, e = "";
+            try { r = seq.importMGT(a[1], a[2], a[3], a[4]); } catch (eI) { r = null; e = String(eI); }
+            ti = MG.newClip(seq, s0, r);
+            log.push(a[0] + "(" + a[3] + "," + a[4] + ")=" + (e ? "hata " + e : (r ? "TrackItem" : String(r))) + (ti ? " +klip" : ""));
+        }
+        var pv = "";
+        try { pv = String(app.version); } catch (eV) { pv = "?"; }
         if (!ti) {
-            for (i = 0; i < tr.clips.numItems; i++) {
-                var c = tr.clips[i];
-                try { if (Math.abs(c.start.seconds - t) < 1 / fps) { ti = c; break; } } catch (eC) { }
-            }
-            if (!ti && tr.clips.numItems <= before) { throw new Fail("MGT_IMPORT", emsg || key); }
+            // Premiere klibi betik döndükten sonra ekleyebilir: panel kısa süre sonra 'seek' ile yeniden bakar
+            MG.pend = { key: key, s: s0, seq: String(seq.sequenceID || seq.name || "") };
+            throw new Fail("MGT_IMPORT", key + " — " + MG.desc(st) + ", Premiere " + pv + ", iz V" + (vi + 1) + (MG.locked(tr) ? " (kilitli)" : "") +
+                ", imleç " + (Math.round(t * 100) / 100) + " sn, denemeler: " + log.join("; "));
         }
-        // Sekans boyutu şablondan farklıysa: kısa kenar oranında Hareket > Ölçek
-        if (ti && M && M.W && M.H) {
-            var k = Math.min(seq.frameSizeHorizontal, seq.frameSizeVertical) / Math.min(M.W, M.H);
-            if (Math.abs(k - 1) > 0.01) {
-                try {
-                    var m = PR.motion(ti), sp = m ? PR.param(m, PR.N_SCALE, 1) : null;
-                    if (sp) { sp.setValue(Math.round(k * 1000) / 10, true); warns.push("MGT_SCALED"); }
-                } catch (eS) { }
-            }
-        }
-        if (ti) { try { ti.setSelected(true, true); } catch (eSel) { } }
+        MG.pend = null;
+        if (k > 1) { warns.push("MGT_RETRY"); }
+        MG.fit(seq, ti, M, warns);
+        try { ti.setSelected(true, true); } catch (eSel) { }
+        return "OK|1|" + H.uniq(warns).join(",");
+    };
+    // Gecikmeli eklenen şablon klibi (MGT_IMPORT'tan sonra panel çağırır)
+    MG.seek = function () {
+        if (APP !== "premierepro") { throw new Fail("PR_ONLY"); }
+        var seq = app.project.activeSequence, P0 = MG.pend, warns = ["MGT_LATE"];
+        if (!seq || !P0) { throw new Fail("MGT_IMPORT", "seek"); }
+        var ti = MG.newClip(seq, P0.s, null);
+        if (!ti) { throw new Fail("MGT_IMPORT", P0.key + " — gecikmeli de eklenmedi"); }
+        MG.pend = null;
+        MG.fit(seq, ti, MG.man(P0.key), warns);
+        try { ti.setSelected(true, true); } catch (eSel) { }
         return "OK|1|" + H.uniq(warns).join(",");
     };
     // After Effects açıksa eksik şablonu BridgeTalk ile ürettir (yanıt beklenmez; panel önbellek dosyasını yoklar)
@@ -506,6 +737,146 @@ Moraj.ext("mogrt", function (AE, H) {
         try { ok = b.send(); } catch (eS) { ok = false; }
         if (ok === false) { throw new Fail("MGT_NOAE"); }
         return "OK|sent|";
+    };
+
+    // ------------------------------------------------------------------
+    //  PREMIERE PRO: "İç içe" yedeği (After Effects / şablon yokken). Seçili Premiere klipleri (yazı, grafik, logo)
+    //  iç içe sekansa alınır (Adobe belgesindeki nestSelection örneği: giriş/çıkış + createSubsequence + overwriteClip),
+    //  içindeki her parça Premiere'in kendi anahtar kareleriyle (Hareket, Opaklık; QE ile Gauss Bulanıklığı, Kırp)
+    //  canlandırılır. Seçim yoksa Premiere'in yerleşik yazı şablonu (Premiere'de yapılmış .mogrt, ör. Basic Title)
+    //  eklenir: yazı Premiere'de tamamen düzenlenebilir, her sekans boyutunda çalışır.
+    //  AE yazı efekti -> Premiere karşılığı (PR.OWN izleri + aşağıdaki Kırp ekleri):
+    // ------------------------------------------------------------------
+    MG.EQ = {
+        typewriter: { crop: ["r", 85, 0] }, mask_reveal: { crop: ["t", 56, 0] }, word_slide: { crop: ["r", 90, 0] },
+        rise_line: { crop: ["t", 56, 0] }
+    };
+    MG.FX_CROP = [["Crop", "Kırp", "Kırpma"], "AE.ADBE Clip", /^(crop|kırp(ma)?)$/i];
+    MG.CROP_N = { l: ["Left", "Sol"], t: ["Top", "Üst"], r: ["Right", "Sağ"], b: ["Bottom", "Alt"] };
+    MG.CROP_I = { l: 0, t: 1, r: 2, b: 3 };
+    // Premiere'in yerleşik / kullanıcının yazı şablonları arasında Premiere'de yapılmış bir başlık .mogrt'si
+    MG.nativeTpl = function () {
+        var roots = [], ap = "", i, j, fs2, st, nm, best = null, bs = 9;
+        try { ap = String(app.path || "").replace(/\\/g, "/").replace(/\/$/, ""); } catch (e) { ap = ""; }
+        if (ap) { roots.push(ap + "/Essential Graphics", ap + "/Contents/Essential Graphics", ap.replace(/\/[^\/]*$/, "") + "/Essential Graphics"); }
+        roots.push(MG.base() + "/Adobe/Common/Motion Graphics Templates");
+        for (i = 0; i < roots.length; i++) {
+            var F = new Folder(roots[i]);
+            if (!F.exists) { continue; }
+            try { fs2 = F.getFiles("*.mogrt") || []; } catch (eF) { fs2 = []; }
+            for (j = 0; j < fs2.length; j++) {
+                if (MG.isDir(fs2[j])) { continue; }
+                nm = MG.dname(fs2[j]);
+                var sc = /basic title|temel başlık/i.test(nm) ? 0 : (/title|başlık|text|yazı/i.test(nm) ? 1 : 2);
+                if (sc >= bs) { continue; }
+                st = MG.stat(fs2[j].fsName);
+                if (MG.valid(st) && st.kind === "pr") { best = fs2[j].fsName; bs = sc; }
+            }
+            if (bs === 0) { break; }
+        }
+        return best ? String(best) : "";
+    };
+    MG.clipsOf = function (sq) {
+        var r = [], i, j, tr;
+        for (i = 0; i < sq.videoTracks.numTracks; i++) { tr = sq.videoTracks[i]; for (j = 0; j < tr.clips.numItems; j++) { r.push(tr.clips[j]); } }
+        return r;
+    };
+    MG.findItem = function (V, t, fps, pi) {
+        var j, c;
+        for (j = 0; j < V.clips.numItems; j++) {
+            c = V.clips[j];
+            try { if (Math.abs(c.start.seconds - t) < 1 / fps && (!pi || !c.projectItem || String(c.projectItem.nodeId) === String(pi.nodeId))) { return c; } } catch (e) { }
+        }
+        return null;
+    };
+    // Seçili parçaları iç içe sekansa alır; başarısızsa null (parçalar yerinde kalır)
+    MG.makeNest = function (seq, parts, s0, e0, nm, fps, warns) {
+        if (typeof seq.createSubsequence !== "function") { return null; }
+        var VT = seq.videoTracks, AT = seq.audioTracks, keep = {}, top = 0, i, tg = [], ta = [], oi = null, oo = null, sub = null, na = 0;
+        for (i = 0; i < parts.length; i++) { var x = PR.trackIdx(seq, parts[i]); if (x >= 0) { keep[x] = 1; top = Math.max(top, x); } }
+        try { na = AT.numTracks; } catch (eA) { na = 0; }
+        for (i = 0; i < VT.numTracks; i++) { try { tg.push(!!VT[i].isTargeted()); VT[i].setTargeted(!!keep[i], false); } catch (e1) { tg.push(null); } }
+        for (i = 0; i < na; i++) { try { ta.push(!!AT[i].isTargeted()); AT[i].setTargeted(false, false); } catch (e2) { ta.push(null); } }
+        try { oi = seq.getInPointAsTime(); oo = seq.getOutPointAsTime(); } catch (e3) { }
+        try { seq.setInPoint(s0); seq.setOutPoint(e0); sub = seq.createSubsequence(false); } catch (e4) { sub = null; }
+        try { if (oi) { seq.setInPoint(oi.seconds); } if (oo) { seq.setOutPoint(oo.seconds); } } catch (e5) { }
+        for (i = 0; i < tg.length; i++) { if (tg[i] !== null) { try { VT[i].setTargeted(tg[i], false); } catch (e6) { } } }
+        for (i = 0; i < ta.length; i++) { if (ta[i] !== null) { try { AT[i].setTargeted(ta[i], false); } catch (e7) { } } }
+        var pi = null;
+        try { pi = sub ? sub.projectItem : null; } catch (e8) { pi = null; }
+        if (!sub || !pi) { return null; }
+        try { sub.name = nm; } catch (e9) { }
+        // İç sekansta seçilmemiş içerik (aynı izlerde aralığa giren klipler) kaldırılır
+        var inner = MG.clipsOf(sub), j, k, hit;
+        for (j = 0; j < inner.length; j++) {
+            hit = false;
+            for (k = 0; k < parts.length && !hit; k++) {
+                try { hit = String(inner[j].name) === String(parts[k].name) && Math.abs(inner[j].start.seconds + s0 - parts[k].start.seconds) < 1 / fps; } catch (eH) { hit = false; }
+            }
+            if (!hit) { try { inner[j].remove(false, false); } catch (eR) { } }
+        }
+        for (k = 0; k < parts.length; k++) { try { parts[k].remove(false, false); } catch (eP) { warns.push("MGT_NEST_KEEP"); } }
+        var V = VT[top], ok = false;
+        try { V.overwriteClip(pi, PR.T(s0).ticks); ok = true; } catch (eO) { }
+        if (!ok) { try { V.overwriteClip(pi, s0); ok = true; } catch (eO2) { } }
+        return { sub: sub, item: ok ? MG.findItem(V, s0, fps, pi) : null };
+    };
+    // ownAnim'e verilen sekans vekili: iç sekansın boyutu / izleri, oynatma imleci parçanın gecikmeli başlangıcı
+    MG.px = function (sq, ph) {
+        return { frameSizeHorizontal: sq.frameSizeHorizontal, frameSizeVertical: sq.frameSizeVertical, timebase: sq.timebase,
+            videoTracks: sq.videoTracks, getPlayerPosition: function () { return PR.T(ph); }, _sq: sq };
+    };
+    MG.cropAnim = function (sq, clip, spec, w, fps, warns) {
+        var c = PR.addFx(sq, clip, MG.FX_CROP);
+        if (!c) { warns.push("NO_QE_FX"); return; }
+        var p = PR.param(c, MG.CROP_N[spec[0]], MG.CROP_I[spec[0]]);
+        if (!p) { return; }
+        for (var i = 0; i < w.W.length; i++) {
+            var W = w.W[i], out = W[2];
+            PR.tween(p, PR.mt(clip, W[0]), PR.mt(clip, W[0] + w.D * 0.8), out ? spec[2] : spec[1], out ? spec[1] : spec[2], out ? "accel" : "decel", false, fps);
+        }
+    };
+    MG.nest = function (A) {
+        if (APP !== "premierepro") { throw new Fail("PR_ONLY"); }
+        var seq = app.project.activeSequence;
+        if (!seq) { throw new Fail("NO_SEQ"); }
+        var P = A.P || {}, id = String(P.id || A.id || ""), fps = PR.fps(seq), warns = [], t = PR.ph(seq), parts = [], sel = MG.selClips(seq), i;
+        if (t < 0) { t = 0; }
+        for (i = 0; i < sel.length; i++) { if (PR.motion(sel[i])) { parts.push(sel[i]); } }
+        if (!parts.length) {
+            var np = A.tpl ? String(A.tpl) : MG.nativeTpl();
+            if (!np || !MG.valid(MG.stat(np)) || typeof seq.importMGT !== "function") { throw new Fail("MGT_NEST_SRC", np); }
+            var tr0 = MG.pickTrack(seq, [], t, 5, warns), s0n = MG.snap(seq), r0 = null;
+            try { r0 = seq.importMGT((new File(np)).fsName, PR.T(t).ticks, MG.trackIdx(seq, tr0), 0); } catch (eI) { r0 = null; }
+            var c0 = MG.newClip(seq, s0n, r0);
+            if (!c0) { throw new Fail("MGT_NEST_SRC", np); }
+            parts.push(c0); warns.push("MGT_NEST_NATIVE");
+        }
+        parts.sort(function (a, b) { return a.start.seconds - b.start.seconds; });
+        var s0 = parts[0].start.seconds, e0 = 0;
+        for (i = 0; i < parts.length; i++) { e0 = Math.max(e0, parts[i].end.seconds); }
+        var nz = null;
+        try { nz = MG.makeNest(seq, parts, s0, e0, "FLUX · " + String(A.name || id).substring(0, 60), fps, warns); } catch (eN) { nz = null; }
+        var sq = seq, list = parts, opened = false;
+        if (nz) {
+            sq = nz.sub; list = MG.clipsOf(sq);
+            // QE yalnız etkin sekansta çalışır (Bulanıklık / Kırp): iç sekans geçici olarak açılır
+            try { if (app.project.openSequence(String(sq.sequenceID))) { opened = true; } } catch (eOp) { opened = false; }
+        } else { warns.push("MGT_NEST_FLAT"); }
+        var gap = list.length > 1 ? Math.min(0.15, 0.6 / list.length) : 0, n = 0, eq = MG.EQ[id] || (/^ty_/.test(id) ? MG.EQ.rise_line : null);
+        var sfps = PR.fps(sq);
+        for (i = 0; i < list.length; i++) {
+            var cl = list[i], w = null;
+            try {
+                w = PR.ownAnim(MG.px(sq, cl.start.seconds + gap * i), cl, id, P, sfps, warns);
+                if (w && eq && eq.crop) { MG.cropAnim(sq, cl, eq.crop, w, sfps, warns); }
+                n++;
+            } catch (eA) { MG.lastErr = String(eA.code || eA) + (eA.line ? " (" + eA.line + ")" : ""); if (eA instanceof Fail && i === list.length - 1 && !n) { throw eA; } warns.push("MGT_NEST_PART"); }
+        }
+        if (opened) { try { app.project.openSequence(String(seq.sequenceID)); } catch (eBack) { } }
+        if (nz && nz.item) { try { nz.item.setSelected(true, true); } catch (eS) { } }
+        warns.push(nz ? "MGT_NEST" : "MGT_NEST_FLAT");
+        return "OK|" + Math.max(1, n) + "|" + H.uniq(warns).join(",");
     };
 
     // ------------------------------------------------------------------
@@ -541,9 +912,12 @@ Moraj.ext("mogrt", function (AE, H) {
         if (typeof v === "string") { return MG.stJSON(v) ? "st" : "t"; }
         return "";
     };
-    MG.prRead = function () {
-        var ti = MG.prItem(), mc = MG.mgc(ti), G = [], gi = {}, name = "", kind = "mgt", id = "", i;
+    // Tek klibin alanları ortak G listesine eklenir. sx: iç içe sekans parçası için kimlik eki (":<sekans>:<iz>:<klip>"),
+    // gp: grup adı öneki. strict false: Premiere yazısı olmayan klip hata vermez (iç içe sekansta video vb.)
+    MG.readClip = function (ti, sx, gp, G, gi, strict) {
+        var mc = MG.mgc(ti), name = "", kind = "mgt", id = "", i, g0 = G.length;
         var grp = function (n, part, ty) {
+            n = gp + n;
             if (gi[n] === undefined) { gi[n] = G.length; G.push({ n: n, part: part, ty: ty, f: [] }); }
             return G[gi[n]];
         };
@@ -568,30 +942,30 @@ Moraj.ext("mogrt", function (AE, H) {
                     if (k === "st") {
                         var raw = p.getValue(), o = MG.stJSON(raw);
                         if (!o) {
-                            if (typeof raw === "string") { grp(g, part, ty).f.push(fld({ id: P + "t", k: "t", r: pn, v: raw })); }
+                            if (typeof raw === "string") { grp(g, part, ty).f.push(fld({ id: P + "t" + sx, k: "t", r: pn, v: raw })); }
                             continue;
                         }
                         var tx = String(o.textEditValue === undefined ? "" : o.textEditValue).replace(/\r\n?/g, "\n");
-                        if (me && me.r === "g") { grp("Sayaç", "counter", "counter").f.push(fld({ id: P + "x", k: "t", r: "g:" + pn, v: tx, one: true })); continue; }
+                        if (me && me.r === "g") { grp("Sayaç", "counter", "counter").f.push(fld({ id: P + "x" + sx, k: "t", r: "g:" + pn, v: tx, one: true })); continue; }
                         var GT = grp(g, "text", "text");
-                        GT.f.push(fld({ id: P + "x", k: "t", r: "x", v: tx }));
-                        if (o.capPropFontEdit && isArr(o.fontEditValue) && o.fontEditValue.length) { GT.f.push(fld({ id: P + "font", k: "font", r: "font", v: String(o.fontEditValue[0]) })); }
-                        if (o.capPropFontSizeEdit && isArr(o.fontSizeEditValue) && o.fontSizeEditValue.length) { GT.f.push(fld({ id: P + "fs", k: "n", r: "fs", v: Number(o.fontSizeEditValue[0]) || 0, min: 1, max: 1296, step: 1, u: "px" })); }
+                        GT.f.push(fld({ id: P + "x" + sx, k: "t", r: "x", v: tx }));
+                        if (o.capPropFontEdit && isArr(o.fontEditValue) && o.fontEditValue.length) { GT.f.push(fld({ id: P + "font" + sx, k: "font", r: "font", v: String(o.fontEditValue[0]) })); }
+                        if (o.capPropFontSizeEdit && isArr(o.fontSizeEditValue) && o.fontSizeEditValue.length) { GT.f.push(fld({ id: P + "fs" + sx, k: "n", r: "fs", v: Number(o.fontSizeEditValue[0]) || 0, min: 1, max: 1296, step: 1, u: "px" })); }
                     } else if (k === "c") {
                         var cv = p.getColorValue();
                         if (!isArr(cv) || cv.length < 3) { continue; }
                         var o4 = cv.length >= 4 ? 1 : 0;
                         var cr = (me && me.r && me.r !== "vf" && me.r !== "vs") ? String(me.r) : pn;
-                        grp(g, part, ty).f.push(fld({ id: P + "c", k: "c", r: cr, v: "#" + MG.hex2(cv[o4]) + MG.hex2(cv[o4 + 1]) + MG.hex2(cv[o4 + 2]) }));
+                        grp(g, part, ty).f.push(fld({ id: P + "c" + sx, k: "c", r: cr, v: "#" + MG.hex2(cv[o4]) + MG.hex2(cv[o4 + 1]) + MG.hex2(cv[o4 + 2]) }));
                     } else if (k === "n") {
                         var nv = Number(p.getValue());
                         if (!isFinite(nv)) { continue; }
-                        if (me && me.r === "sz") { grp(g, part, ty).f.push(fld({ id: P + "n", k: "n", r: "sz", v: nv, min: 10, max: 400, step: 1, u: "%" })); }
-                        else { grp(g, part, ty).f.push(fld({ id: P + "n", k: "n", r: me && me.r && me.r !== "vw" ? String(me.r) : pn, v: nv, step: 0.1, min: me && me.min !== undefined ? me.min : undefined, max: me && me.max !== undefined ? me.max : undefined })); }
+                        if (me && me.r === "sz") { grp(g, part, ty).f.push(fld({ id: P + "n" + sx, k: "n", r: "sz", v: nv, min: 10, max: 400, step: 1, u: "%" })); }
+                        else { grp(g, part, ty).f.push(fld({ id: P + "n" + sx, k: "n", r: me && me.r && me.r !== "vw" ? String(me.r) : pn, v: nv, step: 0.1, min: me && me.min !== undefined ? me.min : undefined, max: me && me.max !== undefined ? me.max : undefined })); }
                     } else if (k === "b") {
-                        grp(g, part, ty).f.push(fld({ id: P + "b", k: "b", r: me && me.r ? String(me.r) : pn, v: !!p.getValue() }));
+                        grp(g, part, ty).f.push(fld({ id: P + "b" + sx, k: "b", r: me && me.r ? String(me.r) : pn, v: !!p.getValue() }));
                     } else if (k === "t") {
-                        grp(g, part, ty).f.push(fld({ id: P + "t", k: "t", r: pn, v: String(p.getValue()) }));
+                        grp(g, part, ty).f.push(fld({ id: P + "t" + sx, k: "t", r: pn, v: String(p.getValue()) }));
                     }
                 } catch (eF) { }
             }
@@ -603,12 +977,43 @@ Moraj.ext("mogrt", function (AE, H) {
                 var dn = "";
                 try { dn = String(cs[i].displayName); } catch (eDN) { continue; }
                 var mm = /^(?:Text|Metin|Texte|Testo|Texto)\s*\(([\s\S]*)\)\s*$/.exec(dn);
-                if (mm) { grp(G.length ? "Yazı " + (G.length + 1) : "Yazı", "text", "text").f.push(fld({ id: "R:" + i + ":x", k: "ro", r: "x", v: mm[1] })); }
+                if (mm) { grp(G.length > g0 ? "Yazı " + (G.length - g0 + 1) : "Yazı", "text", "text").f.push(fld({ id: "R:" + i + ":x" + sx, k: "ro", r: "x", v: mm[1] })); }
             }
-            if (!G.length) { throw new Fail("PR_CUST_NOMGT"); }
+            if (G.length === g0) { if (strict) { throw new Fail("PR_CUST_NOMGT"); } return null; }
             kind = "prtext";
             try { name = String(ti.name); } catch (eTN) { name = ""; }
         }
+        return { name: name, kind: kind, id: id };
+    };
+    // Seçili klip FLUX iç içe sekansıysa (projectItem bir sekans): o sekans ve dizini
+    MG.nestOf = function (ti) {
+        var pi = null, i, n = 0, sq;
+        try { pi = ti.projectItem; } catch (e) { pi = null; }
+        try { if (!pi || !pi.isSequence || !pi.isSequence()) { return null; } } catch (e2) { return null; }
+        try { n = app.project.sequences.numSequences; } catch (e3) { n = 0; }
+        for (i = 0; i < n; i++) {
+            sq = app.project.sequences[i];
+            try { if (sq.projectItem && String(sq.projectItem.nodeId) === String(pi.nodeId)) { return { seq: sq, i: i }; } } catch (e4) { }
+        }
+        return null;
+    };
+    MG.prRead = function () {
+        var ti = MG.prItem(), G = [], gi = {}, i, R = null, ns = MG.mgc(ti) ? null : MG.nestOf(ti);
+        if (ns) {
+            var sq = ns.seq, tr, j, k = 0, r1, nm = "";
+            try { nm = String(ti.name); } catch (eN) { nm = ""; }
+            for (i = 0; i < sq.videoTracks.numTracks; i++) {
+                tr = sq.videoTracks[i];
+                for (j = 0; j < tr.clips.numItems; j++) {
+                    k++;
+                    r1 = MG.readClip(tr.clips[j], ":" + ns.i + ":" + i + ":" + j, k > 1 ? k + ". " : "", G, gi, false);
+                    if (r1 && !R) { R = r1; }
+                }
+            }
+            if (!G.length) { throw new Fail("PR_CUST_NOMGT"); }
+            R = { name: nm, kind: "nest", id: R ? R.id : "" };
+        } else { R = MG.readClip(ti, "", "", G, gi, true); }
+        var name = R.name, kind = R.kind, id = R.id;
         var gs = [], q;
         for (i = 0; i < G.length; i++) {
             if (!G[i].f.length) { continue; }
@@ -646,11 +1051,17 @@ Moraj.ext("mogrt", function (AE, H) {
         return true;
     };
     MG.prWrite = function (W) {
-        var ti = MG.prItem(), mc = MG.mgc(ti), n = 0, warns = [], i;
-        if (!mc) { throw new Fail("PR_CUST_NOMGT"); }
+        var ti = MG.prItem(), mc0 = MG.mgc(ti), n = 0, warns = [], i, mc;
+        if (!mc0 && !MG.nestOf(ti)) { throw new Fail("PR_CUST_NOMGT"); }
         for (i = 0; i < W.length; i++) {
             var w = W[i], a = String(w.id || "").split(":"), p = null;
             if (a[0] !== "M") { continue; }
+            mc = mc0;
+            // İç içe sekans parçası: M:<özellik>:<alan>:<sekans>:<iz>:<klip>
+            if (a.length >= 6) {
+                try { mc = MG.mgc(app.project.sequences[Number(a[3])].videoTracks[Number(a[4])].clips[Number(a[5])]); } catch (eN) { mc = null; }
+            }
+            if (!mc) { continue; }
             try { p = mc.properties[Number(a[1])]; } catch (eP) { p = null; }
             if (!p) { continue; }
             try {
@@ -685,9 +1096,13 @@ Moraj.ext("mogrt", function (AE, H) {
         A = A || {};
         return wrap(function () {
             if (op === "list") { return "OK|" + MG.str(MG.list()); }
-            if (op === "has") { return "OK|" + ((new File(MG.path(String(A.key || "")))).exists ? "1" : "0"); }
+            if (op === "has") { return "OK|" + (MG.valid(MG.stat(MG.path(String(A.key || "")))) ? "1" : "0"); }
             if (op === "build") { return MG.build(A); }
             if (op === "place") { return MG.place(A); }
+            if (op === "seek") { return MG.seek(); }
+            if (op === "err") { return "OK|" + String(MG.lastErr || ""); }
+            if (op === "nest") { return MG.nest(A); }
+            if (op === "stat") { var S = MG.stat(MG.path(String(A.key || ""))); return "OK|" + (MG.valid(S) ? "1" : "0") + "|" + MG.desc(S); }
             if (op === "bt") { return MG.bt(A); }
             if (op === "key") { return "OK|" + MG.key(A.cat, A.id, A.W, A.H); }
             throw new Fail("UNKNOWN", "mgt:" + op);

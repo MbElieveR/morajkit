@@ -23,10 +23,15 @@
   const cats = () => BASE.concat((K().mgtCats || []).filter((c) => BASE.indexOf(c) < 0));
   const items = (cat) => (K()[cat] || []).filter((p) => p && p.id && !p.noMgt);
   const key = (cat, id, W, Hh) => (String(cat) + "_" + String(id) + "_" + Math.round(W) + "x" + Math.round(Hh)).replace(/[^A-Za-z0-9_\-]/g, "_");
-  const SIZES = { h: [1920, 1080], v: [1080, 1920] };
+  // v5.4: yaygın boyutlar (AE'de seçmeli üretim); Premiere'de tam eşleşme yoksa AE açıksa sekans boyutunda üretilir,
+  // değilse en yakın en-boy oranındaki şablon kadraja sığdırılır (host MG.fit)
+  const SIZES = { h: [1920, 1080], v: [1080, 1920], s: [1080, 1080], p: [1080, 1350], k: [3840, 2160] };
   const MODS = ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps"];
   const PK = "flux.mgt";
-  const pref = Object.assign({ size: "h", miss: "clip" }, (() => { try { return JSON.parse(localStorage.getItem(PK) || "{}"); } catch (e) { return {}; } })());
+  const pref = Object.assign({ size: "h", miss: "nest" }, (() => { try { return JSON.parse(localStorage.getItem(PK) || "{}"); } catch (e) { return {}; } })());
+  if (!Array.isArray(pref.sizes) || !pref.sizes.length) pref.sizes = [SIZES[pref.size] ? pref.size : "h"];
+  pref.sizes = pref.sizes.filter((k) => SIZES[k]); if (!pref.sizes.length) pref.sizes = ["h"];
+  if (["clip", "warn", "nest"].indexOf(pref.miss) < 0) pref.miss = "nest";
   const savePref = () => { try { localStorage.setItem(PK, JSON.stringify(pref)); } catch (e) { } };
   const st = { info: null, t: 0, busy: false, stop: false, seq: null, msg: "", prog: null };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -64,16 +69,58 @@
     const dur = cat === "counter" ? Math.max(4, (+P.dur || 2) + 2.5) : (P.mode === "both" ? 6 : 5);
     return { P, W, H: Hh, fps: 30, dur, name: nameOf(cat, p), force: !!force };
   }
-  // Premiere: sekans boyutu → aynı yön → yatay → dikey
+  // Premiere: önce sekans boyutu (tam), sonra önbellekteki boyutlardan en-boy oranı en yakın (eşitse sekansa en yakın çözünürlük)
+  function sizesOf(cat, id) {
+    const s = st.info && st.info.set, pre = key(cat, id, 0, 0).replace(/0x0$/, ""), out = [];
+    if (!s) return out;
+    for (const k of s) { if (k.indexOf(pre) !== 0) continue; const m = /^(\d+)x(\d+)$/.exec(k.slice(pre.length)); if (m) out.push([+m[1], +m[2], k]); }
+    return out;
+  }
   function pick(cat, id, W, Hh) {
     const s = st.info && st.info.set; if (!s) return "";
-    const c = [[W, Hh], W >= Hh ? SIZES.h : SIZES.v, SIZES.h, SIZES.v];
-    for (const x of c) { if (!x[0] || !x[1]) continue; const k = key(cat, id, x[0], x[1]); if (s.has(k)) return k; }
+    const k0 = key(cat, id, W, Hh); if (s.has(k0)) return k0;
+    const ar = Math.log((W || 16) / (Hh || 9));
+    let best = "", bd = 1e9;
+    for (const [w, h, k] of sizesOf(cat, id)) {
+      const d = Math.abs(Math.log(w / h) - ar) * 1000 + Math.abs(Math.log(Math.min(w, h) / Math.min(W || 1920, Hh || 1080)));
+      if (d < bd) { bd = d; best = k; }
+    }
+    return best;
+  }
+  const exact = (cat, id, W, Hh) => !!(st.info && st.info.set && st.info.set.has(key(cat, id, W, Hh)));
+  const say = (cat, id) => { const p = items(cat).find((x) => x.id === id) || { id, tr: id }; return p; };
+  async function nest(cat, id, P, onMsg) {
+    if (onMsg) onMsg(M().nesting);
+    return String(await H().evalScript(`Moraj.mgt('nest', ${JSON.stringify({ P, name: nameOf(cat, say(cat, id)) })})`) || "");
+  }
+  // MGT_IMPORT: Premiere klibi betik döndükten sonra ekleyebilir -> kısa bekleyip yeniden bakılır
+  async function placeKey(k) {
+    let r = String(await H().evalScript(`Moraj.mgt('place', ${JSON.stringify({ key: k })})`) || "");
+    if (/^ERR\|MGT_IMPORT\|/.test(r)) {
+      await sleep(1200);
+      const r2 = String(await H().evalScript("Moraj.mgt('seek')") || "");
+      if (/^OK\|/.test(r2)) r = r2;
+    }
+    return r;
+  }
+  async function btBuild(cat, id, W, Hh, onMsg) {
+    const m = M(), p = say(cat, id), want = key(cat, id, W, Hh);
+    const A = { ext: H().extPath ? H().extPath() : "", ver: String((window.MORAJ_CONFIG || {}).version || ""), mods: MODS, build: buildArgs(cat, p, W, Hh, true) };
+    const r = String(await H().evalScript(`Moraj.mgt('bt', ${JSON.stringify(A)})`) || "");
+    if (!/^OK\|sent/.test(r)) return "";
+    const t0 = Date.now();
+    while (Date.now() - t0 < 120000) {
+      if (onMsg) onMsg(m.asking(Math.round((Date.now() - t0) / 1000)));
+      const h = String(await H().evalScript(`Moraj.mgt('has', ${JSON.stringify({ key: want })})`) || "");
+      if (h === "OK|1") { await sleep(400); await list(true); return want; }
+      await sleep(1000);
+    }
     return "";
   }
   function pathSync(cat, id) {
     if (!st.info) return "";
     const q = st.seq || { w: 1920, h: 1080 }, k = pick(cat, id, q.w, q.h);
+    // sürükle-bırak dosya yolu: tam boyut ya da aynı en-boy oranı (ölçek gerekmez sayılır)
     return k ? st.info.dir + "/" + k + ".mogrt" : "";
   }
 
@@ -85,29 +132,25 @@
     const I = await seqInfo();
     if (I.err) return { res: I.err };
     let k = pick(cat, id, I.w, I.h);
-    if (!k && info.bt) {
-      // After Effects açık: şablonu orada ürettir (BridgeTalk), önbellek dosyası görünene kadar bekle
-      const p = items(cat).find((x) => x.id === id) || { id, tr: id };
-      const sz = I.w >= I.h ? SIZES.h : SIZES.v, want = key(cat, id, sz[0], sz[1]);
-      const A = { ext: H().extPath ? H().extPath() : "", ver: String((window.MORAJ_CONFIG || {}).version || ""), mods: MODS, build: buildArgs(cat, p, sz[0], sz[1], false) };
-      const r = String(await H().evalScript(`Moraj.mgt('bt', ${JSON.stringify(A)})`) || "");
-      if (/^OK\|sent/.test(r)) {
-        const t0 = Date.now();
-        while (Date.now() - t0 < 90000) {
-          if (onMsg) onMsg(m.asking(Math.round((Date.now() - t0) / 1000)));
-          const h = String(await H().evalScript(`Moraj.mgt('has', ${JSON.stringify({ key: want })})`) || "");
-          if (h === "OK|1") { await sleep(400); await list(true); k = want; break; }
-          await sleep(1000);
-        }
-      }
-    }
+    // Tam boyut yok ve After Effects açık: şablon sekansın kendi boyutunda üretilir (BridgeTalk)
+    if (!exact(cat, id, I.w, I.h) && info.bt) { const b = await btBuild(cat, id, I.w, I.h, onMsg); if (b) k = b; }
     if (k) {
-      const r = String(await H().evalScript(`Moraj.mgt('place', ${JSON.stringify({ key: k })})`) || "");
+      let r = await placeKey(k);
+      // Bozuk önbellek dosyası silindi (MGT_BAD): AE açıksa bir kez yeniden üretilir
+      if (/^ERR\|MGT_BAD\|/.test(r) && info.bt) { const b = await btBuild(cat, id, I.w, I.h, onMsg); if (b) r = await placeKey(b); }
       if (/^OK\|/.test(r)) mark();
-      return { res: r };
+      if (/^OK\|/.test(r) || pref.miss === "warn" || !/^ERR\|MGT_(IMPORT|BAD|LOCKED)\|/.test(r) || cat !== "text") return { res: r };
+      // Şablon eklenemedi: yazıda Premiere'in kendi yazısıyla iç içe yedek; ayrıntılı hata notta kalır
+      const rn = await nest(cat, id, P, onMsg);
+      return /^OK\|/.test(rn) ? { res: rn, pre: errText(r) } : { res: r };
     }
     mark();
     if (pref.miss === "warn") return { res: "ERR|MGT_MISSING|" };
+    if (pref.miss === "nest" && cat === "text") {
+      const rn = await nest(cat, id, P, onMsg);
+      if (/^OK\|/.test(rn)) return { res: rn };
+      return { note: m.missing + " — " + errText(rn) + " — " + m.fellBack };
+    }
     return { note: m.missing + " — " + m.fellBack };
   }
 
@@ -118,17 +161,17 @@
     if (st.busy) return { busy: true };
     const info = await list(true);
     if (!info) { st.msg = errText("ERR|NO_MOD|mogrt"); renderSet(); return { err: st.msg }; }
-    const sz = opts.size ? SIZES[opts.size] : (SIZES[pref.size] || SIZES.h), todo = [];
-    for (const cat of cats()) for (const p of items(cat)) {
+    const szs = (opts.size ? [opts.size] : pref.sizes).map((k) => SIZES[k]).filter(Boolean), todo = [];
+    for (const sz of szs) for (const cat of cats()) for (const p of items(cat)) {
       if (opts.only && !(opts.only[0] === cat && opts.only[1] === p.id)) continue;
-      if (opts.force || !info.set.has(key(cat, p.id, sz[0], sz[1]))) todo.push([cat, p]);
+      if (opts.force || !info.set.has(key(cat, p.id, sz[0], sz[1]))) todo.push([cat, p, sz]);
     }
     if (!todo.length) { st.msg = m.allReady; renderSet(); return { ok: 0, fail: [], total: 0 }; }
     st.busy = true; st.stop = false; st.msg = "";
     let ok = 0; const bad = [];
     for (let i = 0; i < todo.length; i++) {
       if (st.stop) break;
-      const [cat, p] = todo[i], nm = nameOf(cat, p);
+      const [cat, p, sz] = todo[i], nm = nameOf(cat, p) + (szs.length > 1 ? " · " + sz[0] + "×" + sz[1] : "");
       st.prog = { i, n: todo.length, nm }; renderProg();
       if (opts.onProg) opts.onProg(i, todo.length, nm);
       const r = String(await H().evalScript(`Moraj.mgt('build', ${JSON.stringify(buildArgs(cat, p, sz[0], sz[1], !!opts.force))})`) || "");
@@ -159,21 +202,21 @@
     if (row) row.hidden = !(isAE || isPR);
     if (lab) lab.textContent = m.setL;
     const info = st.info, all = cats().reduce((a, c) => a + items(c).length, 0);
-    const sz = SIZES[pref.size] || SIZES.h;
-    const have = info ? cats().reduce((a, c) => a + items(c).filter((p) => info.set.has(key(c, p.id, sz[0], sz[1]))).length, 0) : 0;
+    const szs = pref.sizes.map((k) => SIZES[k]), all2 = all * szs.length;
+    const have = info ? szs.reduce((b, sz) => b + cats().reduce((a, c) => a + items(c).filter((p) => info.set.has(key(c, p.id, sz[0], sz[1]))).length, 0), 0) : 0;
     const anyHave = info ? info.keys.length : 0;
     if (isAE) {
       box.innerHTML = `<div class="mgt">
         <div class="updrow"><button class="btn primary" id="mgtGo" ${st.busy ? "disabled" : ""}>${esc(m.go)}</button><button class="btn ghost" id="mgtAll" ${st.busy ? "disabled" : ""}>${esc(m.all)}</button></div>
-        <div class="seg mgt-size" id="mgtSize">${Object.keys(SIZES).map((k) => `<button data-mz="${k}" class="${pref.size === k ? "on" : ""}">${esc(m.size[k])}</button>`).join("")}</div>
-        <p class="mgt-note">${esc(info ? m.count(have, all) : m.noHost)}${info ? ` <code title="${esc(info.dir)}">${esc(info.dir)}</code>` : ""}</p>
+        <div class="seg mgt-size" id="mgtSize">${Object.keys(SIZES).map((k) => `<button data-mz="${k}" class="${pref.sizes.indexOf(k) >= 0 ? "on" : ""}">${esc(m.size[k])}</button>`).join("")}</div>
+        <p class="mgt-note">${esc(info ? m.count(have, all2) : m.noHost)}${info ? ` <code title="${esc(info.dir)}">${esc(info.dir)}</code>` : ""}</p>
         <div class="mgt-prog" id="mgtProg" hidden><i><b></b></i><span></span><button class="btn ghost" id="mgtStop">${esc(m.stop)}</button></div>
-        <p class="mgt-msg">${esc(st.msg)}</p><p class="mgt-note">${esc(m.aeHelp)}</p></div>`;
+        <p class="mgt-msg">${esc(st.msg)}</p><p class="mgt-note">${esc(m.sizeHelp)}</p><p class="mgt-note">${esc(m.aeHelp)}</p></div>`;
       renderProg();
     } else if (isPR) {
       box.innerHTML = `<div class="mgt">
         <p class="mgt-note">${esc(info ? (anyHave ? m.prCount(anyHave) : m.prNone) : m.noHost)}</p>
-        <div class="mgt-miss"><span>${esc(m.missL)}</span><div class="seg" id="mgtMiss">${["clip", "warn"].map((k) => `<button data-mm="${k}" class="${pref.miss === k ? "on" : ""}">${esc(m.miss[k])}</button>`).join("")}</div></div>
+        <div class="mgt-miss"><span>${esc(m.missL)}</span><div class="seg" id="mgtMiss">${["nest", "clip", "warn"].map((k) => `<button data-mm="${k}" class="${pref.miss === k ? "on" : ""}">${esc(m.miss[k])}</button>`).join("")}</div></div>
         <p class="mgt-note">${esc(m.prHelp)}</p></div>`;
     }
   }
@@ -185,7 +228,12 @@
     if (b.id === "mgtGo") build({});
     else if (b.id === "mgtAll") build({ force: true });
     else if (b.id === "mgtStop") { st.stop = true; }
-    else if (b.dataset.mz) { pref.size = b.dataset.mz; savePref(); renderSet(); }
+    else if (b.dataset.mz) {
+      // çoklu seçim: en az bir boyut seçili kalır
+      const z = b.dataset.mz, i = pref.sizes.indexOf(z);
+      if (i >= 0) { if (pref.sizes.length > 1) pref.sizes.splice(i, 1); } else pref.sizes.push(z);
+      pref.size = pref.sizes[0]; savePref(); renderSet();
+    }
     else if (b.dataset.mm) { pref.miss = b.dataset.mm; savePref(); renderSet(); }
   }, true);
 
@@ -202,7 +250,7 @@
       $$(".card[data-cat]").forEach((c) => {
         const cat = c.dataset.cat;
         if (cats().indexOf(cat) < 0) return;
-        const has = on(cat) && !!(isPR ? pathSync(cat, c.dataset.id) : (st.info.set.has(key(cat, c.dataset.id, SIZES[pref.size][0], SIZES[pref.size][1]))));
+        const has = on(cat) && !!(isPR ? pathSync(cat, c.dataset.id) : pref.sizes.some((z) => st.info.set.has(key(cat, c.dataset.id, SIZES[z][0], SIZES[z][1]))));
         c.classList.toggle("mgtok", has);
         let b = $(".mgtb", c);
         if (has && !b) { b = document.createElement("i"); b.className = "mgtb"; c.appendChild(b); }
@@ -242,5 +290,5 @@
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
 
-  window.FluxMGT = { cats, items, key, list, place, build, buildOne, pathSync, mark, sync, renderSet, _st: st, _pref: pref };
+  window.FluxMGT = { cats, items, key, list, place, build, buildOne, pathSync, mark, sync, renderSet, pick, SIZES, _st: st, _pref: pref };
 })();

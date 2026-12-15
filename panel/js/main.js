@@ -1053,7 +1053,7 @@
     // prmgt: düzenlenebilir şablon (js/prmgt.js); şablon yoksa not + aşağıdaki hazır klip yolu
     if (mgtOn(cat)) {
       const m = await window.FluxMGT.place(cat, id, payload(cat, id), (msg) => status(msg, "busy"));
-      if (m.res) res = m.res; else if (m.note) mgtNote = m.note;
+      if (m.res) { res = m.res; if (m.pre) mgtNote = m.pre; } else if (m.note) mgtNote = m.note; // v5.4: şablon eklenemeyip iç içe yedek kullanıldıysa hata notu
     }
     if (res !== undefined) { /* şablon eklendi ya da hata */ }
     else if (isPR && pcOK(cat, id)) {
