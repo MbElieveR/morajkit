@@ -3,7 +3,7 @@
  * (ad düzenlenir, sıra değişir, koordinat kopyalanır); önizlemeye tıklamak da o noktaya pin bırakır (Nominatim reverse).
  * Harita kapsamı tüm pinleri (pay ile) ya da ilk pin çevresindeki yarıçapı kapsar (hangisi büyükse).
  * Arama: Photon (yazarken, 600 ms gecikmeli) -> ulaşılamazsa Nominatim (yalnız Enter ile). Sunucu başına en fazla 1 istek / sn,
- * kimliksiz genel User-Agent, sonuçlar localStorage'da (30 gün). Veri: Overpass (overpass-api.de, yedek overpass.kumi.systems),
+ * kimliksiz genel User-Agent, sonuçlar localStorage'da (30 gün). Veri: Overpass (4 herkese açık sunucu; arızalı olan atlanır, son çalışan öne geçer),
  * aynı anda tek sorgu, yanıtlar diskte önbellekte (CEP Node fs; 7 gün). Pin eklemek kapsam veri kutusunun içindeyse yeniden indirmez.
  * İşleme js/maps-lib.js (FMAP.osmParse / street / pinLayout / pinPlan / camAt): önizleme = AE.
  * Lisans: OSM verisi ODbL — haritada "© OpenStreetMap katkıda bulunanlar" atfı zorunlu (AE'de ayrı, kilitli katman).
@@ -14,7 +14,9 @@
   const $ = (s, r) => (r || doc).querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const UA = "FLUX-Panel/5 (Adobe After Effects extension; map scenes)";
-  const OVP = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+  // Herkese açık Overpass sunucuları (OSM wiki listesi). Arızalı olan 10 dk sona alınır, son çalışan öne geçer.
+  const OVP = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+  const OVP_H = "flux.maps.ovp";
   const DAY = 864e5, MAXP = 12, MAXR = 8000;
 
   // ---------------- Durum ----------------
@@ -173,23 +175,42 @@
   // Overpass görgü kuralı: aynı anda tek sorgu (yükleyici + Yakındakiler sıraya girer), sunucu başına 1 istek / sn, önbellek
   let ovpQ = Promise.resolve();
   function overpass(q) { const r = ovpQ.then(() => overpass1(q)); ovpQ = r.catch(() => { }); return r; }
+  // sunucu sağlığı: { url: son arıza zamanı }, ok: son çalışan
+  function ovpHealth() { try { return JSON.parse(root.localStorage.getItem(OVP_H) || "{}") || {}; } catch (e) { return {}; } }
+  function ovpMark(u, good) { const h = ovpHealth(); h.bad = h.bad || {}; if (good) { delete h.bad[u]; h.ok = u; } else h.bad[u] = Date.now(); try { root.localStorage.setItem(OVP_H, JSON.stringify(h)); } catch (e) { } }
+  function ovpOrder() {
+    const h = ovpHealth(), bad = h.bad || {}, now = Date.now();
+    const sick = (u) => bad[u] && now - bad[u] < 10 * 60000;
+    const L = OVP.slice().sort((a, b) => (sick(a) ? 1 : 0) - (sick(b) ? 1 : 0) || (b === h.ok ? 1 : 0) - (a === h.ok ? 1 : 0) || OVP.indexOf(a) - OVP.indexOf(b));
+    return L;
+  }
+  // hata önceliği: sorgu hatası > bölge büyük > yoğun > zaman aşımı > geçersiz yanıt > ağ
+  const ERR_RANK = { OVP_400: 6, OVP_BIG: 5, OVP_429: 4, OVP_504: 3, TIMEOUT: 3, OVP_BAD: 2, OVP_NET: 1, NET: 1 };
   async function overpass1(q) {
     const k = "o_" + hash(q), c = cGet(k, 7 * DAY);
     if (c) { try { return { J: JSON.parse(c), cached: true, size: c.length }; } catch (e) { } }
-    let err = null;
-    for (const u of OVP) {
-      try {
-        const x = await http(u, { method: "POST", body: "data=" + encodeURIComponent(q), timeout: 60000 });
-        const J = ovpCheck(x);
-        cPut(k, x.text);
-        return { J, cached: false, size: x.text.length };
-      } catch (e) {
-        err = e;
-        if (e.code === "OVP_400") break; // sorgu hatası: diğer sunucu da reddeder
-        if (e.code === "OVP_429") await sleep(1500);
+    let err = null, big = 0;
+    const pick = (e) => { if (!err || (ERR_RANK[e.code] || 0) > (ERR_RANK[err.code] || 0)) err = e; };
+    // iki tur: ilk turda her sunucu bir kez; hepsi geçici hatayla düştüyse kısa bekleyip bir kez daha
+    for (let round = 0; round < 2; round++) {
+      if (round) { if (!err || err.code === "OVP_400" || big >= 2) break; await sleep(2500); }
+      for (const u of ovpOrder()) {
+        try {
+          const x = await http(u, { method: "POST", body: "data=" + encodeURIComponent(q), timeout: round ? 50000 : 35000 });
+          const J = ovpCheck(x);
+          cPut(k, x.text);
+          ovpMark(u, true);
+          return { J, cached: false, size: x.text.length };
+        } catch (e) {
+          pick(e);
+          if (e.code === "OVP_400") break; // sorgu hatası: diğer sunucu da reddeder
+          if (e.code === "OVP_BIG") { big++; if (big >= 2) break; continue; } // iki sunucu "çok büyük" dediyse gerçekten büyük
+          ovpMark(u, false);
+        }
       }
+      if (err && err.code === "OVP_400") break;
     }
-    // çevrimdışı: süresi geçmiş önbellek de olur
+    // çevrimdışı / sunucular arızalı: süresi geçmiş önbellek de olur
     const st = cGetStale(k); if (st) { try { return { J: JSON.parse(st), cached: true, stale: true, size: st.length }; } catch (e) { } }
     throw err || new NetErr("OVP_NET");
   }
@@ -201,7 +222,9 @@
     const hx = Math.round(v.hx * 1.2), hy = Math.round(v.hy * 1.2), R = v.r0 || Math.min(v.hx, v.hy), bb = FM.osmBox(v.lat, v.lon, hx, hy);
     const sets = ["base"]; if (lay.stops) sets.push("stops"); if (lay.bldg && R <= 2000) sets.push("bldg");
     const res = R <= 2600;
-    return { box: { lat: v.lat, lon: v.lon, hx, hy }, bb, sets, res, qs: sets.map((s) => FM.osmQuery(bb, s, R, false)), key: [v.lon.toFixed(5), v.lat.toFixed(5), hx, hy, sets.join("+")].join("|") };
+    // binalar en ağır katman: sahnelerin genişletilmiş kutusunda değil, yalnız asıl kadrajda (+%20) indirilir
+    const bbB = v.hx0 ? FM.osmBox(v.lat, v.lon, Math.round(v.hx0 * 1.2), Math.round(v.hy0 * 1.2)) : bb;
+    return { box: { lat: v.lat, lon: v.lon, hx, hy }, bb, sets, res, qs: sets.map((s) => FM.osmQuery(s === "bldg" ? bbB : bb, s, R, false)), key: [v.lon.toFixed(5), v.lat.toFixed(5), hx, hy, sets.join("+")].join("|") };
   }
   // pin kaynağı: Sokak / Yer listesi ya da sokak ölçeğindeki diğer sahneler (FluxMaps.streetSrc: { pins, R, ext, max })
   function src() { const s = root.FluxMaps && root.FluxMaps.streetSrc ? root.FluxMaps.streetSrc() : null; return s || { pins: SS.pins, R: SS.R, ext: 1, max: MAXR, own: true }; }
@@ -210,7 +233,7 @@
   function view(asp) {
     const s = src(); if (!s.pins.length) return null;
     const v = FM.pinView(s.pins, s.R, asp || loadAsp || aspect()); v.r0 = Math.min(v.hx, v.hy); v.max = s.max || MAXR;
-    if (!s.own) { const e = extOf(v.r0); v.hx = Math.round(v.hx * e); v.hy = Math.round(v.hy * e); }
+    if (!s.own) { const e = extOf(v.r0); v.hx0 = v.hx; v.hy0 = v.hy; v.hx = Math.round(v.hx * e); v.hy = Math.round(v.hy * e); }
     return v;
   }
   // eldeki veri bu görünümü karşılıyor mu (kutu içinde, aynı yol ayrıntısı, aynı ek katmanlar, çok büyük değil)
@@ -496,6 +519,11 @@
       cls += status.k === "stale" ? " warn" : " ok";
     }
     s.className = cls; s.textContent = txt;
+    if (status.k === "err" && SS.pins.length && status.d !== "FAR") {
+      const b = root.document.createElement("button"); b.className = "mp-lnk mp-retry"; b.type = "button";
+      b.textContent = lang() === "en" ? "Try again" : "Tekrar dene"; b.onclick = () => load(true);
+      s.appendChild(root.document.createTextNode(" ")); s.appendChild(b);
+    }
   }
   // sahnelerin durum satırı (js/maps.js #mpOsm): { k, d } + hazır metin
   function statusOf() {

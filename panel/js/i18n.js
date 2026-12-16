@@ -1289,9 +1289,9 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     hint: "Haritaya tıkla: o nokta yeni merkez olur. Önizleme After Effects sahnesiyle aynı geometriyi ve etiket yerleşimini kullanır.",
     src: "Harita verisi © OpenStreetMap katkıda bulunanlar (ODbL). Arama: Photon / Nominatim, veri: Overpass API. Atıf katmanını silme (küçültebilirsin).",
     err: { OVP_429: "Overpass sunucusu yoğun (çok fazla istek). Bir dakika bekleyip tekrar dene.", OVP_504: "Overpass sunucusu zaman aşımına uğradı. Biraz sonra dene ya da yarıçapı küçült.",
-      OVP_BIG: "Bölge çok büyük ya da yoğun: yarıçapı küçült veya Binalar / Duraklar'ı kapat.", OVP_BAD: "Overpass sunucusundan geçersiz yanıt geldi (sunucu arızası). Biraz sonra tekrar dene.",
+      OVP_BIG: "Bölge çok büyük ya da yoğun: yarıçapı küçült veya Binalar / Duraklar'ı kapat.", OVP_BAD: "Harita veri sunucuları (Overpass) şu an arızalı ya da geçersiz yanıt veriyor; 4 sunucu denendi. Pinlerin kayıtlı — birkaç dakika sonra tekrar dene.",
       OVP_400: "Overpass sorgusu reddedildi.", OVP_NET: "İnternet bağlantısı gerekli: OpenStreetMap sunucularına ulaşılamadı. Ülke ölçeği haritalar çevrimdışı çalışır.",
-      TIMEOUT: "Sunucu yanıt vermedi (zaman aşımı). Tekrar dene.", NET: "İnternet bağlantısı gerekli.", GEO: "Arama servisine ulaşılamadı. Tekrar dene." }
+      TIMEOUT: "Sunucu yanıt vermedi (zaman aşımı). Birkaç dakika sonra tekrar dene ya da yarıçapı küçült.", NET: "İnternet bağlantısı gerekli.", GEO: "Arama servisine ulaşılamadı. Tekrar dene." }
   };
   I.en.maps.st = {
     ph: "Search a place… (e.g. Izmir Metropol Hospital, Kizilay, Bogazici University)", radius: "Radius",
@@ -1304,9 +1304,9 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     hint: "Click the map to re-centre on that point. The preview uses the same geometry and label layout as the After Effects scene.",
     src: "Map data © OpenStreetMap contributors (ODbL). Search: Photon / Nominatim, data: Overpass API. Don't delete the attribution layer (you may shrink it).",
     err: { OVP_429: "The Overpass server is busy (too many requests). Wait a minute and try again.", OVP_504: "The Overpass server timed out. Try later or use a smaller radius.",
-      OVP_BIG: "Area too large or dense: use a smaller radius or turn off Buildings / Stops.", OVP_BAD: "Invalid reply from the Overpass server (server fault). Try again later.",
+      OVP_BIG: "Area too large or dense: use a smaller radius or turn off Buildings / Stops.", OVP_BAD: "The map data servers (Overpass) are down or replying with errors; 4 servers were tried. Your pins are kept — try again in a few minutes.",
       OVP_400: "The Overpass query was rejected.", OVP_NET: "Internet connection required: OpenStreetMap servers are unreachable. Country-scale maps work offline.",
-      TIMEOUT: "The server did not answer (timeout). Try again.", NET: "Internet connection required.", GEO: "Search service unreachable. Try again." }
+      TIMEOUT: "The server did not answer (timeout). Try again in a few minutes or use a smaller radius.", NET: "Internet connection required.", GEO: "Search service unreachable. Try again." }
   };
   Object.assign(I.tr.errors, { MAP_NOOSM: "Sokak verisi boş: başka bir yer ya da daha büyük yarıçap dene." });
   Object.assign(I.en.errors, { MAP_NOOSM: "No street data: try another place or a larger radius." });

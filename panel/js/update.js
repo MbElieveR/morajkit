@@ -22,20 +22,24 @@
     tr: {
       title: "Güncelleme", check: "Şimdi denetle",
       none: (v) => `FLUX güncel (v${v}).`, avail: (v) => `Yeni sürüm hazır: v${v}`, btn: (v) => `Güncelle · v${v}`,
-      dl: "İndiriliyor…", wr: "Kuruluyor…", done: "Güncellendi. Panel yeniden yükleniyor…",
+      dl: "İndiriliyor…", dlp: (p) => `İndiriliyor… %${p}`, dlm: (m) => `İndiriliyor… ${m} MB`, dlf: (k, n) => `İndiriliyor (yedek yol)… ${k}/${n}`,
+      alt: "Paket indirilemedi, yedek yoldan deneniyor…",
+      slow: "İndirme çok uzun sürdü ve durduruldu. İnternet/VPN/antivirüs codeload.github.com adresini engelliyor olabilir. Tekrar dene ya da son sürümü FLUX Kurulum ile bir kez elle kur.", wr: "Kuruluyor…", done: "Güncellendi. Panel yeniden yükleniyor…",
       restart: "Güncellendi. Tüm yenilikler için After Effects / Premiere'i bir kez kapatıp aç.",
       notFound: "Güncelleme kaynağı bulunamadı (depo gizli ya da taşınmış olabilir).",
-      net: "GitHub'a ulaşılamadı. İnternet bağlantını kontrol et.", write: "Panel klasörüne yazılamadı. Son sürümü bir kez kurulum programıyla kur; sonraki güncellemeler buradan olur.",
+      net: "GitHub'a ulaşılamadı. İnternet bağlantını kontrol et; olmazsa son sürümü FLUX Kurulum ile bir kez elle kur.", write: "Panel klasörüne yazılamadı. Son sürümü bir kez kurulum programıyla kur; sonraki güncellemeler buradan olur.",
       bad: "İndirilen paket bozuk görünüyor, güncelleme yapılmadı.", noNode: "Güncelleme yalnızca After Effects / Premiere Pro içinde çalışır.",
       checking: "Denetleniyor…", hint: "Panel açılışta ve 6 saatte bir yeni sürümü kendisi denetler.", ask: (v) => `FLUX v${v} kurulsun mu?`
     },
     en: {
       title: "Updates", check: "Check now",
       none: (v) => `FLUX is up to date (v${v}).`, avail: (v) => `New version ready: v${v}`, btn: (v) => `Update · v${v}`,
-      dl: "Downloading…", wr: "Installing…", done: "Updated. Reloading the panel…",
+      dl: "Downloading…", dlp: (p) => `Downloading… ${p}%`, dlm: (m) => `Downloading… ${m} MB`, dlf: (k, n) => `Downloading (backup route)… ${k}/${n}`,
+      alt: "Package download failed, trying a backup route…",
+      slow: "The download took too long and was stopped. Your internet/VPN/antivirus may be blocking codeload.github.com. Try again, or install the latest version once with the FLUX installer.", wr: "Installing…", done: "Updated. Reloading the panel…",
       restart: "Updated. Restart After Effects / Premiere once for everything to take effect.",
       notFound: "The update source was not found (the repository may be private or moved).",
-      net: "Could not reach GitHub. Check your internet connection.", write: "Could not write to the panel folder. Install the latest version once with the installer; later updates work from here.",
+      net: "Could not reach GitHub. Check your internet connection; if it keeps failing, install the latest version once with the FLUX installer.", write: "Could not write to the panel folder. Install the latest version once with the installer; later updates work from here.",
       bad: "The downloaded package looks broken; nothing was changed.", noNode: "Updating only works inside After Effects / Premiere Pro.",
       checking: "Checking…", hint: "The panel checks for new versions on start and every 6 hours.", ask: (v) => `Install FLUX v${v}?`
     }
@@ -46,32 +50,89 @@
 
   class UpdErr extends Error { constructor(code) { super(code); this.code = code; } }
 
-  // ---- HTTPS (Node): yönlendirmeleri izler ----
-  function get(url, headers, hops) {
-    const https = nreq("https"), U = nreq("url");
+  // ---- HTTPS (Node): yönlendirmeleri izler; boşta kalma + toplam süre sınırı; ilerleme bildirir ----
+  // o: { hops, idle (ms), total (ms), prog(alınan, toplam) }
+  function get(url, headers, o) {
+    o = o || {};
+    const https = nreq("https"), U = nreq("url"), hops = o.hops || 0;
     return new Promise((res, rej) => {
-      const req = https.get(url, { headers: headers }, (r) => {
-        if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location && (hops || 0) < 5) {
-          r.resume();
-          const next = U.resolve(url, r.headers.location), h = Object.assign({}, headers);
-          if (U.parse(next).host !== U.parse(url).host) { delete h.Authorization; }
-          return res(get(next, h, (hops || 0) + 1));
-        }
-        const chunks = [];
-        r.on("data", (c) => chunks.push(c));
-        r.on("end", () => {
-          if (r.statusCode === 404) return rej(new UpdErr("notFound"));
-          if (r.statusCode !== 200) return rej(new UpdErr("net"));
-          res(nreq("buffer").Buffer.concat(chunks));
+      let done = false, req = null, timer = null;
+      const fin = (err, val) => { if (done) return; done = true; if (timer) clearTimeout(timer); if (err) { try { req && req.destroy(); } catch (e) { } rej(err); } else res(val); };
+      if (o.total) timer = setTimeout(() => fin(new UpdErr("slow")), o.total);
+      try {
+        req = https.get(url, { headers: headers }, (r) => {
+          if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location && hops < 5) {
+            r.resume();
+            const next = U.resolve(url, r.headers.location), h = Object.assign({}, headers);
+            if (U.parse(next).host !== U.parse(url).host) { delete h.Authorization; }
+            if (timer) { clearTimeout(timer); timer = null; }
+            done = true;
+            return res(get(next, h, Object.assign({}, o, { hops: hops + 1 })));
+          }
+          const chunks = [], total = +(r.headers["content-length"] || 0);
+          let got = 0;
+          r.on("data", (c) => { chunks.push(c); got += c.length; if (o.prog) { try { o.prog(got, total); } catch (e) { } } });
+          r.on("error", () => fin(new UpdErr("net")));
+          r.on("aborted", () => fin(new UpdErr("net")));
+          r.on("end", () => {
+            if (r.statusCode === 404) return fin(new UpdErr("notFound"));
+            if (r.statusCode !== 200) return fin(new UpdErr("net"));
+            fin(null, nreq("buffer").Buffer.concat(chunks));
+          });
         });
-      });
-      req.on("error", () => rej(new UpdErr("net")));
-      req.setTimeout(60000, () => { req.destroy(); rej(new UpdErr("net")); });
+      } catch (e) { return fin(new UpdErr("net")); }
+      req.on("error", () => fin(new UpdErr("net")));
+      req.setTimeout(o.idle || 30000, () => fin(new UpdErr("net")));
     });
   }
   const H = { "User-Agent": "FLUX-Updater" };
   const latestUrl = () => "https://raw.githubusercontent.com/" + REPO + "/main/latest.json?t=" + Date.now();
-  const zipUrl = (ref) => "https://codeload.github.com/" + REPO + "/zip/" + encodeURIComponent(ref || "main");
+  const zipUrls = (ref) => {
+    const r = encodeURIComponent(ref || "main");
+    return ["https://codeload.github.com/" + REPO + "/zip/" + r, "https://github.com/" + REPO + "/archive/" + r + ".zip"];
+  };
+  const rawUrl = (ref, rel) => "https://raw.githubusercontent.com/" + REPO + "/" + encodeURIComponent(ref || "main") + "/" + rel.split("/").map(encodeURIComponent).join("/");
+  const mb = (n) => (n / 1048576).toFixed(1);
+
+  // Zip indirilemezse yedek yol: dosyaları raw.githubusercontent.com'dan tek tek indir (files.json listesiyle)
+  async function getRaw(ref, prog) {
+    const list = JSON.parse((await get(rawUrl(ref, "files.json"), H, { idle: 30000, total: 60000 })).toString("utf8"));
+    const F = list && list.files;
+    if (!F || typeof F !== "object") throw new UpdErr("bad");
+    const keys = Object.keys(F), P = {};
+    let i = 0, n = 0;
+    const one = async () => {
+      while (i < keys.length) {
+        const rel = keys[i++];
+        let b = null;
+        for (let a = 0; a < 3 && !b; a++) { try { b = await get(rawUrl(ref, "panel/" + rel), H, { idle: 30000, total: 120000 }); } catch (e) { if (e && e.code === "notFound") throw new UpdErr("bad"); if (a === 2) throw e; } }
+        if (typeof F[rel] === "number" && b.length !== F[rel]) throw new UpdErr("bad");
+        P[rel] = b; n++;
+        if (prog) prog(n, keys.length);
+      }
+    };
+    await Promise.all([one(), one(), one(), one(), one(), one()]);
+    return P;
+  }
+
+  // Zip ile dene, olmazsa raw yedeği: { "<yol>": Buffer } (panel/ içeriği)
+  async function fetchPanel(ref, onMsg) {
+    const u = t();
+    let lastErr = null;
+    for (const url of zipUrls(ref)) {
+      try {
+        const buf = await get(url, H, { idle: 25000, total: 150000, prog: (g, tot) => onMsg(tot ? u.dlp(Math.min(99, Math.floor(g * 100 / tot))) : u.dlm(mb(g))) });
+        const files = unzip(buf), P = {};
+        // zipball: "<sahip>-<depo>-<sha>/panel/..." -> panel içeriği
+        Object.keys(files).forEach((k) => { const m = k.match(/^[^/]+\/panel\/(.+)$/); if (m) P[m[1]] = files[k]; });
+        return P;
+      } catch (e) { lastErr = e; }
+    }
+    try {
+      onMsg(u.alt);
+      return await getRaw(ref, (k, n) => onMsg(u.dlf(k, n)));
+    } catch (e) { throw (e && e.code === "bad") ? e : (lastErr && lastErr.code === "slow" ? lastErr : (e && e.code ? e : new UpdErr("net"))); }
+  }
 
   // ---- ZIP açıcı (GitHub zipball: deflate / store) ----
   function unzip(buf) {
@@ -110,7 +171,7 @@
       let j = null, lastErr = null;
       for (let i = 0; i < REPOS.length && !j; i++) {
         REPO = REPOS[i];
-        try { j = JSON.parse((await get(latestUrl(), H)).toString("utf8")); } catch (e) { lastErr = e; if (!e || e.code !== "notFound") throw e; }
+        try { j = JSON.parse((await get(latestUrl(), H, { idle: 20000, total: 40000 })).toString("utf8")); } catch (e) { lastErr = e; if (!e || e.code !== "notFound") throw e; }
       }
       if (!j) throw lastErr || new UpdErr("notFound");
       localStorage.setItem(LAST, String(Date.now()));
@@ -129,10 +190,7 @@
     const say = (s) => { if (btn) btn.querySelector("span").textContent = s; msg(s); };
     try {
       say(u.dl);
-      const files = unzip(await get(zipUrl(info.ref), H));
-      // zipball: "<sahip>-<depo>-<sha>/panel/..." -> panel içeriği
-      const P = {};
-      Object.keys(files).forEach((k) => { const m = k.match(/^[^/]+\/panel\/(.+)$/); if (m) P[m[1]] = files[k]; });
+      const P = await fetchPanel(info.ref, say);
       const man = P["CSXS/manifest.xml"], cfg = P["js/config.js"];
       if (!man || !cfg || !P["index.html"] || !P["jsx/host.jsx"] || String(cfg).indexOf('"' + info.version + '"') < 0) throw new UpdErr("bad");
       say(u.wr);
