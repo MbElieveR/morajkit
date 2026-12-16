@@ -1,8 +1,8 @@
 {
-  "version": "5.5.1",
-  "ref": "d086b82f76777e5c9711ef7a559624c97a39b808",
+  "version": "5.6.0",
+  "ref": "fb95ded3bf67aeebddefa331dffa3346854cbdb7",
   "notes": {
-    "tr": "Harita: Overpass sunucusu arızalıyken artık 4 yedek sunucu sırayla denenir (arızalı olan atlanır, çalışan hatırlanır), hata satırında Tekrar dene düğmesi; sokak sahnelerinde bina verisi küçültüldü (daha hızlı). Güncelleme: indirme takılırsa yedek adreslerden iner, ilerleme gösterilir, sonsuza kadar beklemez.",
-    "en": "Maps: when an Overpass server is down, 4 servers are now tried in turn (broken ones skipped, the working one remembered), with a Try again button; street scenes fetch less building data (faster). Updates: stalled downloads fall back to backup addresses, progress is shown, and it never waits forever."
+    "tr": "Premiere: hazır MOGRT kütüphanesi. After Effects'te Ayarlar → Premiere şablonlarını hazırla ile bir kere üret (16:9 + 9:16), Kütüphaneyi paketle (.zip) ile paylaş, Premiere'de Kütüphane paketini yükle. Şablonu olan öğe Premiere'de düzenlenebilir MOGRT olarak eklenir, Özelleştir değerleri (yazı, font, renk, sayaç) şablona yazılır; şablonu olmayan öğe hazır klip (MOV) olarak gelir.",
+    "en": "Premiere: ready MOGRT library. Build it once in After Effects (Settings → Prepare Premiere templates, 16:9 + 9:16), share it with Pack library (.zip), load it in Premiere with Load library pack. Items with a template are added as editable MOGRTs with your Customize values (text, font, color, counter) written into them; others come in as ready clips (MOV)."
   }
 }
