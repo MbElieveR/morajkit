@@ -1,8 +1,8 @@
 {
-  "version": "5.5.0",
-  "ref": "dbbf5b125f795d4579652e62639431bb7a960bdf",
+  "version": "5.5.1",
+  "ref": "d086b82f76777e5c9711ef7a559624c97a39b808",
   "notes": {
-    "tr": "Premiere: yazı, tipografi, şekil, sayaç, konum işareti, arka plan, kaplama ve stiller eklemeden önce Özelleştir'den ayarlanıp hazır klip olarak eklenir; kaplama ve stiller seçili ayar katmanına uygulanabilir; Cihazlar yalnız After Effects'te. Yeni: Reklam bandı (yapay zeka bilgilendirme metinleriyle kayan alt bant, her boyutta, iki programda).",
-    "en": "Premiere: texts, typography, shapes, counters, location markers, backgrounds, overlays and looks are customized before insertion and added as ready clips; overlays and looks can be applied to a selected adjustment layer; Devices are After Effects only. New: Disclaimer band (scrolling bottom band with AI disclosure texts, any size, both apps)."
+    "tr": "Harita: Overpass sunucusu arızalıyken artık 4 yedek sunucu sırayla denenir (arızalı olan atlanır, çalışan hatırlanır), hata satırında Tekrar dene düğmesi; sokak sahnelerinde bina verisi küçültüldü (daha hızlı). Güncelleme: indirme takılırsa yedek adreslerden iner, ilerleme gösterilir, sonsuza kadar beklemez.",
+    "en": "Maps: when an Overpass server is down, 4 servers are now tried in turn (broken ones skipped, the working one remembered), with a Try again button; street scenes fetch less building data (faster). Updates: stalled downloads fall back to backup addresses, progress is shown, and it never waits forever."
   }
 }
