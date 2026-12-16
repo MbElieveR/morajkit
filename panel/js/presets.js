@@ -462,6 +462,15 @@ window.MORAJ.device = [
   const K = window.MORAJ; if (!K) return;
   if (!Array.isArray(K.mgtCats)) K.mgtCats = [];
 })();
+// ---- v5.6 mgtlib: konum işaretlerinden kendi hedefini kuran NOKTA öğeleri (pin, callout, 3B etiket, dev yazı, ölçüler) de
+// Premiere şablonu olarak üretilir (jsx/mogrt.jsx MG.make "loc"; host AE.LOC_POINT). Yol / alan / zemin çizgileri kamera ve
+// çizim hedefi ister: şablon olmaz (noMgt), Premiere'de hazır klip.
+(function () {
+  const K = window.MORAJ; if (!K || !Array.isArray(K.mgtCats) || !Array.isArray(K.loc)) return;
+  const PT = ["pin", "pin_radar", "pin_flag", "pin_round", "callout", "label3d", "box3d", "pill3d", "title3d", "stand_text", "ms3_height", "ms3_floors"];
+  if (K.mgtCats.indexOf("loc") < 0) K.mgtCats.push("loc");
+  K.loc.forEach((p) => { if (p && PT.indexOf(p.id) < 0) p.noMgt = true; });
+})();
 // ---- v5.4 mgt2: Elementler (fx) de Premiere şablonu olarak üretilir: tamamen shape katmanı + Kontrol null'ındaki
 // Renk / Slider kontrolleri (Renk 1-2, Gölge Rengi, Parlaklık, Boyut, Hız — fx.jsx'in kendi eklediği) Temel Grafikler özelliği olur.
 // Kaplamalar (overlay) video / doku dosyası kullanır: şablona gömmek büyük dosya demek, Premiere'de klip olarak eklenir.

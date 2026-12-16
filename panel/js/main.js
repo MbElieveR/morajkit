@@ -1074,6 +1074,10 @@
     if (mgtOn(cat)) {
       const m = await window.FluxMGT.place(cat, id, payload(cat, id), (msg) => status(msg, "busy"));
       if (m.res) { res = m.res; if (m.pre) mgtNote = m.pre; } else if (m.note) mgtNote = m.note; // v5.4: şablon eklenemeyip iç içe yedek kullanıldıysa hata notu
+    } else if (isPR && window.FluxMGT && window.FluxMGT.auto && await window.FluxMGT.auto(cat, id)) {
+      // v5.6 mgtlib: "Şablon varsa şablon" — hazır .mogrt + Özelleştir değerleri (P.cx); eklenemezse aşağıdaki hazır klip yolu
+      const m = await window.FluxMGT.placeCx(cat, id, payload(cat, id), null, (msg) => status(msg || t.working, "busy"));
+      if (m.res) res = m.res; else if (m.note) mgtNote = m.note;
     }
     if (res !== undefined) { /* şablon eklendi ya da hata */ }
     else if (isPR && pcOK(cat, id)) {
@@ -1099,7 +1103,7 @@
     c.classList.remove("busy");
     const parts = res.split("|");
     if (parts[0] === "OK") {
-      const w = (parts[2] || "").split(",").filter(Boolean).map((x) => t.warns[x] || x);
+      const w = (parts[2] || "").split(",").filter(Boolean).map((x) => t.warns[x] || (window.FluxMGT && window.FluxMGT.warnText ? window.FluxMGT.warnText(x) : x)); // v5.6: "KOD:sayı"
       if (mgtNote) w.unshift(mgtNote);
       status([t.done(+parts[1])].concat(w).join("  ·  "), w.length ? "warn" : "ok");
       c.classList.add("done"); setTimeout(() => c.classList.remove("done"), 1100);
@@ -1148,6 +1152,10 @@
   // (3) bırakılan klibin "FLUX Klipler" kutusu yerine kök kutuya düşmesi (beklenen: Premiere'in kendi davranışı).
   function pcReady(c) {
     if (mgtOn(c.dataset.cat)) { const p = window.FluxMGT.pathSync(c.dataset.cat, c.dataset.id); if (p) return { path: p, mgt: true }; } // prmgt: şablon dosyası
+    // v5.6 mgtlib: "Şablon varsa şablon" ve özelleştirme yoksa sürüklenen dosya da şablon (.mogrt; değerler Premiere'de yazılamaz)
+    if (isPR && window.FluxMGT && window.FluxMGT.decideSync && pcInfo && !payload(c.dataset.cat, c.dataset.id).cx && window.FluxMGT.decideSync(c.dataset.cat, c.dataset.id, pcInfo.w, pcInfo.h) === "mgt") {
+      const p = window.FluxMGT.pathSync(c.dataset.cat, c.dataset.id); if (p) return { path: p, mgt: true };
+    }
     if (!pcInfo || !window.PRCLIP) return null;
     try { return window.PRCLIP.cached(c.dataset.cat, c.dataset.id, payload(c.dataset.cat, c.dataset.id), pcOpts(c.dataset.cat, pcInfo)); } catch (e) { return null; }
   }

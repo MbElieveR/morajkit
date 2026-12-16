@@ -392,6 +392,23 @@
       const I = await info();
       if (!I || I.err) { say(errText((I && I.err) || "ERR|NOHOST|"), "err"); return; }
       const P = Object.assign(rawP(st.cat, st.id), Object.keys(st.val).length ? { cx: Object.assign({}, st.val) } : {});
+      // v5.6 mgtlib: "Şablon varsa şablon" — hazır .mogrt eklenir, bu çekmecedeki değerler Temel Grafikler özelliklerine yazılır;
+      // şablon yoksa / eklenemezse aşağıdaki hazır klip (MOV) yolu. "Seçili klibi güncelle" her zaman hazır klip.
+      let pre = "";
+      const MG = window.FluxMGT;
+      if (!replace && MG && MG.auto && await MG.auto(st.cat, st.id)) {
+        const m = await MG.placeCx(st.cat, st.id, P, st.F, () => say(t.working, "busy"));
+        if (m.res) {
+          const q = String(m.res).split("|");
+          if (q[0] === "OK") {
+            const w = (q[2] || "").split(",").filter(Boolean).map((x) => (t.warns && t.warns[x]) || (MG.warnText ? MG.warnText(x) : x));
+            say([u.addedTpl || u.added].concat(w).join("  ·  "), w.length ? "warn" : "ok");
+            $$(`.card[data-cat="${st.cat}"][data-id="${st.id}"]`).forEach((c) => { c.classList.add("done"); setTimeout(() => c.classList.remove("done"), 1100); });
+          } else say(errText(m.res), "err");
+          return;
+        }
+        if (m.note) pre = m.note;
+      }
       const r = await PC().render(st.cat, st.id, P, h.pcOpts(st.cat, I), (x) => say(t.pcProg ? t.pcProg(Math.round(x * 100)) : Math.round(x * 100) + "%", "busy"));
       if (r.err) { say(errText(r.err), "err"); return; }
       const run = Object.assign({}, P, { clip: r.path, seqImg: !!r.seqImg, dur: r.dur, clipDur: r.dur, replace: !!replace });
@@ -399,10 +416,11 @@
       const q = res.split("|");
       if (q[0] === "OK") {
         const w = (q[2] || "").split(",").filter(Boolean).filter((x) => !(replace && x === "CLIP_UPDATED")).map((x) => (t.warns && t.warns[x]) || x);
+        if (pre) w.unshift(pre); // v5.6: şablon eklenemedi notu
         say([replace ? u.updated : u.added].concat(w).join("  ·  "), w.length ? "warn" : "ok");
         $$(`.card[data-cat="${st.cat}"][data-id="${st.id}"]`).forEach((c) => { c.classList.add("done"); setTimeout(() => c.classList.remove("done"), 1100); });
         if (replace) info();
-      } else say(errText(res), "err");
+      } else say((pre ? pre + "  ·  " : "") + errText(res), "err");
     } finally { st.busy = false; const d = $("#pcx"); if (d) d.classList.remove("busy"); }
   }
 

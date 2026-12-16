@@ -1815,3 +1815,45 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     });
   }
 })();
+/* ==== v5.6 mgtlib: hazır Premiere şablon kütüphanesi (paketli mgtlib/, .zip paketle / yükle, "Şablon varsa şablon") ==== */
+(function () {
+  const I = window.I18N; if (!I || !I.tr.mgt || !I.en.mgt) return;
+  Object.assign(I.tr.mgt, {
+    placing: "Şablon ekleniyor…", skipped: (n) => n + " şablon zaten vardı, atlandı.",
+    repHead: "FLUX — Premiere şablonları üretim raporu", repSum: (a, s, b) => "Üretilen: " + a + " · Atlanan: " + s + " · Hatalı: " + b, repBad: "Hatalı öğeler:",
+    copyRep: "Raporu kopyala", copied: "Rapor kopyalandı",
+    pack: "Kütüphaneyi paketle (.zip)", unpack: "Kütüphane paketini yükle (.zip)", packT: "Şablon kütüphanesini kaydet", unpackT: "Şablon kütüphanesi paketi seç",
+    openDir: "Klasörü aç", noNode: "Bu panelde dosya erişimi (Node.js) kapalı: paketleme / yükleme yapılamıyor.",
+    packNone: "Paketlenecek şablon yok: önce “Premiere şablonlarını hazırla”.", packErr: "Paket yazılamadı:",
+    packed: (n, p) => n + " şablon paketlendi: " + p, packSkip: (n) => "(" + n + " geçersiz dosya atlandı)",
+    unpackBad: "Paket açılamadı: geçerli bir .zip değil.", unpacked: (n, nm) => n + " şablon yüklendi" + (nm ? " (" + nm + ")" : "") + ".",
+    unpackRej: (n, l) => n + " dosya reddedildi (yalnız düz .mogrt / .json adları kabul edilir): " + l,
+    libCount: (n) => "(" + n + " tanesi eklentiyle gelen hazır kütüphaneden)",
+    libHelpAE: "Ürettiğin şablonları tek .zip'e paketleyip paylaşabilirsin; başka bir bilgisayarda (Premiere ya da After Effects) “Kütüphane paketini yükle” ile açılır. Yalnız düz .mogrt / .json dosyaları alınır.",
+    libHelpPR: "After Effects'te üretilmiş bir FLUX şablon paketini (.zip) yükle: şablonlar bu bilgisayarın kullanıcı klasörüne açılır. Eklentiyle gelen hazır kütüphane varsa ayrıca yüklemen gerekmez.",
+    useL: "Ekleme", use: { tpl: "Şablon varsa şablon (önerilen)", clip: "Her zaman hazır klip" },
+    prHelp: "Hazır şablonlar (.mogrt) bir kez After Effects'te Temel Grafikler ile üretilir; Premiere'de After Effects'in açık olması gerekmez. Öğenin şablonu varsa (sekans boyutunda ya da en yakın oranda) şablon eklenir ve Özelleştir'deki değerler klibe yazılır; yoksa hazır video klip eklenir. Eklenen klibi seçip Özelleştir'den ya da Temel Grafikler panelinden düzenle."
+  });
+  Object.assign(I.en.mgt, {
+    placing: "Adding the template…", skipped: (n) => n + " templates already existed and were skipped.",
+    repHead: "FLUX — Premiere templates build report", repSum: (a, s, b) => "Built: " + a + " · Skipped: " + s + " · Failed: " + b, repBad: "Failed items:",
+    copyRep: "Copy report", copied: "Report copied",
+    pack: "Pack library (.zip)", unpack: "Load library pack (.zip)", packT: "Save the template library", unpackT: "Choose a template library pack",
+    openDir: "Open folder", noNode: "File access (Node.js) is off in this panel: packing / loading isn't available.",
+    packNone: "No templates to pack: run “Prepare Premiere templates” first.", packErr: "Couldn't write the pack:",
+    packed: (n, p) => n + " templates packed: " + p, packSkip: (n) => "(" + n + " invalid files skipped)",
+    unpackBad: "Couldn't open the pack: not a valid .zip.", unpacked: (n, nm) => n + " templates loaded" + (nm ? " (" + nm + ")" : "") + ".",
+    unpackRej: (n, l) => n + " files rejected (only plain .mogrt / .json names are accepted): " + l,
+    libCount: (n) => "(" + n + " from the library bundled with the extension)",
+    libHelpAE: "Pack the templates you built into one .zip to share them; on another computer (Premiere or After Effects) open it with “Load library pack”. Only plain .mogrt / .json files are taken.",
+    libHelpPR: "Load a FLUX template pack (.zip) made in After Effects: the templates are unpacked into this computer's user folder. If the extension came with a bundled library you don't need to load it.",
+    useL: "Adding", use: { tpl: "Template if available (recommended)", clip: "Always ready clip" },
+    prHelp: "Ready templates (.mogrt) are built once in After Effects with Essential Graphics; After Effects doesn't need to be open in Premiere. If an item has a template (in the sequence size or the closest aspect) the template is added and your Customize values are written to the clip; otherwise a ready video clip is added. Select the added clip and edit it in Customize or the Essential Graphics panel."
+  });
+  Object.assign(I.tr.warns, { MGT_CX_PART: (n) => (n || "Bazı") + " özelleştirme şablona uygulanamadı (şablonda karşılığı yok): klibi Temel Grafikler'den düzenle ya da “Her zaman hazır klip” seç" });
+  Object.assign(I.en.warns, { MGT_CX_PART: (n) => (n || "Some") + " customizations couldn't be applied to the template (no matching property): edit the clip in Essential Graphics or choose “Always ready clip”" });
+  if (I.tr.pcx && I.en.pcx) {
+    I.tr.pcx.addedTpl = "Düzenlenebilir şablon (.mogrt) sekansa eklendi, ayarlar Temel Grafikler'e yazıldı.";
+    I.en.pcx.addedTpl = "Editable template (.mogrt) added to the sequence; settings were written to Essential Graphics.";
+  }
+})();

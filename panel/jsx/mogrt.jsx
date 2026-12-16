@@ -8,6 +8,8 @@
  *   özelliklerini Özelleştir paneli için okur / yazar (trackItem.getMGTComponent()). After Effects açıksa
  *   BridgeTalk ile eksik şablonu ürettirebilir.
  * Önbellek: Folder.userData/FLUX/mogrt/v1/<tür>_<kimlik>_<G>x<Y>.mogrt + aynı adlı .json (özellik listesi).
+ *   v5.6 mgtlib: ikinci kök <eklenti>/mgtlib/v1/ (kurulum paketiyle gelen HAZIR kütüphane, salt okunur). Premiere'de arama
+ *   sırası kullanıcı önbelleği -> paketli kütüphane; eklerken Özelleştir değerleri (A.writes) MG.applyCx ile yazılır.
  *   Folder.userData işletim sisteminin kullanıcı veri klasörüdür (Windows: %APPDATA%, macOS: ~/Library/Application
  *   Support); ExtendScript'te uygulamadan bağımsızdır, AE ve Premiere aynı klasörü görür.
  * Panel: Moraj.mgt(op, A) -> "OK|..." / "ERR|kod|ayrıntı"; Premiere'de Moraj.cust('read2' / 'write2') buraya yönlenir.
@@ -147,6 +149,31 @@ Moraj.ext("mogrt", function (AE, H) {
     // js/prmgt.js ile AYNI kural
     MG.key = function (cat, id, W, Hh) { return (String(cat) + "_" + String(id) + "_" + Math.round(W) + "x" + Math.round(Hh)).replace(/[^A-Za-z0-9_\-]/g, "_"); };
     MG.path = function (key, ext) { return String(MG.dir(false).fsName).replace(/\\/g, "/") + "/" + key + (ext || ".mogrt"); };
+    // ------------------------------------------------------------------
+    //  v5.6 mgtlib: eklenti klasöründeki PAKETLİ kütüphane <eklenti>/mgtlib/<VER>/ (aynı ad düzeni, .mogrt + .json).
+    //  Arama sırası: kullanıcı önbelleği (MG.dir) -> paketli kütüphane. Paketli klasör salt okunur olabilir: ASLA yazılmaz,
+    //  silinmez, onarılmaz. Eklenti yolu: panel her çağrıda A.ext verir; yoksa bu dosyanın yolundan (<eklenti>/jsx/mogrt.jsx).
+    // ------------------------------------------------------------------
+    MG.EXT = "";
+    try {
+        var fn0 = String($.fileName || "");
+        if (/mogrt\.jsx$/i.test(fn0)) { MG.EXT = String((new File(fn0)).parent.parent.fsName).replace(/\\/g, "/"); }
+    } catch (eExt) { MG.EXT = ""; }
+    MG.setExt = function (p) {
+        p = String(p || "").replace(/\\/g, "/").replace(/\/+$/, "");
+        if (p && p !== MG.EXT) { MG.EXT = p; MG.manCache = {}; }
+    };
+    MG.libBase = function () { return MG.EXT ? MG.EXT + "/mgtlib/" + MG.VER : ""; };
+    MG.libDir = function () { var b = MG.libBase(); return b ? new Folder(b) : null; };
+    MG.libPath = function (key, ext) { var b = MG.libBase(); return b ? b + "/" + key + (ext || ".mogrt") : ""; };
+    // Yerleştirilecek dosya: geçerli kullanıcı dosyası -> geçerli paketli dosya -> (ikisi de yoksa) kullanıcı yolu
+    MG.find = function (key) {
+        var u = MG.path(key), su = MG.stat(u), lp, sl;
+        if (MG.valid(su)) { return { path: u, st: su, lib: false }; }
+        lp = MG.libPath(key);
+        if (lp) { sl = MG.stat(lp); if (MG.valid(sl)) { return { path: lp, st: sl, lib: true, ust: su }; } }
+        return { path: u, st: su, lib: false };
+    };
     MG.readText = function (path) {
         var f = new File(path), s = null;
         if (!f.exists) { return null; }
@@ -240,27 +267,49 @@ Moraj.ext("mogrt", function (AE, H) {
         return s;
     };
     MG.manCache = {};
+    MG.manRead = function (path) {
+        var s = path ? MG.readText(path) : null, o = null;
+        if (s) { try { o = MG.parse(s); } catch (e) { o = null; } }
+        return (o && typeof o === "object" && !isArr(o)) ? o : null;
+    };
+    // Özellik listesi: kullanıcı önbelleği, yoksa paketli kütüphane (v5.6)
     MG.man = function (key) {
         if (MG.manCache[key]) { return MG.manCache[key]; }
-        var s = MG.readText(MG.path(key, ".json")), o = null;
-        if (s) { try { o = MG.parse(s); } catch (e) { o = null; } }
+        var o = MG.manRead(MG.path(key, ".json"));
+        if (!o) { o = MG.manRead(MG.libPath(key, ".json")); }
         if (o) { MG.manCache[key] = o; }
         return o;
     };
-    // Premiere: şablon adından (Temel Grafikler bileşeninin görünen adı) özellik listesi
+    // Premiere: şablon adından (Temel Grafikler bileşeninin görünen adı) özellik listesi (iki kök)
     MG.manByTpl = function (tpl) {
-        var d = MG.dir(false), fs, i, k, m;
+        var roots = [MG.dir(false), MG.libDir()], fs, i, j, k, m, d;
         tpl = String(tpl || "");
         for (k in MG.manCache) { if (MG.manCache.hasOwnProperty(k) && MG.manCache[k].tpl === tpl) { return MG.manCache[k]; } }
-        if (!d.exists) { return null; }
-        try { fs = d.getFiles("*.json") || []; } catch (e) { fs = []; }
-        for (i = 0; i < fs.length; i++) {
-            k = String(fs[i].name).replace(/\.json$/i, "");
-            if (MG.manCache[k]) { continue; }
-            m = MG.man(k);
-            if (m && m.tpl === tpl) { return m; }
+        for (j = 0; j < roots.length; j++) {
+            d = roots[j];
+            if (!d || !d.exists) { continue; }
+            try { fs = d.getFiles("*.json") || []; } catch (e) { fs = []; }
+            for (i = 0; i < fs.length; i++) {
+                k = MG.dname(fs[i]).replace(/\.json$/i, "");
+                if (MG.manCache[k]) { continue; }
+                m = MG.man(k);
+                if (m && m.tpl === tpl) { return m; }
+            }
         }
         return null;
+    };
+    // Paketli kütüphanenin anahtarları (salt okunur: onarım / silme yok)
+    MG.libKeys = function () {
+        var d = MG.libDir(), out = [], fs, i, nm, len;
+        if (!d || !d.exists) { return out; }
+        try { fs = d.getFiles("*.mogrt") || []; } catch (e) { fs = []; }
+        for (i = 0; i < fs.length; i++) {
+            if (MG.isDir(fs[i])) { continue; }
+            nm = MG.dname(fs[i]).replace(/\.mogrt$/i, "");
+            try { len = Number(fs[i].length) || 0; } catch (eL) { len = 0; }
+            if (len > 0 && /^[A-Za-z0-9_\-]+$/.test(nm)) { out.push(nm); }
+        }
+        return out;
     };
     MG.list = function () {
         var d = MG.dir(false), keys = [], bad = [], fixed = [], fs, i, bt = false, api = false, nm, len;
@@ -273,6 +322,12 @@ Moraj.ext("mogrt", function (AE, H) {
                 if (len > 0) { keys.push(nm); } else { bad.push(nm); }
             }
         }
+        var ukeys = keys.slice(0), lkeys = MG.libKeys(), seen = {}, all = [];
+        for (i = 0; i < ukeys.length; i++) { seen[ukeys[i]] = 1; all.push(ukeys[i]); }
+        for (i = 0; i < lkeys.length; i++) { if (!seen[lkeys[i]]) { seen[lkeys[i]] = 1; all.push(lkeys[i]); } }
+        keys = all;
+        var locIds = [], q;
+        try { if (AE.LOC_POINT) { for (q in AE.LOC_POINT) { if (AE.LOC_POINT.hasOwnProperty(q)) { locIds.push(q); } } } } catch (eLP) { locIds = []; }
         if (APP === "premierepro") {
             try { bt = typeof BridgeTalk !== "undefined" && !!BridgeTalk.isRunning && !!BridgeTalk.isRunning("aftereffects"); } catch (eB) { bt = false; }
             try { var sq = app.project.activeSequence; api = !!(sq && typeof sq.importMGT === "function"); } catch (eA) { api = false; }
@@ -281,7 +336,9 @@ Moraj.ext("mogrt", function (AE, H) {
         }
         var pv = "";
         try { pv = String(app.version); } catch (eV2) { pv = ""; }
-        return { dir: String(d.fsName).replace(/\\/g, "/"), ver: MG.VER, app: APP, appVer: pv, keys: keys, bad: bad, fixed: fixed, bt: bt, api: api };
+        var lb = MG.libDir();
+        return { dir: String(d.fsName).replace(/\\/g, "/"), ver: MG.VER, app: APP, appVer: pv, keys: keys, ukeys: ukeys, lkeys: lkeys,
+            lib: lb && lb.exists ? MG.libBase() : "", ext: MG.EXT, loc: locIds, bad: bad, fixed: fixed, bt: bt, api: api };
     };
 
     // ------------------------------------------------------------------
@@ -304,6 +361,12 @@ Moraj.ext("mogrt", function (AE, H) {
             return;
         }
         if (cat === "shape") { AE.shape(comp, Q, warns); return; }
+        // v5.6 mgtlib: konum işaretleri — yalnız kendi hedefini (otomatik null) kuran nokta öğeleri (pin, callout, 3B etiket...)
+        if (cat === "loc") {
+            if (!AE.LOC_POINT || !AE.LOC_POINT[Q.id] || typeof AE.loc !== "function") { throw new Fail("MGT_CAT", "loc:" + Q.id); }
+            AE.loc(comp, [], Q, warns);
+            return;
+        }
         if (cat !== "mogrt" && AE.MOD[cat]) { AE.MOD[cat](comp, Q, warns, []); return; }
         if (inArr(AE.MODS, cat)) { throw new Fail("NO_MOD", cat); }
         throw new Fail("MGT_CAT", cat);
@@ -336,7 +399,7 @@ Moraj.ext("mogrt", function (AE, H) {
         var add = function (p, nm, k, g, r, ex) {
             if (!p) { return false; }
             if (pre[nm]) {
-                if (!entry(nm)) { var e0 = { n: nm, k: k, g: g, r: r, p: curPart }; if (ex) { e0.min = ex.min; e0.max = ex.max; } out.push(e0); }
+                if (!entry(nm)) { var e0 = { n: nm, k: k, g: g, r: r, p: curPart, ln: curLn }; if (ex) { e0.min = ex.min; e0.max = ex.max; } out.push(e0); }
                 return false;
             }
             if (used[nm] || !MG.can(p, tpl)) { return false; }
@@ -347,7 +410,7 @@ Moraj.ext("mogrt", function (AE, H) {
             } catch (eA) { ok = false; }
             if (!ok) { return false; }
             used[nm] = 1;
-            var e = { n: nm, k: k, g: g, r: r, p: curPart };
+            var e = { n: nm, k: k, g: g, r: r, p: curPart, ln: curLn }; // v5.6: ln = katman adı (Premiere eşlemesi, js/mgtlib.js)
             if (ex) { e.min = ex.min; e.max = ex.max; }
             out.push(e);
             return true;
@@ -358,9 +421,10 @@ Moraj.ext("mogrt", function (AE, H) {
             while (used[c] && k < 40) { c = b + " " + (k++); }
             return c;
         };
-        var texts = 0, vec = 0, X, nmT, mine = {}, curPart = "";
+        var texts = 0, vec = 0, X, nmT, mine = {}, curPart = "", curLn = "";
         for (i = 1; i <= tpl.numLayers; i++) {
             X = tpl.layer(i);
+            try { curLn = String(X.name); } catch (eLn) { curLn = ""; }
             var guide = false;
             try { guide = !!X.guideLayer; } catch (eg) { guide = false; }
             // Parça (Özelleştir'in etiket bağlamı) ve grup adı: ana şekil / yazı / kutu / imleç / sayaç
@@ -672,6 +736,11 @@ Moraj.ext("mogrt", function (AE, H) {
         if (!seq) { throw new Fail("NO_SEQ"); }
         var key = String(A.key || ""), path = MG.path(key), st = MG.stat(path);
         if (key && st.dir) { MG.fixLegacy(key); st = MG.stat(path); }
+        // v5.6 mgtlib: kullanıcı önbelleğinde geçerli dosya yoksa paketli kütüphane (salt okunur)
+        if (key && !MG.valid(st)) {
+            var FD = MG.find(key);
+            if (FD.lib) { if (st.ex && !st.dir) { MG.drop(key); } path = FD.path; st = FD.st; }
+        }
         if (!key || !st.ex) { throw new Fail("MGT_MISSING", key); }
         if (!MG.valid(st)) { MG.drop(key); throw new Fail("MGT_BAD", key + " — " + MG.desc(st)); }
         if (typeof seq.importMGT !== "function") { throw new Fail("MGT_API_PR"); }
@@ -690,15 +759,34 @@ Moraj.ext("mogrt", function (AE, H) {
         try { pv = String(app.version); } catch (eV) { pv = "?"; }
         if (!ti) {
             // Premiere klibi betik döndükten sonra ekleyebilir: panel kısa süre sonra 'seek' ile yeniden bakar
-            MG.pend = { key: key, s: s0, seq: String(seq.sequenceID || seq.name || "") };
+            MG.pend = { key: key, s: s0, seq: String(seq.sequenceID || seq.name || ""), writes: A.writes || null };
             throw new Fail("MGT_IMPORT", key + " — " + MG.desc(st) + ", Premiere " + pv + ", iz V" + (vi + 1) + (MG.locked(tr) ? " (kilitli)" : "") +
                 ", imleç " + (Math.round(t * 100) / 100) + " sn, denemeler: " + log.join("; "));
         }
         MG.pend = null;
         if (k > 1) { warns.push("MGT_RETRY"); }
         MG.fit(seq, ti, M, warns);
+        var cxf = MG.applyCx(ti, A.writes, warns);
         try { ti.setSelected(true, true); } catch (eSel) { }
-        return "OK|1|" + H.uniq(warns).join(",");
+        return "OK|1|" + H.uniq(warns).join(",") + cxf;
+    };
+    // v5.6 mgtlib: eklenen şablon klibine Premiere Özelleştir değerleri (panel js/mgtlib.js FluxMgtLib.mapCx üretir).
+    //   writes: [{n: özellik adı (Temel Grafikler), a: "x"|"font"|"fs"|"c"|"n"|"b"|"t", v: değer, key: cx anahtarı}]
+    //   Ad -> getMGTComponent().properties dizini çözülür, yazma MG.writeMc (Özelleştir'in M:<i>:<alan> yolu).
+    //   Dönüş: "" ya da "|cxfail=<anahtar,anahtar>" (yazılamayan cx anahtarları; panel MGT_CX_PART uyarısına çevirir)
+    MG.applyCx = function (ti, writes, warns) {
+        if (!writes || !isArr(writes) || !writes.length) { return ""; }
+        var mc = MG.mgc(ti), idx = {}, W = [], bad = [], i, n = 0, nm, w;
+        try { n = mc ? mc.properties.numItems : 0; } catch (eN) { n = 0; }
+        for (i = 0; i < n; i++) { try { nm = String(mc.properties[i].displayName); if (idx[nm] === undefined) { idx[nm] = i; } } catch (eD) { } }
+        for (i = 0; i < writes.length; i++) {
+            w = writes[i] || {};
+            if (!mc || idx[String(w.n)] === undefined) { if (w.key && !inArr(bad, String(w.key))) { bad.push(String(w.key)); } continue; }
+            W.push({ id: "M:" + idx[String(w.n)] + ":" + String(w.a || ""), v: w.v, key: w.key });
+        }
+        var R = mc ? MG.writeMc(mc, W, warns) : { fail: [] };
+        for (i = 0; i < R.fail.length; i++) { if (R.fail[i].key && !inArr(bad, String(R.fail[i].key))) { bad.push(String(R.fail[i].key)); } }
+        return bad.length ? "|cxfail=" + bad.join(",").replace(/\|/g, "_") : "";
     };
     // Gecikmeli eklenen şablon klibi (MGT_IMPORT'tan sonra panel çağırır)
     MG.seek = function () {
@@ -709,8 +797,9 @@ Moraj.ext("mogrt", function (AE, H) {
         if (!ti) { throw new Fail("MGT_IMPORT", P0.key + " — gecikmeli de eklenmedi"); }
         MG.pend = null;
         MG.fit(seq, ti, MG.man(P0.key), warns);
+        var cxf = MG.applyCx(ti, P0.writes, warns);
         try { ti.setSelected(true, true); } catch (eSel) { }
-        return "OK|1|" + H.uniq(warns).join(",");
+        return "OK|1|" + H.uniq(warns).join(",") + cxf;
     };
     // After Effects açıksa eksik şablonu BridgeTalk ile ürettir (yanıt beklenmez; panel önbellek dosyasını yoklar)
     MG.bt = function (A) {
@@ -1050,37 +1139,42 @@ Moraj.ext("mogrt", function (AE, H) {
         } else { return false; }
         return true;
     };
-    MG.prWrite = function (W) {
-        var ti = MG.prItem(), mc0 = MG.mgc(ti), n = 0, warns = [], i, mc;
-        if (!mc0 && !MG.nestOf(ti)) { throw new Fail("PR_CUST_NOMGT"); }
+    // Tek bileşene (mc) yazma; W: [{id: "M:<i>:<alan>[:<sekans>:<iz>:<klip>]", v}] -> {n: yazılan, fail: [yazılamayan w]}
+    //   (v5.6: Özelleştir yazma yolu MG.prWrite ile şablon eklerken cx uygulaması MG.applyCx ortak kullanır)
+    MG.writeMc = function (mc0, W, warns) {
+        var n = 0, fail = [], i, mc;
         for (i = 0; i < W.length; i++) {
-            var w = W[i], a = String(w.id || "").split(":"), p = null;
+            var w = W[i], a = String(w.id || "").split(":"), p = null, done = false;
             if (a[0] !== "M") { continue; }
             mc = mc0;
             // İç içe sekans parçası: M:<özellik>:<alan>:<sekans>:<iz>:<klip>
             if (a.length >= 6) {
                 try { mc = MG.mgc(app.project.sequences[Number(a[3])].videoTracks[Number(a[4])].clips[Number(a[5])]); } catch (eN) { mc = null; }
             }
-            if (!mc) { continue; }
-            try { p = mc.properties[Number(a[1])]; } catch (eP) { p = null; }
-            if (!p) { continue; }
-            try {
-                if (a[2] === "x" || a[2] === "font" || a[2] === "fs") {
-                    var raw = p.getValue(), o = MG.stJSON(raw);
-                    if (o) { if (MG.stSet(o, a[2], w.v)) { p.setValue(MG.str(o), true); } }
-                    else if (a[2] === "x") { p.setValue(String(w.v), true); }
-                    else { continue; }
-                } else if (a[2] === "c") {
-                    var c = AE.rgb(w.v, [1, 1, 1]);
-                    p.setColorValue(255, Math.round(c[0] * 255), Math.round(c[1] * 255), Math.round(c[2] * 255), true);
-                } else if (a[2] === "n") { p.setValue(Number(w.v) || 0, true); }
-                else if (a[2] === "b") { p.setValue(!!w.v, true); }
-                else if (a[2] === "t") { p.setValue(String(w.v), true); }
-                else { continue; }
-                n++;
-            } catch (eW) { warns.push("CUST_FAIL"); }
+            if (mc) { try { p = mc.properties[Number(a[1])]; } catch (eP) { p = null; } }
+            if (p) {
+                try {
+                    if (a[2] === "x" || a[2] === "font" || a[2] === "fs") {
+                        var raw = p.getValue(), o = MG.stJSON(raw);
+                        if (o) { if (MG.stSet(o, a[2], w.v)) { p.setValue(MG.str(o), true); done = true; } }
+                        else if (a[2] === "x") { p.setValue(String(w.v), true); done = true; }
+                    } else if (a[2] === "c") {
+                        var c = AE.rgb(w.v, [1, 1, 1]);
+                        p.setColorValue(255, Math.round(c[0] * 255), Math.round(c[1] * 255), Math.round(c[2] * 255), true); done = true;
+                    } else if (a[2] === "n") { p.setValue(Number(w.v) || 0, true); done = true; }
+                    else if (a[2] === "b") { p.setValue(!!w.v, true); done = true; }
+                    else if (a[2] === "t") { p.setValue(String(w.v), true); done = true; }
+                } catch (eW) { warns.push("CUST_FAIL"); done = false; }
+            }
+            if (done) { n++; } else { fail.push(w); }
         }
-        return n + "|" + H.uniq(warns).join(",");
+        return { n: n, fail: fail };
+    };
+    MG.prWrite = function (W) {
+        var ti = MG.prItem(), mc0 = MG.mgc(ti), warns = [];
+        if (!mc0 && !MG.nestOf(ti)) { throw new Fail("PR_CUST_NOMGT"); }
+        var R = MG.writeMc(mc0, W, warns);
+        return R.n + "|" + H.uniq(warns).join(",");
     };
 
     // ------------------------------------------------------------------
@@ -1094,15 +1188,18 @@ Moraj.ext("mogrt", function (AE, H) {
     };
     H.hook.mgt = function (op, A) {
         A = A || {};
+        if (A.ext) { MG.setExt(A.ext); }
         return wrap(function () {
             if (op === "list") { return "OK|" + MG.str(MG.list()); }
-            if (op === "has") { return "OK|" + (MG.valid(MG.stat(MG.path(String(A.key || "")))) ? "1" : "0"); }
+            if (op === "has") { return "OK|" + (MG.valid(MG.find(String(A.key || "")).st) ? "1" : "0"); }
+            if (op === "man") { var Mn = MG.man(String(A.key || "")); return Mn ? "OK|" + MG.str(Mn) : "ERR|MGT_MISSING|" + String(A.key || ""); }
+            if (op === "flush") { MG.manCache = {}; return "OK|"; }
             if (op === "build") { return MG.build(A); }
             if (op === "place") { return MG.place(A); }
             if (op === "seek") { return MG.seek(); }
             if (op === "err") { return "OK|" + String(MG.lastErr || ""); }
             if (op === "nest") { return MG.nest(A); }
-            if (op === "stat") { var S = MG.stat(MG.path(String(A.key || ""))); return "OK|" + (MG.valid(S) ? "1" : "0") + "|" + MG.desc(S); }
+            if (op === "stat") { var S = MG.find(String(A.key || "")).st; return "OK|" + (MG.valid(S) ? "1" : "0") + "|" + MG.desc(S); }
             if (op === "bt") { return MG.bt(A); }
             if (op === "key") { return "OK|" + MG.key(A.cat, A.id, A.W, A.H); }
             throw new Fail("UNKNOWN", "mgt:" + op);
