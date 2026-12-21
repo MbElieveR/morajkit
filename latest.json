@@ -1,8 +1,8 @@
 {
-  "version": "5.6.0",
-  "ref": "fb95ded3bf67aeebddefa331dffa3346854cbdb7",
+  "version": "5.7.0",
+  "ref": "6d1a2144190dc3f9e7066c777f1c64f8730de08a",
   "notes": {
-    "tr": "Premiere: hazır MOGRT kütüphanesi. After Effects'te Ayarlar → Premiere şablonlarını hazırla ile bir kere üret (16:9 + 9:16), Kütüphaneyi paketle (.zip) ile paylaş, Premiere'de Kütüphane paketini yükle. Şablonu olan öğe Premiere'de düzenlenebilir MOGRT olarak eklenir, Özelleştir değerleri (yazı, font, renk, sayaç) şablona yazılır; şablonu olmayan öğe hazır klip (MOV) olarak gelir.",
-    "en": "Premiere: ready MOGRT library. Build it once in After Effects (Settings → Prepare Premiere templates, 16:9 + 9:16), share it with Pack library (.zip), load it in Premiere with Load library pack. Items with a template are added as editable MOGRTs with your Customize values (text, font, color, counter) written into them; others come in as ready clips (MOV)."
+    "tr": "After Effects: Tüm kütüphaneyi üret — ayrı yapım projesinde çalışır (kaydet penceresi yok, projene dokunmaz), çökerse kaldığı yerden devam eder, tüm düzenlenebilir öğeleri kapsar, kapsam raporu verir ve bitince zipi Masaüstüne yazar. Cihazlar: Düz Ekran ve TV Ekranı eklendi.",
+    "en": "After Effects: Build full library — separate build project (no save dialogs, your project untouched), resumes after a crash, covers every editable item, shows a coverage report and writes a zip to the Desktop. Devices: Flat Screen and TV Screen added."
   }
 }
