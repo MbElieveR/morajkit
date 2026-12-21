@@ -20,7 +20,7 @@ Moraj.ext("device", function (AE, H) {
     function q(s) { return "\"" + String(s).replace(/\\/g, "\\\\").replace(/"/g, "\\\"") + "\""; }
     var KAPPA = 0.5523;
 
-    var DEVN = { phone: "Telefon", tablet: "Tablet", watch: "Saat", laptop: "Laptop", monitor: "Monitör" };
+    var DEVN = { phone: "Telefon", tablet: "Tablet", watch: "Saat", laptop: "Laptop", monitor: "Monitör", screen: "Ekran", tv: "TV" };
     // dev: cihaz(lar); mo: giriş hareketi (rise: alttan yükselme, spin: Y ekseninde dönerek); amp: Salınım (yüzme, derece);
     // yaw: Eğim (Y açısı, derece); scroll: ekran içeriği yukarı kayar; lid: laptop kapağı açılır; rot: dikey/yatay seçilebilir
     var ITEMS = {
@@ -34,7 +34,9 @@ Moraj.ext("device", function (AE, H) {
         dv_laptop:       { nm: "Laptop",             dev: "laptop",  mo: "rise", amp: 0, yaw: 0 },
         dv_laptop_open:  { nm: "Açılan Laptop",      dev: "laptop",  mo: "rise", amp: 0, yaw: 0, lid: true },
         dv_monitor:      { nm: "Monitör",            dev: "monitor", mo: "rise", amp: 0, yaw: 0 },
-        dv_duo:          { nm: "Laptop ve Telefon",  dev: "duo",     mo: "rise", amp: 2.5, yaw: 0 }
+        dv_duo:          { nm: "Laptop ve Telefon",  dev: "duo",     mo: "rise", amp: 2.5, yaw: 0 },
+        dv_screen:       { nm: "Düz Ekran",          dev: "screen",  mo: "none", amp: 0, yaw: 0 },
+        dv_tv:           { nm: "TV Ekranı",          dev: "tv",      mo: "rise", amp: 0, yaw: 0 }
     };
     // Renk seçenekleri: gövde, çerçeve (ön cam), kayış
     var COLS = {
@@ -45,7 +47,7 @@ Moraj.ext("device", function (AE, H) {
     var PACE = { slow: { A: 1.6, hz: 70 }, med: { A: 1.2, hz: 100 }, fast: { A: 0.85, hz: 140 } };
     var SIZE = { s: 82, m: 100, l: 115 };
     // Giriş hareketinin başlangıç açıları (Y, X, Z)
-    var ENTRY = { rise: [-16, -10, 3], spin: [-200, 0, 0], slide: [-36, 0, -4] };
+    var ENTRY = { rise: [-16, -10, 3], spin: [-200, 0, 0], slide: [-36, 0, -4], none: [0, 0, 0] };
 
     // ------------------------------------------------------------------
     // Cihaz geometrisi (birim: dikey cihazın yerel pikselleri; 0,0 = gövde merkezi)
@@ -79,6 +81,16 @@ Moraj.ext("device", function (AE, H) {
             return { dev: dev, bw: 1040, bh: 640, br: 16, rim: 3, T: 22, sw: 1000, sh: 562.5, sr: 4, sx: 0, sy: -18.75, ew: 1920, eh: 1080,
                 cam: { k: "dot", x: 0, y: -310, d: 7 }, btn: [], back: [{ k: "rr", x: 0, y: 40, w: 300, h: 300, r: 40, c: "mod" }],
                 fit: [0.8, 0.78] };
+        }
+        // Düz ekran: ince çerçeveli 16:9 panel, ayaksız, durağan
+        if (dev === "screen") {
+            return { dev: dev, bw: 1016, bh: 578.5, br: 5, rim: 1, T: 5, sw: 1000, sh: 562.5, sr: 2, sx: 0, sy: 0, ew: 1920, eh: 1080,
+                cam: null, btn: [], back: [], fit: [0.86, 0.86] };
+        }
+        // TV: ince üst/yan çerçeve, kalın alt çerçeve, iki ayak
+        if (dev === "tv") {
+            return { dev: dev, bw: 1100, bh: 640, br: 6, rim: 2, T: 16, sw: 1080, sh: 607.5, sr: 2, sx: 0, sy: -6, ew: 1920, eh: 1080,
+                cam: null, btn: [], back: [{ k: "rr", x: 0, y: 30, w: 620, h: 380, r: 24, c: "mod" }], fit: [0.84, 0.8] };
         }
         // laptop kapağı (lid): 0,0 = kapak merkezi; menteşe kapağın alt kenarında
         return { dev: "laptop", bw: 1000, bh: 640, br: 22, rim: 3, T: 12, sw: 920, sh: 575, sr: 7, sx: 0, sy: -0.5, ew: 1920, eh: 1200,
@@ -486,6 +498,21 @@ Moraj.ext("device", function (AE, H) {
         fillX(S, g, [0.2, 0.2, 0.22], tone(body, 0.76));
         return S;
     }
+    // TV ayakları: panelin iki ucunda eğik ayaklar
+    function tvFeet(B, o, par, pos, sfx) {
+        var R = B.R, body = R("Gövde Rengi"), g, k, xs = [-o.bw * 0.36, o.bw * 0.36];
+        var S = shp(B, "Ayaklar" + sfx, par, pos);
+        for (k = 0; k < 2; k++) {
+            var x = xs[k], d = k ? 1 : -1;
+            g = AE.grp(S, "Ayak " + (k + 1));
+            AE.sPath(S, g, [[x - 10, 0], [x + 10, 0], [x + 10 + d * 46, 74], [x - 10 + d * 46, 74]], null, null, true);
+            fillX(S, g, [0.2, 0.2, 0.22], tone(body, 0.8));
+            g = AE.grp(S, "Taban " + (k + 1));
+            rr(S, g, x + d * 46, 76, 110, 8, 4);
+            fillX(S, g, [0.2, 0.2, 0.22], tone(body, 0.9));
+        }
+        return S;
+    }
     // Zemin gölgesi: 2D, en altta; cihazın taban noktasını izler
     function shadow(B, rig, floorY, w) {
         var R = B.R, S = AE.flat(B.C, "Gölge" + rig.sfx), g;
@@ -512,7 +539,8 @@ Moraj.ext("device", function (AE, H) {
     // ------------------------------------------------------------------
     function timing(B, mo, dl) {
         var R = B.R, s = "var A = Math.max(0, " + R("Animasyon Süresi") + "), t0 = " + N(dl) + " * A;\n";
-        if (mo === "spin") { s += "var d = A * 1.5;\nvar u = d > 0 ? Math.min(1, Math.max(0, (time - t0) / d)) : 1;\nvar e = 1 - Math.pow(1 - u, 4);\n"; }
+        if (mo === "none") { s += "var d = 0, u = 1, e = 1;\n"; }
+        else if (mo === "spin") { s += "var d = A * 1.5;\nvar u = d > 0 ? Math.min(1, Math.max(0, (time - t0) / d)) : 1;\nvar e = 1 - Math.pow(1 - u, 4);\n"; }
         else { s += "var d = A;\nvar u = d > 0 ? Math.min(1, Math.max(0, (time - t0) / d)) : 1;\nvar e = 1 - Math.pow(1 - u, 3);\n"; }
         return s + "var P = 6 / Math.max(0.05, " + R("Hız") + " / 100), w = 2 * Math.PI * time / P, am = " + R("Salınım") + ";\n";
     }
@@ -566,6 +594,12 @@ Moraj.ext("device", function (AE, H) {
             stand(B, o, EL, [0, py + o.bh / 2, o.T + 6], sfx);
             panel(B, o, EL, [0, py], sfx, EC);
             floorY = tot / 2 - 4; sw = 420;
+        } else if (dev === "tv") {
+            var tt = o.bh + 80, ty = -tt / 2 + o.bh / 2;
+            rig.bw = o.bw; rig.bh = tt;
+            tvFeet(B, o, EL, [0, ty + o.bh / 2 - 4, o.T / 2], sfx);
+            panel(B, o, EL, [0, ty], sfx, EC);
+            floorY = tt / 2 - 4; sw = o.bw * 0.9;
         } else {
             rig.bw = o.box ? o.box[0] : o.bw; rig.bh = o.box ? o.box[1] : o.bh;
             panel(B, o, EL, [0, 0], sfx, EC);
@@ -692,6 +726,7 @@ Moraj.ext("device", function (AE, H) {
         ex(Sahne, "ADBE Scale", "var f = Math.min(thisComp.width * " + N(fit[0]) + " / " + N(box[0]) + ", thisComp.height * " + N(fit[1]) + " / " + N(box[1]) + ") * Math.max(1, " + B.R("Ölçek") + ");\n[f, f, f]");
         // Gölgeler en altta (2D)
         for (i = 0; i < rigs.length; i++) {
+            if (it.dev === "screen") { continue; }
             var Sh = shadow(B, rigs[i], rigs[i].floorY, rigs[i].sw);
             try { Sh.moveToEnd(); } catch (e6) { }
         }

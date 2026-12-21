@@ -341,6 +341,8 @@ window.MORAJ.device = [
   { sec: "laptop", id: "dv_laptop",       tr: "Laptop",            en: "Laptop",           dev: "laptop",  mo: "rise",   isNew: true },
   { sec: "laptop", id: "dv_laptop_open",  tr: "Açılan Laptop",     en: "Opening Laptop",   dev: "laptop",  mo: "open",   isNew: true },
   { sec: "laptop", id: "dv_monitor",      tr: "Monitör",           en: "Desktop Monitor",  dev: "monitor", mo: "rise",   isNew: true },
+  { sec: "laptop", id: "dv_screen",       tr: "Düz Ekran",         en: "Flat Screen",      dev: "screen",  mo: "none",   isNew: true },
+  { sec: "laptop", id: "dv_tv",           tr: "TV Ekranı",         en: "TV Screen",        dev: "tv",      mo: "rise",   isNew: true },
   { sec: "combo",  id: "dv_duo",          tr: "Laptop ve Telefon", en: "Laptop & Phone",   dev: "duo",     mo: "duo",    isNew: true }
 ];
 
@@ -465,11 +467,15 @@ window.MORAJ.device = [
 // ---- v5.6 mgtlib: konum işaretlerinden kendi hedefini kuran NOKTA öğeleri (pin, callout, 3B etiket, dev yazı, ölçüler) de
 // Premiere şablonu olarak üretilir (jsx/mogrt.jsx MG.make "loc"; host AE.LOC_POINT). Yol / alan / zemin çizgileri kamera ve
 // çizim hedefi ister: şablon olmaz (noMgt), Premiere'de hazır klip.
+// v5.7 mgtbatch: yol / alan / zemin / yola yazı öğeleri de şablon olur (jsx/mogrt.jsx MG.LOC_RIG: şablon içinde kendi 3B
+// noktaları, gerekirse kamera); hangi konum öğesinin kurulabildiğine host karar verir (MG.list -> loc). noMgt artık bir
+// SEBEP kodu da olabilir (kapsam raporu, i18n mgt.why): Premiere'e özel öğeler (prOnly) dışarıda.
+// Düzenekli öğeler noMgt = "rig": yalnız yapım projesiyle çalışan toplu üretimde (MG.list bsup) üretilir; eski tek tek yolda değil.
 (function () {
   const K = window.MORAJ; if (!K || !Array.isArray(K.mgtCats) || !Array.isArray(K.loc)) return;
   const PT = ["pin", "pin_radar", "pin_flag", "pin_round", "callout", "label3d", "box3d", "pill3d", "title3d", "stand_text", "ms3_height", "ms3_floors"];
   if (K.mgtCats.indexOf("loc") < 0) K.mgtCats.push("loc");
-  K.loc.forEach((p) => { if (p && PT.indexOf(p.id) < 0) p.noMgt = true; });
+  K.loc.forEach((p) => { if (p && p.prOnly) p.noMgt = "prOnly"; else if (p && PT.indexOf(p.id) < 0) p.noMgt = "rig"; });
 })();
 // ---- v5.4 mgt2: Elementler (fx) de Premiere şablonu olarak üretilir: tamamen shape katmanı + Kontrol null'ındaki
 // Renk / Slider kontrolleri (Renk 1-2, Gölge Rengi, Parlaklık, Boyut, Hız — fx.jsx'in kendi eklediği) Temel Grafikler özelliği olur.
@@ -498,4 +504,18 @@ window.MORAJ.device = [
   // gap tekrar arası boşluk (boşluk karakteri) · dur süre (sn; Premiere / video klip, dikişsiz döngü için metin turuna yuvarlanır)
   K.bandDef = { fs: 32, w: 500, ps: "ZTHakimi-Medium", col: "#FFFFFF", bcol: "#000000", bop: 100, h: 60, bot: 0, spd: 140, cyc: 0, dir: "rtl", gap: 8, intro: false, dur: 10, snap: true };
   K.bandSpd = { slow: 95, mid: 140, fast: 200 };
+})();
+
+/* ==== v5.7 mgtbatch: "Tüm kütüphaneyi üret" kapsamı (js/prmgt.js buildLib, kapsam raporu) ====
+ * mgtCover: raporda listelenen kategoriler. Şablon olmayanlar noMgt = sebep kodu (i18n mgt.why):
+ *   el   — Çizgi Efektler lisanslı video klipleridir (el/lic_*.mov): Premiere'de hazır klip kalır.
+ *   band — Reklam bandının Premiere'de kendi aracı var (özel metin, süreye göre dikişsiz döngü); sabit süreli bir şablon
+ *          "Şablon varsa şablon" ile bunun yerine geçip özel metni kaybederdi.
+ * mgtBoxed: kutulu yazı türevleri de üretilir (anahtar kimliği <id>_box, P.boxed = true; Premiere'de kutulu yazı açıksa seçilir). */
+(function () {
+  const K = window.MORAJ; if (!K) return;
+  K.mgtCover = ["text", "shape", "counter", "loc", "fx", "band", "el"];
+  K.mgtBoxed = true;
+  (K.el || []).forEach((p) => { if (p && !p.noMgt) p.noMgt = /^lic_/.test(String(p.file || "")) ? "lic" : "clip"; });
+  (K.band || []).forEach((p) => { if (p && !p.noMgt) p.noMgt = "bandPR"; });
 })();

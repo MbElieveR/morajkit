@@ -1857,3 +1857,53 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     I.en.pcx.addedTpl = "Editable template (.mogrt) added to the sequence; settings were written to Essential Graphics.";
   }
 })();
+/* ==== v5.7 mgtbatch: "Tüm kütüphaneyi üret" — gözetimsiz toplu üretim, kapsam raporu, otomatik .zip (js/prmgt.js buildLib) ==== */
+(function () {
+  const I = window.I18N; if (!I || !I.tr.mgt || !I.en.mgt) return;
+  Object.assign(I.tr.mgt, {
+    go: "Tüm kütüphaneyi üret", all: "Hepsini yeniden üret",
+    aeHelp: "Yazı (tipografi setleri ve kutulu yazılar dahil), şekil, sayaç, 3D konum ve Elementler öğelerinin her biri Temel Grafikler şablonu (.mogrt) olarak üretilir. Üretim AYRI bir yapım projesinde yapılır: açık projene dokunulmaz, bitince yeniden açılır. Var olan şablonlar atlanır; yarıda kalırsa (durdurma ya da çökme) yeniden bas, kaldığı yerden devam eder. Bitince tüm kütüphane Masaüstüne .zip olarak paketlenir. Tek öğe için: karta sağ tıkla.",
+    eta: (s) => "kalan ~" + (s >= 90 ? Math.round(s / 60) + " dk" : Math.max(1, Math.round(s)) + " sn"),
+    askT: "Açık projende kaydedilmemiş değişiklikler var.",
+    askD: "Üretim ayrı bir yapım projesinde yapılır; projen kapatılıp bitince yeniden açılır. Önce kaydedilsin mi?",
+    askNew: "Projen hiç kaydedilmemiş. Devam etmek için bir kez kaydet (Farklı kaydet penceresi açılır).",
+    askSave: "Kaydet ve başla", askCancel: "Vazgeç", cancelled: "Vazgeçildi: hiçbir şey üretilmedi, projen olduğu gibi.",
+    begin: "Yapım projesi hazırlanıyor…", ending: "Projen yeniden açılıyor…",
+    resumed: (k) => "Önceki üretim yarıda kalmıştı (After Effects kapanmış olabilir): " + k + " bir kez daha denenecek; yine çökerse atlanır.",
+    reopened: (p) => "Projen yeniden açıldı: " + p,
+    zipped: (n, p) => n + " şablon paketlendi: " + p, zipNone: "Paketlenecek şablon yok.",
+    covT: "Kapsam raporu", covCat: "Kategori", covItem: "Öğe", covSt: "Durum",
+    covSum: (b, h, o, e) => b + " üretildi · " + h + " vardı · " + o + " dışarıda · " + e + " hata",
+    st: { built: "üretildi", had: "atlandı — vardı", out: "dışarıda", err: "hata", crash: "atlandı — After Effects iki kez çöktü", wait: "yapılmadı (durduruldu)" },
+    why: { lic: "lisanslı video klip (Premiere'de hazır klip olarak kalır)", clip: "video klip öğesi (hazır klip)", bandPR: "Premiere'de kendi bant aracı var (özel metin, süreye göre dikişsiz döngü)",
+      prOnly: "yalnız Premiere'e özel öğe", rig: "kendi noktalarıyla kurulur: yalnız “Tüm kütüphaneyi üret” (yapım projesi) ile", host: "bu After Effects sürümünde / modülde kurulamıyor", noMgt: "şablon dışı tutuldu", nomod: "modül yüklenemedi" },
+    boxed: "Kutulu",
+    errs: { MGT_BPROJ: "Yapım projesi etkin değil (başka bir proje açılmış olabilir): üretim durduruldu.", MGT_BCANCEL: "Kaydetme iptal edildi: üretim başlamadı." }
+  });
+  Object.assign(I.en.mgt, {
+    go: "Build the whole library", all: "Rebuild everything",
+    aeHelp: "Every text (incl. typography sets and boxed texts), shape, counter, 3D location and Elements item is built as an Essential Graphics template (.mogrt). Building happens in a SEPARATE build project: your open project isn't touched and is reopened at the end. Existing templates are skipped; if it stops halfway (stop or crash) press again and it continues where it left off. At the end the whole library is packed as a .zip on your Desktop. For a single item: right-click its card.",
+    eta: (s) => "~" + (s >= 90 ? Math.round(s / 60) + " min" : Math.max(1, Math.round(s)) + " s") + " left",
+    askT: "Your open project has unsaved changes.",
+    askD: "Building runs in a separate build project; your project is closed and reopened at the end. Save it first?",
+    askNew: "Your project has never been saved. Save it once to continue (a Save As dialog opens).",
+    askSave: "Save and start", askCancel: "Cancel", cancelled: "Cancelled: nothing was built, your project is unchanged.",
+    begin: "Preparing the build project…", ending: "Reopening your project…",
+    resumed: (k) => "The previous build stopped halfway (After Effects may have closed): " + k + " will be tried once more; if it crashes again it's skipped.",
+    reopened: (p) => "Your project was reopened: " + p,
+    zipped: (n, p) => n + " templates packed: " + p, zipNone: "No templates to pack.",
+    covT: "Coverage report", covCat: "Category", covItem: "Item", covSt: "Status",
+    covSum: (b, h, o, e) => b + " built · " + h + " existed · " + o + " excluded · " + e + " failed",
+    st: { built: "built", had: "skipped — existed", out: "excluded", err: "error", crash: "skipped — After Effects crashed twice", wait: "not done (stopped)" },
+    why: { lic: "licensed video clip (stays a ready clip in Premiere)", clip: "video clip item (ready clip)", bandPR: "Premiere has its own band tool (custom text, seamless loop to the clip length)",
+      prOnly: "Premiere-only item", rig: "built with its own points: only via “Build the whole library” (build project)", host: "can't be built in this After Effects version / module", noMgt: "kept out of templates", nomod: "module failed to load" },
+    boxed: "Boxed",
+    errs: { MGT_BPROJ: "The build project isn't active (another project may have been opened): building stopped.", MGT_BCANCEL: "Saving was cancelled: building didn't start." }
+  });
+  Object.assign(I.tr.warns, { MGT_RIG: "Şablonda kendi noktalarıyla kuruldu (Premiere'de Noktalar ile taşınır)", MGT_RECYCLED: "Yapım projesi yenilendi", MGT_NOCAM: "Kamera eklenemedi" });
+  Object.assign(I.en.warns, { MGT_RIG: "Built with its own points in the template (move them via Points in Premiere)", MGT_RECYCLED: "Build project renewed", MGT_NOCAM: "Couldn't add a camera" });
+  if (I.tr.errors && I.en.errors) {
+    Object.assign(I.tr.errors, { MGT_BPROJ: I.tr.mgt.errs.MGT_BPROJ, MGT_BCANCEL: I.tr.mgt.errs.MGT_BCANCEL });
+    Object.assign(I.en.errors, { MGT_BPROJ: I.en.mgt.errs.MGT_BPROJ, MGT_BCANCEL: I.en.mgt.errs.MGT_BCANCEL });
+  }
+})();

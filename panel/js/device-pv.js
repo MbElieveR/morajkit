@@ -17,11 +17,13 @@
   const watch = () => `<span class="dvd wt"><i class="strap s1"></i><i class="strap s2"></i><span class="face">${screen(false, "watch")}</span><i class="crown"></i></span>`;
   const laptop = (cls) => `<span class="dvd lp ${cls || ""}"><span class="lid"><span class="face">${screen(false)}<i class="dot"></i></span></span><i class="deck"></i></span>`;
   const monitor = () => `<span class="dvd mn"><i class="neck"></i><i class="foot"></i><span class="face">${screen(false)}</span></span>`;
+  const flat = () => `<span class="dvd sc"><span class="face">${screen(false)}</span></span>`;
+  const tv = () => `<span class="dvd tv"><i class="leg l1"></i><i class="leg l2"></i><span class="face">${screen(false)}</span></span>`;
   function inner(p) {
     const mo = p.mo || "rise";
     if (p.dev === "duo") return `<i class="shd s-lp"></i><i class="shd s-ph"></i>${laptop("duo-lp")}${phone(false, "duo-ph")}`;
-    const d = { phone: () => phone(mo === "scroll"), tablet: () => tablet(), watch, laptop: () => laptop(), monitor }[p.dev] || (() => phone(false));
-    return `<i class="shd"></i>${d()}`;
+    const d = { phone: () => phone(mo === "scroll"), tablet: () => tablet(), watch, laptop: () => laptop(), monitor, screen: flat, tv }[p.dev] || (() => phone(false));
+    return (p.dev === "screen" ? "" : `<i class="shd"></i>`) + d();
   }
   window.dvPV = (p) => `<div class="pv dvc dv-${p.dev} mo-${p.mo || "rise"}" data-id="${p.id}"><span class="stage">${inner(p)}</span></div>`;
 })();

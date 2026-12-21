@@ -73,6 +73,16 @@ body[data-dvp="fast"] .pv.dvc { --k: .7; }
 .pv.dvc .mn .scr { left: 1.9%; right: 1.9%; top: 3.1%; bottom: 9%; border-radius: .5%; }
 .pv.dvc .mn .neck { left: 43.5%; width: 13%; top: 90%; height: 27%; background: linear-gradient(90deg, var(--dve), var(--dvb), var(--dve)); clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%); transform: translateZ(-3px); }
 .pv.dvc .mn .foot { left: 30%; width: 40%; top: 116%; height: 4.5%; border-radius: 10px; background: linear-gradient(180deg, var(--dvl), var(--dve)); transform: translateZ(-3px); }
+/* Düz ekran (durağan) ve TV */
+.pv.dvc .sc { --w: 62%; --h: 61.6%; --y: 0%; border-radius: .8% / 1.4%; }
+.pv.dvc .sc .scr { left: .8%; right: .8%; top: 1.4%; bottom: 1.4%; border-radius: .3%; }
+.pv.dvc .tv { --w: 60%; --h: 58.2%; --y: -6%; border-radius: .9% / 1.6%; }
+.pv.dvc .tv .scr { left: .9%; right: .9%; top: 1.6%; bottom: 3.5%; border-radius: .3%; }
+.pv.dvc .tv .leg { top: 97%; width: 6%; height: 22%; border-radius: 0 0 3px 3px; background: linear-gradient(180deg, var(--dvl), var(--dve)); transform: translateZ(-3px); }
+.pv.dvc .tv .l1 { left: 10%; transform: translateZ(-3px) skewX(22deg); }
+.pv.dvc .tv .l2 { right: 10%; transform: translateZ(-3px) skewX(-22deg); }
+.pv.dvc.dv-tv .shd { left: 16%; width: 68%; top: 86%; }
+.pv.dvc.play.mo-none .dvd { animation: none; }
 /* İkili: laptop solda, telefon sağda önde */
 .pv.dvc.dv-duo .duo-lp { --w: 46%; --h: 52.3%; --y: -4%; left: 21%; }
 .pv.dvc.dv-duo .duo-ph { --w: 10.6%; --h: 39.5%; --y: 10.6%; left: 66%; --rest: rotateY(-14deg); }

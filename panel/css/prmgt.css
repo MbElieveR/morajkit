@@ -37,3 +37,15 @@
 #mgtSet .mgt-lib { flex-wrap: wrap; gap: 6px; }
 #mgtSet .mgt-libmsg { word-break: break-all; font-weight: 500; }
 #mgtSet .mgt-libmsg .mgt-open { margin-left: 6px; padding: 2px 8px; font-size: 10.5px; }
+/* v5.7 mgtbatch: tek soru kutusu + kapsam raporu */
+#mgtSet .mgt-ask { display: grid; gap: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--acc, #ACDB3C); background: var(--s2, rgba(127, 127, 127, .12)); font-size: 11.5px; }
+#mgtSet .mgt-ask span { color: var(--tx2); }
+#mgtSet .mgt-cov { font-size: 10.5px; color: var(--tx2); }
+#mgtSet .mgt-cov summary { cursor: pointer; font-weight: 600; color: var(--tx); font-size: 11.5px; }
+#mgtSet .mgt-cov table { width: 100%; border-collapse: collapse; }
+#mgtSet .mgt-cov th, #mgtSet .mgt-cov td { text-align: left; padding: 2px 6px 2px 0; vertical-align: top; word-break: break-word; }
+#mgtSet .mgt-covsum { margin: 6px 0; }
+#mgtSet .mgt-covwrap { max-height: 220px; overflow: auto; border-radius: 8px; background: var(--s2, rgba(127, 127, 127, .12)); padding: 4px 8px; }
+#mgtSet .mgt-covtab thead th { position: sticky; top: 0; background: var(--s2, rgba(127, 127, 127, .2)); }
+#mgtSet .mgt-r-err td, #mgtSet .mgt-r-crash td { color: #E5484D; }
+#mgtSet .mgt-r-out td { opacity: .7; }
