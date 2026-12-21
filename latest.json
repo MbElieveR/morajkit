@@ -1,8 +1,8 @@
 {
-  "version": "5.7.0",
-  "ref": "6d1a2144190dc3f9e7066c777f1c64f8730de08a",
+  "version": "5.8.0",
+  "ref": "3a4bb391856844b50ec9082b04077cfa4e9cb24f",
   "notes": {
-    "tr": "After Effects: Tüm kütüphaneyi üret — ayrı yapım projesinde çalışır (kaydet penceresi yok, projene dokunmaz), çökerse kaldığı yerden devam eder, tüm düzenlenebilir öğeleri kapsar, kapsam raporu verir ve bitince zipi Masaüstüne yazar. Cihazlar: Düz Ekran ve TV Ekranı eklendi.",
-    "en": "After Effects: Build full library — separate build project (no save dialogs, your project untouched), resumes after a crash, covers every editable item, shows a coverage report and writes a zip to the Desktop. Devices: Flat Screen and TV Screen added."
+    "tr": "Tüm kütüphaneyi üret artık kategori klasörlü, doğrulamalı paket yapıyor (Collect Files gibi): yazılar (kutulu/kutusuz/tipografi setleri), reklam bandı, konum pinleri ve callout, şekiller, sayaçlar. Eksikler bir kez yeniden üretilir, rapor verilir. MOGRT'lerde kaybolan yazı efektleri düzeltildi. Premiere'de konum, anchor ve font düzenleme eklendi.",
+    "en": "Build full library now makes a verified, category-foldered package (like Collect Files): texts (boxed/unboxed/typography sets), ad band, location pins and callouts, shapes, counters. Failed items are rebuilt once and reported. Fixed text effects missing in MOGRTs. Premiere: position, anchor and font editing."
   }
 }
