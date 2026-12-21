@@ -161,11 +161,39 @@ Moraj.ext("mogrt", function (AE, H) {
     } catch (eExt) { MG.EXT = ""; }
     MG.setExt = function (p) {
         p = String(p || "").replace(/\\/g, "/").replace(/\/+$/, "");
-        if (p && p !== MG.EXT) { MG.EXT = p; MG.manCache = {}; }
+        if (p && p !== MG.EXT) { MG.EXT = p; MG.manCache = {}; MG.libIdx = null; }
     };
     MG.libBase = function () { return MG.EXT ? MG.EXT + "/mgtlib/" + MG.VER : ""; };
     MG.libDir = function () { var b = MG.libBase(); return b ? new Folder(b) : null; };
-    MG.libPath = function (key, ext) { var b = MG.libBase(); return b ? b + "/" + key + (ext || ".mogrt") : ""; };
+    // v5.8 mgtpack: paketli kütüphane kategori klasörlü olabilir (<kök>/manifest.json: anahtar -> dosya yolu); düz ad düzeni de geçerli
+    MG.libIdx = null;
+    MG.libIdxB = "";
+    MG.libIndex = function () {
+        var b = MG.libBase(), idx = {}, cands, i, j, m, base, it, k;
+        if (!b) { return null; }
+        if (MG.libIdx && MG.libIdxB === b) { return MG.libIdx; }
+        cands = [b + "/manifest.json", b + "/FLUX MOGRT/manifest.json"];
+        for (i = 0; i < cands.length; i++) {
+            m = MG.manRead(cands[i]);
+            if (!m || m.flux !== "mgtpack" || !isArr(m.items)) { continue; }
+            base = cands[i].replace(/\/manifest\.json$/, "");
+            for (j = 0; j < m.items.length; j++) {
+                it = m.items[j] || {}; k = String(it.key || "");
+                if (!/^[A-Za-z0-9_\-]+$/.test(k) || !it.file || /\.\./.test(String(it.file)) || /\.\./.test(String(it.meta || ""))) { continue; }
+                idx[k] = { f: base + "/" + String(it.file), j: it.meta ? base + "/" + String(it.meta) : "" };
+            }
+            break;
+        }
+        MG.libIdx = idx; MG.libIdxB = b;
+        return idx;
+    };
+    MG.libPath = function (key, ext) {
+        var b = MG.libBase(), I, e;
+        if (!b) { return ""; }
+        I = MG.libIndex(); e = I ? I[key] : null;
+        if (e) { if ((ext || ".mogrt") === ".mogrt") { return e.f; } if (ext === ".json" && e.j) { return e.j; } }
+        return b + "/" + key + (ext || ".mogrt");
+    };
     // Yerleştirilecek dosya: geçerli kullanıcı dosyası -> geçerli paketli dosya -> (ikisi de yoksa) kullanıcı yolu
     MG.find = function (key) {
         var u = MG.path(key), su = MG.stat(u), lp, sl;
@@ -296,6 +324,8 @@ Moraj.ext("mogrt", function (AE, H) {
                 if (m && m.tpl === tpl) { return m; }
             }
         }
+        var I = MG.libIndex();
+        if (I) { for (k in I) { if (I.hasOwnProperty(k) && !MG.manCache[k]) { m = MG.man(k); if (m && m.tpl === tpl) { return m; } } } }
         return null;
     };
     // Paketli kütüphanenin anahtarları (salt okunur: onarım / silme yok)
@@ -309,6 +339,8 @@ Moraj.ext("mogrt", function (AE, H) {
             try { len = Number(fs[i].length) || 0; } catch (eL) { len = 0; }
             if (len > 0 && /^[A-Za-z0-9_\-]+$/.test(nm)) { out.push(nm); }
         }
+        var I = MG.libIndex(), k;
+        if (I) { for (k in I) { if (I.hasOwnProperty(k) && !inArr(out, k)) { try { if ((new File(I[k].f)).exists) { out.push(k); } } catch (eI) { } } } }
         return out;
     };
     MG.list = function () {
@@ -435,7 +467,7 @@ Moraj.ext("mogrt", function (AE, H) {
     MG.sname = function (nm, item) {
         var s = String(nm || "");
         if (item && s.indexOf(item) === 0 && s.length > item.length) { s = s.substring(item.length); }
-        return s.replace(/^(FLUX|Moraj)\s*((Şekil|Sayaç|Yazı|Element|Efekt)\s*)?(·\s*)?/, "").replace(/^\s+|\s+$/g, "") || s;
+        return s.replace(/^(FLUX|Moraj)\s*((Şekil|Sayaç|Yazı|Element|Efekt|Bant)\s*)?(·\s*)?/, "").replace(/^\s+|\s+$/g, "") || s;
     };
     MG.can = function (p, tpl) {
         try { if (p.canAddToMotionGraphicsTemplate && !p.canAddToMotionGraphicsTemplate(tpl)) { return false; } } catch (e) { }
@@ -453,7 +485,7 @@ Moraj.ext("mogrt", function (AE, H) {
         var add = function (p, nm, k, g, r, ex) {
             if (!p) { return false; }
             if (pre[nm]) {
-                if (!entry(nm)) { var e0 = { n: nm, k: k, g: g, r: r, p: curPart, ln: curLn }; if (ex) { e0.min = ex.min; e0.max = ex.max; } out.push(e0); }
+                if (!entry(nm)) { var e0 = { n: nm, k: k, g: g, r: r, p: curPart, ln: curLn }; MG.exOf(e0, ex); out.push(e0); }
                 return false;
             }
             if (used[nm] || !MG.can(p, tpl)) { return false; }
@@ -465,7 +497,7 @@ Moraj.ext("mogrt", function (AE, H) {
             if (!ok) { return false; }
             used[nm] = 1;
             var e = { n: nm, k: k, g: g, r: r, p: curPart, ln: curLn }; // v5.6: ln = katman adı (Premiere eşlemesi, js/mgtlib.js)
-            if (ex) { e.min = ex.min; e.max = ex.max; }
+            MG.exOf(e, ex);
             out.push(e);
             return true;
         };
@@ -476,6 +508,8 @@ Moraj.ext("mogrt", function (AE, H) {
             return c;
         };
         var texts = 0, vec = 0, X, nmT, mine = {}, curPart = "", curLn = "";
+        // v5.8 mgtpack: bant yazısının rengi (görünen kayan yazı) Kontrol'deki "Yazı Rengi" ile (efekt döngüsünden ÖNCE kurulur)
+        if (cat === "band") { MG.bandExtras(tpl); }
         for (i = 1; i <= tpl.numLayers; i++) {
             X = tpl.layer(i);
             try { curLn = String(X.name); } catch (eLn) { curLn = ""; }
@@ -485,6 +519,11 @@ Moraj.ext("mogrt", function (AE, H) {
             try { curPart = (cat === "counter" || guide || String(X.name) === "Kontrol") ? "counter" : (X instanceof TextLayer ? "text" : AE.CU.part(X)); } catch (ePt) { curPart = "main"; }
             var ls = curPart === "main" || curPart === "counter" ? "" : (MG.PARTS[curPart] || MG.sname(X.name, item));
             var gL = curPart === "counter" ? "Sayaç" : (curPart === "main" ? "Şekil" : (ls || "Ayarlar"));
+            var isNull = false;
+            try { isNull = !!X.nullLayer; } catch (eNl) { isNull = false; }
+            if (cat === "band" && isNull) { ls = ""; gL = "Bant"; }
+            // v5.8 mgtpack: tipografi setinin Kontrol null'ı = grup: Premiere'de grup Konum / Bağlantı Noktası
+            if (cat === "text" && isNull && /^(FLUX|Moraj) Yazı/.test(curLn)) { MG.xform(tpl, X, "", ls || "Grup", add, uniq, mine); }
             if (X instanceof TextLayer) {
                 var sp = null, exprOn = false;
                 try { sp = AE.CU.src(X); exprOn = !!(sp.expressionEnabled && sp.expression); } catch (eS) { sp = null; }
@@ -492,9 +531,10 @@ Moraj.ext("mogrt", function (AE, H) {
                     // Yazı öğesinde "Yazı", "Yazı 2"...; sayaç / şekilde katmanın kendi adı (sayaç modülünün EGP adlarıyla aynı)
                     if (cat === "text" || /^(FLUX|Moraj)/.test(String(X.name))) { texts++; nmT = texts > 1 ? "Yazı " + texts : "Yazı"; }
                     else { nmT = String(X.name); }
-                    var grp = guide ? "Sayaç" : nmT;
-                    add(sp, uniq(nmT, ""), "st", grp, guide ? "g" : "x");
-                    if (!guide && cat !== "counter" && cat !== "band") { MG.textExtras(tpl, X, nmT, grp, add, uniq, mine); }
+                    var grp = guide ? "Sayaç" : nmT, tdv = null;
+                    try { tdv = sp.value; } catch (eTd) { tdv = null; }
+                    add(sp, uniq(nmT, ""), "st", grp, guide ? "g" : "x", tdv ? { font: String(tdv.font || ""), fs: Number(tdv.fontSize) || 0 } : null);
+                    if (!guide && cat !== "counter" && cat !== "band") { MG.textExtras(tpl, X, nmT, grp, add, uniq, mine, cat); }
                 }
             }
             // İfade kontrolleri (Kontrol null'ı ve öğe katmanları)
@@ -519,20 +559,34 @@ Moraj.ext("mogrt", function (AE, H) {
         }
         return out;
     };
-    // Yazı rengi (Doldur efekti, efekt yığınının başında) + yazı boyutu (Slider -> Ölçek ifadesi)
-    MG.textExtras = function (tpl, X, nmT, grp, add, uniq, mine) {
-        var td = null, stroke = false, E = AE.fx(X), j, hasFill = false;
-        try { td = AE.CU.src(X).value; stroke = !!td.applyStroke; } catch (e) { td = null; }
-        for (j = 1; j <= E.numProperties; j++) { try { if (E.property(j).matchName === "ADBE Fill") { hasFill = true; } } catch (e1) { } }
-        if (!AE.CU.fillFx(X) && !hasFill && !stroke) {
+    MG.exOf = function (e, ex) {
+        if (!ex) { return; }
+        if (ex.min !== undefined) { e.min = ex.min; e.max = ex.max; }
+        if (ex.font) { e.font = ex.font; e.fs = ex.fs; }
+    };
+    // Yazı rengi + yazı boyutu (Slider -> Ölçek ifadesi) + (v5.8) konum / bağlantı noktası.
+    // v5.8 mgtpack KÖK NEDEN DÜZELTMESİ: eskiden renk için katmana "Doldur" (ADBE Fill) efekti eklenip yığının BAŞINA
+    //   taşınıyordu. Doldur, katmanın TÜM piksellerini tek renge boyar: yazı animatörlerinin renk işleri (tipografi setinde
+    //   "Vurgulu Kelime" rengi, harf bazlı dolgu rengi) şablonda kayboluyordu; AE'de uygulanan öğede Doldur yok.
+    //   Şimdi renk, seçicisiz (tüm harfler) ilk sıradaki bir "Dolgu Rengi" animatörüyle verilir; sonraki animatörler
+    //   (vurgu kelimesi vb.) kendi aralığında onu ezmeye devam eder — AE'deki görünüm birebir korunur.
+    MG.textExtras = function (tpl, X, nmT, grp, add, uniq, mine, cat) {
+        var td = null, cn, cp, ai, A;
+        try { td = AE.CU.src(X).value; } catch (e) { td = null; }
+        if (!AE.CU.fillFx(X) && td && td.applyFill !== false) {
             try {
-                var fx = E.addProperty("ADBE Fill");
-                fx.name = nmT + " Rengi";
-                mine[X.index + ":" + fx.name] = 1;
-                var c = fx.property("ADBE Fill-0002");
-                try { c.setValue(AE.c4(td && td.fillColor ? td.fillColor : [1, 1, 1])); } catch (eC) { }
-                try { fx.moveTo(1); } catch (eM) { }
-                add(c, uniq(nmT + " Rengi", ""), "c", grp, "Yazı Rengi");
+                cn = AE.uniqueFx(X, nmT + " Rengi");
+                var ce = AE.fx(X).addProperty("ADBE Color Control");
+                ce.name = cn;
+                mine[X.index + ":" + cn] = 1;
+                var c0 = AE.c4(td.fillColor ? td.fillColor : [1, 1, 1]);
+                AE.fxp(X, cn, "ADBE Color Control-0001", /colou?r|renk/i).setValue(c0);
+                ai = AE.newAnim(X, "FLUX Yazı Rengi", [["ADBE Text Fill Color", c0]]);
+                A = AE.anims(X);
+                if (ai !== 1) { try { A.property(ai).moveTo(1); ai = 1; } catch (eM) { } }
+                AE.aprop(X, ai, "ADBE Text Fill Color").expression = "effect(" + AE.q(cn) + ")(1)";
+                cp = AE.fxp(X, cn, "ADBE Color Control-0001", /colou?r|renk/i);
+                add(cp, uniq(nmT + " Rengi", ""), "c", grp, "Yazı Rengi");
             } catch (eF) { }
         }
         var sc = null;
@@ -542,9 +596,59 @@ Moraj.ext("mogrt", function (AE, H) {
                 var snm = nmT + " Boyutu", sl = AE.slider(X, snm, 100);
                 mine[X.index + ":" + snm] = 1;
                 sc.expression = "var k = effect(" + AE.q(snm) + ")(1) / 100;\nvalue * k;";
+                sl = AE.fxp(X, snm, "ADBE Slider Control-0001", /slider|kaydırıcı/i);
                 add(sl, uniq(snm, ""), "n", grp, "sz", { min: 10, max: 400 });
             } catch (eZ) { }
         }
+        if (cat !== "counter") { MG.xform(tpl, X, nmT, grp, add, uniq, mine); }
+    };
+    // v5.8 mgtpack: katman Konum / Bağlantı Noktası Temel Grafikler'de (Premiere Özellikler paneli). Serbest özellik doğrudan
+    //   eklenir; anahtar kareli olan (giriş / çıkış hareketi) Nokta Denetimi + "value + kayma" ifadesiyle (animasyon korunur).
+    //   İfadeyle yerleşen katman (tipografi satırı) atlanır: grubun (Kontrol) denetimi kullanılır.
+    MG.xform = function (tpl, X, nm, grp, add, uniq, mine) {
+        var sp = [["ADBE Position", nm ? nm + " Konumu" : "Konum", "pos"], ["ADBE Anchor Point", nm ? nm + " Bağlantı Noktası" : "Bağlantı Noktası", "anc"]];
+        var i, p, n0, v0, fn, d3, pc;
+        for (i = 0; i < sp.length; i++) {
+            p = null;
+            try { p = AE.tf(X, sp[i][0]); } catch (e0) { p = null; }
+            if (!p) { continue; }
+            try { if (p.dimensionsSeparated) { continue; } } catch (eD) { }
+            try { if (p.expressionEnabled && p.expression) { if (i === 0) { return; } continue; } } catch (eE) { }
+            n0 = uniq(sp[i][1], "");
+            if (AE.CU.free(p) && add(p, n0, "p", grp, sp[i][2])) { continue; }
+            try {
+                v0 = p.valueAtTime(0, false);
+                if (!isArr(v0) || v0.length < 2) { continue; }
+                d3 = v0.length > 2;
+                fn = AE.uniqueFx(X, sp[i][1]);
+                var e = AE.fx(X).addProperty("ADBE Point Control");
+                e.name = fn;
+                mine[X.index + ":" + fn] = 1;
+                AE.fxp(X, fn, "ADBE Point Control-0001", /point|nokta/i).setValue([v0[0], v0[1]]);
+                AE.tf(X, sp[i][0]).expression = "var d = effect(" + AE.q(fn) + ")(1) - [" + AE.n(v0[0]) + ", " + AE.n(v0[1]) + "];\nvalue + [d[0], d[1]" + (d3 ? ", 0" : "") + "];";
+                pc = AE.fxp(X, fn, "ADBE Point Control-0001", /point|nokta/i);
+                add(pc, n0, "p", grp, sp[i][2]);
+            } catch (eP) { }
+        }
+    };
+    // v5.8 mgtpack: Reklam bandı — görünen "Bant Yazısı" rengi Kontrol'deki "Yazı Rengi" denetiminden (dolgu rengi animatörü)
+    MG.bandExtras = function (tpl) {
+        var K = null, Y = null, i, X, td = null;
+        for (i = 1; i <= tpl.numLayers; i++) {
+            X = tpl.layer(i);
+            try { if (X.nullLayer && !K) { K = X; } } catch (e) { }
+            if (X instanceof TextLayer && /^Bant Yazısı/.test(String(X.name))) { Y = X; }
+        }
+        if (!K || !Y) { return false; }
+        try {
+            td = AE.CU.src(Y).value;
+            var c0 = AE.c4(td && td.fillColor ? td.fillColor : [1, 1, 1]);
+            var c = AE.addFx(K, "ADBE Color Control", "Yazı Rengi");
+            AE.fxp(K, c, "ADBE Color Control-0001", /colou?r|renk/i).setValue(c0);
+            var ai = AE.newAnim(Y, "FLUX Yazı Rengi", [["ADBE Text Fill Color", c0]]);
+            AE.aprop(Y, ai, "ADBE Text Fill Color").expression = "thisComp.layer(" + AE.q(K.name) + ").effect(" + AE.q(c) + ")(1)";
+            return true;
+        } catch (eB) { return false; }
     };
     // Şekil içeriği: ifadesiz / anahtarsız dolgu ve kontur renkleri, kontur kalınlıkları
     MG.vecEss = function (X, ls, g, add, uniq, lim) {
@@ -623,6 +727,112 @@ Moraj.ext("mogrt", function (AE, H) {
         if (bad.length) { warns.push("MGT_FONTS"); }
         return bad;
     };
+    // ------------------------------------------------------------------
+    //  v5.8 mgtpack: "Collect Files" doğrulaması için şablon İMZASI. MG.make'ten hemen sonra (= After Effects'te uygulanan
+    //  öğenin aynısı) ve dışa aktarmadan hemen önce alınır; panel (js/mgtlib.js verifyMogrt) farkı eksik sayar:
+    //   lost: AE uygulamasında olup şablonda kaybolan / kapanan efekt, animatör, maske ; xerr: ifade hataları ;
+    //   need: düzenlenebilir yazı katmanı + serbest kontrol sayısı (Temel Grafikler'de olmalı)
+    // ------------------------------------------------------------------
+    MG.walk = function (G, fn, d) {
+        var i, n = 0, c;
+        if (d > 8) { return; }
+        try { n = Number(G.numProperties) || 0; } catch (e) { n = 0; }
+        for (i = 1; i <= n; i++) {
+            try { c = G.property(i); } catch (e2) { c = null; }
+            if (!c) { continue; }
+            var sub = 0;
+            try { sub = Number(c.numProperties) || 0; } catch (e3) { sub = 0; }
+            if (sub > 0) { MG.walk(c, fn, d + 1); } else { fn(c); }
+        }
+    };
+    MG.sig = function (comp) {
+        var out = [], i, j, X, E, A, s, f;
+        for (i = 1; i <= comp.numLayers; i++) {
+            X = comp.layer(i);
+            s = { n: String(X.name), fx: [], an: [], mk: 0 };
+            try {
+                E = X.property("ADBE Effect Parade");
+                for (j = 1; E && j <= E.numProperties; j++) { f = E.property(j); if (f.enabled !== false) { s.fx.push(String(f.matchName) + "|" + String(f.name)); } }
+            } catch (e) { }
+            if (X instanceof TextLayer) {
+                try { A = AE.anims(X); for (j = 1; j <= A.numProperties; j++) { if (A.property(j).enabled !== false) { s.an.push(String(A.property(j).name)); } } } catch (e2) { }
+            }
+            try { s.mk = Number(X.property("ADBE Mask Parade").numProperties) || 0; } catch (e3) { s.mk = 0; }
+            out.push(s);
+        }
+        return out;
+    };
+    MG.lost = function (a, b) {
+        var out = [], i, j, k, B, by = {};
+        for (i = 0; i < b.length; i++) { by[b[i].n] = b[i]; }
+        for (i = 0; i < a.length; i++) {
+            B = by[a[i].n];
+            if (!B) { out.push(a[i].n); continue; }
+            for (j = 0; j < a[i].fx.length; j++) { if (!inArr(B.fx, a[i].fx[j])) { out.push(a[i].n + " › " + a[i].fx[j].split("|")[1]); } }
+            for (k = 0; k < a[i].an.length; k++) { if (!inArr(B.an, a[i].an[k])) { out.push(a[i].n + " › " + a[i].an[k]); } }
+            if (B.mk < a[i].mk) { out.push(a[i].n + " › maske"); }
+        }
+        return out;
+    };
+    MG.need = function (comp) {
+        var o = { texts: 0, ctl: 0 }, i, j, X, sp, E, mn, q;
+        for (i = 1; i <= comp.numLayers; i++) {
+            X = comp.layer(i);
+            if (X instanceof TextLayer) {
+                try { sp = AE.CU.src(X); if (!(sp.expressionEnabled && sp.expression)) { o.texts++; } } catch (e) { }
+            }
+            try { E = X.property("ADBE Effect Parade"); } catch (e2) { E = null; }
+            for (j = 1; E && j <= E.numProperties; j++) {
+                try {
+                    mn = E.property(j).matchName;
+                    if (mn !== "ADBE Color Control" && mn !== "ADBE Slider Control" && mn !== "ADBE Checkbox Control") { continue; }
+                    q = E.property(j).property(1);
+                    if (q && AE.CU.free(q)) { o.ctl++; }
+                } catch (e3) { }
+            }
+        }
+        return o;
+    };
+    // İfade hataları (değer bir kez hesaplatılır ki expressionError dolsun); en çok 12
+    MG.xerrs = function (comp) {
+        var out = [], i, X, t = (Number(comp.duration) || 2) / 2;
+        for (i = 1; i <= comp.numLayers && out.length < 12; i++) {
+            X = comp.layer(i);
+            MG.walk(X, function (p) {
+                var ex = "", er = "";
+                try { ex = p.expressionEnabled ? String(p.expression || "") : ""; } catch (e) { ex = ""; }
+                if (!ex || out.length >= 12) { return; }
+                try { p.valueAtTime(t, false); } catch (e2) { }
+                try { er = String(p.expressionError || ""); } catch (e3) { er = ""; }
+                if (er) { out.push(String(X.name) + " › " + String(p.name) + ": " + er.substring(0, 120)); }
+            }, 0);
+        }
+        return out;
+    };
+    // Premiere'de klip uzatılıp kısaltılınca giriş / çıkış animasyonu bozulmasın: anahtar karelerin ilk / son yarısı
+    // korumalı bölge (Responsive Design – Time; AE 16.1+ MarkerValue.protectedRegion). Bant sonsuz döngü: dokunulmaz.
+    MG.protect = function (comp, cat) {
+        if (cat === "band") { return 0; }
+        var D = Number(comp.duration) || 0, inE = 0, outS = D, i, n = 0;
+        if (!(D > 0)) { return 0; }
+        for (i = 1; i <= comp.numLayers; i++) {
+            MG.walk(comp.layer(i), function (p) {
+                var k, t, nk = 0;
+                try { nk = Number(p.numKeys) || 0; } catch (e) { nk = 0; }
+                for (k = 1; k <= nk; k++) {
+                    try { t = p.keyTime(k); } catch (e2) { continue; }
+                    if (t <= D / 2) { if (t > inE) { inE = t; } } else if (t < outS) { outS = t; }
+                }
+            }, 0);
+        }
+        try {
+            if (typeof MarkerValue === "undefined") { return 0; }
+            var mp = comp.markerProperty, mv;
+            if (inE > 0) { mv = new MarkerValue("FLUX Giriş"); mv.duration = inE; mv.protectedRegion = true; mp.setValueAtTime(0, mv); n++; }
+            if (outS < D) { mv = new MarkerValue("FLUX Çıkış"); mv.duration = D - outS; mv.protectedRegion = true; mp.setValueAtTime(outS, mv); n++; }
+        } catch (eM) { }
+        return n;
+    };
     MG.save = function (pf) { try { app.project.save(pf); return true; } catch (e) { return false; } };
     MG.build = function (A) {
         if (APP !== "aftereffects") { throw new Fail("AE_ONLY"); }
@@ -654,7 +864,11 @@ Moraj.ext("mogrt", function (AE, H) {
             MG.make(comp, cat, P, warns);
             tpl = MG.tplOf(comp);
             if (tpl !== comp) { try { tpl.parentFolder = F; } catch (eF2) { } }
+            var sig0 = MG.sig(tpl), need = MG.need(tpl);
             man = MG.ess(tpl, cat, tpl.name, warns);
+            MG.protect(tpl, cat);
+            var lost = MG.lost(sig0, MG.sig(tpl)), xer = MG.xerrs(tpl);
+            if (lost.length || xer.length) { warns.push("MGT_PARTIAL"); }
             try { tpl.motionGraphicsTemplateName = tplName; } catch (eN) { }
             var tdur = Number(tpl.duration) || dur;
             MG.fontCheck(tpl, warns);
@@ -680,6 +894,8 @@ Moraj.ext("mogrt", function (AE, H) {
             var mid = cat === "shape" ? id.replace(/^sh_/, "") : id;
             var M = { v: 2, key: key, name: name, tpl: tplName, cat: cat, id: mid, pid: id, W: W, H: Hh, dur: tdur, size: st.size, host: H.version, props: man };
             if (kid !== id) { M.kid = kid; M.boxed = !!P.boxed; }
+            M.need = need; M.lost = lost; M.xerr = xer; // v5.8 mgtpack: doğrulama (js/mgtlib.js verifyMogrt)
+            if (cat === "text" && P.typo) { M.typo = true; }
             MG.writeText(MG.path(key, ".json"), MG.str(M));
             MG.manCache[key] = M;
         } catch (e) { err = e; }
@@ -1400,7 +1616,7 @@ Moraj.ext("mogrt", function (AE, H) {
             if (op === "list") { return "OK|" + MG.str(MG.list()); }
             if (op === "has") { return "OK|" + (MG.valid(MG.find(String(A.key || "")).st) ? "1" : "0"); }
             if (op === "man") { var Mn = MG.man(String(A.key || "")); return Mn ? "OK|" + MG.str(Mn) : "ERR|MGT_MISSING|" + String(A.key || ""); }
-            if (op === "flush") { MG.manCache = {}; return "OK|"; }
+            if (op === "flush") { MG.manCache = {}; MG.libIdx = null; return "OK|"; }
             if (op === "build") { return MG.build(A); }
             if (op === "bprep") { return "OK|" + MG.str(MG.bprep()); }
             if (op === "bbegin") { return "OK|" + MG.str(MG.bbegin(A)); }

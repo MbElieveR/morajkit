@@ -107,7 +107,20 @@
     dir = norm(dir);
     const ents = zipRead(zipData, inflateRaw), ok = [], bad = [];
     const good = [];
-    for (const e of ents) {
+    // v5.8 mgtpack: kategori klasörlü paket -> manifest ile anahtar adlı düz dosyalar (<anahtar>.mogrt + .json)
+    const MF = findManifest(ents);
+    if (MF) {
+      const by = {}; for (const e of ents) if (!e.dir) by[e.name] = e;
+      for (const it of MF.manifest.items) {
+        const k = String(it && it.key || "");
+        if (!okName(k + ".mogrt")) { bad.push({ name: String(it && it.file || k), why: "name" }); continue; }
+        const m = by[MF.base + String(it.file || "")], j = it.meta ? by[MF.base + String(it.meta)] : null;
+        if (!m || !isMogrt(m.data)) { bad.push({ name: String(it.file || k), why: m ? "data" : "missing" }); continue; }
+        good.push({ name: k + ".mogrt", data: m.data });
+        if (j) { try { const o = jparse(j.data); if (!o || typeof o !== "object") throw 0; good.push({ name: k + ".json", data: j.data }); } catch (x) { bad.push({ name: String(it.meta), why: "data" }); } }
+      }
+    }
+    for (const e of MF ? [] : ents) {
       if (e.dir) { bad.push({ name: e.name, why: "dir" }); continue; }
       if (!okName(e.name)) { bad.push({ name: e.name, why: "name" }); continue; }
       if (/\.mogrt$/i.test(e.name) && !isMogrt(e.data)) { bad.push({ name: e.name, why: "data" }); continue; }
@@ -246,7 +259,231 @@
   // Uyarı sayısı: kullanıcı cx alanlarından eşlenemeyen + host'un yazamadığı (benzersiz)
   function missCount(miss, hostFail) { const s = new Set((miss || []).concat((hostFail || []).filter(Boolean))); return s.size; }
 
-  const api = { zipWrite, zipRead, crc32, okName, isMogrt, packDir, unpackTo, mapCx, decide, missCount, NAMES, ZipErr };
+  // =====================================================================================================
+  //  v5.8 mgtpack: "Collect Files" mantığıyla Premiere şablon PAKETİ
+  //   - packScope(K): kütüphanenin Premiere'e giden kısmı (kategori klasörü + okunur dosya adı); dışarıda kalanlar sebepli
+  //   - mogrtInfo / verifyMogrt: .mogrt zip + definition.json + .json özellik listesi + host imzası (efekt / animatör kaybı,
+  //     ifade hatası) denetimi -> "ok" | "partial" | "missing"
+  //   - patchFonts: definition.json'da yazı denetimlerinin font / boyut / sahte stil düzenleme bayrakları (NEEDS REAL-PR CHECK)
+  //   - packLibrary: <kök>/<kategori>/<Ad> <G>x<Y>.mogrt + _flux/<anahtar>.json + manifest.json (+ RAPOR.txt)
+  //   - unpackTo manifest'li paketi anahtar adlı düz önbelleğe açar (Premiere klasörden bağımsız anahtarla bulur)
+  // =====================================================================================================
+  const PACK = {
+    root: "FLUX MOGRT",
+    loc: ["pin", "pin_radar", "pin_flag", "pin_round", "callout"],
+    shapeSec: { arrow: "Oklar", mark: "Vurgula ve Isaretle", ui: "Arayuz ve Sosyal Medya", burst: "Cizgi ve Patlama" },
+    band: { band_estate: "Gayrimenkul", band_ecom: "E-ticaret", band_custom: "Ozel Metin" },
+    // Paket dışı kategoriler (sebep kodu; i18n mgt.why): Premiere'de hazır klip / ayar katmanı / ses olarak kalır
+    out: { fx: "packEl", el: "packEl", overlay: "packMov", device: "packDev", bg: "packMov", look: "packLook", camera: "packAE", trans: "packAE" }
+  };
+  const TRMAP = { "ç": "c", "Ç": "C", "ğ": "g", "Ğ": "G", "ı": "i", "İ": "I", "ö": "o", "Ö": "O", "ş": "s", "Ş": "S", "ü": "u", "Ü": "U", "²": "2", "°": "", "←": "Sol", "→": "Sag", "↻": "", "↺": "" };
+  // Dosya / klasör adı: Türkçe harfler ASCII, yalnız harf / rakam / boşluk / . _ ( ) -
+  function ascii(s) {
+    return String(s || "").replace(/[çÇğĞıİöÖşŞüÜ²°←→↻↺]/g, (c) => TRMAP[c]).normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^A-Za-z0-9 ._()\-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "FLUX";
+  }
+  function packScope(K) {
+    K = K || {};
+    const rows = [], out = [], used = {};
+    const push = (r) => {
+      r.stem = ascii(r.nm); let s = r.stem, k = 2;
+      while (used[r.folder + "/" + s]) s = r.stem + " " + (k++);
+      used[r.folder + "/" + s] = 1; r.stem = s; rows.push(r);
+    };
+    for (const p of K.text || []) {
+      if (!p || !p.id) continue;
+      const nm = p.tr || p.en || p.id;
+      if (p.typo) { push({ cat: "text", id: p.id, folder: "Yazilar/Tipografi Setleri", nm, typo: true }); continue; }
+      push({ cat: "text", id: p.id, folder: "Yazilar/Kutusuz", nm });
+      if (!p.textOnly) push({ cat: "text", id: p.id + "_box", base: p.id, boxed: true, folder: "Yazilar/Kutulu", nm: nm + " (Kutulu)" });
+      else out.push({ cat: "text", id: p.id + "_box", nm: nm + " (Kutulu)", why: "textOnly" });
+    }
+    for (const p of K.band || []) if (p && p.id) push({ cat: "band", id: p.id, folder: "Reklam Bandi/" + (PACK.band[p.id] || ascii(p.tr || p.id)), nm: p.tr || p.id });
+    for (const p of K.loc || []) {
+      if (!p || !p.id) continue;
+      if (PACK.loc.indexOf(p.id) >= 0) push({ cat: "loc", id: p.id, folder: "Konum", nm: p.tr || p.id });
+      else out.push({ cat: "loc", id: p.id, nm: p.tr || p.id, why: "packLoc" });
+    }
+    for (const p of K.shape || []) if (p && p.id) push({ cat: "shape", id: p.id, folder: "Sekiller/" + (PACK.shapeSec[p.sec] || "Diger"), nm: p.tr || p.id });
+    for (const p of K.counter || []) if (p && p.id) push({ cat: "counter", id: p.id, folder: "Sayaclar", nm: p.tr || p.id });
+    for (const c of Object.keys(PACK.out)) for (const p of K[c] || []) if (p && p.id) out.push({ cat: c, id: p.id, nm: p.tr || p.id, why: PACK.out[c] });
+    return { rows, out };
+  }
+  const keyOf = (cat, id, W, H) => (String(cat) + "_" + String(id) + "_" + Math.round(W) + "x" + Math.round(H)).replace(/[^A-Za-z0-9_\-]/g, "_");
+  // Paket içi yol: [<kök>/]<kategori klasörü>/<Ad> <G>x<Y>.mogrt (root "" = kök olmadan, manifest'teki göreli yol)
+  const zipPathOf = (r, W, H, root) => { const k = root === undefined ? PACK.root : String(root); return (k ? k + "/" : "") + r.folder + "/" + r.stem + " " + Math.round(W) + "x" + Math.round(H) + ".mogrt"; };
+
+  // ---- .mogrt içeriği ----
+  const jparse = (u) => { let s = unutf8(u8(u)); if (s.charCodeAt(0) === 0xFEFF) s = s.slice(1); return JSON.parse(s); };
+  const defName = (n) => /(^|\/)definition\.json$/i.test(n);
+  function mogrtInfo(data, inflateRaw) {
+    const o = { ok: false, why: "", def: null, ents: null };
+    if (!data || !isMogrt(u8(data))) { o.why = "zip"; return o; }
+    try { o.ents = zipRead(data, inflateRaw); } catch (e) { o.why = "zip:" + (e && e.message); return o; }
+    const d = o.ents.find((e) => !e.dir && defName(e.name));
+    if (!d) { o.why = "def"; return o; }
+    try { o.def = jparse(d.data); } catch (e) { o.why = "defjson"; return o; }
+    o.ok = true;
+    return o;
+  }
+  // definition.json içindeki denetim listesi (gerçek AE: clientControls; eski / sahte: controllers; capsule: capParams)
+  function defControls(def) {
+    let best = null;
+    const walk = (v, d) => {
+      if (!v || typeof v !== "object" || d > 6) return;
+      if (Array.isArray(v)) { v.forEach((x) => walk(x, d + 1)); return; }
+      for (const k of Object.keys(v)) {
+        if (/^(clientControls|controllers|capParams)$/i.test(k) && Array.isArray(v[k]) && (!best || v[k].length > best.length)) best = v[k];
+        else walk(v[k], d + 1);
+      }
+    };
+    walk(def, 0);
+    return best;
+  }
+  // Denetimin görünen adı (gerçek AE: uiName.strDB[].str ; sahte: name)
+  function ctlName(c) {
+    if (!c || typeof c !== "object") return "";
+    if (typeof c.name === "string") return c.name;
+    const u = c.uiName || c.displayName;
+    if (typeof u === "string") return u;
+    if (u && Array.isArray(u.strDB) && u.strDB.length) return String(u.strDB[0].str || "");
+    return "";
+  }
+  const FE = /^capProp(FontEdit|FontSizeEdit|FontFauxStyleEdit)$/;
+  const isFontBlock = (k) => /^font_?edit_?info$/i.test(k);
+  // Yazı denetimi mi (gerçek AE'de tür kodu belgelenmemiş: yazı değeri / font bloğu / sahte "st")
+  function isTextCtl(c) {
+    if (!c || typeof c !== "object") return false;
+    if (c.kind === "st" || /^(text|sourcetext|source_text)$/i.test(String(c.type || ""))) return true;
+    if (Object.keys(c).some(isFontBlock)) return true;
+    const v = c.value;
+    return !!(v && typeof v === "object" && "textEditValue" in v);
+  }
+  function fontFlags(def) { // -> {texts, on (tüm bayraklar açık yazı denetimi), flags}
+    const C = defControls(def) || [], r = { texts: 0, on: 0, flags: 0 };
+    for (const c of C) {
+      if (!isTextCtl(c)) continue;
+      r.texts++;
+      let all = true, seen = 0;
+      const walk = (v, d) => { if (!v || typeof v !== "object" || d > 4) return; for (const k of Object.keys(v)) { if (FE.test(k)) { seen++; if (v[k] !== true) all = false; } else walk(v[k], d + 1); } };
+      walk(c, 0);
+      r.flags += seen;
+      if (seen >= 2 && all) r.on++;
+    }
+    return r;
+  }
+  // ---- Font düzenleme bayrakları (NEEDS REAL-PR CHECK: definition.json şeması Adobe'de belgelenmemiştir) ----
+  // Kanıt: Premiere'de AE şablonunun Kaynak Metin değeri JSON'unda capPropFontEdit / capPropFontSizeEdit + fontEditValue /
+  // fontSizeEditValue alanları (jsx/mogrt.jsx MG.readClip), topluluk örneklerinde definition.json "fonteditinfo" bloğu.
+  // 1) Var olan capPropFont* bayrakları true yapılır. 2) opts.insert: bloğu olmayan yazı denetimine (font biliniyorsa)
+  //    "fonteditinfo" eklenir. Dönüş: {data (yeni zip) | null (değişiklik yok / okunamadı), set, ins, texts, why}
+  function patchFonts(data, inflateRaw, opts) {
+    opts = opts || {};
+    const I = mogrtInfo(data, inflateRaw), R = { data: null, set: 0, ins: 0, texts: 0, why: "" };
+    if (!I.ok) { R.why = I.why; return R; }
+    const C = defControls(I.def) || [], fonts = opts.fonts || {}; // fonts: {görünen ad: {font, fs}}
+    for (const c of C) {
+      if (!isTextCtl(c)) continue;
+      R.texts++;
+      let has = false;
+      const walk = (v, d) => {
+        if (!v || typeof v !== "object" || d > 4) return;
+        for (const k of Object.keys(v)) {
+          if (FE.test(k)) { has = true; if (v[k] !== true) { v[k] = true; R.set++; } }
+          else walk(v[k], d + 1);
+        }
+      };
+      walk(c, 0);
+      if (has) {
+        // var olan blokta eksik bayrak (ör. yalnız FontEdit) tamamlanır
+        for (const k of Object.keys(c)) if (isFontBlock(k) && c[k] && typeof c[k] === "object") for (const f of ["capPropFontEdit", "capPropFontSizeEdit", "capPropFontFauxStyleEdit"]) if (c[k][f] !== true) { c[k][f] = true; R.set++; }
+        continue;
+      }
+      const f = fonts[ctlName(c)];
+      if (opts.insert !== false && f && f.font) {
+        c.fonteditinfo = { capPropFontEdit: true, capPropFontFauxStyleEdit: true, capPropFontSizeEdit: true, fontEditValue: String(f.font),
+          fontSizeEditValue: Number(f.fs) > 0 ? Number(f.fs) : 100, fontFSBoldValue: false, fontFSItalicValue: false, fontFSAllCapsValue: false, fontFSSmallCapsValue: false };
+        R.ins++;
+      }
+    }
+    if (!R.set && !R.ins) { R.why = R.texts ? "same" : "notext"; return R; }
+    const out = I.ents.map((e) => (e.dir ? { name: e.name, data: new Uint8Array(0) } : defName(e.name) ? { name: e.name, data: utf8(JSON.stringify(I.def)) } : { name: e.name, data: e.data }));
+    R.data = zipWrite(out);
+    return R;
+  }
+  // ---- Doğrulama ("Collect Files"): o = {data (.mogrt), man (.json), key, cat, inflate, fe (font bayrakları bekleniyor)} ----
+  //  -> {st: "ok" | "partial" | "missing", miss: [eksik], n: denetim sayısı}
+  function verifyMogrt(o) {
+    o = o || {};
+    const miss = [], R = { st: "ok", miss, n: 0 };
+    if (!o.data) { R.st = "missing"; miss.push("file"); return R; }
+    const I = mogrtInfo(o.data, o.inflate);
+    if (!I.ok) { R.st = "missing"; miss.push("mogrt:" + I.why); return R; }
+    const M = o.man;
+    if (!M || !Array.isArray(M.props)) { R.st = "missing"; miss.push("json"); return R; }
+    if (o.key && M.key && M.key !== o.key) miss.push("key:" + M.key);
+    const P = M.props, cat = String(o.cat || M.cat || "");
+    const C = defControls(I.def);
+    R.n = C ? C.length : P.length;
+    if (C && C.length < P.length) miss.push("controls:" + C.length + "/" + P.length);
+    const need = M.need || {};
+    // 1) her düzenlenebilir yazı katmanı (Kaynak Metin) şablonda
+    const st = P.filter((p) => p.k === "st");
+    if ((Number(need.texts) || 0) > st.length) miss.push("texts:" + st.length + "/" + need.texts);
+    // 2) yazı başına renk + boyut (+ yazı öğelerinde konum) — sayaç ve bant yazıları kendi denetimleriyle gelir
+    if (cat !== "counter" && cat !== "band") {
+      for (const x of st.filter((p) => p.r === "x")) {
+        const g = P.filter((p) => p.g === x.g && p !== x);
+        if (!g.some((p) => p.k === "c" && p.r === "Yazı Rengi")) miss.push("color:" + x.n);
+        if (!g.some((p) => p.r === "sz")) miss.push("size:" + x.n);
+        if (cat === "text" && !M.typo && !g.some((p) => p.k === "p" && p.r === "pos") && !P.some((p) => p.k === "p" && p.r === "pos")) miss.push("pos:" + x.n);
+      }
+      if (cat === "text" && M.typo && !P.some((p) => p.k === "p" && p.r === "pos")) miss.push("pos:grup");
+    }
+    // 3) serbest kontroller (Slider / Renk / Onay) — kaynak öğede olan her biri
+    const ctl = P.filter((p) => p.k === "c" || p.k === "n" || p.k === "b").length;
+    if ((Number(need.ctl) || 0) > ctl) miss.push("ctl:" + ctl + "/" + need.ctl);
+    // 4) animasyon / efekt: AE'deki uygulamada olup şablonda kaybolan + ifade hataları (host imzası)
+    for (const x of M.lost || []) miss.push("fx:" + x);
+    for (const x of M.xerr || []) miss.push("expr:" + x);
+    // 5) Premiere'de font düzenleme (yazı denetimi varsa)
+    if (o.fe && st.length) { const F = fontFlags(I.def); if (F.texts && F.on < F.texts) miss.push("font:" + F.on + "/" + F.texts); }
+    if (miss.length) R.st = "partial";
+    return R;
+  }
+  // ---- Paket: rows [{key, cat, id, folder, stem, nm, W, H}] (doğrulanmış) -> {data, files, n, manifest} ----
+  function packLibrary(fs, dir, rows, opts) {
+    opts = opts || {};
+    dir = norm(dir);
+    const root = opts.root || PACK.root, ent = [], items = [], files = [], skipped = [];
+    for (const r of rows || []) {
+      if (!r || !okName(r.key + ".mogrt")) { skipped.push(r && r.key); continue; }
+      let d = null, j = null;
+      try { d = fs.readFileSync(dir + "/" + r.key + ".mogrt"); } catch (e) { d = null; }
+      if (!d || !isMogrt(u8(d))) { skipped.push(r.key); continue; }
+      try { j = fs.readFileSync(dir + "/" + r.key + ".json"); jparse(j); } catch (e) { j = null; }
+      const rel = zipPathOf(r, r.W, r.H, ""), meta = "_flux/" + r.key + ".json";
+      ent.push({ name: root + "/" + rel, data: d }); files.push(root + "/" + rel);
+      if (j) { ent.push({ name: root + "/" + meta, data: j }); files.push(root + "/" + meta); }
+      items.push({ key: r.key, cat: r.cat, id: r.id, nm: r.nm, folder: r.folder, file: rel, meta: j ? meta : "", W: r.W, H: r.H, st: r.vst || "ok", miss: r.miss || [] });
+    }
+    const counts = {};
+    for (const it of items) { const c = counts[it.folder] || (counts[it.folder] = 0); counts[it.folder] = c + 1; }
+    const manifest = { flux: "mgtpack", v: 1, ver: String(opts.ver || ""), made: new Date().toISOString(), root, n: items.length, counts, items, out: opts.out || [] };
+    ent.push({ name: root + "/manifest.json", data: JSON.stringify(manifest, null, 1) });
+    if (opts.report) ent.push({ name: root + "/RAPOR.txt", data: "\uFEFF" + String(opts.report).replace(/\r?\n/g, "\r\n") });
+    return { data: items.length ? zipWrite(ent) : null, files, n: items.length, manifest, skipped };
+  }
+  // Paketteki manifest (kök klasör bağımsız): {manifest, base ("FLUX MOGRT/")}
+  function findManifest(ents) {
+    for (const e of ents) {
+      if (e.dir || !/(^|\/)manifest\.json$/.test(e.name)) continue;
+      try { const m = jparse(e.data); if (m && m.flux === "mgtpack" && Array.isArray(m.items)) return { manifest: m, base: e.name.replace(/manifest\.json$/, "") }; } catch (x) { }
+    }
+    return null;
+  }
+  const api = { zipWrite, zipRead, crc32, okName, isMogrt, packDir, unpackTo, mapCx, decide, missCount, NAMES, ZipErr,
+    PACK, ascii, packScope, keyOf, zipPathOf, mogrtInfo, defControls, fontFlags, patchFonts, verifyMogrt, packLibrary, findManifest }; // v5.8 mgtpack
   root.FluxMgtLib = api;
   if (typeof module === "object" && module && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

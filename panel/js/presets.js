@@ -519,3 +519,11 @@ window.MORAJ.device = [
   (K.el || []).forEach((p) => { if (p && !p.noMgt) p.noMgt = /^lic_/.test(String(p.file || "")) ? "lic" : "clip"; });
   (K.band || []).forEach((p) => { if (p && !p.noMgt) p.noMgt = "bandPR"; });
 })();
+
+/* ==== v5.8 mgtpack: "Tüm kütüphaneyi üret" kapsamı artık js/mgtlib.js packScope (kategori klasörlü paket) ====
+ * Kapsam: yazılar (kutusuz + kutulu + tipografi setleri), Reklam bandı (Gayrimenkul, E-ticaret, Özel metin), konum pin /
+ * bayrak / bilgi etiketi, şekiller, sayaçlar. Dışarıda: Elementler / Çizgi Efektler / kaplamalar / arka planlar (mov),
+ * cihazlar, stiller (ayar katmanı), sesler, haritalar, kamera / geçiş.
+ * Reklam bandı KARARI: bant şablonu "Metin" Kaynak Metin'ini Temel Grafikler'de açar; Premiere'de şablon eklenirken bant
+ * aracının (özel) metni bu alana yazılır (js/prmgt.js placeCx), kayma ifadeyle sonsuz döngü olduğu için klip boyu serbesttir
+ * (şablon 60 sn). Böylece "Şablon varsa şablon" özel metni kaybetmez. Tek öğe sağ tık üretimi bant için kapalı kalır (noMgt). */

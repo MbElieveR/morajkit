@@ -48,4 +48,5 @@
 #mgtSet .mgt-covwrap { max-height: 220px; overflow: auto; border-radius: 8px; background: var(--s2, rgba(127, 127, 127, .12)); padding: 4px 8px; }
 #mgtSet .mgt-covtab thead th { position: sticky; top: 0; background: var(--s2, rgba(127, 127, 127, .2)); }
 #mgtSet .mgt-r-err td, #mgtSet .mgt-r-crash td { color: #E5484D; }
+#mgtSet .mgt-r-part td { color: #F5A524; } /* v5.8 mgtpack: doğrulamada eksik / kısmi */
 #mgtSet .mgt-r-out td { opacity: .7; }

@@ -1907,3 +1907,30 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     Object.assign(I.en.errors, { MGT_BPROJ: I.en.mgt.errs.MGT_BPROJ, MGT_BCANCEL: I.en.mgt.errs.MGT_BCANCEL });
   }
 })();
+
+/* ==== v5.8 mgtpack: "Collect Files" mantığıyla Premiere şablon paketi (doğrulama, yeniden deneme, kategori klasörleri) ==== */
+(function () {
+  const I = window.I18N; if (!I || !I.tr.mgt || !I.en.mgt) return;
+  Object.assign(I.tr.mgt, {
+    aeHelp: "Premiere'de düzenlenebilir öğeler tek tıkla .mogrt olur ve doğrulanır: tüm yazılar (kutulu / kutusuz, tipografi setleri), reklam bandı (Gayrimenkul, E-ticaret, Özel metin), konum pinleri / bayrak / bilgi etiketi, şekiller ve sayaçlar. Her şablonda yazı, font, boyut, renk, konum ve bağlantı noktası Premiere'den değişir. Üretim AYRI bir yapım projesinde yapılır; eksik ya da kısmi çıkanlar bir kez daha üretilir. Sonunda kategori klasörlü paket (manifest + rapor) Masaüstüne .zip olarak yazılır.",
+    verifying: "Şablonlar doğrulanıyor…",
+    vst: { ok: "tam", partial: "eksik / kısmi", missing: "yok / bozuk", unverified: "doğrulanamadı (Node yok)" },
+    vSum: (o, p) => o + " tam" + (p ? " · " + p + " eksik" : ""),
+    vDone: (o, n, r) => "Doğrulama: " + o + "/" + n + " şablon tam" + (r ? " (" + r + " yeniden denendi)" : "") + ".",
+    pzipped: (n, p) => n + " şablon kategori klasörlü pakete kondu: " + p
+  });
+  Object.assign(I.tr.mgt.why, { packEl: "Elementler: Premiere'de video (mov) olarak kalır", packMov: "Premiere'de video (mov) olarak kalır", packDev: "Cihazlar: kaldırıldı",
+    packLook: "Stiller: Premiere'de ayar katmanına uygulanır", packAE: "Premiere'de kendi aracı var", packLoc: "3D konum: yalnız pin / bayrak / bilgi etiketi pakette (diğerleri After Effects'te)", textOnly: "kutulu türevi yok" });
+  Object.assign(I.en.mgt, {
+    aeHelp: "Everything editable in Premiere becomes a verified .mogrt in one click: all texts (boxed / unboxed, typography sets), the ad band (Real estate, E-commerce, Custom text), location pins / flag / callout, shapes and counters. Text, font, size, colour, position and anchor of every text can be changed in Premiere. Building runs in a SEPARATE build project; anything missing or partial is built once more. At the end a package with category folders (manifest + report) is written to the Desktop as .zip.",
+    verifying: "Verifying templates…",
+    vst: { ok: "complete", partial: "missing / partial", missing: "missing / broken", unverified: "not verified (no Node)" },
+    vSum: (o, p) => o + " complete" + (p ? " · " + p + " incomplete" : ""),
+    vDone: (o, n, r) => "Verification: " + o + "/" + n + " templates complete" + (r ? " (" + r + " retried)" : "") + ".",
+    pzipped: (n, p) => n + " templates packed in category folders: " + p
+  });
+  Object.assign(I.en.mgt.why, { packEl: "Elements: stay video (mov) in Premiere", packMov: "stays video (mov) in Premiere", packDev: "Devices: removed",
+    packLook: "Styles: applied to an adjustment layer in Premiere", packAE: "Premiere has its own tool", packLoc: "3D location: only pins / flag / callout are packed (others in After Effects)", textOnly: "no boxed variant" });
+  Object.assign(I.tr.warns, { MGT_PARTIAL: "Şablonda eksik efekt / ifade hatası olabilir (raporda)" });
+  Object.assign(I.en.warns, { MGT_PARTIAL: "The template may miss an effect / have an expression error (see report)" });
+})();

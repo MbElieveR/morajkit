@@ -33,7 +33,7 @@
   // v5.4: yaygın boyutlar (AE'de seçmeli üretim); Premiere'de tam eşleşme yoksa AE açıksa sekans boyutunda üretilir,
   // değilse en yakın en-boy oranındaki şablon kadraja sığdırılır (host MG.fit)
   const SIZES = { h: [1920, 1080], v: [1080, 1920], s: [1080, 1080], p: [1080, 1350], k: [3840, 2160] };
-  const MODS = ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps"];
+  const MODS = ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps", "typo", "band"];
   const PK = "flux.mgt";
   const pref = Object.assign({ size: "h", miss: "clip" }, (() => { try { return JSON.parse(localStorage.getItem(PK) || "{}"); } catch (e) { return {}; } })());
   // v5.5 prcust: şablon yoksa varsayılan Hazır klip (iç içe sekans güvenilir değildi); eski kayıt bir kez taşınır, sonra kullanıcı seçimi kalır
@@ -88,14 +88,18 @@
     const dup = cats().some((c) => items(c).some((q) => q !== p && (q.tr || q.en || q.id) === n));
     return dup ? n + " (" + (((window.I18N.tr || {}).tabs || {})[cat] || cat) + ")" : n;
   }
-  function buildArgs(cat, p, W, Hh, force) {
+  function buildArgs(cat, p, W, Hh, force, pk) {
     const id0 = p.base || p.id; // v5.7: türev (kutulu yazı) temel öğeyle kurulur, anahtar kimliği p.id
     const P = H().payload ? H().payload(cat, id0) : { cat, id: id0 };
-    delete P.prOwn;
-    if (p.boxed) P.boxed = true;
+    delete P.prOwn; delete P.cx;
+    // v5.8 mgtpack: kutusuz anahtar HER ZAMAN kutusuz kurulur (panelde "Kutulu" açıkken de; eskiden kutusuz şablon kutulu çıkıyordu)
+    if (cat === "text") P.boxed = !!p.boxed;
+    // Paket: yazılar Giriş + Çıkış (Premiere'de korumalı bölgelerle klip boyuna uyar)
+    if (pk && cat === "text") P.mode = "both";
     // v5.7: konum öğelerinin yazısı şablonda HEP olsun (Premiere'de değiştirilir / silinir); pinler panelde etiketsiz gelir
     if (cat === "loc" && !String(P.label || "").trim()) { const q = say(cat, id0), t = L(); P.label = (q.sec === "road" ? t.defRoad : t.defLabel) || "Konum"; }
-    const dur = cat === "counter" ? Math.max(4, (+P.dur || 2) + 2.5) : (P.mode === "both" ? 6 : 5);
+    // v5.8: bant sonsuz döngü (ifade): şablon 60 sn, Premiere'de kırpılır
+    const dur = cat === "counter" ? Math.max(4, (+P.dur || 2) + 2.5) : cat === "band" ? 60 : (P.mode === "both" ? 6 : 5);
     const A = { P, W, H: Hh, fps: 30, dur, name: nameOf(cat, p), force: !!force };
     if (p.base) A.kid = p.id;
     return A;
@@ -231,6 +235,8 @@
     let F = fields;
     if (!F) { try { const f = window.PRV_PARAMS && window.PRV_PARAMS[cat]; F = typeof f === "function" ? f(id, P) : null; } catch (e) { F = null; } }
     const mp = LIB() ? LIB().mapCx({ cat, id, cx: (P && P.cx) || {}, fields: F || [], man }) : { w: [], miss: Object.keys((P && P.cx) || {}), ok: [] };
+    // v5.8 mgtpack: Reklam bandı şablonu — Premiere bant aracının (özel) metni şablonun "Metin" alanına yazılır (metin kaybolmaz)
+    if (cat === "band" && P && P.band && P.band.txt && man && Array.isArray(man.props) && man.props.some((q) => q.n === "Metin")) mp.w.unshift({ n: "Metin", a: "x", v: String(P.band.txt), key: "" });
     let r = await placeKey(k, mp.w);
     if (/^OK\|/.test(r)) {
       const q = r.split("|"), fails = [];
@@ -305,32 +311,47 @@
     return "";
   }
   const boxedOf = (cat, p) => (cat === "text" && K().mgtBoxed && !p.typo && !p.textOnly ? [{ id: p.id + "_box", base: p.id, boxed: true, sec: p.sec }] : []);
+  // v5.8 mgtpack: kapsam = js/mgtlib.js packScope (Premiere'e giden kısım: yazılar + kutulu, bant, konum pin / bayrak / etiket,
+  // şekiller, sayaçlar); dışarıda kalanlar sebepli satır. Satır: kategori klasörü + okunur dosya adı (paket içi yol)
   function plan(opts) {
+    opts = opts || {};
     const szs = (opts.size ? [opts.size] : pref.sizes).map((k) => SIZES[k]).filter(Boolean);
     const have = (st.info && (st.info.uset || st.info.set)) || new Set(), rows = [], todo = [];
-    for (const cat of covCats()) for (const p of (K()[cat] || [])) {
-      if (!p || !p.id) continue;
-      if (opts.only && !(opts.only[0] === cat && opts.only[1] === p.id)) continue;
-      const why = outWhy(cat, p);
-      if (why) { rows.push({ cat, id: p.id, nm: p.tr || p.en || p.id, st: "out", why }); continue; }
-      for (const v of [p].concat(boxedOf(cat, p))) for (const sz of szs) {
-        const k = key(cat, v.id, sz[0], sz[1]), row = { cat, id: v.id, k, nm: nameOf(cat, v) + " · " + sz[0] + "×" + sz[1], st: "wait", why: "" };
+    const S = LIB() ? LIB().packScope(K()) : { rows: [], out: [] };
+    for (const r of S.rows) {
+      if (opts.only && !(opts.only[0] === r.cat && opts.only[1] === r.id)) continue;
+      if (r.cat === "loc" && !(st.info && Array.isArray(st.info.loc) && st.info.loc.indexOf(r.id) >= 0)) { rows.push({ cat: r.cat, id: r.id, nm: r.nm, st: "out", why: "host" }); continue; }
+      for (const sz of szs) {
+        const k = key(r.cat, r.id, sz[0], sz[1]);
+        const row = { cat: r.cat, id: r.id, k, nm: r.nm + " · " + sz[0] + "×" + sz[1], st: "wait", why: "", folder: r.folder, stem: r.stem, pnm: r.nm, W: sz[0], H: sz[1] };
         rows.push(row);
-        if (!opts.force && have.has(k)) row.st = "had"; else todo.push({ cat, p: v, sz, k, row });
+        const p = { id: r.id, base: r.base, boxed: !!r.boxed, tr: r.nm };
+        if (!opts.force && have.has(k)) row.st = "had"; else todo.push({ cat: r.cat, p, sz, k, row });
       }
     }
+    if (!opts.only) for (const o of S.out) rows.push({ cat: o.cat, id: o.id, nm: o.nm, st: "out", why: o.why });
     return { rows, todo };
   }
   function covSum(rows) {
     const by = {};
-    for (const r of rows) { const o = by[r.cat] || (by[r.cat] = { built: 0, had: 0, out: 0, err: 0, crash: 0, wait: 0 }); o[r.st] = (o[r.st] || 0) + 1; }
+    for (const r of rows) {
+      const o = by[r.cat] || (by[r.cat] = { built: 0, had: 0, out: 0, err: 0, crash: 0, wait: 0, part: 0, ok: 0 }); o[r.st] = (o[r.st] || 0) + 1;
+      if (r.vst === "ok") o.ok++; else if (r.vst) o.part++; // v5.8 mgtpack doğrulaması
+    }
     return by;
   }
   const catName = (c) => ((L().tabs || {})[c]) || c;
-  const stText = (r) => { const m = M(); return (m.st[r.st] || r.st) + (r.why ? ": " + ((m.why && m.why[r.why]) || r.why) : ""); };
+  const stText = (r) => {
+    const m = M(), v = r.vst && r.vst !== "ok" ? " · " + ((m.vst && m.vst[r.vst]) || r.vst) + (r.miss && r.miss.length ? ": " + r.miss.slice(0, 5).join(", ") + (r.miss.length > 5 ? " …" : "") : "") : (r.vst === "ok" ? " · " + ((m.vst && m.vst.ok) || "ok") : "");
+    return (m.st[r.st] || r.st) + (r.why ? ": " + ((m.why && m.why[r.why]) || r.why) : "") + v;
+  };
   function coverText(rows, head) {
     const m = M(), by = covSum(rows), out = [m.repHead || "FLUX — Premiere şablonları", new Date().toISOString(), (st.info && st.info.dir) || ""].concat(head || [], [""]);
-    for (const c of Object.keys(by)) { const o = by[c]; out.push(catName(c) + ": " + m.covSum(o.built, o.had, o.out, o.err + o.crash) + (o.wait ? " · " + o.wait + " " + m.st.wait : "")); }
+    for (const c of Object.keys(by)) { const o = by[c]; out.push(catName(c) + ": " + m.covSum(o.built, o.had, o.out, o.err + o.crash) + (o.wait ? " · " + o.wait + " " + m.st.wait : "") + (o.ok + o.part && m.vSum ? " · " + m.vSum(o.ok, o.part) : "")); }
+    // v5.8 mgtpack: paket klasörü başına tam / eksik
+    const fo = {};
+    for (const r of rows) if (r.folder && r.vst) { const q = fo[r.folder] || (fo[r.folder] = { ok: 0, n: 0 }); q.n++; if (r.vst === "ok") q.ok++; }
+    if (Object.keys(fo).length) { out.push(""); for (const f of Object.keys(fo)) out.push(f + ": " + fo[f].ok + "/" + fo[f].n); }
     out.push("", [m.covCat, m.covItem, m.covSt].join("\t"));
     for (const r of rows) out.push([catName(r.cat), r.nm, stText(r)].join("\t"));
     return out.join("\n");
@@ -338,8 +359,8 @@
   function covHTML() {
     const rows = st.cover; if (!rows || !rows.length) return "";
     const m = M(), by = covSum(rows);
-    const sum = Object.keys(by).map((c) => { const o = by[c]; return `<tr class="mgt-cs"><th>${esc(catName(c))}</th><td colspan="2">${esc(m.covSum(o.built, o.had, o.out, o.err + o.crash))}${o.wait ? " · " + o.wait + " " + esc(m.st.wait) : ""}</td></tr>`; }).join("");
-    const det = rows.map((r) => `<tr class="mgt-r-${esc(r.st)}" data-k="${esc(r.k || r.id)}"><td>${esc(catName(r.cat))}</td><td>${esc(r.nm)}</td><td>${esc(stText(r))}</td></tr>`).join("");
+    const sum = Object.keys(by).map((c) => { const o = by[c]; return `<tr class="mgt-cs"><th>${esc(catName(c))}</th><td colspan="2">${esc(m.covSum(o.built, o.had, o.out, o.err + o.crash))}${o.wait ? " · " + o.wait + " " + esc(m.st.wait) : ""}${o.ok + o.part && m.vSum ? " · " + esc(m.vSum(o.ok, o.part)) : ""}</td></tr>`; }).join("");
+    const det = rows.map((r) => `<tr class="mgt-r-${esc(r.st)}${r.vst && r.vst !== "ok" ? " mgt-r-part" : ""}" data-k="${esc(r.k || r.id)}"><td>${esc(catName(r.cat))}</td><td>${esc(r.nm)}</td><td>${esc(stText(r))}</td></tr>`).join("");
     return `<details class="mgt-cov" id="mgtCov"><summary>${esc(m.covT)}</summary><table class="mgt-covsum">${sum}</table>
       <div class="mgt-covwrap"><table class="mgt-covtab"><thead><tr><th>${esc(m.covCat)}</th><th>${esc(m.covItem)}</th><th>${esc(m.covSt)}</th></tr></thead><tbody>${det}</tbody></table></div></details>`;
   }
@@ -371,6 +392,46 @@
     st.libPath = out; st.libMsg = m.zipped(P.n, out); renderSet();
     return { path: out, n: P.n, files: P.files };
   }
+  // ---------------- v5.8 mgtpack: doğrula ("Collect Files"), eksikleri yeniden dene, kategori klasörlü paket ----------------
+  const toU8 = (d) => (d instanceof Uint8Array ? d : d && d.buffer ? new Uint8Array(d.buffer, d.byteOffset || 0, d.byteLength !== undefined ? d.byteLength : d.length) : new Uint8Array(d || 0));
+  const readJ = (fs, p) => { try { let t = new TextDecoder("utf-8").decode(toU8(fs.readFileSync(p))); if (t.charCodeAt(0) === 0xFEFF) t = t.slice(1); return JSON.parse(t); } catch (e) { return null; } };
+  // Tek satır: önbellekteki .mogrt + .json okunur; yazı denetimlerine font düzenleme bayrakları yazılır (bir kez, man.fe);
+  // verifyMogrt sonucu row.vst ("ok" | "partial" | "missing") + row.miss. Node yoksa doğrulanamaz ("unverified").
+  function check(row) {
+    const lib = LIB(), N = io.node();
+    if (!lib || !N || !st.info || !st.info.dir || !lib.verifyMogrt) { row.vst = "unverified"; row.miss = []; return false; }
+    const f = st.info.dir + "/" + row.k + ".mogrt", jf = st.info.dir + "/" + row.k + ".json";
+    const inf = N.zlib && N.zlib.inflateRawSync ? (u) => N.zlib.inflateRawSync(u) : null;
+    let d = null;
+    try { d = toU8(N.fs.readFileSync(f)); } catch (e) { d = null; }
+    const man = readJ(N.fs, jf);
+    if (d && man && !man.fe && pref.fe !== false) {
+      const fonts = {};
+      (man.props || []).forEach((q) => { if (q && q.k === "st" && q.font) fonts[q.n] = { font: q.font, fs: q.fs }; });
+      let R = null;
+      try { R = lib.patchFonts(d, inf, { fonts }); } catch (e) { R = null; }
+      if (R && R.data) { try { N.fs.writeFileSync(f, R.data); d = R.data; } catch (e) { R.data = null; } }
+      if (R && (R.data || R.why === "same" || R.why === "notext")) { man.fe = 1; try { N.fs.writeFileSync(jf, JSON.stringify(man)); } catch (e) { } }
+    }
+    let V;
+    try { V = lib.verifyMogrt({ data: d, man, key: row.k, cat: row.cat, inflate: inf, fe: pref.fe !== false }); } catch (e) { V = { st: "missing", miss: ["verify:" + (e && e.message)] }; }
+    row.vst = V.st; row.miss = V.miss || [];
+    return V.st === "ok";
+  }
+  async function packZip(rows, report, out) {
+    const m = M(), lib = LIB(), N = io.node();
+    st.libPath = "";
+    if (!lib || !N || !lib.packLibrary) { st.libMsg = m.noNode; renderSet(); return null; }
+    const dir = st.info && st.info.dir; if (!dir) return null;
+    const ver = String((window.MORAJ_CONFIG || {}).version || (st.info && st.info.ver) || "v1");
+    let P;
+    try { P = lib.packLibrary(N.fs, dir, rows.map((r) => ({ key: r.k, cat: r.cat, id: r.id, folder: r.folder, stem: r.stem, nm: r.pnm || r.nm, W: r.W, H: r.H, vst: r.vst, miss: r.miss })), { ver, report, out }); } catch (e) { P = { data: null, n: 0 }; }
+    if (!P.data || !P.n) { st.libMsg = m.zipNone; renderSet(); return null; }
+    const path = (io.desk || deskOf)(N, dir) + "/FLUX-MOGRT-Paket-" + ver + "-" + stamp() + ".zip";
+    try { N.fs.writeFileSync(path, P.data); } catch (e) { st.libMsg = m.packErr + " " + String((e && e.message) || e); renderSet(); return null; }
+    st.libPath = path; st.libMsg = (m.pzipped || m.zipped)(P.n, path); renderSet();
+    return { path, n: P.n, files: P.files, manifest: P.manifest };
+  }
   async function buildLib(opts) {
     opts = opts || {};
     const m = M();
@@ -381,61 +442,100 @@
     if (!info.bsup || opts.legacy) return build(opts);
     const PL = plan(opts), robust = true;
     st.cover = PL.rows; st.bad = []; st.report = ""; st.copied = false; st.libMsg = ""; st.libPath = ""; st.eta = 0;
-    if (!PL.todo.length) {
-      st.msg = m.allReady; st.report = coverText(PL.rows); renderSet();
-      if (robust) await autoZip();
-      return { ok: 0, fail: [], total: 0, skip: 0, cover: PL.rows };
-    }
     st.busy = true; st.stop = false; st.msg = ""; renderSet();
     const notes = [];
-    if (robust) {
+    let begun = false;
+    const begin = async () => {
+      if (begun) return true;
       const pr = await hostJ("bprep");
-      if (pr.err) { st.busy = false; st.msg = errText(pr.err); renderSet(); return { err: st.msg }; }
+      if (pr.err) { st.msg = errText(pr.err); return false; }
       if (pr.suspect) notes.push(m.resumed(pr.suspect));
       if (pr.ask) {
         const yes = await askUser(m.askT, pr.unsaved ? m.askNew : m.askD);
-        if (!yes) { st.busy = false; st.msg = m.cancelled; st.cover = null; renderSet(); return { cancel: true }; }
+        if (!yes) { st.msg = m.cancelled; st.cancel = true; return false; }
       }
       st.msg = m.begin; renderSet();
       const b = await hostJ("bbegin", { save: !!pr.ask });
-      if (b.err) { st.busy = false; st.msg = errText(b.err); renderSet(); return { err: st.msg }; }
-    }
-    let ok = 0, skip = 0, tw = 0, nw = 0;
-    const bad = [], n = PL.todo.length;
-    for (let i = 0; i < n; i++) {
-      if (st.stop) break;
-      const it = PL.todo[i];
+      if (b.err) { st.msg = errText(b.err); return false; }
+      begun = true; return true;
+    };
+    let ok = 0, skip = 0, tw = 0, nw = 0, retried = 0;
+    const bad = [];
+    const one = async (it, force, i, n) => {
       st.prog = { i, n, nm: catName(it.cat) + " · " + it.row.nm }; renderProg();
       if (opts.onProg) opts.onProg(i, n, it.row.nm);
       const t0 = Date.now();
-      const r = String(await H().evalScript(`Moraj.mgt('${robust ? "bitem" : "build"}', ${JSON.stringify(buildArgs(it.cat, it.p, it.sz[0], it.sz[1], !!opts.force))})`) || "");
-      if (/^OK\|crashed\|/.test(r)) { it.row.st = "crash"; bad.push(it.row.nm + " [" + it.k + "]: " + m.st.crash); }
-      else if (/^OK\|skip\|/.test(r)) { skip++; it.row.st = "had"; }
+      const r = String(await H().evalScript(`Moraj.mgt('bitem', ${JSON.stringify(buildArgs(it.cat, it.p, it.sz[0], it.sz[1], force, true))})`) || "");
+      it.row.why = "";
+      if (/^OK\|crashed\|/.test(r)) { it.row.st = "crash"; return; }
+      if (/^OK\|skip\|/.test(r)) { skip++; it.row.st = "had"; }
       else if (/^OK\|/.test(r)) { ok++; it.row.st = "built"; tw += Date.now() - t0; nw++; }
       else {
-        it.row.st = "err"; it.row.why = errText(r || "ERR|NOHOST|"); bad.push(it.row.nm + " [" + it.k + "]: " + it.row.why); tw += Date.now() - t0; nw++;
+        it.row.st = "err"; it.row.why = errText(r || "ERR|NOHOST|"); tw += Date.now() - t0; nw++;
         if (/^ERR\|MGT_BPROJ\|/.test(r)) { st.stop = true; st.abort = true; }
+        return;
       }
+      check(it.row); // her öğeden sonra doğrula (font bayrakları + eksik denetimi)
+    };
+    st.cancel = false;
+    if (PL.todo.length && !(await begin())) {
+      st.busy = false; if (st.cancel) st.cover = null; renderSet();
+      return st.cancel ? { cancel: true } : { err: st.msg };
+    }
+    const n = PL.todo.length;
+    for (let i = 0; i < n; i++) {
+      if (st.stop) break;
+      await one(PL.todo[i], !!opts.force, i, n);
       st.eta = nw ? (tw / nw) * (n - i - 1) / 1000 : 0;
       await sleep(robust ? 150 : 10);
     }
+    // Önbellekte olan (atlanan) şablonlar da doğrulanır; eksik / bozuk olanlar yeniden üretilecekler listesine
+    if (!st.stop) {
+      st.msg = m.verifying || ""; renderSet();
+      for (const r of PL.rows) if (r.st === "had" && !r.vst) check(r);
+      // Yeniden deneme: yalnız başarısız (hata / doğrulanamayan) olanlar, BİR kez, zorla
+      const again = PL.rows.filter((r) => r.k && (r.st === "err" || (r.vst && r.vst !== "ok" && r.vst !== "unverified")) && !st.abort);
+      const todo2 = again.map((r) => PL.todo.find((t) => t.row === r) || { cat: r.cat, p: { id: r.id, base: /_box$/.test(r.id) ? r.id.replace(/_box$/, "") : undefined, boxed: /_box$/.test(r.id) && r.cat === "text", tr: r.pnm }, sz: [r.W, r.H], k: r.k, row: r });
+      if (todo2.length && (await begin())) {
+        for (let i = 0; i < todo2.length; i++) {
+          if (st.stop) break;
+          todo2[i].row.retry = 1; retried++;
+          if (todo2[i].row.st === "built") ok--; // aynı şablon iki kez sayılmasın
+          await one(todo2[i], true, i, todo2.length);
+          await sleep(robust ? 150 : 10);
+        }
+      }
+    }
     const stopped = st.stop;
-    if (robust) {
+    if (begun) {
       st.msg = m.ending; st.prog = null; renderSet();
       const e = await hostJ("bend");
       if (!e.err && e.reopened) notes.push(m.reopened(e.reopened));
     }
     st.busy = false; st.prog = null; st.abort = false;
     await list(true);
-    st.msg = m.done(ok, bad.length, stopped) + (skip && m.skipped ? " " + m.skipped(skip) : "") + (bad.length ? " " + bad.slice(0, 3).join(" · ") : "") + (notes.length ? " " + notes.join(" ") : "");
+    try { await H().evalScript(`Moraj.mgt('flush', ${JSON.stringify({ ext: extP() })})`); } catch (e) { }
+    // Son doğrulama: paketlenecek her satır (önbellek dosyası değişmiş olabilir)
+    const done = PL.rows.filter((r) => r.k && (r.st === "built" || r.st === "had"));
+    for (const r of done) check(r);
+    for (const r of PL.rows) {
+      if (!r.k) continue;
+      if (r.st === "err" || r.st === "crash") bad.push(r.nm + " [" + r.k + "]: " + (r.why || m.st[r.st]));
+      else if (r.vst && r.vst !== "ok" && r.vst !== "unverified") bad.push(r.nm + " [" + r.k + "]: " + ((m.vst && m.vst[r.vst]) || r.vst) + " — " + (r.miss || []).slice(0, 4).join(", "));
+    }
+    const nOk = done.filter((r) => r.vst === "ok").length;
+    st.msg = m.done(ok, bad.length, stopped) + (skip && m.skipped ? " " + m.skipped(skip) : "") + (m.vDone ? " " + m.vDone(nOk, done.length, retried) : "") +
+      (bad.length ? " " + bad.slice(0, 3).join(" · ") : "") + (notes.length ? " " + notes.join(" ") : "");
+    if (!n && !bad.length) st.msg = m.allReady + (m.vDone ? " " + m.vDone(nOk, done.length, 0) : "");
     st.bad = bad;
     st.report = coverText(PL.rows, [(m.repSum ? m.repSum(ok, skip, bad.length) : ok + " / " + skip + " / " + bad.length) + (stopped ? " (" + (m.stop || "stop") + ")" : ""),
       "AE " + ((st.info && st.info.appVer) || "?") + " · FLUX " + String((window.MORAJ_CONFIG || {}).version || "")].concat(notes));
     renderSet(); mark();
-    if (robust) await autoZip();
-    return { ok, fail: bad, total: n, stopped, skip, cover: PL.rows, robust };
+    // Paket: YALNIZ doğrulamadan sonra; eksiksiz + kısmi (manifest / raporda işaretli) şablonlar, kategori klasörlerinde
+    let zip = null;
+    if (!stopped) zip = await packZip(done.filter((r) => r.vst === "ok" || r.vst === "partial" || r.vst === "unverified"), st.report, PL.rows.filter((r) => r.st === "out").map((r) => ({ cat: r.cat, id: r.id, why: r.why })));
+    return { ok, fail: bad, total: n, stopped, skip, cover: PL.rows, robust, retried, verified: nOk, zip };
   }
-
   // ---------------- v5.6 mgtlib: kütüphane paketi (.zip) ----------------
   // Node (CEP --enable-nodejs) ile: fs / zlib / child_process. Testte FluxMGT._io ile değiştirilebilir.
   const nreq = () => { try { if (window.cep_node && window.cep_node.require) return window.cep_node.require; } catch (e) { } try { if (typeof window.require === "function") return window.require; } catch (e) { } return null; };
@@ -654,5 +754,6 @@
 
   window.FluxMGT = { cats, items, key, list, place, build, buildOne, pathSync, mark, sync, renderSet, pick, SIZES, _st: st, _pref: pref,
     auto, placeCx, decideSync, warnText, pack, unpackData, pickZip, copyReport, fileOf, _io: io, use: () => pref.use, // v5.6 mgtlib
-    buildLib, plan, autoZip, vid, coverText }; // v5.7 mgtbatch
+    buildLib, plan, autoZip, vid, coverText, // v5.7 mgtbatch
+    check, packZip }; // v5.8 mgtpack
 })();
