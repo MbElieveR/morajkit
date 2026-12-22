@@ -270,7 +270,7 @@
   // =====================================================================================================
   const PACK = {
     root: "FLUX MOGRT",
-    loc: ["pin", "pin_radar", "pin_flag", "pin_round", "callout"],
+    loc: ["pin", "callout"], // v5.9 mgtpack2: 3D Konum'dan yalnız Konum Pini + Bilgi Etiketi
     shapeSec: { arrow: "Oklar", mark: "Vurgula ve Isaretle", ui: "Arayuz ve Sosyal Medya", burst: "Cizgi ve Patlama" },
     band: { band_estate: "Gayrimenkul", band_ecom: "E-ticaret", band_custom: "Ozel Metin" },
     // Paket dışı kategoriler (sebep kodu; i18n mgt.why): Premiere'de hazır klip / ayar katmanı / ses olarak kalır
@@ -309,9 +309,11 @@
     for (const c of Object.keys(PACK.out)) for (const p of K[c] || []) if (p && p.id) out.push({ cat: c, id: p.id, nm: p.tr || p.id, why: PACK.out[c] });
     return { rows, out };
   }
-  const keyOf = (cat, id, W, H) => (String(cat) + "_" + String(id) + "_" + Math.round(W) + "x" + Math.round(H)).replace(/[^A-Za-z0-9_\-]/g, "_");
-  // Paket içi yol: [<kök>/]<kategori klasörü>/<Ad> <G>x<Y>.mogrt (root "" = kök olmadan, manifest'teki göreli yol)
-  const zipPathOf = (r, W, H, root) => { const k = root === undefined ? PACK.root : String(root); return (k ? k + "/" : "") + r.folder + "/" + r.stem + " " + Math.round(W) + "x" + Math.round(H) + ".mogrt"; };
+  // v5.9 mgtpack2: W / H verilmezse boyuttan BAĞIMSIZ anahtar <tür>_<kimlik> (jsx/mogrt.jsx MG.key ile aynı kural)
+  const keyOf = (cat, id, W, H) => (String(cat) + "_" + String(id) + (+W > 0 && +H > 0 ? "_" + Math.round(W) + "x" + Math.round(H) : "")).replace(/[^A-Za-z0-9_\-]/g, "_");
+  // Paket içi yol: [<kök>/]<kategori klasörü>/<Ad>[ <G>x<Y>].mogrt (root "" = kök olmadan, manifest'teki göreli yol).
+  //   Boyuttan bağımsız şablonda (r.free ya da W / H yok) dosya adında boyut yok.
+  const zipPathOf = (r, W, H, root) => { const k = root === undefined ? PACK.root : String(root); return (k ? k + "/" : "") + r.folder + "/" + r.stem + (!r.free && +W > 0 && +H > 0 ? " " + Math.round(W) + "x" + Math.round(H) : "") + ".mogrt"; };
 
   // ---- .mogrt içeriği ----
   const jparse = (u) => { let s = unutf8(u8(u)); if (s.charCodeAt(0) === 0xFEFF) s = s.slice(1); return JSON.parse(s); };
@@ -461,15 +463,20 @@
       let d = null, j = null;
       try { d = fs.readFileSync(dir + "/" + r.key + ".mogrt"); } catch (e) { d = null; }
       if (!d || !isMogrt(u8(d))) { skipped.push(r.key); continue; }
-      try { j = fs.readFileSync(dir + "/" + r.key + ".json"); jparse(j); } catch (e) { j = null; }
-      const rel = zipPathOf(r, r.W, r.H, ""), meta = "_flux/" + r.key + ".json";
+      let jm = null;
+      try { j = fs.readFileSync(dir + "/" + r.key + ".json"); jm = jparse(j); } catch (e) { j = null; }
+      // v5.9: boyuttan bağımsız şablonun komp boyutu (öğenin kendi sınırı + pay) .json'dan
+      const free = !!(r.free || (jm && jm.free)), W = free ? (jm && +jm.W) || r.W || 0 : r.W, H = free ? (jm && +jm.H) || r.H || 0 : r.H;
+      const rel = zipPathOf(Object.assign({}, r, { free }), W, H, ""), meta = "_flux/" + r.key + ".json";
       ent.push({ name: root + "/" + rel, data: d }); files.push(root + "/" + rel);
       if (j) { ent.push({ name: root + "/" + meta, data: j }); files.push(root + "/" + meta); }
-      items.push({ key: r.key, cat: r.cat, id: r.id, nm: r.nm, folder: r.folder, file: rel, meta: j ? meta : "", W: r.W, H: r.H, st: r.vst || "ok", miss: r.miss || [] });
+      const it = { key: r.key, cat: r.cat, id: r.id, nm: r.nm, folder: r.folder, file: rel, meta: j ? meta : "", W, H, st: r.vst || "ok", miss: r.miss || [] };
+      if (free) it.free = true;
+      items.push(it);
     }
     const counts = {};
     for (const it of items) { const c = counts[it.folder] || (counts[it.folder] = 0); counts[it.folder] = c + 1; }
-    const manifest = { flux: "mgtpack", v: 1, ver: String(opts.ver || ""), made: new Date().toISOString(), root, n: items.length, counts, items, out: opts.out || [] };
+    const manifest = { flux: "mgtpack", v: 2, free: items.some((x) => x.free), ver: String(opts.ver || ""), made: new Date().toISOString(), root, n: items.length, counts, items, out: opts.out || [] };
     ent.push({ name: root + "/manifest.json", data: JSON.stringify(manifest, null, 1) });
     if (opts.report) ent.push({ name: root + "/RAPOR.txt", data: "\uFEFF" + String(opts.report).replace(/\r?\n/g, "\r\n") });
     return { data: items.length ? zipWrite(ent) : null, files, n: items.length, manifest, skipped };

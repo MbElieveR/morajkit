@@ -200,14 +200,17 @@
 
   // ---------------- Panel: sekme araç çubuğu (kendi durumu: localStorage "flux.band") ----------------
   const SKEY = "flux.band";
-  const ST0 = { spd: "mid", out: "pre", dur: "10", txt: "" };
+  // v5.9 mgtpack2: pr = Premiere çıktısı "mov" (hazır video, varsayılan) | "mgt" (MOGRT düzenlenebilir şablon; js/prmgt.js auto)
+  const ST0 = { spd: "mid", out: "pre", dur: "10", txt: "", pr: "mov" };
   function st() { try { return Object.assign({}, ST0, JSON.parse(root.localStorage.getItem(SKEY) || "{}")); } catch (e) { return Object.assign({}, ST0); } }
   function stSet(o) { try { root.localStorage.setItem(SKEY, JSON.stringify(Object.assign(st(), o))); } catch (e) { } }
   const lang = () => { try { return JSON.parse(root.localStorage.getItem("moraj.v3") || "{}").lang === "en" ? "en" : "tr"; } catch (e) { return "tr"; } };
   const isPR = () => { try { return JSON.parse(root.__adobe_cep__.getHostEnvironment()).appName === "PPRO"; } catch (e) { return false; } };
   const TX = () => { const I = root.I18N || {}, l = lang(); return (I[l] && I[l].band) || (I.tr && I.tr.band) || {}; };
   const esc = (x) => String(x === undefined || x === null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const OPT = { spd: ["slow", "mid", "fast"], out: ["pre", "layer", "clip"], dur: ["10", "30", "60"] };
+  const OPT = { spd: ["slow", "mid", "fast"], out: ["pre", "layer", "clip"], dur: ["10", "30", "60"], pr: ["mov", "mgt"] };
+  // Premiere'de bant MOGRT şablonu var mı (herhangi bir bant öğesi): yoksa MOGRT seçeneği kapalı
+  const mgtHas = () => { try { const G = root.FluxMGT; return !!(G && G.hasTpl && (K().band || []).some((p) => p && G.hasTpl("band", p.id))); } catch (e) { return false; } };
 
   // main.js payload("band", id): AE ve Premiere aynı alanları alır; P.band = çözülmüş tanım (jsx/band.jsx)
   function payload(id, o) {
@@ -226,7 +229,10 @@
     const seg = (k, lab) => `<div class="ctl${k === "out" ? " aeOnly" : ""}"><label>${esc(lab)}</label><div class="seg bd-seg" data-bd="${k}">${OPT[k].filter((v) => !(k === "out" && pr && v === "clip"))
       .map((v) => `<button type="button" data-v="${v}" class="${s[k] === v ? "on" : ""}" aria-pressed="${s[k] === v}">${esc((t[k + "O"] || {})[v] || v)}</button>`).join("")}</div></div>`;
     const showDur = pr || s.out === "clip";
-    return `<div class="toolbar bd-bar">${seg("spd", t.spd)}${pr ? "" : seg("out", t.out)}${showDur ? seg("dur", t.dur) : ""}</div>
+    // v5.9: Premiere çıktısı MOV / MOGRT (MOGRT yalnız şablon varsa seçilebilir)
+    const has = pr && mgtHas(), prv = has && s.pr === "mgt" ? "mgt" : "mov";
+    const prSeg = pr ? `<div class="ctl bd-pr"><label>${esc(t.prOut || "Premiere")}</label><div class="seg bd-seg" data-bd="pr">${OPT.pr.map((v) => `<button type="button" data-v="${v}" class="${prv === v ? "on" : ""}" aria-pressed="${prv === v}"${v === "mgt" && !has ? ` disabled title="${esc(t.prMgtNone || "")}"` : ""}>${esc((t.prOutO || {})[v] || v)}</button>`).join("")}</div></div>` : "";
+    return `<div class="toolbar bd-bar">${seg("spd", t.spd)}${pr ? "" : seg("out", t.out)}${showDur ? seg("dur", t.dur) : ""}${prSeg}</div>${pr && prv === "mgt" && t.prMgtNote ? `<small class="bd-prnote">${esc(t.prMgtNote)}</small>` : ""}
       <div class="bd-txt"><label for="bandTxt">${esc(t.custom)}</label><textarea class="inp" id="bandTxt" rows="2" maxlength="900" spellcheck="false" placeholder="${esc(PH[lang()])}">${esc(s.txt)}</textarea>
       <small>${esc(t.customNote)}</small></div>`;
   }

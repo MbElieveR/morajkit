@@ -18,16 +18,9 @@
 #mgtSet .mgt-prog b { display: block; height: 100%; width: 0; border-radius: 6px; background: var(--acc, #ACDB3C); transition: width .25s; }
 #mgtSet .mgt-prog span { font-size: 11px; color: var(--tx2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #mgtSet .mgt-miss { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 11px; color: var(--tx2); }
-/* AE kart sağ tık menüsü */
-.mgt-menu { position: fixed; z-index: 99; min-width: 220px; padding: 5px; border-radius: 10px; background: var(--s1, #1b1e1e); border: 1px solid var(--bd, rgba(127, 127, 127, .3)); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
-.mgt-menu button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px; background: none; color: var(--tx); font: 12px/1.3 inherit; font-family: inherit; text-align: left; cursor: pointer; }
-.mgt-menu button:hover, .mgt-menu button:focus-visible { background: var(--s2, rgba(127, 127, 127, .16)); outline: none; }
 /* Özelleştir (Premiere): salt okunur metin + not */
 #custBody .cu-ro { margin: 0; padding: 7px 9px; border-radius: 8px; background: var(--s2, rgba(127, 127, 127, .12)); font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; color: var(--tx); }
 #custBody .cu-prn { margin: 2px 0 8px; }
-/* v5.4 mgt2: çoklu boyut seçimi (5 düğme sarar) */
-#mgtSet .mgt-size { display: flex; flex-wrap: wrap; gap: 4px; }
-#mgtSet .mgt-size button { flex: 1 1 auto; white-space: nowrap; }
 #mgtSet .mgt-miss .seg { flex-wrap: wrap; }
 /* v5.4: Ayarlar uzadı (boyut seçimi + notlar): küçük panelde kaydırılabilir, Tamam her zaman erişilebilir */
 #set .sheet { max-height: calc(100vh - 24px); overflow: auto; overscroll-behavior: contain; }
@@ -50,3 +43,10 @@
 #mgtSet .mgt-r-err td, #mgtSet .mgt-r-crash td { color: #E5484D; }
 #mgtSet .mgt-r-part td { color: #F5A524; } /* v5.8 mgtpack: doğrulamada eksik / kısmi */
 #mgtSet .mgt-r-out td { opacity: .7; }
+/* v5.9 mgtpack2: tek "Paketle" düğmesi (alt satır: Dosyaları doğrula ve paketle), yarıda kalan paketleme notu, bant MOV / MOGRT */
+#mgtSet .mgt-go { display: grid; justify-items: start; gap: 1px; padding: 8px 16px; text-align: left; }
+#mgtSet .mgt-go span { font-weight: 700; font-size: 12.5px; }
+#mgtSet .mgt-go small { font-size: 10.5px; font-weight: 500; opacity: .8; }
+#mgtSet .mgt-resume { padding: 7px 10px; border-radius: 8px; border: 1px dashed var(--acc, #ACDB3C); font-weight: 500; }
+.bd-bar .bd-pr .seg button[disabled] { opacity: .4; cursor: not-allowed; }
+.bd-prnote { display: block; margin: -2px 0 6px; font-size: 10.5px; color: var(--tx2); }

@@ -1569,8 +1569,8 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
 /* ==== prmgt: Premiere düzenlenebilir şablonları (MOGRT) — js/prmgt.js, jsx/mogrt.jsx, Premiere Özelleştir ==== */
 (function () {
   const I = window.I18N; if (!I) return;
-  const MISS = "Bu öğenin Premiere şablonu henüz hazır değil: After Effects'te FLUX → Ayarlar → Premiere şablonlarını hazırla";
-  const MISS_EN = "This item's Premiere template isn't ready yet: in After Effects open FLUX → Settings → Prepare Premiere templates";
+  const MISS = "Bu öğenin Premiere şablonu henüz yok: After Effects'te FLUX → Ayarlar → Paketle"; // v5.9 mgtpack2
+  const MISS_EN = "This item's Premiere template isn't ready yet: in After Effects open FLUX → Settings → Package";
   Object.assign(I.tr, { prtMgt: "Düzenlenebilir şablon" });
   Object.assign(I.en, { prtMgt: "Editable template" });
   Object.assign(I.tr.errors, {
@@ -1933,4 +1933,45 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     packLook: "Styles: applied to an adjustment layer in Premiere", packAE: "Premiere has its own tool", packLoc: "3D location: only pins / flag / callout are packed (others in After Effects)", textOnly: "no boxed variant" });
   Object.assign(I.tr.warns, { MGT_PARTIAL: "Şablonda eksik efekt / ifade hatası olabilir (raporda)" });
   Object.assign(I.en.warns, { MGT_PARTIAL: "The template may miss an effect / have an expression error (see report)" });
+})();
+
+/* ==== v5.9 mgtpack2: tek buton "Paketle" (Collect Files), boyuttan bağımsız şablonlar, bant MOV / MOGRT ==== */
+(function () {
+  const I = window.I18N; if (!I || !I.tr.mgt || !I.en.mgt) return;
+  Object.assign(I.tr.mgt, {
+    go: "Paketle", goSub: "Dosyaları doğrula ve paketle", goT: "After Effects'teki Collect Files gibi: eksik şablonları üretir, hepsini doğrular, Masaüstüne tek .zip yazar",
+    count: (a, n) => a + " / " + n + " şablon hazır",
+    missing: "Bu öğenin Premiere şablonu henüz yok: After Effects'te FLUX → Ayarlar → Paketle",
+    allReady: "Tüm şablonlar hazır ve doğrulandı.", allHad: "Tüm şablonlar hazır; bir kısmı doğrulanamadı (Node.js kapalı ya da dosya okunamadı).",
+    ph: { make: "kuruluyor", exp: "dışa aktarılıyor" },
+    resumeNote: (a, n) => "Önceki paketleme yarıda kalmış (" + a + " / " + n + " hazır). Paketle'ye bas: kaldığı yerden devam eder; çökmeye yol açan öğe bir kez daha denenir.",
+    repFree: "Şablonlar boyuttan bağımsız: komp = öğenin kendi sınırı + pay, içerik ortada (Premiere'de her sekans boyutunda ortaya gelir; Konum / Ölçek / Bağlantı Noktası ile ayarlanır).",
+    aeHelp: "Paketle, After Effects'teki Collect Files gibi çalışır: Premiere'de düzenlenebilir olacak öğelerin şablonlarını (.mogrt) üretir, doğrular ve kategori klasörlü TEK .zip olarak Masaüstüne yazar. Kapsam: tüm yazılar (kutulu / kutusuz, tipografi setleri), şekiller, sayaçlar, 3D Konum'dan Konum Pini ve Bilgi Etiketi, reklam bandı. Her şablon bir kez ve boyuttan bağımsız üretilir (yatay, dikey, LED, panoramik — her sekansta ortaya gelir). Üretim tek bir yapım projesinde yapılır, açık projen bitince yeniden açılır. Yarıda kalırsa yeniden bas: kaldığı yerden devam eder.",
+    prHelp: "Hazır şablonlar (.mogrt) bir kez After Effects'te üretilir; Premiere'de After Effects'in açık olması gerekmez. Şablonlar boyuttan bağımsızdır: her sekansta ortaya gelir, sekanstan büyükse sığdırılır; yerini ve boyutunu Konum / Ölçek / Bağlantı Noktası ile ayarla. Şablon yoksa hazır video klip eklenir."
+  });
+  Object.assign(I.en.mgt, {
+    go: "Package", goSub: "Verify and package files", goT: "Like Collect Files in After Effects: builds missing templates, verifies all of them, writes one .zip to the Desktop",
+    count: (a, n) => a + " / " + n + " templates ready",
+    missing: "This item's Premiere template isn't ready yet: in After Effects open FLUX → Settings → Package",
+    allReady: "All templates are ready and verified.", allHad: "All templates are ready; some could not be verified (Node.js off or file unreadable).",
+    ph: { make: "building", exp: "exporting" },
+    resumeNote: (a, n) => "The previous packaging stopped halfway (" + a + " / " + n + " ready). Press Package: it continues where it left off; the item that caused a crash is tried once more.",
+    repFree: "Templates are size-independent: comp = the item's own bounds + margin, content centered (in Premiere they land centered in any sequence size; adjust with Position / Scale / Anchor Point).",
+    aeHelp: "Package works like Collect Files in After Effects: it builds the templates (.mogrt) of everything that is editable in Premiere, verifies them and writes ONE .zip with category folders to your Desktop. Scope: all texts (boxed / unboxed, typography sets), shapes, counters, the Location Pin and Callout from 3D Location, and the ad band. Every template is built once and is size-independent (landscape, portrait, LED, panoramic — it lands centered in any sequence). Building runs in one build project; your open project is reopened at the end. If it stops halfway, press again: it continues where it left off.",
+    prHelp: "Ready templates (.mogrt) are built once in After Effects; After Effects doesn't need to be open in Premiere. Templates are size-independent: they land centered in any sequence and are fitted if larger than the sequence; set place and size with Position / Scale / Anchor Point. Without a template a ready video clip is added."
+  });
+  Object.assign(I.tr.mgt.vst, { stale: "eski sürüm (yeniden üretilir)" }); Object.assign(I.en.mgt.vst, { stale: "older version (rebuilt)" });
+  Object.assign(I.tr.mgt.why, { packLoc: "3D Konum: pakette yalnız Konum Pini ve Bilgi Etiketi (diğerleri video / After Effects)" });
+  Object.assign(I.en.mgt.why, { packLoc: "3D Location: only the Location Pin and Callout are packed (others video / After Effects)" });
+  Object.assign(I.tr.warns, { MGT_SIZEDEP: "İçerik komp boyutuna bağlı: şablon tasarım tuvali boyutunda kaldı", MGT_NOBOUNDS: "Öğenin sınırı ölçülemedi: şablon tasarım tuvali boyutunda", MGT_NOFIT: "Komp boyutu değiştirilemedi", MGT_NOCENTER: "İçerik ortalanamadı" });
+  Object.assign(I.en.warns, { MGT_SIZEDEP: "Content depends on the comp size: template kept the design canvas size", MGT_NOBOUNDS: "Couldn't measure the item's bounds: template uses the design canvas size", MGT_NOFIT: "Couldn't change the comp size", MGT_NOCENTER: "Couldn't center the content" });
+  if (I.tr.errors && I.en.errors) {
+    Object.assign(I.tr.errors, { MGT_BQ: "Şablon kuyrukta bulunamadı (yapım projesi yenilenmiş olabilir): yeniden Paketle." });
+    Object.assign(I.en.errors, { MGT_BQ: "The template wasn't found in the queue (the build project may have been renewed): press Package again." });
+  }
+  // Reklam bandı: Premiere'de çıktı seçimi (MOV varsayılan / MOGRT düzenlenebilir şablon)
+  if (I.tr.band && I.en.band) {
+    Object.assign(I.tr.band, { prOut: "Premiere", prOutO: { mov: "MOV (video)", mgt: "MOGRT (düzenlenebilir)" }, prMgtNone: "MOGRT için önce After Effects'te Ayarlar → Paketle ile şablon üret (ya da paketi yükle).", prMgtNote: "MOGRT: metin, renkler ve boyut Temel Grafikler'den değişir; klip boyu serbest." });
+    Object.assign(I.en.band, { prOut: "Premiere", prOutO: { mov: "MOV (video)", mgt: "MOGRT (editable)" }, prMgtNone: "For MOGRT, first build the template in After Effects with Settings → Package (or load the pack).", prMgtNote: "MOGRT: text, colors and size are editable in Essential Graphics; clip length is free." });
+  }
 })();

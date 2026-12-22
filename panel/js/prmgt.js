@@ -1,15 +1,16 @@
 /* FLUX prmgt — Premiere'de DÜZENLENEBİLİR şablonlar (MOGRT), panel tarafı (host: jsx/mogrt.jsx, Moraj.mgt)
- * After Effects: Ayarlar → "Premiere şablonlarını hazırla": MORAJ ön ayarlarındaki yazı / şekil / sayaç (ve
- *   window.MORAJ.mgtCats ile eklenen) TÜM öğeler tek tek Moraj.mgt('build') ile üretilir (ilerleme, durdur).
- *   Tek öğe: karta sağ tıkla → "Bu öğenin Premiere şablonunu üret" (FluxMGT.buildOne).
- * Premiere: çıktı modu "Düzenlenebilir şablon" iken kart tıklama / çift tıklama / sürükle-bırak şablonu ekler
- *   (Moraj.mgt('place') → sequence.importMGT). Şablon yoksa: After Effects açıksa BridgeTalk ile ürettirilir,
- *   olmazsa açık mesaj + (ayara göre) hazır video klibe geri düşülür.
- * Önbellek anahtarı jsx/mogrt.jsx MG.key ile AYNI: <tür>_<kimlik>_<G>x<Y>
+ * After Effects (v5.9 mgtpack2): Ayarlar → tek buton "Paketle" (After Effects'in Collect Files mantığı: dosyaları doğrula ve
+ *   paketle). Kapsam js/mgtlib.js packScope: tüm yazılar (kutusuz + kutulu + tipografi setleri), şekiller, sayaçlar, 3D Konum'dan
+ *   yalnız Konum Pini + Bilgi Etiketi, Reklam bandı. Her şablon BİR KEZ, boyuttan bağımsız üretilir (komp = öğenin kendi sınırı +
+ *   pay, içerik ortada); TEK yapım projesinde partiler halinde (bmake… → bsave → bexp… → bflush), ilerleme çubuğu, Durdur,
+ *   çökmeden sonra kaldığı yerden devam. Sonunda doğrulama + bir yeniden deneme + Masaüstüne kategori klasörlü tek .zip.
+ *   Boyut seçici, "Hepsini yeniden üret", AE'de paket yükleme ve kart sağ tık tek öğe üretimi KALDIRILDI.
+ * Premiere: çıktı modu "Düzenlenebilir şablon" ya da "Şablon varsa şablon" iken şablon eklenir (Moraj.mgt('place') →
+ *   sequence.importMGT). Şablon her sekans boyutunda aynıdır (sekansa göre yeniden üretim YOK); sekanstan büyükse sığdırılır.
+ *   Reklam bandı: bant araç çubuğunda MOV (varsayılan) / MOGRT seçimi (FluxBand.st().pr).
+ * Önbellek anahtarı jsx/mogrt.jsx MG.key ile AYNI: <tür>_<kimlik> (eski boyutlu <tür>_<kimlik>_<G>x<Y> anahtarlar yalnız geriye
+ *   uyum için aranır: tam boyut, sonra en yakın oran).
  * v5.6 mgtlib: iki kök — kullanıcı önbelleği (öncelikli) + eklenti klasöründeki paketli kütüphane <eklenti>/mgtlib/<VER>/.
- *   Premiere varsayılanı "Şablon varsa şablon": öğenin (tam boyut ya da en yakın oran) şablonu varsa .mogrt eklenir ve
- *   Özelleştir değerleri (P.cx) Temel Grafikler özelliklerine yazılır (js/mgtlib.js mapCx + host MG.applyCx); yoksa hazır klip.
- *   Ayarlar: kütüphaneyi tek .zip'e paketle (AE) / paketi yükle (AE + PR).
  */
 (function () {
   "use strict";
@@ -29,27 +30,19 @@
   // v5.7: noMgt "rig" (konum düzeneği) yalnız yapım projesiyle toplu üretim destekleniyorsa (host bsup) şablonlanır
   const rigOK = (p) => p.noMgt === "rig" && !!(st && st.info && st.info.bsup);
   const items = (cat) => (K()[cat] || []).filter((p) => p && p.id && (!p.noMgt || rigOK(p)) && (cat !== "loc" || !!(st && st.info && Array.isArray(st.info.loc) && st.info.loc.indexOf(p.id) >= 0)));
-  const key = (cat, id, W, Hh) => (String(cat) + "_" + String(id) + "_" + Math.round(W) + "x" + Math.round(Hh)).replace(/[^A-Za-z0-9_\-]/g, "_");
-  // v5.4: yaygın boyutlar (AE'de seçmeli üretim); Premiere'de tam eşleşme yoksa AE açıksa sekans boyutunda üretilir,
-  // değilse en yakın en-boy oranındaki şablon kadraja sığdırılır (host MG.fit)
-  const SIZES = { h: [1920, 1080], v: [1080, 1920], s: [1080, 1080], p: [1080, 1350], k: [3840, 2160] };
+  // v5.9 mgtpack2: W / H yoksa boyuttan bağımsız anahtar <tür>_<kimlik>; eski boyutlu anahtar yalnız geriye uyum
+  const key = (cat, id, W, Hh) => (String(cat) + "_" + String(id) + (+W > 0 && +Hh > 0 ? "_" + Math.round(W) + "x" + Math.round(Hh) : "")).replace(/[^A-Za-z0-9_\-]/g, "_");
   const MODS = ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps", "typo", "band"];
   const PK = "flux.mgt";
-  const pref = Object.assign({ size: "h", miss: "clip" }, (() => { try { return JSON.parse(localStorage.getItem(PK) || "{}"); } catch (e) { return {}; } })());
+  const pref = Object.assign({ miss: "clip" }, (() => { try { return JSON.parse(localStorage.getItem(PK) || "{}"); } catch (e) { return {}; } })());
   // v5.5 prcust: şablon yoksa varsayılan Hazır klip (iç içe sekans güvenilir değildi); eski kayıt bir kez taşınır, sonra kullanıcı seçimi kalır
   if (!pref.prcust1) { pref.miss = "clip"; pref.prcust1 = 1; try { localStorage.setItem(PK, JSON.stringify(pref)); } catch (e) { } }
-  if (!Array.isArray(pref.sizes) || !pref.sizes.length) pref.sizes = [SIZES[pref.size] ? pref.size : "h"];
-  pref.sizes = pref.sizes.filter((k) => SIZES[k]); if (!pref.sizes.length) pref.sizes = ["h"];
   if (["clip", "warn", "nest"].indexOf(pref.miss) < 0) pref.miss = "clip";
-  // v5.6 mgtlib: varsayılan boyutlar yatay + dikey; Premiere'de "Şablon varsa şablon" (use: tpl | clip). Bir kez taşınır.
-  if (!pref.lib1) {
-    let raw = {}; try { raw = JSON.parse(localStorage.getItem(PK) || "{}") || {}; } catch (e) { raw = {}; }
-    if (!Array.isArray(raw.sizes)) pref.sizes = ["h", "v"]; // kullanıcı boyut seçmemişse (eski varsayılan yalnız yatay)
-    pref.lib1 = 1; try { localStorage.setItem(PK, JSON.stringify(pref)); } catch (e) { }
-  }
+  // v5.9 mgtpack2: boyut seçimi yok (şablonlar boyuttan bağımsız) — eski kayıt alanları silinir
+  delete pref.size; delete pref.sizes; delete pref.sizesSet;
   if (["tpl", "clip"].indexOf(pref.use) < 0) pref.use = "tpl";
   const savePref = () => { try { localStorage.setItem(PK, JSON.stringify(pref)); } catch (e) { } };
-  const st = { info: null, t: 0, busy: false, stop: false, seq: null, msg: "", prog: null, report: "", libMsg: "", libPath: "", ask: null, cover: null, eta: 0 };
+  const st = { info: null, t: 0, busy: false, stop: false, seq: null, msg: "", prog: null, report: "", libMsg: "", libPath: "", ask: null, cover: null, eta: 0, resume: null };
   const LIB = () => window.FluxMgtLib || null;
   const extP = () => (H().extPath ? H().extPath() : "");
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -85,10 +78,11 @@
   function nameOf(cat, p) {
     if (p.base) { const b = say(cat, p.base); return nameOf(cat, b) + " · " + ((M() && M().boxed) || "Kutulu"); } // v5.7: kutulu yazı türevi
     const n = p.tr || p.en || p.id;
-    const dup = cats().some((c) => items(c).some((q) => q !== p && (q.tr || q.en || q.id) === n));
+    const dup = cats().some((c) => items(c).some((q) => q !== p && !(c === cat && q.id === p.id) && (q.tr || q.en || q.id) === n));
     return dup ? n + " (" + (((window.I18N.tr || {}).tabs || {})[cat] || cat) + ")" : n;
   }
-  function buildArgs(cat, p, W, Hh, force, pk) {
+  // v5.9: W / H verilmez -> host boyuttan bağımsız kurar (1920x1080 tasarım tuvali, sonra öğenin kendi sınırı + pay)
+  function buildArgs(cat, p, force, pk) {
     const id0 = p.base || p.id; // v5.7: türev (kutulu yazı) temel öğeyle kurulur, anahtar kimliği p.id
     const P = H().payload ? H().payload(cat, id0) : { cat, id: id0 };
     delete P.prOwn; delete P.cx;
@@ -100,19 +94,21 @@
     if (cat === "loc" && !String(P.label || "").trim()) { const q = say(cat, id0), t = L(); P.label = (q.sec === "road" ? t.defRoad : t.defLabel) || "Konum"; }
     // v5.8: bant sonsuz döngü (ifade): şablon 60 sn, Premiere'de kırpılır
     const dur = cat === "counter" ? Math.max(4, (+P.dur || 2) + 2.5) : cat === "band" ? 60 : (P.mode === "both" ? 6 : 5);
-    const A = { P, W, H: Hh, fps: 30, dur, name: nameOf(cat, p), force: !!force };
+    const A = { P, fps: 30, dur, name: nameOf(cat, p), force: !!force };
     if (p.base) A.kid = p.id;
     return A;
   }
-  // Premiere: önce sekans boyutu (tam), sonra önbellekteki boyutlardan en-boy oranı en yakın (eşitse sekansa en yakın çözünürlük)
+  // Premiere: önce boyuttan bağımsız şablon; yoksa (geriye uyum) eski boyutlu anahtarlar: sekans boyutu (tam), sonra en-boy
+  // oranı en yakın (eşitse sekansa en yakın çözünürlük)
   function sizesOf(cat, id) {
-    const s = st.info && st.info.set, pre = key(cat, id, 0, 0).replace(/0x0$/, ""), out = [];
+    const s = st.info && st.info.set, pre = key(cat, id) + "_", out = [];
     if (!s) return out;
     for (const k of s) { if (k.indexOf(pre) !== 0) continue; const m = /^(\d+)x(\d+)$/.exec(k.slice(pre.length)); if (m) out.push([+m[1], +m[2], k]); }
     return out;
   }
   function pick(cat, id, W, Hh) {
     const s = st.info && st.info.set; if (!s) return "";
+    const kf = key(cat, id); if (s.has(kf)) return kf;
     const k0 = key(cat, id, W, Hh); if (s.has(k0)) return k0;
     const ar = Math.log((W || 16) / (Hh || 9));
     let best = "", bd = 1e9;
@@ -122,12 +118,14 @@
     }
     return best;
   }
-  const exact = (cat, id, W, Hh) => !!(st.info && st.info.set && st.info.set.has(key(cat, id, W, Hh)));
+  const exact = (cat, id, W, Hh) => !!(st.info && st.info.set && (st.info.set.has(key(cat, id)) || st.info.set.has(key(cat, id, W, Hh))));
+  const hasTpl = (cat, id) => !!(st.info && st.info.set && (st.info.set.has(key(cat, id)) || sizesOf(cat, id).length));
   const say = (cat, id) => { const p = items(cat).find((x) => x.id === id) || (K()[cat] || []).find((x) => x && x.id === id) || { id, tr: id }; return p; };
   // v5.7 mgtbatch: kutulu yazı türevi (anahtar kimliği <id>_box) — Premiere'de kutulu yazı açıksa ve türevin şablonu varsa
   const vid = (cat, id, P) => {
     if (cat !== "text" || !P || !P.boxed || P.typo || !st.info || !st.info.set) return id;
-    const pre = key(cat, id + "_box", 0, 0).replace(/0x0$/, "");
+    if (st.info.set.has(key(cat, id + "_box"))) return id + "_box";
+    const pre = key(cat, id + "_box") + "_";
     for (const k of st.info.set) if (k.indexOf(pre) === 0 && /^\d+x\d+$/.test(k.slice(pre.length))) return id + "_box";
     return id;
   };
@@ -146,9 +144,10 @@
     }
     return r;
   }
-  async function btBuild(cat, id, W, Hh, onMsg) {
-    const m = M(), p = say(cat, id), want = key(cat, id, W, Hh);
-    const A = { ext: H().extPath ? H().extPath() : "", ver: String((window.MORAJ_CONFIG || {}).version || ""), mods: MODS, build: buildArgs(cat, p, W, Hh, true) };
+  // Şablon HİÇ yoksa ve After Effects açıksa: BİR KEZ boyuttan bağımsız üretilir (sekans boyutuna göre yeniden üretim yok)
+  async function btBuild(cat, id, onMsg) {
+    const m = M(), p = say(cat, id), want = key(cat, id);
+    const A = { ext: H().extPath ? H().extPath() : "", ver: String((window.MORAJ_CONFIG || {}).version || ""), mods: MODS, build: buildArgs(cat, p, true) };
     const r = String(await H().evalScript(`Moraj.mgt('bt', ${JSON.stringify(A)})`) || "");
     if (!/^OK\|sent/.test(r)) return "";
     const t0 = Date.now();
@@ -178,12 +177,12 @@
     const I = await seqInfo();
     if (I.err) return { res: I.err };
     let k = pick(cat, id, I.w, I.h);
-    // Tam boyut yok ve After Effects açık: şablon sekansın kendi boyutunda üretilir (BridgeTalk)
-    if (!exact(cat, id, I.w, I.h) && info.bt) { const b = await btBuild(cat, id, I.w, I.h, onMsg); if (b) k = b; }
+    // v5.9: şablon hiç yoksa ve After Effects açıksa bir kez boyuttan bağımsız üretilir (BridgeTalk); eski boyutlu şablon varsa o kullanılır
+    if (!k && info.bt) { const b = await btBuild(cat, id, onMsg); if (b) k = b; }
     if (k) {
       let r = await placeKey(k);
       // Bozuk önbellek dosyası silindi (MGT_BAD): AE açıksa bir kez yeniden üretilir
-      if (/^ERR\|MGT_BAD\|/.test(r) && info.bt) { const b = await btBuild(cat, id, I.w, I.h, onMsg); if (b) r = await placeKey(b); }
+      if (/^ERR\|MGT_BAD\|/.test(r) && info.bt) { const b = await btBuild(cat, id, onMsg); if (b) r = await placeKey(b); }
       if (/^OK\|/.test(r)) mark();
       if (/^OK\|/.test(r) || pref.miss === "warn" || !/^ERR\|MGT_(IMPORT|BAD|LOCKED)\|/.test(r)) return { res: r };
       // Şablon eklenemedi: v5.5 — varsayılan Hazır klip (ayrıntılı hata notta); iç içe yedek yalnız kullanıcı seçtiyse (yazı)
@@ -205,14 +204,27 @@
 
   // ---------------- v5.6 mgtlib: Premiere varsayılanı "Şablon varsa şablon" ----------------
   // Karar (eşzamanlı, önbellekteki listeyle): şablon eklenecek mi
+  // v5.9 Reklam bandı: Premiere bant araç çubuğundaki seçim (MOV varsayılan / MOGRT); "Ekleme" ayarından bağımsız
+  const bandMgt = () => { try { const B = window.FluxBand; return !!(B && B.st && B.st().pr === "mgt"); } catch (e) { return false; } };
   function decideSync(cat, id, W, Hh) {
     const lib = LIB(); if (!lib || !isPR) return "clip";
-    const can = cats().indexOf(cat) >= 0 || !!(st.info && st.info.set && Array.from(st.info.set).some((k) => k.indexOf(cat + "_" + id + "_") === 0));
+    if (cat === "band") return bandMgt() && st.info && pick(cat, id, W, Hh) ? "mgt" : "clip";
+    const can = cats().indexOf(cat) >= 0 || !!(st.info && st.info.set && (st.info.set.has(key(cat, id)) || Array.from(st.info.set).some((k) => k.indexOf(cat + "_" + id + "_") === 0)));
     return lib.decide({ use: pref.use, mode: mode(cat), can, key: st.info ? pick(cat, id, W, Hh) : "" });
   }
   // Eşzamansız: liste + sekans boyutu tazelenir. Dönüş true = şablon eklenmeli (placeCx)
   async function auto(cat, id) {
-    if (!isPR || pref.use !== "tpl" || mode(cat) !== "clip") return false;
+    if (!isPR) return false;
+    if (cat === "band") {
+      if (!bandMgt()) return false;
+      const bi = await list(false);
+      if (!bi || !bi.set.size) return false;
+      const I = st.seq && Date.now() - (st.seqT || 0) < 4000 ? st.seq : await seqInfo();
+      if (!I || I.err) return false;
+      st.seqT = Date.now();
+      return !!pick(cat, id, I.w, I.h);
+    }
+    if (pref.use !== "tpl" || mode(cat) !== "clip") return false;
     const info = await list(false);
     if (!info || !info.set.size) return false;
     const I = st.seq && Date.now() - (st.seqT || 0) < 4000 ? st.seq : await seqInfo();
@@ -260,46 +272,9 @@
   }
 
   // ---------------- After Effects: üret ----------------
-  async function build(opts) {
-    opts = opts || {};
-    const m = M();
-    if (st.busy) return { busy: true };
-    const info = await list(true);
-    if (!info) { st.msg = errText("ERR|NO_MOD|mogrt"); renderSet(); return { err: st.msg }; }
-    const szs = (opts.size ? [opts.size] : pref.sizes).map((k) => SIZES[k]).filter(Boolean), todo = [];
-    // v5.6: AE'de yalnız kullanıcı önbelleği sayılır (paketli kütüphane salt okunur; paketlenecek olan kullanıcı önbelleği)
-    const have = info.uset || info.set;
-    let skip = 0;
-    for (const sz of szs) for (const cat of cats()) for (const p of items(cat)) {
-      if (opts.only && !(opts.only[0] === cat && opts.only[1] === p.id)) continue;
-      if (opts.force || !have.has(key(cat, p.id, sz[0], sz[1]))) todo.push([cat, p, sz]); else skip++;
-    }
-    st.bad = []; st.report = "";
-    if (!todo.length) { st.msg = m.allReady; renderSet(); return { ok: 0, fail: [], total: 0, skip }; }
-    st.busy = true; st.stop = false; st.msg = "";
-    let ok = 0; const bad = [];
-    for (let i = 0; i < todo.length; i++) {
-      if (st.stop) break;
-      const [cat, p, sz] = todo[i], nm = nameOf(cat, p) + (szs.length > 1 ? " · " + sz[0] + "×" + sz[1] : "");
-      st.prog = { i, n: todo.length, nm }; renderProg();
-      if (opts.onProg) opts.onProg(i, todo.length, nm);
-      const r = String(await H().evalScript(`Moraj.mgt('build', ${JSON.stringify(buildArgs(cat, p, sz[0], sz[1], !!opts.force))})`) || "");
-      if (/^OK\|skip\|/.test(r)) skip++; else if (/^OK\|/.test(r)) ok++; else bad.push(nm + " [" + key(cat, p.id, sz[0], sz[1]) + "]: " + errText(r));
-      await sleep(10);
-    }
-    const stopped = st.stop;
-    st.busy = false; st.prog = null;
-    await list(true);
-    st.msg = m.done(ok, bad.length, stopped) + (skip && m.skipped ? " " + m.skipped(skip) : "") + (bad.length ? " " + bad.slice(0, 3).join(" · ") : "");
-    st.bad = bad;
-    st.report = [m.repHead || "FLUX — Premiere şablonları", new Date().toISOString(), (st.info && st.info.dir) || "",
-      (m.repSum ? m.repSum(ok, skip, bad.length) : ok + " / " + skip + " / " + bad.length) + (stopped ? " (" + (m.stop || "stop") + ")" : ""),
-      "AE " + ((st.info && st.info.appVer) || "?") + " · FLUX " + String((window.MORAJ_CONFIG || {}).version || "")].concat(bad.length ? ["", (m.repBad || "Hatalı:")].concat(bad.map((x) => "- " + x)) : []).join("\n");
-    renderSet(); mark();
-    return { ok, fail: bad, total: todo.length, stopped, skip };
-  }
-  const buildOne = (cat, id, size) => build({ only: [cat, id], force: true, size });
-
+  // Yapım projesi açılamayan eski After Effects (app.newProject yok): aynı kapsam / doğrulama / paket, öğeler kullanıcı
+  // projesinde tek tek üretilir (Moraj.mgt('build'), geçici öğeler silinir)
+  const build = (opts) => buildLib(Object.assign({}, opts || {}, { legacy: true }));
   // ---------------- v5.7 mgtbatch: "Tüm kütüphaneyi üret" (gözetimsiz, çökmeye dayanıklı) ----------------
   // Plan: kapsamdaki HER öğe (K.mgtCover + cats()) için satır: üretilecek / vardı / dışarıda (sebep). Kutulu yazı türevleri dahil.
   const covCats = () => { const a = (K().mgtCover || []).slice(); for (const c of cats()) if (a.indexOf(c) < 0) a.push(c); return a; };
@@ -315,19 +290,17 @@
   // şekiller, sayaçlar); dışarıda kalanlar sebepli satır. Satır: kategori klasörü + okunur dosya adı (paket içi yol)
   function plan(opts) {
     opts = opts || {};
-    const szs = (opts.size ? [opts.size] : pref.sizes).map((k) => SIZES[k]).filter(Boolean);
     const have = (st.info && (st.info.uset || st.info.set)) || new Set(), rows = [], todo = [];
     const S = LIB() ? LIB().packScope(K()) : { rows: [], out: [] };
     for (const r of S.rows) {
       if (opts.only && !(opts.only[0] === r.cat && opts.only[1] === r.id)) continue;
       if (r.cat === "loc" && !(st.info && Array.isArray(st.info.loc) && st.info.loc.indexOf(r.id) >= 0)) { rows.push({ cat: r.cat, id: r.id, nm: r.nm, st: "out", why: "host" }); continue; }
-      for (const sz of szs) {
-        const k = key(r.cat, r.id, sz[0], sz[1]);
-        const row = { cat: r.cat, id: r.id, k, nm: r.nm + " · " + sz[0] + "×" + sz[1], st: "wait", why: "", folder: r.folder, stem: r.stem, pnm: r.nm, W: sz[0], H: sz[1] };
-        rows.push(row);
-        const p = { id: r.id, base: r.base, boxed: !!r.boxed, tr: r.nm };
-        if (!opts.force && have.has(k)) row.st = "had"; else todo.push({ cat: r.cat, p, sz, k, row });
-      }
+      // v5.9 mgtpack2: her öğe BİR şablon (boyuttan bağımsız anahtar <tür>_<kimlik>)
+      const k = key(r.cat, r.id);
+      const row = { cat: r.cat, id: r.id, k, nm: r.nm, st: "wait", why: "", folder: r.folder, stem: r.stem, pnm: r.nm, free: true };
+      rows.push(row);
+      const p = { id: r.id, base: r.base, boxed: !!r.boxed, tr: r.nm };
+      if (!opts.force && have.has(k)) row.st = "had"; else todo.push({ cat: r.cat, p, k, row });
     }
     if (!opts.only) for (const o of S.out) rows.push({ cat: o.cat, id: o.id, nm: o.nm, st: "out", why: o.why });
     return { rows, todo };
@@ -416,7 +389,9 @@
     let V;
     try { V = lib.verifyMogrt({ data: d, man, key: row.k, cat: row.cat, inflate: inf, fe: pref.fe !== false }); } catch (e) { V = { st: "missing", miss: ["verify:" + (e && e.message)] }; }
     row.vst = V.st; row.miss = V.miss || [];
-    return V.st === "ok";
+    // v5.9: başka bir FLUX sürümüyle üretilmiş şablon "eski" sayılır (Paketle yeniden üretir)
+    if (V.st !== "missing" && man && man.host && st.info.host && String(man.host) !== String(st.info.host)) { row.vst = "stale"; row.miss = ["host:" + man.host]; }
+    return row.vst === "ok";
   }
   async function packZip(rows, report, out) {
     const m = M(), lib = LIB(), N = io.node();
@@ -432,21 +407,31 @@
     st.libPath = path; st.libMsg = (m.pzipped || m.zipped)(P.n, path); renderSet();
     return { path, n: P.n, files: P.files, manifest: P.manifest };
   }
+  // v5.9 mgtpack2: TEK buton "Paketle" (Collect Files): eksik / bozuk / eski sürüm şablonları üretir, hepsini doğrular, bir kez
+  // yeniden dener, kategori klasörlü tek .zip yazar. Üretim partiler halinde: parti başına öğeler kurulur (bmake), yapım projesi
+  // BİR kez kaydedilir (bsave), öğeler dışa aktarılır (bexp), geçici öğeler silinir (bflush). Öğe başına proje açma / kaydetme yok.
+  const CHUNK = 8;
   async function buildLib(opts) {
     opts = opts || {};
     const m = M();
     if (st.busy) return { busy: true };
     const info = await list(true);
     if (!info) { st.msg = errText("ERR|NO_MOD|mogrt"); renderSet(); return { err: st.msg }; }
-    // Yapım projesi açılamayan ortam (app.newProject yok): v5.6 yolu (kullanıcı projesinde tek tek, kutulu türevler yok)
-    if (!info.bsup || opts.legacy) return build(opts);
-    const PL = plan(opts), robust = true;
-    st.cover = PL.rows; st.bad = []; st.report = ""; st.copied = false; st.libMsg = ""; st.libPath = ""; st.eta = 0;
-    st.busy = true; st.stop = false; st.msg = ""; renderSet();
+    const legacy = !info.bsup || !!opts.legacy;
+    const PL = plan(opts);
+    st.cover = PL.rows; st.bad = []; st.report = ""; st.copied = false; st.libMsg = ""; st.libPath = ""; st.eta = 0; st.resume = null;
+    st.busy = true; st.stop = false; st.msg = m.verifying || ""; renderSet();
+    // Önbellekte olanlar ÖNCE doğrulanır (Collect Files): dosyası yok / bozuk ya da başka FLUX sürümüyle üretilmiş olan yeniden üretilir
+    for (const r of PL.rows) {
+      if (r.st !== "had") continue;
+      check(r);
+      if (r.vst === "missing" || r.vst === "stale") { r.st = "wait"; r.vst = ""; r.miss = []; PL.todo.push({ cat: r.cat, p: { id: r.id, base: /_box$/.test(r.id) && r.cat === "text" ? r.id.replace(/_box$/, "") : undefined, boxed: /_box$/.test(r.id) && r.cat === "text", tr: r.pnm }, k: r.k, row: r, force: true }); }
+    }
     const notes = [];
     let begun = false;
+    const nAll = PL.rows.filter((r) => r.k).length;
     const begin = async () => {
-      if (begun) return true;
+      if (begun || legacy) return true;
       const pr = await hostJ("bprep");
       if (pr.err) { st.msg = errText(pr.err); return false; }
       if (pr.suspect) notes.push(m.resumed(pr.suspect));
@@ -455,27 +440,66 @@
         if (!yes) { st.msg = m.cancelled; st.cancel = true; return false; }
       }
       st.msg = m.begin; renderSet();
-      const b = await hostJ("bbegin", { save: !!pr.ask });
+      const b = await hostJ("bbegin", { save: !!pr.ask, n: nAll, had: nAll - PL.todo.length });
       if (b.err) { st.msg = errText(b.err); return false; }
       begun = true; return true;
     };
-    let ok = 0, skip = 0, tw = 0, nw = 0, retried = 0;
+    let ok = 0, skip = 0, tw = 0, nw = 0, retried = 0, done0 = nAll - PL.todo.length;
     const bad = [];
-    const one = async (it, force, i, n) => {
-      st.prog = { i, n, nm: catName(it.cat) + " · " + it.row.nm }; renderProg();
-      if (opts.onProg) opts.onProg(i, n, it.row.nm);
-      const t0 = Date.now();
-      const r = String(await H().evalScript(`Moraj.mgt('bitem', ${JSON.stringify(buildArgs(it.cat, it.p, it.sz[0], it.sz[1], force, true))})`) || "");
-      it.row.why = "";
-      if (/^OK\|crashed\|/.test(r)) { it.row.st = "crash"; return; }
-      if (/^OK\|skip\|/.test(r)) { skip++; it.row.st = "had"; }
-      else if (/^OK\|/.test(r)) { ok++; it.row.st = "built"; tw += Date.now() - t0; nw++; }
-      else {
-        it.row.st = "err"; it.row.why = errText(r || "ERR|NOHOST|"); tw += Date.now() - t0; nw++;
-        if (/^ERR\|MGT_BPROJ\|/.test(r)) { st.stop = true; st.abort = true; }
+    const prog = (i, n, it, ph) => {
+      st.prog = { i, n, nm: it.row.nm, cat: it.cat, ph, base: done0, all: nAll }; renderProg();
+      if (opts.onProg) opts.onProg(i, n, it.row.nm, ph);
+    };
+    const fail = (it, r) => {
+      it.row.st = "err"; it.row.why = errText(r || "ERR|NOHOST|");
+      if (/^ERR\|MGT_BPROJ\|/.test(r)) { st.stop = true; st.abort = true; }
+    };
+    // Bir parti: kur -> kaydet (bir kez) -> dışa aktar -> temizle
+    const chunk = async (list, i0, n, force) => {
+      const made = [];
+      if (legacy) {
+        for (let j = 0; j < list.length && !st.stop; j++) {
+          const it = list[j];
+          prog(i0 + j, n, it, "exp");
+          const t0 = Date.now();
+          const r = String(await H().evalScript(`Moraj.mgt('build', ${JSON.stringify(buildArgs(it.cat, it.p, force || !!it.force, true))})`) || "");
+          tw += Date.now() - t0; nw++; it.row.why = "";
+          if (/^OK\|skip\|/.test(r)) { skip++; it.row.st = "had"; check(it.row); }
+          else if (/^OK\|/.test(r)) { ok++; it.row.st = "built"; check(it.row); }
+          else fail(it, r);
+          st.eta = (tw / nw) * Math.max(0, n - (i0 + j) - 1) / 1000;
+          await sleep(10);
+        }
         return;
       }
-      check(it.row); // her öğeden sonra doğrula (font bayrakları + eksik denetimi)
+      for (let j = 0; j < list.length && !st.stop; j++) {
+        const it = list[j];
+        prog(i0 + j, n, it, "make");
+        const t0 = Date.now();
+        const r = String(await H().evalScript(`Moraj.mgt('bmake', ${JSON.stringify(buildArgs(it.cat, it.p, force || !!it.force, true))})`) || "");
+        it.row.why = ""; it.t = Date.now() - t0;
+        if (/^OK\|crashed\|/.test(r)) { it.row.st = "crash"; continue; }
+        if (/^OK\|skip\|/.test(r)) { skip++; it.row.st = "had"; check(it.row); continue; }
+        if (/^OK\|made\|/.test(r)) { made.push(it); continue; }
+        fail(it, r); tw += it.t; nw++;
+      }
+      if (made.length) {
+        const sv = await hostJ("bsave");
+        if (sv.err && /^ERR\|MGT_BPROJ\|/.test(sv.err)) { st.stop = true; st.abort = true; }
+        for (let j = 0; j < made.length; j++) {
+          const it = made[j];
+          if (st.abort) { it.row.st = "wait"; continue; }
+          prog(i0 + list.indexOf(it), n, it, "exp");
+          const t0 = Date.now();
+          const r = String(await H().evalScript(`Moraj.mgt('bexp', ${JSON.stringify({ key: it.k })})`) || "");
+          tw += it.t + Date.now() - t0; nw++;
+          if (/^OK\|/.test(r)) { ok++; it.row.st = "built"; check(it.row); } else fail(it, r);
+          st.eta = nw ? (tw / nw) * Math.max(0, n - (i0 + list.indexOf(it)) - 1) / 1000 : 0;
+          await sleep(60);
+        }
+      }
+      await hostJ("bflush");
+      await sleep(120);
     };
     st.cancel = false;
     if (PL.todo.length && !(await begin())) {
@@ -483,27 +507,16 @@
       return st.cancel ? { cancel: true } : { err: st.msg };
     }
     const n = PL.todo.length;
-    for (let i = 0; i < n; i++) {
-      if (st.stop) break;
-      await one(PL.todo[i], !!opts.force, i, n);
-      st.eta = nw ? (tw / nw) * (n - i - 1) / 1000 : 0;
-      await sleep(robust ? 150 : 10);
-    }
-    // Önbellekte olan (atlanan) şablonlar da doğrulanır; eksik / bozuk olanlar yeniden üretilecekler listesine
+    for (let i = 0; i < n && !st.stop; i += CHUNK) await chunk(PL.todo.slice(i, i + CHUNK), i, n, !!opts.force);
+    // Yeniden deneme: yalnız başarısız (hata / doğrulamada eksik çıkan) olanlar, BİR kez, zorla
     if (!st.stop) {
-      st.msg = m.verifying || ""; renderSet();
+      st.msg = m.verifying || ""; st.prog = null; renderSet();
       for (const r of PL.rows) if (r.st === "had" && !r.vst) check(r);
-      // Yeniden deneme: yalnız başarısız (hata / doğrulanamayan) olanlar, BİR kez, zorla
       const again = PL.rows.filter((r) => r.k && (r.st === "err" || (r.vst && r.vst !== "ok" && r.vst !== "unverified")) && !st.abort);
-      const todo2 = again.map((r) => PL.todo.find((t) => t.row === r) || { cat: r.cat, p: { id: r.id, base: /_box$/.test(r.id) ? r.id.replace(/_box$/, "") : undefined, boxed: /_box$/.test(r.id) && r.cat === "text", tr: r.pnm }, sz: [r.W, r.H], k: r.k, row: r });
+      const todo2 = again.map((r) => PL.todo.find((t) => t.row === r) || { cat: r.cat, p: { id: r.id, base: /_box$/.test(r.id) && r.cat === "text" ? r.id.replace(/_box$/, "") : undefined, boxed: /_box$/.test(r.id) && r.cat === "text", tr: r.pnm }, k: r.k, row: r });
       if (todo2.length && (await begin())) {
-        for (let i = 0; i < todo2.length; i++) {
-          if (st.stop) break;
-          todo2[i].row.retry = 1; retried++;
-          if (todo2[i].row.st === "built") ok--; // aynı şablon iki kez sayılmasın
-          await one(todo2[i], true, i, todo2.length);
-          await sleep(robust ? 150 : 10);
-        }
+        for (const t of todo2) { t.row.retry = 1; retried++; if (t.row.st === "built") ok--; } // aynı şablon iki kez sayılmasın
+        for (let i = 0; i < todo2.length && !st.stop; i += CHUNK) await chunk(todo2.slice(i, i + CHUNK), i, todo2.length, true);
       }
     }
     const stopped = st.stop;
@@ -526,15 +539,15 @@
     const nOk = done.filter((r) => r.vst === "ok").length;
     st.msg = m.done(ok, bad.length, stopped) + (skip && m.skipped ? " " + m.skipped(skip) : "") + (m.vDone ? " " + m.vDone(nOk, done.length, retried) : "") +
       (bad.length ? " " + bad.slice(0, 3).join(" · ") : "") + (notes.length ? " " + notes.join(" ") : "");
-    if (!n && !bad.length) st.msg = m.allReady + (m.vDone ? " " + m.vDone(nOk, done.length, 0) : "");
+    if (!n && !bad.length) st.msg = (nOk === done.length || !m.allHad ? m.allReady : m.allHad) + (m.vDone ? " " + m.vDone(nOk, done.length, 0) : "");
     st.bad = bad;
     st.report = coverText(PL.rows, [(m.repSum ? m.repSum(ok, skip, bad.length) : ok + " / " + skip + " / " + bad.length) + (stopped ? " (" + (m.stop || "stop") + ")" : ""),
-      "AE " + ((st.info && st.info.appVer) || "?") + " · FLUX " + String((window.MORAJ_CONFIG || {}).version || "")].concat(notes));
+      "AE " + ((st.info && st.info.appVer) || "?") + " · FLUX " + String((window.MORAJ_CONFIG || {}).version || ""), m.repFree || ""].concat(notes));
     renderSet(); mark();
     // Paket: YALNIZ doğrulamadan sonra; eksiksiz + kısmi (manifest / raporda işaretli) şablonlar, kategori klasörlerinde
     let zip = null;
     if (!stopped) zip = await packZip(done.filter((r) => r.vst === "ok" || r.vst === "partial" || r.vst === "unverified"), st.report, PL.rows.filter((r) => r.st === "out").map((r) => ({ cat: r.cat, id: r.id, why: r.why })));
-    return { ok, fail: bad, total: n, stopped, skip, cover: PL.rows, robust, retried, verified: nOk, zip };
+    return { ok, fail: bad, total: n, stopped, skip, cover: PL.rows, robust: true, retried, verified: nOk, zip };
   }
   // ---------------- v5.6 mgtlib: kütüphane paketi (.zip) ----------------
   // Node (CEP --enable-nodejs) ile: fs / zlib / child_process. Testte FluxMGT._io ile değiştirilebilir.
@@ -637,34 +650,37 @@
     box.hidden = !st.prog;
     if (!st.prog) return;
     const u = st.prog, m = M();
-    $("b", box).style.width = Math.round((u.i / Math.max(1, u.n)) * 100) + "%";
-    $("span", box).textContent = m.prog(u.i + 1, u.n, u.nm) + (st.eta > 0 && m.eta ? " · " + m.eta(st.eta) : "");
+    // v5.9: çubuk = parti içindeki adım (kur %35, dışa aktar %100); metin n / N · kategori · öğe · aşama
+    const f = (u.i + (u.ph === "exp" ? 0.35 : 0)) / Math.max(1, u.n);
+    $("b", box).style.width = Math.round(Math.min(1, f) * 100) + "%";
+    $("span", box).textContent = m.prog(u.i + 1, u.n, (u.cat ? catName(u.cat) + " · " : "") + u.nm) + (u.ph && m.ph && m.ph[u.ph] ? " · " + m.ph[u.ph] : "") + (st.eta > 0 && m.eta ? " · " + m.eta(st.eta) : "");
   }
   function renderSet() {
     const box = $("#mgtSet"), lab = $("#setL8"); if (!box) return;
     const m = M(), row = box.closest(".srow");
     if (row) row.hidden = !(isAE || isPR);
     if (lab) lab.textContent = m.setL;
-    const info = st.info, all = cats().reduce((a, c) => a + items(c).length, 0);
-    const szs = pref.sizes.map((k) => SIZES[k]), all2 = all * szs.length;
-    const hs = info ? (isAE ? info.uset || info.set : info.set) : null; // v5.6: AE kullanıcı önbelleğini sayar
-    const have = info ? szs.reduce((b, sz) => b + cats().reduce((a, c) => a + items(c).filter((p) => hs.has(key(c, p.id, sz[0], sz[1]))).length, 0), 0) : 0;
+    const info = st.info;
     const anyHave = info ? info.set.size : 0, nLib = info && info.lset ? info.lset.size : 0;
-    // v5.6 mgtlib: kütüphane paketi satırı + son mesaj
-    const libRow = (packBtn) => `<div class="updrow mgt-lib">${packBtn ? `<button class="btn ghost" id="mgtPack" ${st.busy ? "disabled" : ""}>${esc(m.pack)}</button>` : ""}<button class="btn ghost" id="mgtUnpack" ${st.busy ? "disabled" : ""}>${esc(m.unpack)}</button></div>
-        ${st.libMsg ? `<p class="mgt-msg mgt-libmsg">${esc(st.libMsg)}${st.libPath ? ` <button class="btn ghost mgt-open" id="mgtOpen">${esc(m.openDir)}</button>` : ""}</p>` : ""}`;
+    // v5.6 mgtlib: kütüphane paketi satırı (yalnız Premiere: paketi yükle) + son mesaj
+    const libRow = () => `<div class="updrow mgt-lib"><button class="btn ghost" id="mgtUnpack" ${st.busy ? "disabled" : ""}>${esc(m.unpack)}</button></div>${libMsg()}`;
+    const libMsg = () => st.libMsg ? `<p class="mgt-msg mgt-libmsg">${esc(st.libMsg)}${st.libPath ? ` <button class="btn ghost mgt-open" id="mgtOpen">${esc(m.openDir)}</button>` : ""}</p>` : "";
     const badList = st.bad && st.bad.length ? `<ul class="mgt-bad">${st.bad.slice(0, 30).map((x) => `<li>${esc(x)}</li>`).join("")}${st.bad.length > 30 ? `<li>… +${st.bad.length - 30}</li>` : ""}</ul>` : "";
     const repBtn = st.report ? `<div class="updrow"><button class="btn ghost" id="mgtCopy">${esc(st.copied ? m.copied : m.copyRep)}</button></div>` : "";
     const askBox = st.ask ? `<div class="mgt-ask" id="mgtAsk"><b>${esc(st.ask.t)}</b><span>${esc(st.ask.d)}</span><div class="updrow"><button class="btn primary" id="mgtAskY">${esc(m.askSave)}</button><button class="btn ghost" id="mgtAskN">${esc(m.askCancel)}</button></div></div>` : "";
     if (isAE) {
+      // v5.9 mgtpack2: TEK buton "Paketle" (Dosyaları doğrula ve paketle) + ilerleme çubuğu + Durdur. Boyut seçici, "Hepsini
+      // yeniden üret", paket yükleme ve kart sağ tık tek öğe üretimi yok.
       const wasOpen = !!($("#mgtCov") && $("#mgtCov").open);
+      const S = LIB() ? LIB().packScope(K()) : { rows: [] }, hs = info ? info.uset || info.set : null;
+      const rows = S.rows.filter((r) => r.cat !== "loc" || !info || (Array.isArray(info.loc) && info.loc.indexOf(r.id) >= 0));
+      const have = hs ? rows.filter((r) => hs.has(key(r.cat, r.id))).length : 0;
+      const res = st.resume && !st.busy ? `<p class="mgt-msg mgt-resume">${esc(m.resumeNote(have, rows.length))}</p>` : "";
       box.innerHTML = `<div class="mgt">
-        <div class="updrow"><button class="btn primary" id="mgtGo" ${st.busy ? "disabled" : ""}>${esc(m.go)}</button><button class="btn ghost" id="mgtAll" ${st.busy ? "disabled" : ""}>${esc(m.all)}</button></div>
-        <div class="seg mgt-size" id="mgtSize">${Object.keys(SIZES).map((k) => `<button data-mz="${k}" class="${pref.sizes.indexOf(k) >= 0 ? "on" : ""}">${esc(m.size[k])}</button>`).join("")}</div>
-        <p class="mgt-note">${esc(info ? m.count(have, all2) : m.noHost)}${info ? ` <code title="${esc(info.dir)}">${esc(info.dir)}</code>` : ""}</p>
+        <div class="updrow"><button class="btn primary mgt-go" id="mgtGo" title="${esc(m.goT)}" ${st.busy ? "disabled" : ""}><span>${esc(m.go)}</span><small>${esc(m.goSub)}</small></button></div>
+        <p class="mgt-note">${esc(info ? m.count(have, rows.length) : m.noHost)}${info ? ` <code title="${esc(info.dir)}">${esc(info.dir)}</code>` : ""}</p>
         <div class="mgt-prog" id="mgtProg" hidden><i><b></b></i><span></span><button class="btn ghost" id="mgtStop">${esc(m.stop)}</button></div>
-        ${askBox}<p class="mgt-msg">${esc(st.msg)}</p>${badList}${covHTML()}${repBtn}<p class="mgt-note">${esc(m.sizeHelp)}</p><p class="mgt-note">${esc(m.aeHelp)}</p>
-        ${libRow(true)}<p class="mgt-note">${esc(m.libHelpAE)}</p></div>`;
+        ${askBox}${res}<p class="mgt-msg">${esc(st.msg)}</p>${badList}${covHTML()}${repBtn}${libMsg()}<p class="mgt-note">${esc(m.aeHelp)}</p></div>`;
       if (wasOpen && $("#mgtCov")) $("#mgtCov").open = true;
       renderProg();
     } else if (isPR) {
@@ -673,29 +689,21 @@
         <div class="mgt-miss mgt-use"><span>${esc(m.useL)}</span><div class="seg" id="mgtUse">${["tpl", "clip"].map((k) => `<button data-mu="${k}" class="${pref.use === k ? "on" : ""}">${esc(m.use[k])}</button>`).join("")}</div></div>
         <div class="mgt-miss"><span>${esc(m.missL)}</span><div class="seg" id="mgtMiss">${["clip", "warn", "nest"].map((k) => `<button data-mm="${k}" class="${pref.miss === k ? "on" : ""}">${esc(m.miss[k])}</button>`).join("")}</div></div>
         <p class="mgt-note">${esc(m.prHelp)}</p>
-        ${libRow(false)}<p class="mgt-note">${esc(m.libHelpPR)}</p></div>`;
+        ${libRow()}<p class="mgt-note">${esc(m.libHelpPR)}</p></div>`;
     }
   }
   document.addEventListener("click", (e) => {
     if (!e.target.closest) return;
-    if (e.target.closest("#setBtn")) { list(true).then(renderSet); renderSet(); return; }
+    if (e.target.closest("#setBtn")) { list(true).then(() => (isAE ? resumeCheck() : null)).then(renderSet); renderSet(); return; }
     const b = e.target.closest("#mgtSet button"); if (!b) return;
     e.stopPropagation();
     if (b.id === "mgtGo") buildLib({});
-    else if (b.id === "mgtAll") buildLib({ force: true });
     else if (b.id === "mgtAskY" || b.id === "mgtAskN") { const a = st.ask; st.ask = null; renderSet(); if (a) a.res(b.id === "mgtAskY"); }
     else if (b.id === "mgtStop") { st.stop = true; }
-    else if (b.id === "mgtPack") pack();
-    else if (b.id === "mgtUnpack") pickZip();
+    else if (b.id === "mgtUnpack" && isPR) pickZip();
     else if (b.id === "mgtOpen") openFolder(st.libPath);
     else if (b.id === "mgtCopy") copyReport();
     else if (b.dataset.mu) { pref.use = b.dataset.mu === "clip" ? "clip" : "tpl"; savePref(); renderSet(); mark(); }
-    else if (b.dataset.mz) {
-      // çoklu seçim: en az bir boyut seçili kalır
-      const z = b.dataset.mz, i = pref.sizes.indexOf(z);
-      if (i >= 0) { if (pref.sizes.length > 1) pref.sizes.splice(i, 1); } else pref.sizes.push(z);
-      pref.size = pref.sizes[0]; pref.sizesSet = 1; savePref(); renderSet();
-    }
     else if (b.dataset.mm) { pref.miss = b.dataset.mm; savePref(); renderSet(); }
   }, true);
 
@@ -708,11 +716,16 @@
       if (!isPR && !isAE) return;
       if (!(await list(false))) return;
       if (isPR && !st.seq) await seqInfo();
+      // v5.9: bant araç çubuğundaki MOGRT seçeneği şablon varlığına bağlı: değişince yeniden çizilir
+      if (isPR && window.FluxBand && window.FluxBand.renderBar) {
+        const bh = (K().band || []).some((p) => p && hasTpl("band", p.id));
+        if (bh !== st.bandHas) { st.bandHas = bh; if (!(document.activeElement && document.activeElement.id === "bandTxt")) window.FluxBand.renderBar(); }
+      }
       const on = (cat) => isAE || mode(cat) === "mgt" || (pref.use === "tpl" && mode(cat) === "clip"); // v5.6: Şablon varsa şablon
       $$(".card[data-cat]").forEach((c) => {
         const cat = c.dataset.cat;
         if (cats().indexOf(cat) < 0) return;
-        const has = on(cat) && !!(isPR ? pathSync(cat, c.dataset.id) : pref.sizes.some((z) => (st.info.uset || st.info.set).has(key(cat, c.dataset.id, SIZES[z][0], SIZES[z][1]))));
+        const has = on(cat) && !!(isPR ? pathSync(cat, c.dataset.id) : (st.info.uset || st.info.set).has(key(cat, c.dataset.id)));
         c.classList.toggle("mgtok", has);
         let b = $(".mgtb", c);
         if (has && !b) { b = document.createElement("i"); b.className = "mgtb"; c.appendChild(b); }
@@ -729,30 +742,16 @@
     mark();
     const set = $("#set"); if (set && !set.hidden) renderSet();
   }
-  let menu = null;
-  const closeMenu = () => { if (menu) { menu.remove(); menu = null; } };
-  document.addEventListener("contextmenu", (e) => {
-    if (!isAE || !e.target.closest) return;
-    const c = e.target.closest(".card[data-cat]");
-    if (!c || cats().indexOf(c.dataset.cat) < 0) return;
-    e.preventDefault(); closeMenu();
-    menu = document.createElement("div"); menu.className = "mgt-menu";
-    menu.innerHTML = `<button type="button" data-cat="${esc(c.dataset.cat)}" data-id="${esc(c.dataset.id)}">${esc(M().one)}</button>`;
-    document.body.appendChild(menu);
-    menu.style.left = Math.min(window.innerWidth - 250, e.clientX) + "px"; menu.style.top = Math.min(window.innerHeight - 50, e.clientY) + "px";
-  });
-  document.addEventListener("click", async (e) => {
-    const b = e.target.closest && e.target.closest(".mgt-menu button");
-    if (!b) { closeMenu(); return; }
-    const cat = b.dataset.cat, id = b.dataset.id; closeMenu();
-    const sEl = $("#statusText"), say = (t, k) => { if (sEl) { sEl.textContent = t; const s = $("#status"); if (s) s.className = "status " + (k || ""); } };
-    say(M().oneBusy, "busy");
-    const r = await buildOne(cat, id);
-    say(r.err ? r.err : (r.fail && r.fail.length ? r.fail[0] : M().oneDone), r.err || (r.fail && r.fail.length) ? "err" : "ok");
-  });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+  // v5.9 mgtpack2: AE kart sağ tık "Bu öğenin Premiere şablonunu üret" KALDIRILDI (kullanıcı tek tek düşünmemeli: Paketle)
+  // Yarıda kalan paketleme (After Effects çöktü / kapandı): günlük (progress.json) etkinse Ayarlar'da not; Paketle devam eder
+  async function resumeCheck() {
+    if (!isAE || st.busy) return null;
+    const r = await hostJ("bstat");
+    st.resume = !r.err && r.active ? r : null;
+    return st.resume;
+  }
 
-  window.FluxMGT = { cats, items, key, list, place, build, buildOne, pathSync, mark, sync, renderSet, pick, SIZES, _st: st, _pref: pref,
+  window.FluxMGT = { cats, items, key, list, place, build, pathSync, mark, sync, renderSet, pick, hasTpl, bandMgt, resumeCheck, CHUNK, _st: st, _pref: pref,
     auto, placeCx, decideSync, warnText, pack, unpackData, pickZip, copyReport, fileOf, _io: io, use: () => pref.use, // v5.6 mgtlib
     buildLib, plan, autoZip, vid, coverText, // v5.7 mgtbatch
     check, packZip }; // v5.8 mgtpack
