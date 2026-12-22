@@ -1,0 +1,42 @@
+{
+ "v": 3,
+ "key": "text_ty_accent",
+ "name": "Vurgulu Kelime",
+ "tpl": "FLUX Yazı · Vurgulu Kelime",
+ "cat": "text",
+ "id": "ty_accent",
+ "pid": "ty_accent",
+ "free": true,
+ "src": "user",
+ "props": [
+  {
+   "n": "Boyut",
+   "k": "n"
+  },
+  {
+   "n": "Vurgu Rengi",
+   "k": "c"
+  },
+  {
+   "n": "Başlık 2",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-ExtraBlack",
+   "fs": 90
+  },
+  {
+   "n": "Başlık 1",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-ExtraBlack",
+   "fs": 90
+  },
+  {
+   "n": "Üst Satır",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Light",
+   "fs": 38
+  }
+ ]
+}

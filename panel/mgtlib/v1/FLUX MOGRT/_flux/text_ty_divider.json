@@ -1,0 +1,42 @@
+{
+ "v": 3,
+ "key": "text_ty_divider",
+ "name": "Ayırıcı Çizgi",
+ "tpl": "FLUX Yazı · Ayırıcı Çizgi",
+ "cat": "text",
+ "id": "ty_divider",
+ "pid": "ty_divider",
+ "free": true,
+ "src": "user",
+ "props": [
+  {
+   "n": "Boyut",
+   "k": "n"
+  },
+  {
+   "n": "Vurgu Rengi",
+   "k": "c"
+  },
+  {
+   "n": "Başlık 2",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-ExtraBold",
+   "fs": 78
+  },
+  {
+   "n": "Başlık 1",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-ExtraBold",
+   "fs": 78
+  },
+  {
+   "n": "Üst Satır",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Light",
+   "fs": 28
+  }
+ ]
+}

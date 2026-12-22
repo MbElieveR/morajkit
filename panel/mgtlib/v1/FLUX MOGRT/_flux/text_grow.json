@@ -1,0 +1,24 @@
+{
+ "v": 3,
+ "key": "text_grow",
+ "name": "Büyüyerek Gel",
+ "tpl": "Untitled",
+ "cat": "text",
+ "id": "grow",
+ "pid": "grow",
+ "free": true,
+ "src": "user",
+ "props": [
+  {
+   "n": "Yazı",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Black",
+   "fs": 55
+  },
+  {
+   "n": "Animator 1 Fill Color",
+   "k": "c"
+  }
+ ]
+}

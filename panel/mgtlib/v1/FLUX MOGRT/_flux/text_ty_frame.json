@@ -1,0 +1,42 @@
+{
+ "v": 3,
+ "key": "text_ty_frame",
+ "name": "Çerçeveli Başlık",
+ "tpl": "FLUX Yazı · Çerçeveli Başlık",
+ "cat": "text",
+ "id": "ty_frame",
+ "pid": "ty_frame",
+ "free": true,
+ "src": "user",
+ "props": [
+  {
+   "n": "Boyut",
+   "k": "n"
+  },
+  {
+   "n": "Vurgu Rengi",
+   "k": "c"
+  },
+  {
+   "n": "Alt Satır",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Thin",
+   "fs": 40
+  },
+  {
+   "n": "Başlık 1",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Black",
+   "fs": 118
+  },
+  {
+   "n": "Üst Satır",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Medium",
+   "fs": 26
+  }
+ ]
+}

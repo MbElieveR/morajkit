@@ -1,0 +1,42 @@
+{
+ "v": 3,
+ "key": "text_ty_tracking",
+ "name": "Harf Aralığı",
+ "tpl": "FLUX Yazı · Harf Aralığı",
+ "cat": "text",
+ "id": "ty_tracking",
+ "pid": "ty_tracking",
+ "free": true,
+ "src": "user",
+ "props": [
+  {
+   "n": "Boyut",
+   "k": "n"
+  },
+  {
+   "n": "Vurgu Rengi",
+   "k": "c"
+  },
+  {
+   "n": "Açıklama",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-ExtraLight",
+   "fs": 32
+  },
+  {
+   "n": "Başlık 1",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-ExtraBold",
+   "fs": 86
+  },
+  {
+   "n": "Üst Satır",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Hairline",
+   "fs": 46
+  }
+ ]
+}

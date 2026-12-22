@@ -1,0 +1,28 @@
+{
+ "v": 3,
+ "key": "text_fade_up",
+ "name": "Yukarı Süzül",
+ "tpl": "FLUX · Yukarı Süzül",
+ "cat": "text",
+ "id": "fade_up",
+ "pid": "fade_up",
+ "free": true,
+ "src": "user",
+ "props": [
+  {
+   "n": "Yazı Boyutu",
+   "k": "n"
+  },
+  {
+   "n": "Yazı Rengi",
+   "k": "c"
+  },
+  {
+   "n": "Yazı",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Black",
+   "fs": 55
+  }
+ ]
+}

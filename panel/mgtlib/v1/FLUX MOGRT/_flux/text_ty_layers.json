@@ -1,0 +1,42 @@
+{
+ "v": 3,
+ "key": "text_ty_layers",
+ "name": "Üç Katman",
+ "tpl": "FLUX Yazı · Üç Katman",
+ "cat": "text",
+ "id": "ty_layers",
+ "pid": "ty_layers",
+ "free": true,
+ "src": "user",
+ "props": [
+  {
+   "n": "Boyut",
+   "k": "n"
+  },
+  {
+   "n": "Vurgu Rengi",
+   "k": "c"
+  },
+  {
+   "n": "Açıklama",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Light",
+   "fs": 32
+  },
+  {
+   "n": "Başlık 1",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Black",
+   "fs": 92
+  },
+  {
+   "n": "Etiket",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-DemiBold",
+   "fs": 26
+  }
+ ]
+}

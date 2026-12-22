@@ -1,0 +1,42 @@
+{
+ "v": 3,
+ "key": "text_ty_sidebar",
+ "name": "Sol Vurgu Çubuğu",
+ "tpl": "FLUX Yazı · Sol Vurgu Çubuğu",
+ "cat": "text",
+ "id": "ty_sidebar",
+ "pid": "ty_sidebar",
+ "free": true,
+ "src": "user",
+ "props": [
+  {
+   "n": "Boyut",
+   "k": "n"
+  },
+  {
+   "n": "Vurgu Rengi",
+   "k": "c"
+  },
+  {
+   "n": "Başlık 2",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Bold",
+   "fs": 84
+  },
+  {
+   "n": "Başlık 1",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Bold",
+   "fs": 84
+  },
+  {
+   "n": "Üst Satır",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Regular",
+   "fs": 34
+  }
+ ]
+}

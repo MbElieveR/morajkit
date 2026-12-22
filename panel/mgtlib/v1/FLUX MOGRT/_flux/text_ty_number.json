@@ -1,0 +1,42 @@
+{
+ "v": 3,
+ "key": "text_ty_number",
+ "name": "50 Yıl",
+ "tpl": "FLUX Yazı · 50 Yıl",
+ "cat": "text",
+ "id": "ty_number",
+ "pid": "ty_number",
+ "free": true,
+ "src": "user",
+ "props": [
+  {
+   "n": "Boyut",
+   "k": "n"
+  },
+  {
+   "n": "Vurgu Rengi",
+   "k": "c"
+  },
+  {
+   "n": "Açıklama",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Light",
+   "fs": 34
+  },
+  {
+   "n": "Birim",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Bold",
+   "fs": 42
+  },
+  {
+   "n": "Sayı",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-ExtraBlack",
+   "fs": 250
+  }
+ ]
+}

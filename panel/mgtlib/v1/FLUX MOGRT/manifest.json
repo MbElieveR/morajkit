@@ -1,0 +1,73 @@
+{
+ "flux": "mgtpack",
+ "v": 2,
+ "free": true,
+ "items": [
+  {
+   "key": "text_grow",
+   "file": "Yazilar/Kutusuz/text_grow.mogrt",
+   "meta": "_flux/text_grow.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_fade_up",
+   "file": "Yazilar/Kutusuz/text_fade_up.mogrt",
+   "meta": "_flux/text_fade_up.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_ty_frame",
+   "file": "Yazilar/Tipografi Setleri/text_ty_frame.mogrt",
+   "meta": "_flux/text_ty_frame.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_ty_layers",
+   "file": "Yazilar/Tipografi Setleri/text_ty_layers.mogrt",
+   "meta": "_flux/text_ty_layers.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_ty_number",
+   "file": "Yazilar/Tipografi Setleri/text_ty_number.mogrt",
+   "meta": "_flux/text_ty_number.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_ty_underline",
+   "file": "Yazilar/Tipografi Setleri/text_ty_underline.mogrt",
+   "meta": "_flux/text_ty_underline.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_ty_divider",
+   "file": "Yazilar/Tipografi Setleri/text_ty_divider.mogrt",
+   "meta": "_flux/text_ty_divider.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_ty_tracking",
+   "file": "Yazilar/Tipografi Setleri/text_ty_tracking.mogrt",
+   "meta": "_flux/text_ty_tracking.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_ty_sidebar",
+   "file": "Yazilar/Tipografi Setleri/text_ty_sidebar.mogrt",
+   "meta": "_flux/text_ty_sidebar.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_ty_accent",
+   "file": "Yazilar/Tipografi Setleri/text_ty_accent.mogrt",
+   "meta": "_flux/text_ty_accent.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_ty_legacy",
+   "file": "Yazilar/Tipografi Setleri/text_ty_legacy.mogrt",
+   "meta": "_flux/text_ty_legacy.json",
+   "status": "ok"
+  }
+ ]
+}

@@ -1,0 +1,42 @@
+{
+ "v": 3,
+ "key": "text_ty_legacy",
+ "name": "Yarım Asır",
+ "tpl": "FLUX Yazı · Yarım Asır",
+ "cat": "text",
+ "id": "ty_legacy",
+ "pid": "ty_legacy",
+ "free": true,
+ "src": "user",
+ "props": [
+  {
+   "n": "Boyut",
+   "k": "n"
+  },
+  {
+   "n": "Vurgu Rengi",
+   "k": "c"
+  },
+  {
+   "n": "Başlık 2",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Black",
+   "fs": 88
+  },
+  {
+   "n": "Başlık 1",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Black",
+   "fs": 88
+  },
+  {
+   "n": "Üst Satır",
+   "k": "st",
+   "r": "x",
+   "font": "ZTHakimi-Thin",
+   "fs": 40
+  }
+ ]
+}
