@@ -1,8 +1,8 @@
 {
-  "version": "5.9.0",
-  "ref": "977050b374c69688eec564190ec5734305a320cf",
+  "version": "5.9.1",
+  "ref": "dc16aebdd49ff712a2ec59e361d8ad527da4ec9e",
   "notes": {
-    "tr": "After Effects: tek buton Paketle (Collect Files gibi) — ilerleme çubuğu, Durdur, çökerse devam. Boyut seçici ve fazla butonlar kaldırıldı. Şablonlar artık boyuttan bağımsız (her sekansa uyar). Premiere: reklam bandında MOV / MOGRT seçimi.",
-    "en": "After Effects: one-button Pack (like Collect Files) with progress bar, stop and resume. Size picker and extra buttons removed. Templates are now size-independent (fit any sequence). Premiere: ad band MOV / MOGRT switch."
+    "tr": "Premiere: ilk hazır MOGRT kütüphanesi geldi — 9 tipografi seti + Yukarı Süzül + Büyüyerek Gel. Premiere'de AE olmadan şablon olarak eklenir; yazı, font, boyut ve renk düzenlenebilir.",
+    "en": "Premiere: first ready-made MOGRT library — 9 typography sets + Fade Up + Grow. Added as templates in Premiere without AE; text, font, size and color are editable."
   }
 }
