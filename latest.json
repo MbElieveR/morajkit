@@ -1,8 +1,8 @@
 {
-  "version": "5.8.0",
-  "ref": "3a4bb391856844b50ec9082b04077cfa4e9cb24f",
+  "version": "5.9.0",
+  "ref": "977050b374c69688eec564190ec5734305a320cf",
   "notes": {
-    "tr": "Tüm kütüphaneyi üret artık kategori klasörlü, doğrulamalı paket yapıyor (Collect Files gibi): yazılar (kutulu/kutusuz/tipografi setleri), reklam bandı, konum pinleri ve callout, şekiller, sayaçlar. Eksikler bir kez yeniden üretilir, rapor verilir. MOGRT'lerde kaybolan yazı efektleri düzeltildi. Premiere'de konum, anchor ve font düzenleme eklendi.",
-    "en": "Build full library now makes a verified, category-foldered package (like Collect Files): texts (boxed/unboxed/typography sets), ad band, location pins and callouts, shapes, counters. Failed items are rebuilt once and reported. Fixed text effects missing in MOGRTs. Premiere: position, anchor and font editing."
+    "tr": "After Effects: tek buton Paketle (Collect Files gibi) — ilerleme çubuğu, Durdur, çökerse devam. Boyut seçici ve fazla butonlar kaldırıldı. Şablonlar artık boyuttan bağımsız (her sekansa uyar). Premiere: reklam bandında MOV / MOGRT seçimi.",
+    "en": "After Effects: one-button Pack (like Collect Files) with progress bar, stop and resume. Size picker and extra buttons removed. Templates are now size-independent (fit any sequence). Premiere: ad band MOV / MOGRT switch."
   }
 }
