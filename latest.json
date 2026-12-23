@@ -1,8 +1,8 @@
 {
-  "version": "5.9.4",
-  "ref": "1e2bcaee9b87c2a269dd408badc6965498e8bd52",
+  "version": "5.9.5",
+  "ref": "1c1ea1376133926751899a77b17ad3abbb9551d7",
   "notes": {
-    "tr": "Premiere MOGRT: yazılar sekansın ortasına önizlemedeki boyutta gelir; büyük harf zorlaması kalktı; tipografi setlerinde satır sırası düzeldi; tüm yazı için Yerleşim (konum, ölçek, döndürme, opaklık); font, boyut, harf ve satır aralığı düzenleme; seçili MOGRT klibine canlı uygulama. En iyi sonuç için AE'de Paketle'yi yeniden çalıştır.",
-    "en": "Premiere MOGRT: texts land centered at preview size; no forced caps; typography set order fixed; whole-text Layout (position, scale, rotation, opacity); font, size, tracking and leading editing; live apply to selected MOGRT clip. Re-run Pack in AE for best results."
+    "tr": "Premiere: 66 yazı MOGRT şablonu yenilendi — ortalı ve önizleme boyutunda, Yerleşim (konum/ölçek/döndürme/opaklık), doğru satır sırası, font/boyut/harf aralığı düzenleme, büyük harf yok.",
+    "en": "Premiere: 66 text MOGRT templates refreshed — centered at preview size, Layout (position/scale/rotation/opacity), correct line order, font/size/tracking editing, no forced caps."
   }
 }
