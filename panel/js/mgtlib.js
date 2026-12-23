@@ -270,6 +270,10 @@
   // =====================================================================================================
   const PACK = {
     root: "FLUX MOGRT",
+    // v5.9.2 mgtpack3: "Paketle" kapsamı — şimdilik YALNIZ yazılar (kutusuz + kutulu + tipografi setleri). Diğerlerini yeniden
+    // açmak için buraya ekle (ör. ["text", "band", "loc", "shape", "counter"]) ya da null (hepsi). Kod yolları duruyor.
+    scope: ["text"],
+    desk: "FLUX-MOGRT", // Masaüstüne açık klasör adı (Node kopyalar)
     loc: ["pin", "callout"], // v5.9 mgtpack2: 3D Konum'dan yalnız Konum Pini + Bilgi Etiketi
     shapeSec: { arrow: "Oklar", mark: "Vurgula ve Isaretle", ui: "Arayuz ve Sosyal Medya", burst: "Cizgi ve Patlama" },
     band: { band_estate: "Gayrimenkul", band_ecom: "E-ticaret", band_custom: "Ozel Metin" },
@@ -282,8 +286,8 @@
     return String(s || "").replace(/[çÇğĞıİöÖşŞüÜ²°←→↻↺]/g, (c) => TRMAP[c]).normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
       .replace(/[^A-Za-z0-9 ._()\-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "FLUX";
   }
-  function packScope(K) {
-    K = K || {};
+  function packScope(K, opts) {
+    K = K || {}; opts = opts || {};
     const rows = [], out = [], used = {};
     const push = (r) => {
       r.stem = ascii(r.nm); let s = r.stem, k = 2;
@@ -307,7 +311,25 @@
     for (const p of K.shape || []) if (p && p.id) push({ cat: "shape", id: p.id, folder: "Sekiller/" + (PACK.shapeSec[p.sec] || "Diger"), nm: p.tr || p.id });
     for (const p of K.counter || []) if (p && p.id) push({ cat: "counter", id: p.id, folder: "Sayaclar", nm: p.tr || p.id });
     for (const c of Object.keys(PACK.out)) for (const p of K[c] || []) if (p && p.id) out.push({ cat: c, id: p.id, nm: p.tr || p.id, why: PACK.out[c] });
+    // v5.9.2: kapsam dışı kategoriler (şimdilik) sebepli satır
+    const sc = opts.all || !Array.isArray(PACK.scope) ? null : PACK.scope;
+    if (sc) {
+      const keep = [];
+      for (const r of rows) { if (sc.indexOf(r.cat) >= 0) keep.push(r); else out.push({ cat: r.cat, id: r.id, nm: r.nm, why: "packLater" }); }
+      return { rows: keep, out };
+    }
     return { rows, out };
+  }
+  // v5.9.2 mgtpack3: Masaüstü (Node tarafı; Türkçe / OneDrive yolları). Sıra: OneDrive ortam değişkeni, ~/OneDrive, ~/Desktop,
+  //   ~/Masaüstü, Belgeler. ex(yol) -> klasör var mı
+  function deskDir(ex, home, env) {
+    env = env || {};
+    const n = (p) => String(p || "").replace(/\\/g, "/").replace(/\/+$/, "");
+    const H = n(home), c = [];
+    for (const v of ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"]) if (env[v]) c.push(n(env[v]) + "/Desktop", n(env[v]) + "/Masaüstü");
+    if (H) for (const d of ["OneDrive/Desktop", "OneDrive/Masaüstü", "Desktop", "Masaüstü", "Documents", "Belgeler", "OneDrive/Documents"]) c.push(H + "/" + d);
+    for (const p of c) { try { if (ex(p)) return p; } catch (e) { } }
+    return "";
   }
   // v5.9 mgtpack2: W / H verilmezse boyuttan BAĞIMSIZ anahtar <tür>_<kimlik> (jsx/mogrt.jsx MG.key ile aynı kural)
   const keyOf = (cat, id, W, H) => (String(cat) + "_" + String(id) + (+W > 0 && +H > 0 ? "_" + Math.round(W) + "x" + Math.round(H) : "")).replace(/[^A-Za-z0-9_\-]/g, "_");
@@ -455,6 +477,25 @@
   }
   // ---- Paket: rows [{key, cat, id, folder, stem, nm, W, H}] (doğrulanmış) -> {data, files, n, manifest} ----
   function packLibrary(fs, dir, rows, opts) {
+    const E = packEntries(fs, dir, rows, opts);
+    return { data: E.items.length ? zipWrite(E.ent) : null, files: E.files, n: E.items.length, manifest: E.manifest, skipped: E.skipped };
+  }
+  // v5.9.2: açık klasör (Masaüstü/FLUX-MOGRT): aynı girdiler diske. fs.mkdirSync(recursive) gerekir. -> {dir, n, files, manifest}
+  function writeTree(fs, base, rows, dir, opts) {
+    opts = Object.assign({}, opts || {}, { root: (opts && opts.root) || PACK.desk });
+    const E = packEntries(fs, dir, rows, opts), out = norm(base) + "/" + opts.root, made = {};
+    const mk = (d) => { if (made[d]) return; try { fs.mkdirSync(d, { recursive: true }); } catch (e) { } made[d] = 1; };
+    const files = [];
+    if (!E.items.length) return { dir: out, n: 0, files, manifest: E.manifest, skipped: E.skipped };
+    for (const e of E.ent) {
+      const p = norm(base) + "/" + e.name;
+      mk(p.slice(0, p.lastIndexOf("/")));
+      fs.writeFileSync(p, typeof e.data === "string" ? new TextEncoder().encode(e.data) : e.data);
+      files.push(p);
+    }
+    return { dir: out, n: E.items.length, files, manifest: E.manifest, skipped: E.skipped };
+  }
+  function packEntries(fs, dir, rows, opts) {
     opts = opts || {};
     dir = norm(dir);
     const root = opts.root || PACK.root, ent = [], items = [], files = [], skipped = [];
@@ -479,7 +520,7 @@
     const manifest = { flux: "mgtpack", v: 2, free: items.some((x) => x.free), ver: String(opts.ver || ""), made: new Date().toISOString(), root, n: items.length, counts, items, out: opts.out || [] };
     ent.push({ name: root + "/manifest.json", data: JSON.stringify(manifest, null, 1) });
     if (opts.report) ent.push({ name: root + "/RAPOR.txt", data: "\uFEFF" + String(opts.report).replace(/\r?\n/g, "\r\n") });
-    return { data: items.length ? zipWrite(ent) : null, files, n: items.length, manifest, skipped };
+    return { ent, items, files, manifest, skipped };
   }
   // Paketteki manifest (kök klasör bağımsız): {manifest, base ("FLUX MOGRT/")}
   function findManifest(ents) {
@@ -490,7 +531,8 @@
     return null;
   }
   const api = { zipWrite, zipRead, crc32, okName, isMogrt, packDir, unpackTo, mapCx, decide, missCount, NAMES, ZipErr,
-    PACK, ascii, packScope, keyOf, zipPathOf, mogrtInfo, defControls, fontFlags, patchFonts, verifyMogrt, packLibrary, findManifest }; // v5.8 mgtpack
+    PACK, ascii, packScope, keyOf, zipPathOf, mogrtInfo, defControls, fontFlags, patchFonts, verifyMogrt, packLibrary, findManifest, // v5.8 mgtpack
+    packEntries, writeTree, deskDir }; // v5.9.2 mgtpack3
   root.FluxMgtLib = api;
   if (typeof module === "object" && module && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

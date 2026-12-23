@@ -50,3 +50,15 @@
 #mgtSet .mgt-resume { padding: 7px 10px; border-radius: 8px; border: 1px dashed var(--acc, #ACDB3C); font-weight: 500; }
 .bd-bar .bd-pr .seg button[disabled] { opacity: .4; cursor: not-allowed; }
 .bd-prnote { display: block; margin: -2px 0 6px; font-size: 10.5px; color: var(--tx2); }
+/* v5.9.2 mgtpack3: Paketle öğe listesi (ad + durum), üretilen öğe vurgulu, otomatik kaydırma */
+#mgtSet .mgt-list { margin: 0; padding: 4px 6px 4px 26px; max-height: 210px; overflow: auto; border-radius: 8px; background: var(--s2, rgba(127, 127, 127, .12)); font-size: 10.5px; line-height: 1.5; position: relative; }
+#mgtSet .mgt-li { display: flex; justify-content: space-between; gap: 8px; color: var(--tx2); }
+#mgtSet .mgt-li .mgt-ln { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mgtSet .mgt-li .mgt-ls { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mgtSet .mgt-li.s-wait { opacity: .6; }
+#mgtSet .mgt-li.s-run { color: var(--tx); font-weight: 700; }
+#mgtSet .mgt-li.s-run .mgt-ls { color: var(--acc, #ACDB3C); }
+#mgtSet .mgt-li.s-built .mgt-ls, #mgtSet .mgt-li.s-had .mgt-ls { color: var(--acc, #ACDB3C); }
+#mgtSet .mgt-li.s-err .mgt-ls, #mgtSet .mgt-li.s-crash .mgt-ls { color: #E5484D; }
+#mgtSet .mgt-li.s-part .mgt-ls { color: #F5A524; }
+#mgtSet .mgt-prog b { transition: none; } /* v5.9.2: AE öğe üretirken bile çubuk anında doğru (geçiş animasyonu beklemez) */

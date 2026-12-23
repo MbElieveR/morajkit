@@ -380,7 +380,7 @@ Moraj.ext("mogrt", function (AE, H) {
         var lb = MG.libDir();
         return { dir: String(d.fsName).replace(/\\/g, "/"), ver: MG.VER, app: APP, appVer: pv, keys: keys, ukeys: ukeys, lkeys: lkeys,
             lib: lb && lb.exists ? MG.libBase() : "", ext: MG.EXT, loc: locIds, bad: bad, fixed: fixed, bt: bt, api: api, bsup: bsup,
-            host: H.version, free: true, chunk: true };
+            host: H.version, free: true, chunk: true, one: true, sdir: APP === "aftereffects" ? MG.pdir() : "" };
     };
 
     // ------------------------------------------------------------------
@@ -973,7 +973,7 @@ Moraj.ext("mogrt", function (AE, H) {
         if (!cat || !id) { throw new Fail("MGT_CAT", cat + ":" + id); }
         var dir = MG.dir(true), dp = String(dir.fsName).replace(/\\/g, "/"), name = String(A.name || id).substring(0, 60);
         var C = { key: K.key, path: dp + "/" + K.key + ".mogrt", dp: dp, cat: cat, id: id, kid: K.kid, P: P, free: K.free, warns: [], before: {}, name: name,
-            tplName: MG.fname("FLUX · " + name), dur: clamp(Number(A.dur) || 5, 1, 120), fps: clamp(Number(A.fps) || 30, 1, 120), W: K.W, H: K.H, fit: null };
+            tplName: A.asc ? MG.asc("FLUX - " + name) : MG.fname("FLUX · " + name), dur: clamp(Number(A.dur) || 5, 1, 120), fps: clamp(Number(A.fps) || 30, 1, 120), W: K.W, H: K.H, fit: null };
         var i, tpl;
         for (i = 1; i <= app.project.numItems; i++) { C.before[app.project.item(i).id] = 1; }
         AE._fok = {}; AE._fchk = false; AE.fontLog = [];
@@ -1026,12 +1026,7 @@ Moraj.ext("mogrt", function (AE, H) {
             if (!cp) { throw new Fail("MGT_EXPORT", "kopyalanamadı: " + path); }
             var st = MG.stat(path);
             if (!MG.valid(st)) { MG.drop(key); throw new Fail("MGT_BAD", key + " — " + MG.desc(st)); }
-            var mid = C.cat === "shape" ? C.id.replace(/^sh_/, "") : C.id;
-            var M = { v: 3, key: key, name: C.name, tpl: C.tplName, cat: C.cat, id: mid, pid: C.id, W: C.W, H: C.H, dur: C.tdur, size: st.size, host: H.version, props: C.man };
-            if (C.free) { M.free = true; if (C.fit) { M.fit = C.fit; if (C.fit.span) { M.span = C.fit.span; } } }
-            if (C.kid !== C.id) { M.kid = C.kid; M.boxed = !!C.P.boxed; }
-            M.need = C.need; M.lost = C.lost; M.xerr = C.xer; // v5.8 mgtpack: doğrulama (js/mgtlib.js verifyMogrt)
-            if (C.cat === "text" && C.P.typo) { M.typo = true; }
+            var M = MG.meta(C, st);
             MG.writeText(MG.path(key, ".json"), MG.str(M));
             MG.manCache[key] = M;
         } catch (e) {
@@ -1041,6 +1036,16 @@ Moraj.ext("mogrt", function (AE, H) {
         }
         MG.rmdir(stage);
         return "OK|built|" + path + "|" + H.uniq(C.warns).join(",");
+    };
+    // Şablonun özellik listesi / doğrulama bilgisi (.json)
+    MG.meta = function (C, st) {
+        var mid = C.cat === "shape" ? C.id.replace(/^sh_/, "") : C.id;
+        var M = { v: 3, key: C.key, name: C.name, tpl: C.tplName, cat: C.cat, id: mid, pid: C.id, W: C.W, H: C.H, dur: C.tdur, size: st.size, host: H.version, props: C.man };
+        if (C.free) { M.free = true; if (C.fit) { M.fit = C.fit; if (C.fit.span) { M.span = C.fit.span; } } }
+        if (C.kid !== C.id) { M.kid = C.kid; M.boxed = !!C.P.boxed; }
+        M.need = C.need; M.lost = C.lost; M.xerr = C.xer; // v5.8 mgtpack: doğrulama (js/mgtlib.js verifyMogrt)
+        if (C.cat === "text" && C.P.typo) { M.typo = true; }
+        return M;
     };
     // Tek öğe (BridgeTalk / yapım projesi olmayan eski yol): kullanıcı projesinde kurulur, dışa aktarılır, geçici öğeler silinir
     MG.build = function (A) {
@@ -1130,10 +1135,11 @@ Moraj.ext("mogrt", function (AE, H) {
         var bp = MG.bproj(), f = new File(bp);
         MG.sup(true);
         try {
-            if (MG.inBuild()) { MG.closeNS(); }
+            // v5.9.2: newProject değişmiş projede "kaydet?" sorar -> önce HER ZAMAN kaydetmeden kapatılır
+            MG.closeNS();
             app.newProject();
             try { if (f.exists) { f.remove(); } } catch (eR) { }
-            app.project.save(new File(bp));
+            MG.saveTo(bp);
         } finally { MG.sup(false); }
         if (!MG.inBuild()) { throw new Fail("MGT_BPROJ", bp); }
         MG.bN = 0; MG.bq = [];
@@ -1160,20 +1166,10 @@ Moraj.ext("mogrt", function (AE, H) {
     MG.bbegin = function (A) {
         if (APP !== "aftereffects") { throw new Fail("AE_ONLY"); }
         if (typeof app.newProject !== "function") { throw new Fail("MGT_API", "newProject"); }
-        var pr = MG.bread(), cur = MG.pfile(), ok;
+        var pr = MG.bread(), cur = MG.pfile();
         if (!MG.inBuild()) {
-            if (A && A.save) {
-                // TEK kayıt: kayıtlı proje kaydedilir; hiç kaydedilmemişse "Farklı kaydet" penceresi (vazgeçerse iptal)
-                if (cur) { if (!MG.save(app.project.file)) { throw new Fail("MGT_NOSAVE", cur); } }
-                else {
-                    ok = false;
-                    try { ok = typeof app.project.saveWithDialog === "function" ? app.project.saveWithDialog() !== false : false; } catch (eD) { ok = false; }
-                    if (!ok || !MG.pfile()) { throw new Fail("MGT_BCANCEL"); }
-                }
-                cur = MG.pfile();
-            }
-            // Kullanıcı projesi kapatılır (kaydedilmiş ya da değişmemiş: soru çıkmaz; çıkarsa kullanıcı karar verir)
-            try { if (app.project.close(CloseOptions.PROMPT_TO_SAVE_CHANGES) === false) { throw new Fail("MGT_BCANCEL"); } } catch (eC) { if (eC instanceof Fail) { throw eC; } }
+            // v5.9.2 mgtpack3: PENCERE YOK (eskiden "Farklı kaydet" penceresi + "kaydet?" sorulu kapatma vardı)
+            cur = MG.keepUser(A);
             // Çökme sonrası boş projeyle başlandıysa önceki oturumun kullanıcı projesi korunur
             if (cur || !pr.active) { pr.user = cur; }
         }
@@ -1261,7 +1257,6 @@ Moraj.ext("mogrt", function (AE, H) {
             if (u && (new File(u)).exists) {
                 try { app.open(new File(u)); back = MG.pfile(); } catch (eO) { back = ""; }
             }
-            if (!back) { try { app.newProject(); } catch (eN) { } }
         } finally { MG.sup(false); }
         try { var bf = new File(MG.bproj()); if (bf.exists && !MG.inBuild()) { bf.remove(); } } catch (eR) { }
         pr.running = ""; pr.active = false; pr.ended = new Date().getTime();
@@ -1270,6 +1265,219 @@ Moraj.ext("mogrt", function (AE, H) {
         return { user: u, reopened: back };
     };
 
+    // ------------------------------------------------------------------
+    //  v5.9.2 mgtpack3: PENCERESİZ, ÖĞE BAŞINA TEK ÇAĞRI "Paketle" (şimdilik yalnız yazılar; kapsam panelde js/mgtlib.js PACK.scope)
+    //   Gerçek AE raporu (v5.9.1): After Effects sürekli klasör / kaydet penceresi açıyordu, hangi öğenin üretildiği görünmüyordu,
+    //   birkaç öğeden sonra yanıt vermeyip çöküyordu. Kurallar:
+    //   - Her şey YALNIZ ASCII bir hazırlık klasöründe: Folder.userData/FLUX/pack (Windows %APPDATA%\FLUX\pack; ASCII değilse
+    //     Folder.temp, sonra herkese açık klasör). Yapım projesi oraya ASCII adla kaydedilir; HER dışa aktarmadan ÖNCE dosyalı
+    //     app.project.save(File) (dosyasız kayıt yok: dosyasız kayıt "Farklı kaydet" penceresi açar).
+    //   - exportAsMotionGraphicsTemplate hedefi hazırlık klasöründe anahtar adlı ASCII klasör; şablon adı ASCII (dosya adı ondan
+    //     türer). Dönüş false ya da dosya yoksa öğe HATASI (pencere açabilecek hiçbir yedek yol yok).
+    //   - Pencereler bastırılır (beginSuppressDialogs); proje kapatma YALNIZ DO_NOT_SAVE_CHANGES; yeni projeden önce kapatılır.
+    //   - Kullanıcı projesi: değişmişse kendi dosyasına, hiç kaydedilmemiş + doluysa hazırlık klasörüne kaydedilir (pencere yok).
+    //   - Çökme: öğeye başlamadan progress.json {cur: anahtar}; sonraki açılışta cur bitmemişse "çöktü" listesine girer ve
+    //     atlanır (A.retry ile yeniden denenir). Her öğeden sonra öğeleri silinir + app.purge; her MG.PN öğede yapım projesi yenilenir.
+    //   pprep -> pbegin -> pitem (öğe başına bir çağrı) ... -> pend (MG.pfinish; MG.pend Premiere tarafında başka iş) ; pstat (panel: yarıda kalan / çöken öğeler)
+    // ------------------------------------------------------------------
+    MG.PN = 6;
+    MG.pN = 0;
+    MG.TRA = { "ç": "c", "Ç": "C", "ğ": "g", "Ğ": "G", "ı": "i", "İ": "I", "ö": "o", "Ö": "O", "ş": "s", "Ş": "S", "ü": "u", "Ü": "U", "·": "-", "â": "a", "î": "i", "û": "u" };
+    MG.isAscii = function (s) { return /^[\x20-\x7e]*$/.test(String(s)); };
+    // ASCII dosya / şablon adı (Türkçe harfler karşılığına, diğerleri boşluk)
+    MG.asc = function (s) {
+        var t = String(s || ""), out = "", i, c;
+        for (i = 0; i < t.length; i++) { c = t.charAt(i); out += MG.TRA.hasOwnProperty(c) ? MG.TRA[c] : c; }
+        out = out.replace(/[^A-Za-z0-9 ._()\-]+/g, " ").replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "").substring(0, 80);
+        return out || "FLUX";
+    };
+    MG.tstamp = function () {
+        var d = new Date(), z = function (n) { return (n < 10 ? "0" : "") + n; };
+        return d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds());
+    };
+    MG.isWin = function () { try { return /win/i.test(String($.os)); } catch (e) { return false; } };
+    MG.pdirC = "";
+    MG.pdir = function () {
+        if (MG.pdirC) { try { if ((new Folder(MG.pdirC)).exists) { return MG.pdirC; } } catch (e0) { } }
+        var c = [], i, p, first = "", F;
+        try { c.push(String(Folder.userData.fsName)); } catch (e1) { }
+        try { c.push(String(Folder.temp.fsName)); } catch (e2) { }
+        c.push(MG.isWin() ? "C:/Users/Public" : "/Users/Shared");
+        for (i = 0; i < c.length; i++) {
+            if (!c[i] || c[i] === "undefined") { continue; }
+            p = c[i].replace(/\\/g, "/").replace(/\/+$/, "") + "/FLUX/pack";
+            if (!first) { first = p; }
+            if (!MG.isAscii(p)) { continue; }
+            F = MG.mkdirs(p);
+            if (F.exists) { MG.pdirC = p; return p; }
+        }
+        MG.pdirC = first; MG.mkdirs(first);
+        return first;
+    };
+    MG.pproj = function () { return MG.pdir() + "/flux-pack-build.aep"; };
+    MG.plog = function () { return MG.pdir() + "/progress.json"; };
+    MG.pread = function () {
+        var o = MG.manRead(MG.plog()) || {};
+        if (!isArr(o.done)) { o.done = []; }
+        if (!isArr(o.crashed)) { o.crashed = []; }
+        if (!o.failed || typeof o.failed !== "object" || isArr(o.failed)) { o.failed = {}; }
+        o.cur = String(o.cur || ""); o.user = String(o.user || "");
+        return o;
+    };
+    MG.pwrite = function (o) { o.v = 3; o.t = new Date().getTime(); return MG.writeText(MG.plog(), MG.str(o)); };
+    MG.pull = function (a, k) { var out = [], i; for (i = 0; i < a.length; i++) { if (a[i] !== k) { out.push(a[i]); } } return out; };
+    MG.pinBuild = function () { var f = MG.pfile(); return !!f && MG.same(f, MG.pproj()); };
+    // Etkin projeyi verilen DOSYAYA kaydeder (dosyasız save() hiç çağrılmaz); dönüş false ya da dosya yoksa false
+    MG.saveTo = function (f) {
+        var F = null, r;
+        try { F = typeof f === "string" ? new File(f) : f; } catch (e) { F = null; }
+        if (!F) { return false; }
+        try { r = app.project.save(F); } catch (e2) { return false; }
+        if (r === false) { return false; }
+        try { return !!(new File(String(F.fsName))).exists; } catch (e3) { return true; }
+    };
+    // Kullanıcı projesi: değişmişse (ya da istenirse) pencere açmadan kaydedilir, sonra kaydetmeden kapatılır. Dönüş: proje yolu
+    MG.keepUser = function (A) {
+        var cur = MG.pfile(), d = MG.dirty(), n = MG.nItems(), ok = true;
+        if ((A && A.save) || d === true) {
+            if (cur) { ok = MG.saveTo(app.project.file); }
+            else if (n > 0) { ok = MG.saveTo(MG.pdir() + "/kurtarilan-proje-" + MG.tstamp() + ".aep"); }
+            if (!ok) { throw new Fail("MGT_NOSAVE", cur || MG.pdir()); }
+            cur = MG.pfile();
+        }
+        MG.closeNS();
+        return cur;
+    };
+    // Yeni boş yapım projesi: (açık proje KAYDETMEDEN kapatılır) -> newProject -> ASCII yola dosyalı kayıt
+    MG.pnew = function () {
+        var bp = MG.pproj();
+        MG.closeNS();
+        app.newProject();
+        try { var f = new File(bp); if (f.exists) { f.remove(); } } catch (eR) { }
+        if (!MG.saveTo(bp) || !MG.pinBuild()) { throw new Fail("MGT_BPROJ", bp); }
+        MG.pN = 0;
+        return bp;
+    };
+    MG.pprep = function () {
+        if (APP !== "aftereffects") { throw new Fail("AE_ONLY"); }
+        var pr = MG.pread(), suspect = "", cur = MG.pfile(), inB = MG.pinBuild(), d = MG.dirty(), n = MG.nItems(), sd = MG.pdir();
+        // Önceki çalışmada başlayıp bitmeyen öğe: After Effects çöktü / kapandı -> "çöktü" listesine (sonraki çalışmalar atlar)
+        if (pr.cur && !inArr(pr.done, pr.cur)) {
+            suspect = pr.cur;
+            if (!inArr(pr.crashed, suspect)) { pr.crashed.push(suspect); }
+        }
+        if (pr.cur) { pr.cur = ""; MG.pwrite(pr); }
+        var ask = !inB && ((!!cur && d !== false) || (!cur && n > 0));
+        return { ask: ask, user: inB ? "" : cur, unsaved: !cur && n > 0, dirty: d, items: n, inBuild: inB, build: MG.pproj(), sdir: sd,
+            ascii: MG.isAscii(sd), prev: pr.active ? pr.user : "", suspect: suspect, crashed: pr.crashed, failed: pr.failed,
+            done: pr.done.length, newProject: typeof app.newProject === "function", pn: MG.PN };
+    };
+    MG.pbegin = function (A) {
+        if (APP !== "aftereffects") { throw new Fail("AE_ONLY"); }
+        if (typeof app.newProject !== "function") { throw new Fail("MGT_API", "newProject"); }
+        A = A || {};
+        var pr = MG.pread(), cur = "", rescued = "";
+        MG.sup(true);
+        try {
+            if (!MG.pinBuild()) {
+                var had = MG.pfile();
+                cur = MG.keepUser(A);
+                if (cur && !had) { rescued = cur; }
+                // Çökme sonrası boş projeyle başlandıysa önceki oturumun kullanıcı projesi korunur
+                if (cur || !pr.active) { pr.user = cur; }
+            }
+            if (A.fresh) { pr.done = []; pr.failed = {}; }
+            pr.cur = ""; pr.active = true; pr.started = new Date().getTime();
+            MG.pwrite(pr);
+            MG.pnew();
+        } finally { MG.sup(false); }
+        return { user: pr.user, rescued: rescued, build: MG.pproj(), sdir: MG.pdir(), crashed: pr.crashed };
+    };
+    // Dışa aktar: hazırlık klasöründe anahtar adlı boş klasöre -> <pack>/out/<anahtar>.mogrt + önbelleğe <anahtar>.mogrt (+ .json)
+    MG.xp3 = function (C, A) {
+        var sd = MG.pdir(), key = C.key, stP = sd + "/x/" + key, outP = sd + "/out/" + key + ".mogrt", stage, ok = null, xerr = "", out, st, M, i, dst, o;
+        MG.rmdir(new Folder(stP)); stage = MG.mkdirs(stP); MG.mkdirs(sd + "/out");
+        try {
+            try { ok = C.tpl.exportAsMotionGraphicsTemplate(true, String(stage.fsName)); } catch (eX) { xerr = String(eX); }
+            C.tpl = null; // AE 25.1: dışa aktarmadan sonra komp nesnesi geçersiz olabilir
+            if (ok === false || xerr) { throw new Fail("MGT_EXPORT", "dönüş " + ok + (xerr ? ", hata " + xerr : "")); }
+            out = MG.waitOut(stage, A && A.wait);
+            if (!out) { throw new Fail("MGT_EXPORT", "dönüş " + ok + ", klasörde .mogrt yok (" + stage.fsName + ")"); }
+            dst = [outP, C.path];
+            for (i = 0; i < dst.length; i++) {
+                try { o = new File(dst[i]); if (o.exists) { if (MG.isDir(o)) { MG.rmdir(o); } else { o.remove(); } } } catch (eO) { }
+                if (!out.copy(dst[i])) { throw new Fail("MGT_EXPORT", "kopyalanamadı: " + dst[i]); }
+            }
+            st = MG.stat(C.path);
+            if (!MG.valid(st)) { MG.drop(key); throw new Fail("MGT_BAD", key + " — " + MG.desc(st)); }
+            M = MG.meta(C, st);
+            MG.writeText(MG.path(key, ".json"), MG.str(M));
+            MG.writeText(sd + "/out/" + key + ".json", MG.str(M));
+            MG.manCache[key] = M;
+        } catch (e) {
+            try { var fe = new File(C.path); if (fe.exists && !MG.valid(MG.stat(C.path))) { MG.drop(key); } } catch (eD) { }
+            MG.rmdir(new Folder(stP));
+            throw e;
+        }
+        MG.rmdir(new Folder(stP));
+        return "OK|built|" + C.path + "|" + H.uniq(C.warns).join(",");
+    };
+    // TEK öğe = TEK çağrı (panel döngüsü yürütür; arayüz her öğeden sonra güncellenir, After Effects nefes alır)
+    MG.pitem = function (A) {
+        if (APP !== "aftereffects") { throw new Fail("AE_ONLY"); }
+        if (!MG.pinBuild()) { throw new Fail("MGT_BPROJ", MG.pfile()); }
+        A = A || {};
+        var K = MG.akey(A), key = K.key, pr = MG.pread(), C = null, err = null, r = "", rec = false;
+        if (inArr(pr.crashed, key)) {
+            if (!A.retry) { return "OK|crashed|" + key + "|"; }
+            pr.crashed = MG.pull(pr.crashed, key);
+        }
+        if (!A.force && MG.valid(MG.stat(MG.path(key)))) { return "OK|skip|" + MG.path(key) + "|"; }
+        if (MG.pN >= MG.PN) { MG.sup(true); try { MG.pnew(); } finally { MG.sup(false); } rec = true; }
+        // Başlamadan ÖNCE: çökerse bir sonraki açılışta bu öğe "çöktü" sayılır
+        pr.cur = key; MG.pwrite(pr);
+        A.asc = true;
+        MG.sup(true);
+        try {
+            C = MG.mk(A);
+            // Dışa aktarma kaydedilmemiş projede "kaydet?" sorar: önce yapım projesi DOSYASINA kaydedilir
+            if (!MG.saveTo(MG.pproj())) { throw new Fail("MGT_NOSAVE", MG.pproj()); }
+            r = MG.xp3(C, A);
+        } catch (e) { err = e; }
+        finally {
+            if (C) { C.tpl = null; }
+            if (MG.pinBuild()) { MG.cleanup({}); }
+            MG.purge();
+            MG.pN++;
+            MG.sup(false);
+            pr = MG.pread(); pr.cur = "";
+            if (!err) { if (!inArr(pr.done, key)) { pr.done.push(key); } delete pr.failed[key]; }
+            else { pr.failed[key] = err instanceof Fail ? String(err.code) : "EX"; }
+            MG.pwrite(pr);
+        }
+        if (err) { throw err; }
+        return rec ? r + (/\|$/.test(r) ? "" : ",") + "MGT_RECYCLED" : r;
+    };
+    MG.pfinish = function () {
+        if (APP !== "aftereffects") { throw new Fail("AE_ONLY"); }
+        var pr = MG.pread(), u = pr.user, back = "";
+        MG.sup(true);
+        try {
+            if (MG.pinBuild()) { MG.closeNS(); }
+            if (u && (new File(u)).exists) {
+                try { app.open(new File(u)); back = MG.pfile(); } catch (eO) { back = ""; }
+            }
+        } finally { MG.sup(false); }
+        try { var bf = new File(MG.pproj()); if (bf.exists && !MG.pinBuild()) { bf.remove(); } } catch (eR) { }
+        pr.cur = ""; pr.active = false; pr.ended = new Date().getTime();
+        MG.pwrite(pr);
+        MG.pN = 0;
+        return { user: u, reopened: back, crashed: pr.crashed, failed: pr.failed, sdir: MG.pdir() };
+    };
+    MG.pstat = function () {
+        var pr = MG.pread();
+        return { active: !!pr.active, cur: pr.cur, done: pr.done.length, crashed: pr.crashed, failed: pr.failed, sdir: MG.pdir(), t: pr.t || 0 };
+    };
     // ------------------------------------------------------------------
     //  PREMIERE PRO: yerleştirme
     // ------------------------------------------------------------------
@@ -1860,6 +2068,11 @@ Moraj.ext("mogrt", function (AE, H) {
             if (op === "bflush") { return "OK|" + MG.str(MG.bflush()); }
             if (op === "bstat") { return "OK|" + MG.str(MG.bstat()); }
             if (op === "bend") { return "OK|" + MG.str(MG.bend()); }
+            if (op === "pprep") { return "OK|" + MG.str(MG.pprep()); }
+            if (op === "pbegin") { return "OK|" + MG.str(MG.pbegin(A)); }
+            if (op === "pitem") { return MG.pitem(A); }
+            if (op === "pend") { return "OK|" + MG.str(MG.pfinish()); }
+            if (op === "pstat") { return "OK|" + MG.str(MG.pstat()); }
             if (op === "place") { return MG.place(A); }
             if (op === "seek") { return MG.seek(); }
             if (op === "err") { return "OK|" + String(MG.lastErr || ""); }

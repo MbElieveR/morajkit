@@ -5,6 +5,10 @@
  *   pay, içerik ortada); TEK yapım projesinde partiler halinde (bmake… → bsave → bexp… → bflush), ilerleme çubuğu, Durdur,
  *   çökmeden sonra kaldığı yerden devam. Sonunda doğrulama + bir yeniden deneme + Masaüstüne kategori klasörlü tek .zip.
  *   Boyut seçici, "Hepsini yeniden üret", AE'de paket yükleme ve kart sağ tık tek öğe üretimi KALDIRILDI.
+ * v5.9.2 mgtpack3: Paketle şimdilik YALNIZ yazılar (js/mgtlib.js PACK.scope). Öğe başına TEK host çağrısı (Moraj.mgt('pitem')),
+ *   öğe listesi (bekliyor / üretiliyor / ✓ / ✗ sebep / atlandı — çöktü) + ilerleme çubuğu; After Effects hiçbir pencere açmaz
+ *   (ASCII hazırlık klasörü Folder.userData/FLUX/pack). Çöken öğe sonraki çalışmada atlanır, "Çökenleri tekrar dene" yeniden dener.
+ *   Masaüstüne FLUX-MOGRT klasörü (kategori klasörleri + manifest.json + _flux/*.json + RAPOR.txt) Node ile yazılır, ayrıca .zip.
  * Premiere: çıktı modu "Düzenlenebilir şablon" ya da "Şablon varsa şablon" iken şablon eklenir (Moraj.mgt('place') →
  *   sequence.importMGT). Şablon her sekans boyutunda aynıdır (sekansa göre yeniden üretim YOK); sekanstan büyükse sığdırılır.
  *   Reklam bandı: bant araç çubuğunda MOV (varsayılan) / MOGRT seçimi (FluxBand.st().pr).
@@ -291,9 +295,11 @@
   function plan(opts) {
     opts = opts || {};
     const have = (st.info && (st.info.uset || st.info.set)) || new Set(), rows = [], todo = [];
-    const S = LIB() ? LIB().packScope(K()) : { rows: [], out: [] };
+    // v5.9.2: tek öğe (only) kapsamdan bağımsız; Paketle kapsamı js/mgtlib.js PACK.scope (şimdilik yalnız yazılar)
+    const S = LIB() ? LIB().packScope(K(), { all: !!opts.only || !!opts.all }) : { rows: [], out: [] };
     for (const r of S.rows) {
       if (opts.only && !(opts.only[0] === r.cat && opts.only[1] === r.id)) continue;
+      if (opts.retry && opts.retry.indexOf(key(r.cat, r.id)) < 0) continue; // v5.9.2: yalnız çöken / hata veren
       if (r.cat === "loc" && !(st.info && Array.isArray(st.info.loc) && st.info.loc.indexOf(r.id) >= 0)) { rows.push({ cat: r.cat, id: r.id, nm: r.nm, st: "out", why: "host" }); continue; }
       // v5.9 mgtpack2: her öğe BİR şablon (boyuttan bağımsız anahtar <tür>_<kimlik>)
       const k = key(r.cat, r.id);
@@ -302,7 +308,7 @@
       const p = { id: r.id, base: r.base, boxed: !!r.boxed, tr: r.nm };
       if (!opts.force && have.has(k)) row.st = "had"; else todo.push({ cat: r.cat, p, k, row });
     }
-    if (!opts.only) for (const o of S.out) rows.push({ cat: o.cat, id: o.id, nm: o.nm, st: "out", why: o.why });
+    if (!opts.only && !opts.retry) for (const o of S.out) rows.push({ cat: o.cat, id: o.id, nm: o.nm, st: "out", why: o.why });
     return { rows, todo };
   }
   function covSum(rows) {
@@ -345,12 +351,14 @@
   // Kullanıcıya TEK soru (panel içinde; CEP'te confirm() güvenilir değil): true = kaydet ve başla
   function askUser(t, d) { return new Promise((res) => { st.ask = { t, d, res }; renderSet(); }); }
   // Masaüstü (yoksa Belgeler, yoksa önbelleğin üst klasörü)
+  // v5.9.2: OneDrive'a taşınmış Masaüstü önce (ör. C:\Users\<ad>\OneDrive\Masaüstü); Node Unicode yolları sorunsuz yazar
   const deskOf = (N, dir) => {
     let home = "";
     try { home = String(N.os && N.os.homedir ? N.os.homedir() : "").replace(/\\/g, "/").replace(/\/+$/, ""); } catch (e) { home = ""; }
     const ex = (p) => { try { return typeof N.fs.existsSync === "function" ? N.fs.existsSync(p) : !!N.fs.statSync(p); } catch (e) { return false; } };
-    if (home) for (const d of ["Desktop", "Masaüstü", "OneDrive/Desktop", "OneDrive/Masaüstü", "Documents", "Belgeler", "OneDrive/Documents"]) if (ex(home + "/" + d)) return home + "/" + d;
-    return String(dir || "").replace(/\/[^\/]*$/, "");
+    const lib = LIB();
+    const d = lib && lib.deskDir ? lib.deskDir(ex, home, N.env || {}) : "";
+    return d || String(dir || "").replace(/\/[^\/]*$/, "");
   };
   async function autoZip() {
     const m = M(), lib = LIB(), N = io.node();
@@ -407,128 +415,125 @@
     st.libPath = path; st.libMsg = (m.pzipped || m.zipped)(P.n, path); renderSet();
     return { path, n: P.n, files: P.files, manifest: P.manifest };
   }
-  // v5.9 mgtpack2: TEK buton "Paketle" (Collect Files): eksik / bozuk / eski sürüm şablonları üretir, hepsini doğrular, bir kez
-  // yeniden dener, kategori klasörlü tek .zip yazar. Üretim partiler halinde: parti başına öğeler kurulur (bmake), yapım projesi
-  // BİR kez kaydedilir (bsave), öğeler dışa aktarılır (bexp), geçici öğeler silinir (bflush). Öğe başına proje açma / kaydetme yok.
-  const CHUNK = 8;
+  // v5.9.2 mgtpack3: "Paketle" = PENCERESİZ, ÖĞE BAŞINA TEK host çağrısı (Moraj.mgt('pitem')). Panel döngüyü yürütür: her öğeden
+  // sonra liste / ilerleme çubuğu güncellenir, After Effects nefes alır. Sıra: pprep (önceki çalışmada çöken öğe -> "çöktü"
+  // listesi) -> [panel içi tek soru: kaydedilmemiş değişiklik] -> pbegin (ASCII hazırlık klasöründe yapım projesi) -> pitem… -> pend.
+  // Çöken öğeler atlanır ("atlandı — çöktü"); "Çökenleri tekrar dene" yalnız çöken / hata veren öğeleri yeniden dener.
+  // Bitince doğrulama, Masaüstü/FLUX-MOGRT/<kategori>/<ad>.mogrt + manifest.json + _flux/*.json + RAPOR.txt (Node) ve .zip.
+  const CHUNK = 1; // geriye uyum (eski testler / dışa açık alan): artık parti yok
+  const isBoxK = (r) => /_box$/.test(r.id) && r.cat === "text";
+  const todoOf = (r, force) => ({ cat: r.cat, p: { id: r.id, base: isBoxK(r) ? r.id.replace(/_box$/, "") : undefined, boxed: isBoxK(r), tr: r.pnm }, k: r.k, row: r, force: !!force });
+  // Yeniden denenecek anahtarlar: son çalışmanın çöken / hata veren satırları, yoksa host günlüğündeki (progress.json) liste
+  function retryKeys() {
+    const a = (st.cover || []).filter((r) => r.k && (r.st === "err" || r.st === "crash")).map((r) => r.k);
+    if (a.length) return a;
+    const R = st.resume; if (!R) return [];
+    const out = (R.crashed || []).slice();
+    for (const k of Object.keys(R.failed || {})) if (out.indexOf(k) < 0) out.push(k);
+    return out;
+  }
   async function buildLib(opts) {
     opts = opts || {};
     const m = M();
     if (st.busy) return { busy: true };
     const info = await list(true);
     if (!info) { st.msg = errText("ERR|NO_MOD|mogrt"); renderSet(); return { err: st.msg }; }
-    const legacy = !info.bsup || !!opts.legacy;
-    const PL = plan(opts);
-    st.cover = PL.rows; st.bad = []; st.report = ""; st.copied = false; st.libMsg = ""; st.libPath = ""; st.eta = 0; st.resume = null;
-    st.busy = true; st.stop = false; st.msg = m.verifying || ""; renderSet();
+    const legacy = !info.bsup || !info.one || !!opts.legacy;
+    const retry = Array.isArray(opts.retry) ? new Set(opts.retry) : null;
+    st.bad = []; st.report = ""; st.copied = false; st.libMsg = ""; st.libPath = ""; st.deskPath = ""; st.eta = 0; st.resume = null; st.cancel = false;
+    st.busy = true; st.stop = false; st.msg = m.verifying || ""; st.cover = null; renderSet();
+    const notes = [];
+    // 1) Önceki çalışmada yarıda kalan öğe (After Effects çöktü) -> host "çöktü" listesine alır
+    let pr = { crashed: [] };
+    if (!legacy) {
+      pr = await hostJ("pprep");
+      if (pr.err) { st.busy = false; st.msg = errText(pr.err); renderSet(); return { err: st.msg }; }
+    }
+    const crashed = new Set(pr.crashed || []);
+    const PL = plan(retry ? Object.assign({}, opts, { retry: Array.from(retry), force: true }) : opts);
+    st.cover = PL.rows;
     // Önbellekte olanlar ÖNCE doğrulanır (Collect Files): dosyası yok / bozuk ya da başka FLUX sürümüyle üretilmiş olan yeniden üretilir
     for (const r of PL.rows) {
       if (r.st !== "had") continue;
       check(r);
-      if (r.vst === "missing" || r.vst === "stale") { r.st = "wait"; r.vst = ""; r.miss = []; PL.todo.push({ cat: r.cat, p: { id: r.id, base: /_box$/.test(r.id) && r.cat === "text" ? r.id.replace(/_box$/, "") : undefined, boxed: /_box$/.test(r.id) && r.cat === "text", tr: r.pnm }, k: r.k, row: r, force: true }); }
+      if (r.vst === "missing" || r.vst === "stale") { r.st = "wait"; r.vst = ""; r.miss = []; PL.todo.push(todoOf(r, true)); }
     }
-    const notes = [];
+    // Çöken öğeler atlanır (yalnız "Çökenleri tekrar dene" dener)
+    const todo = [];
+    for (const it of PL.todo) {
+      if (crashed.has(it.k) && !(retry && retry.has(it.k))) { it.row.st = "crash"; it.row.why = ""; continue; }
+      if (retry && retry.has(it.k)) it.retry = true;
+      todo.push(it);
+    }
+    if (pr.suspect) { const r = PL.rows.find((x) => x.k === pr.suspect); notes.push(m.crashedNote ? m.crashedNote(r ? r.nm : pr.suspect) : pr.suspect); }
+    renderSet();
     let begun = false;
     const nAll = PL.rows.filter((r) => r.k).length;
-    const begin = async () => {
-      if (begun || legacy) return true;
-      const pr = await hostJ("bprep");
-      if (pr.err) { st.msg = errText(pr.err); return false; }
-      if (pr.suspect) notes.push(m.resumed(pr.suspect));
+    if (todo.length && !legacy) {
       if (pr.ask) {
         const yes = await askUser(m.askT, pr.unsaved ? m.askNew : m.askD);
-        if (!yes) { st.msg = m.cancelled; st.cancel = true; return false; }
+        if (!yes) { st.msg = m.cancelled; st.busy = false; st.cover = null; renderSet(); return { cancel: true }; }
       }
       st.msg = m.begin; renderSet();
-      const b = await hostJ("bbegin", { save: !!pr.ask, n: nAll, had: nAll - PL.todo.length });
-      if (b.err) { st.msg = errText(b.err); return false; }
-      begun = true; return true;
-    };
-    let ok = 0, skip = 0, tw = 0, nw = 0, retried = 0, done0 = nAll - PL.todo.length;
-    const bad = [];
-    const prog = (i, n, it, ph) => {
-      st.prog = { i, n, nm: it.row.nm, cat: it.cat, ph, base: done0, all: nAll }; renderProg();
-      if (opts.onProg) opts.onProg(i, n, it.row.nm, ph);
-    };
-    const fail = (it, r) => {
-      it.row.st = "err"; it.row.why = errText(r || "ERR|NOHOST|");
-      if (/^ERR\|MGT_BPROJ\|/.test(r)) { st.stop = true; st.abort = true; }
-    };
-    // Bir parti: kur -> kaydet (bir kez) -> dışa aktar -> temizle
-    const chunk = async (list, i0, n, force) => {
-      const made = [];
-      if (legacy) {
-        for (let j = 0; j < list.length && !st.stop; j++) {
-          const it = list[j];
-          prog(i0 + j, n, it, "exp");
-          const t0 = Date.now();
-          const r = String(await H().evalScript(`Moraj.mgt('build', ${JSON.stringify(buildArgs(it.cat, it.p, force || !!it.force, true))})`) || "");
-          tw += Date.now() - t0; nw++; it.row.why = "";
-          if (/^OK\|skip\|/.test(r)) { skip++; it.row.st = "had"; check(it.row); }
-          else if (/^OK\|/.test(r)) { ok++; it.row.st = "built"; check(it.row); }
-          else fail(it, r);
-          st.eta = (tw / nw) * Math.max(0, n - (i0 + j) - 1) / 1000;
-          await sleep(10);
-        }
-        return;
-      }
-      for (let j = 0; j < list.length && !st.stop; j++) {
-        const it = list[j];
-        prog(i0 + j, n, it, "make");
+      const b = await hostJ("pbegin", { save: !!pr.ask, n: nAll });
+      if (b.err) { st.busy = false; st.msg = errText(b.err); renderSet(); return { err: st.msg }; }
+      if (b.rescued && m.rescued) notes.push(m.rescued(b.rescued));
+      begun = true;
+    }
+    // 2) Öğe başına TEK çağrı
+    let ok = 0, skip = 0, tw = 0, nw = 0, retried = 0;
+    const n = todo.length, bad = [];
+    st.msg = ""; renderSet();
+    const runList = async (list, force) => {
+      for (let i = 0; i < list.length && !st.stop; i++) {
+        const it = list[i];
+        it.row.st = "run"; it.row.why = "";
+        st.prog = { i, n: list.length, nm: it.row.nm, cat: it.cat, ph: "run", all: nAll }; renderProg(); renderList();
+        if (opts.onProg) opts.onProg(i, list.length, it.row.nm, "run");
+        const A = buildArgs(it.cat, it.p, force || !!opts.force || !!it.force || !!it.retry, true);
+        if (it.retry) A.retry = true;
         const t0 = Date.now();
-        const r = String(await H().evalScript(`Moraj.mgt('bmake', ${JSON.stringify(buildArgs(it.cat, it.p, force || !!it.force, true))})`) || "");
-        it.row.why = ""; it.t = Date.now() - t0;
-        if (/^OK\|crashed\|/.test(r)) { it.row.st = "crash"; continue; }
-        if (/^OK\|skip\|/.test(r)) { skip++; it.row.st = "had"; check(it.row); continue; }
-        if (/^OK\|made\|/.test(r)) { made.push(it); continue; }
-        fail(it, r); tw += it.t; nw++;
-      }
-      if (made.length) {
-        const sv = await hostJ("bsave");
-        if (sv.err && /^ERR\|MGT_BPROJ\|/.test(sv.err)) { st.stop = true; st.abort = true; }
-        for (let j = 0; j < made.length; j++) {
-          const it = made[j];
-          if (st.abort) { it.row.st = "wait"; continue; }
-          prog(i0 + list.indexOf(it), n, it, "exp");
-          const t0 = Date.now();
-          const r = String(await H().evalScript(`Moraj.mgt('bexp', ${JSON.stringify({ key: it.k })})`) || "");
-          tw += it.t + Date.now() - t0; nw++;
-          if (/^OK\|/.test(r)) { ok++; it.row.st = "built"; check(it.row); } else fail(it, r);
-          st.eta = nw ? (tw / nw) * Math.max(0, n - (i0 + list.indexOf(it)) - 1) / 1000 : 0;
-          await sleep(60);
+        let r = "";
+        try { r = String(await H().evalScript(`Moraj.mgt('${legacy ? "build" : "pitem"}', ${JSON.stringify(A)})`) || ""); } catch (e) { r = "ERR|EX|" + String((e && e.message) || e); }
+        tw += Date.now() - t0; nw++;
+        if (/^OK\|crashed\|/.test(r)) it.row.st = "crash";
+        else if (/^OK\|skip\|/.test(r)) { skip++; it.row.st = "had"; check(it.row); }
+        else if (/^OK\|/.test(r)) { ok++; it.row.st = "built"; check(it.row); }
+        else {
+          it.row.st = "err"; it.row.why = errText(r || "ERR|NOHOST|");
+          if (/^ERR\|MGT_BPROJ\|/.test(r)) { st.stop = true; st.abort = true; }
         }
+        st.eta = (tw / nw) * Math.max(0, list.length - i - 1) / 1000;
+        st.prog = { i: i + 1, n: list.length, nm: it.row.nm, cat: it.cat, ph: "done", all: nAll }; renderProg(); renderList();
+        await sleep(40);
       }
-      await hostJ("bflush");
-      await sleep(120);
     };
-    st.cancel = false;
-    if (PL.todo.length && !(await begin())) {
-      st.busy = false; if (st.cancel) st.cover = null; renderSet();
-      return st.cancel ? { cancel: true } : { err: st.msg };
-    }
-    const n = PL.todo.length;
-    for (let i = 0; i < n && !st.stop; i += CHUNK) await chunk(PL.todo.slice(i, i + CHUNK), i, n, !!opts.force);
-    // Yeniden deneme: yalnız başarısız (hata / doğrulamada eksik çıkan) olanlar, BİR kez, zorla
+    await runList(todo, false);
+    // Bir kez otomatik yeniden deneme: hata veren (çökme DEĞİL) ya da doğrulamada eksik / kısmi çıkanlar
     if (!st.stop) {
-      st.msg = m.verifying || ""; st.prog = null; renderSet();
       for (const r of PL.rows) if (r.st === "had" && !r.vst) check(r);
-      const again = PL.rows.filter((r) => r.k && (r.st === "err" || (r.vst && r.vst !== "ok" && r.vst !== "unverified")) && !st.abort);
-      const todo2 = again.map((r) => PL.todo.find((t) => t.row === r) || { cat: r.cat, p: { id: r.id, base: /_box$/.test(r.id) && r.cat === "text" ? r.id.replace(/_box$/, "") : undefined, boxed: /_box$/.test(r.id) && r.cat === "text", tr: r.pnm }, k: r.k, row: r });
-      if (todo2.length && (await begin())) {
-        for (const t of todo2) { t.row.retry = 1; retried++; if (t.row.st === "built") ok--; } // aynı şablon iki kez sayılmasın
-        for (let i = 0; i < todo2.length && !st.stop; i += CHUNK) await chunk(todo2.slice(i, i + CHUNK), i, todo2.length, true);
+      const again = PL.rows.filter((r) => r.k && (r.st === "err" || ((r.st === "built" || r.st === "had") && r.vst && r.vst !== "ok" && r.vst !== "unverified")))
+        .map((r) => todo.find((t) => t.row === r) || todoOf(r, true));
+      if (again.length && !legacy && !begun && (!pr.ask || (await askUser(m.askT, pr.unsaved ? m.askNew : m.askD)))) {
+        const b = await hostJ("pbegin", { save: !!pr.ask, n: nAll });
+        if (!b.err) begun = true;
+      }
+      if (again.length && (legacy || begun)) {
+        for (const t of again) { t.row.retry = 1; retried++; if (t.row.st === "built") ok--; }
+        await runList(again, true);
       }
     }
+    for (const r of PL.rows) if (r.st === "run") r.st = "wait";
     const stopped = st.stop;
     if (begun) {
       st.msg = m.ending; st.prog = null; renderSet();
-      const e = await hostJ("bend");
+      const e = await hostJ("pend");
       if (!e.err && e.reopened) notes.push(m.reopened(e.reopened));
     }
     st.busy = false; st.prog = null; st.abort = false;
     await list(true);
     try { await H().evalScript(`Moraj.mgt('flush', ${JSON.stringify({ ext: extP() })})`); } catch (e) { }
-    // Son doğrulama: paketlenecek her satır (önbellek dosyası değişmiş olabilir)
+    // Son doğrulama: paketlenecek her satır
     const done = PL.rows.filter((r) => r.k && (r.st === "built" || r.st === "had"));
     for (const r of done) check(r);
     for (const r of PL.rows) {
@@ -539,20 +544,41 @@
     const nOk = done.filter((r) => r.vst === "ok").length;
     st.msg = m.done(ok, bad.length, stopped) + (skip && m.skipped ? " " + m.skipped(skip) : "") + (m.vDone ? " " + m.vDone(nOk, done.length, retried) : "") +
       (bad.length ? " " + bad.slice(0, 3).join(" · ") : "") + (notes.length ? " " + notes.join(" ") : "");
-    if (!n && !bad.length) st.msg = (nOk === done.length || !m.allHad ? m.allReady : m.allHad) + (m.vDone ? " " + m.vDone(nOk, done.length, 0) : "");
+    if (!n && !bad.length) st.msg = (nOk === done.length || !m.allHad ? m.allReady : m.allHad) + (m.vDone ? " " + m.vDone(nOk, done.length, 0) : "") + (notes.length ? " " + notes.join(" ") : "");
     st.bad = bad;
+    const crashedL = PL.rows.filter((r) => r.k && r.st === "crash").map((r) => r.nm + " [" + r.k + "]"), failedL = PL.rows.filter((r) => r.k && r.st === "err").map((r) => r.nm + " [" + r.k + "]: " + r.why);
     st.report = coverText(PL.rows, [(m.repSum ? m.repSum(ok, skip, bad.length) : ok + " / " + skip + " / " + bad.length) + (stopped ? " (" + (m.stop || "stop") + ")" : ""),
-      "AE " + ((st.info && st.info.appVer) || "?") + " · FLUX " + String((window.MORAJ_CONFIG || {}).version || ""), m.repFree || ""].concat(notes));
+      "AE " + ((st.info && st.info.appVer) || "?") + " · FLUX " + String((window.MORAJ_CONFIG || {}).version || ""), m.repFree || "",
+      (m.repCrashed || "Çöken") + ": " + (crashedL.length ? crashedL.join(", ") : "-"), (m.repFailed || "Hata") + ": " + (failedL.length ? failedL.join(" | ") : "-")].concat(notes));
     renderSet(); mark();
-    // Paket: YALNIZ doğrulamadan sonra; eksiksiz + kısmi (manifest / raporda işaretli) şablonlar, kategori klasörlerinde
-    let zip = null;
-    if (!stopped) zip = await packZip(done.filter((r) => r.vst === "ok" || r.vst === "partial" || r.vst === "unverified"), st.report, PL.rows.filter((r) => r.st === "out").map((r) => ({ cat: r.cat, id: r.id, why: r.why })));
-    return { ok, fail: bad, total: n, stopped, skip, cover: PL.rows, robust: true, retried, verified: nOk, zip };
+    // Çıktı: YALNIZ doğrulamadan sonra; eksiksiz + kısmi şablonlar. Masaüstü açık klasör (FLUX-MOGRT) + tek .zip
+    let zip = null, desk = null;
+    if (!stopped) {
+      const good = done.filter((r) => r.vst === "ok" || r.vst === "partial" || r.vst === "unverified");
+      const outL = PL.rows.filter((r) => r.st === "out").map((r) => ({ cat: r.cat, id: r.id, why: r.why }));
+      desk = deskCopy(good, st.report, outL);
+      zip = await packZip(good, st.report, outL);
+      if (desk && desk.n && m.deskCopied) { st.libMsg = m.deskCopied(desk.n, desk.dir) + (st.libMsg ? " " + st.libMsg : ""); renderSet(); }
+    }
+    return { ok, fail: bad, total: n, stopped, skip, cover: PL.rows, robust: true, retried, verified: nOk, zip, desk, one: !legacy };
+  }
+  // Masaüstü/FLUX-MOGRT/<kategori>/<okunur ad>.mogrt + _flux/<anahtar>.json + manifest.json + RAPOR.txt (Node fs: Türkçe yollar sorunsuz)
+  function deskCopy(rows, report, out) {
+    const lib = LIB(), N = io.node();
+    if (!lib || !N || !lib.writeTree || !st.info || !st.info.dir) return null;
+    const dir = st.info.dir, base = (io.desk || deskOf)(N, dir);
+    if (!base) return null;
+    const ver = String((window.MORAJ_CONFIG || {}).version || (st.info && st.info.ver) || "v1");
+    let R = null;
+    try { R = lib.writeTree(N.fs, base, rows.map((r) => ({ key: r.k, cat: r.cat, id: r.id, folder: r.folder, stem: r.stem, nm: r.pnm || r.nm, W: r.W, H: r.H, vst: r.vst, miss: r.miss, free: true })), dir, { ver, report, out }); }
+    catch (e) { st.libMsg = M().packErr + " " + String((e && e.message) || e); renderSet(); return null; }
+    if (R && R.n) st.deskPath = R.dir;
+    return R;
   }
   // ---------------- v5.6 mgtlib: kütüphane paketi (.zip) ----------------
   // Node (CEP --enable-nodejs) ile: fs / zlib / child_process. Testte FluxMGT._io ile değiştirilebilir.
   const nreq = () => { try { if (window.cep_node && window.cep_node.require) return window.cep_node.require; } catch (e) { } try { if (typeof window.require === "function") return window.require; } catch (e) { } return null; };
-  const io = { node: () => { const r = nreq(); if (!r) return null; try { return { fs: r("fs"), zlib: r("zlib"), cp: r("child_process"), os: r("os"), plat: (window.cep_node && window.cep_node.process && window.cep_node.process.platform) || (typeof process !== "undefined" ? process.platform : "") }; } catch (e) { return null; } } };
+  const io = { node: () => { const r = nreq(); if (!r) return null; try { return { fs: r("fs"), zlib: r("zlib"), cp: r("child_process"), os: r("os"), plat: (window.cep_node && window.cep_node.process && window.cep_node.process.platform) || (typeof process !== "undefined" ? process.platform : ""), env: (window.cep_node && window.cep_node.process && window.cep_node.process.env) || (typeof process !== "undefined" ? process.env : {}) }; } catch (e) { return null; } } };
   const stamp = () => { const d = new Date(), z = (n) => String(n).padStart(2, "0"); return d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); };
   // Kaydetme yeri: CEP kaydet penceresi (varsa), yoksa kullanıcı önbelleğinin üst klasörü (…/FLUX/mogrt/)
   function saveTarget(dir) {
@@ -650,10 +676,37 @@
     box.hidden = !st.prog;
     if (!st.prog) return;
     const u = st.prog, m = M();
-    // v5.9: çubuk = parti içindeki adım (kur %35, dışa aktar %100); metin n / N · kategori · öğe · aşama
-    const f = (u.i + (u.ph === "exp" ? 0.35 : 0)) / Math.max(1, u.n);
+    // v5.9.2: çubuk = biten öğe / toplam; metin n / N · kategori · öğe · aşama · kalan süre
+    const f = u.i / Math.max(1, u.n);
     $("b", box).style.width = Math.round(Math.min(1, f) * 100) + "%";
-    $("span", box).textContent = m.prog(u.i + 1, u.n, (u.cat ? catName(u.cat) + " · " : "") + u.nm) + (u.ph && m.ph && m.ph[u.ph] ? " · " + m.ph[u.ph] : "") + (st.eta > 0 && m.eta ? " · " + m.eta(st.eta) : "");
+    $("span", box).textContent = m.prog(Math.min(u.n, u.i + (u.ph === "run" ? 1 : 0)), u.n, (u.cat ? catName(u.cat) + " · " : "") + u.nm) + (u.ph && m.ph && m.ph[u.ph] ? " · " + m.ph[u.ph] : "") + (st.eta > 0 && m.eta ? " · " + m.eta(st.eta) : "");
+  }
+  // v5.9.2 mgtpack3: öğe listesi (ad + durum), üretilen öğeye otomatik kaydırma
+  const liText = (r) => {
+    const m = M(), L2 = m.lst || {};
+    if (r.st === "err") return (L2.err || "✗") + (r.why ? " " + r.why : "");
+    if ((r.st === "built" || r.st === "had") && r.vst && r.vst !== "ok" && r.vst !== "unverified") return (L2.part || "✓ kısmi") + (r.miss && r.miss.length ? ": " + r.miss.slice(0, 3).join(", ") : "");
+    return L2[r.st] || r.st;
+  };
+  function listHTML() {
+    const rows = (st.cover || []).filter((r) => r.k);
+    if (!rows.length) return "";
+    return `<ol class="mgt-list" id="mgtList">${rows.map((r) => `<li class="mgt-li s-${esc(r.st)}${r.vst && r.vst !== "ok" && r.vst !== "unverified" && (r.st === "built" || r.st === "had") ? " s-part" : ""}" data-k="${esc(r.k)}"><span class="mgt-ln">${esc(r.nm)}</span><span class="mgt-ls">${esc(liText(r))}</span></li>`).join("")}</ol>`;
+  }
+  function renderList() {
+    const el = $("#mgtList");
+    if (!el) { renderSet(); return; }
+    const top = el.scrollTop;
+    el.outerHTML = listHTML();
+    const nl = $("#mgtList"); if (!nl) return;
+    nl.scrollTop = top;
+    scrollCur(nl);
+  }
+  // üretilen öğe listenin ortasına (konum kutulara göre: offsetParent'tan bağımsız)
+  function scrollCur(nl) {
+    const cur = nl && $(".mgt-li.s-run", nl); if (!cur) return;
+    const y = cur.getBoundingClientRect().top - nl.getBoundingClientRect().top + nl.scrollTop;
+    nl.scrollTop = Math.max(0, y - nl.clientHeight / 2 + cur.offsetHeight / 2);
   }
   function renderSet() {
     const box = $("#mgtSet"), lab = $("#setL8"); if (!box) return;
@@ -675,14 +728,17 @@
       const S = LIB() ? LIB().packScope(K()) : { rows: [] }, hs = info ? info.uset || info.set : null;
       const rows = S.rows.filter((r) => r.cat !== "loc" || !info || (Array.isArray(info.loc) && info.loc.indexOf(r.id) >= 0));
       const have = hs ? rows.filter((r) => hs.has(key(r.cat, r.id))).length : 0;
-      const res = st.resume && !st.busy ? `<p class="mgt-msg mgt-resume">${esc(m.resumeNote(have, rows.length))}</p>` : "";
+      const res = st.resume && !st.busy && (st.resume.active || (st.resume.crashed || []).length) ? `<p class="mgt-msg mgt-resume">${esc(m.resumeNote(have, rows.length))}</p>` : "";
+      const rk = st.busy ? [] : retryKeys();
+      const retryBtn = rk.length ? `<button class="btn ghost" id="mgtRetry" title="${esc(m.retryT || "")}">${esc((m.retry || "Çökenleri tekrar dene") + " (" + rk.length + ")")}</button>` : "";
       box.innerHTML = `<div class="mgt">
-        <div class="updrow"><button class="btn primary mgt-go" id="mgtGo" title="${esc(m.goT)}" ${st.busy ? "disabled" : ""}><span>${esc(m.go)}</span><small>${esc(m.goSub)}</small></button></div>
+        <div class="updrow"><button class="btn primary mgt-go" id="mgtGo" title="${esc(m.goT)}" ${st.busy ? "disabled" : ""}><span>${esc(m.go)}</span><small>${esc(m.goSub)}</small></button>${retryBtn}</div>
         <p class="mgt-note">${esc(info ? m.count(have, rows.length) : m.noHost)}${info ? ` <code title="${esc(info.dir)}">${esc(info.dir)}</code>` : ""}</p>
         <div class="mgt-prog" id="mgtProg" hidden><i><b></b></i><span></span><button class="btn ghost" id="mgtStop">${esc(m.stop)}</button></div>
-        ${askBox}${res}<p class="mgt-msg">${esc(st.msg)}</p>${badList}${covHTML()}${repBtn}${libMsg()}<p class="mgt-note">${esc(m.aeHelp)}</p></div>`;
+        ${askBox}${res}${listHTML()}<p class="mgt-msg">${esc(st.msg)}</p>${badList}${covHTML()}${repBtn}${libMsg()}<p class="mgt-note">${esc(m.aeHelp)}</p></div>`;
       if (wasOpen && $("#mgtCov")) $("#mgtCov").open = true;
       renderProg();
+      scrollCur($("#mgtList", box));
     } else if (isPR) {
       box.innerHTML = `<div class="mgt">
         <p class="mgt-note">${esc(info ? (anyHave ? m.prCount(anyHave) + (nLib ? " " + m.libCount(nLib) : "") : m.prNone) : m.noHost)}</p>
@@ -698,10 +754,11 @@
     const b = e.target.closest("#mgtSet button"); if (!b) return;
     e.stopPropagation();
     if (b.id === "mgtGo") buildLib({});
+    else if (b.id === "mgtRetry") { const k = retryKeys(); if (k.length) buildLib({ retry: k }); }
     else if (b.id === "mgtAskY" || b.id === "mgtAskN") { const a = st.ask; st.ask = null; renderSet(); if (a) a.res(b.id === "mgtAskY"); }
     else if (b.id === "mgtStop") { st.stop = true; }
     else if (b.id === "mgtUnpack" && isPR) pickZip();
-    else if (b.id === "mgtOpen") openFolder(st.libPath);
+    else if (b.id === "mgtOpen") openFolder(st.deskPath || st.libPath);
     else if (b.id === "mgtCopy") copyReport();
     else if (b.dataset.mu) { pref.use = b.dataset.mu === "clip" ? "clip" : "tpl"; savePref(); renderSet(); mark(); }
     else if (b.dataset.mm) { pref.miss = b.dataset.mm; savePref(); renderSet(); }
@@ -746,13 +803,15 @@
   // Yarıda kalan paketleme (After Effects çöktü / kapandı): günlük (progress.json) etkinse Ayarlar'da not; Paketle devam eder
   async function resumeCheck() {
     if (!isAE || st.busy) return null;
-    const r = await hostJ("bstat");
-    st.resume = !r.err && r.active ? r : null;
+    const info = st.info || (await list(false));
+    const r = await hostJ(info && info.one ? "pstat" : "bstat");
+    st.resume = !r.err && (r.active || (Array.isArray(r.crashed) && r.crashed.length) || (r.failed && Object.keys(r.failed).length)) ? r : null;
     return st.resume;
   }
 
   window.FluxMGT = { cats, items, key, list, place, build, pathSync, mark, sync, renderSet, pick, hasTpl, bandMgt, resumeCheck, CHUNK, _st: st, _pref: pref,
     auto, placeCx, decideSync, warnText, pack, unpackData, pickZip, copyReport, fileOf, _io: io, use: () => pref.use, // v5.6 mgtlib
     buildLib, plan, autoZip, vid, coverText, // v5.7 mgtbatch
-    check, packZip }; // v5.8 mgtpack
+    check, packZip, // v5.8 mgtpack
+    retryKeys, deskCopy, renderList }; // v5.9.2 mgtpack3
 })();

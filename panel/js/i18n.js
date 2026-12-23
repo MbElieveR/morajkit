@@ -1975,3 +1975,44 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     Object.assign(I.en.band, { prOut: "Premiere", prOutO: { mov: "MOV (video)", mgt: "MOGRT (editable)" }, prMgtNone: "For MOGRT, first build the template in After Effects with Settings → Package (or load the pack).", prMgtNote: "MOGRT: text, colors and size are editable in Essential Graphics; clip length is free." });
   }
 })();
+
+/* ==== v5.9.2 mgtpack3: penceresiz, öğe başına tek çağrı "Paketle" (şimdilik yalnız yazılar), öğe listesi, çökenleri tekrar dene ==== */
+(function () {
+  const I = window.I18N; if (!I || !I.tr.mgt || !I.en.mgt) return;
+  Object.assign(I.tr.mgt, {
+    ph: Object.assign({}, I.tr.mgt.ph || {}, { run: "üretiliyor", done: "bitti" }),
+    lst: { wait: "bekliyor", run: "üretiliyor…", built: "✓", had: "✓ hazırdı", err: "✗", crash: "atlandı — çöktü", part: "✓ kısmi", out: "dışarıda" },
+    retry: "Çökenleri tekrar dene", retryT: "Yalnız After Effects'i çökerten ya da hata veren öğeleri yeniden üretir",
+    crashedNote: (n) => "Önceki çalışmada After Effects bu öğede kapandı: " + n + " — atlandı (“Çökenleri tekrar dene” ile yeniden dene).",
+    rescued: (p) => "Kaydedilmemiş projen pencere açılmadan şuraya kaydedildi: " + p,
+    deskCopied: (n, p) => n + " şablon Masaüstüne kopyalandı: " + p + ".",
+    repCrashed: "Çöken (atlandı)", repFailed: "Hata veren",
+    askD: "Paketleme ayrı bir yapım projesinde yapılır; projen kaydedilip kapatılır, bitince yeniden açılır. Pencere açılmaz.",
+    askNew: "Projen hiç kaydedilmemiş. Pencere açılmadan FLUX'un hazırlık klasörüne (AppData\\FLUX\\pack) kaydedilir; bitince yeniden açılır.",
+    resumeNote: (a, n) => "Önceki paketleme yarıda kalmış (" + a + " / " + n + " hazır). Paketle'ye bas: kaldığı yerden devam eder; çökmeye yol açan öğe atlanır (“Çökenleri tekrar dene” ile yeniden denenir).",
+    goT: "Collect Files gibi: eksik yazı şablonlarını tek tek üretir, doğrular, Masaüstüne FLUX-MOGRT klasörü + .zip yazar. After Effects pencere açmaz.",
+    aeHelp: "Paketle şimdilik YALNIZ yazıları paketler: kutusuz ve kutulu yazı efektleri + tipografi setleri (66 şablon). Her öğe ayrı adımda üretilir, listede hangisinin üretildiğini görürsün. After Effects hiçbir kaydet / klasör penceresi açmaz: her şey AppData\\FLUX\\pack hazırlık klasöründe yapılır. Bir öğe After Effects'i çökertirse yeniden açınca Paketle'ye bas: o öğe atlanır, kalanlar devam eder; sonra “Çökenleri tekrar dene”. Bitince Masaüstünde FLUX-MOGRT klasörü (Yazilar/Kutusuz, Kutulu, Tipografi Setleri + manifest + rapor) ve aynı içerikte .zip olur. Premiere'de yazı, font, boyut, renk, konum ve bağlantı noktası değişir."
+  });
+  Object.assign(I.en.mgt, {
+    ph: Object.assign({}, I.en.mgt.ph || {}, { run: "building", done: "done" }),
+    lst: { wait: "waiting", run: "building…", built: "✓", had: "✓ ready", err: "✗", crash: "skipped — crashed", part: "✓ partial", out: "excluded" },
+    retry: "Retry crashed", retryT: "Rebuilds only the items that crashed After Effects or failed",
+    crashedNote: (n) => "After Effects closed on this item in the previous run: " + n + " — skipped (use “Retry crashed”).",
+    rescued: (p) => "Your unsaved project was saved without any dialog to: " + p,
+    deskCopied: (n, p) => n + " templates copied to the Desktop: " + p + ".",
+    repCrashed: "Crashed (skipped)", repFailed: "Failed",
+    askD: "Packaging runs in a separate build project; your project is saved and closed, and reopened at the end. No dialogs.",
+    askNew: "Your project has never been saved. It is saved without any dialog to FLUX's staging folder (AppData\\FLUX\\pack) and reopened at the end.",
+    resumeNote: (a, n) => "The previous packaging stopped halfway (" + a + " / " + n + " ready). Press Package: it continues where it left off; the item that caused a crash is skipped (use “Retry crashed”).",
+    goT: "Like Collect Files: builds missing text templates one by one, verifies them, writes a FLUX-MOGRT folder + .zip to the Desktop. After Effects shows no dialogs.",
+    aeHelp: "For now Package packs TEXTS ONLY: unboxed and boxed text effects + typography sets (66 templates). Every item is built in its own step and the list shows which one is being built. After Effects shows no save / folder dialogs: everything happens in the AppData\\FLUX\\pack staging folder. If an item crashes After Effects, reopen it and press Package: that item is skipped and the rest continue; then use “Retry crashed”. At the end your Desktop has a FLUX-MOGRT folder (Yazilar/Kutusuz, Kutulu, Tipografi Setleri + manifest + report) and a .zip with the same content. Text, font, size, colour, position and anchor are editable in Premiere."
+  });
+  Object.assign(I.tr.mgt.why, { packLater: "şimdilik paket dışı (Paketle yalnız yazıları paketliyor)" });
+  Object.assign(I.en.mgt.why, { packLater: "not packed for now (Package packs texts only)" });
+  Object.assign(I.tr.mgt.st, { run: "üretiliyor", crash: "atlandı — After Effects bu öğede çöktü" });
+  Object.assign(I.en.mgt.st, { run: "building", crash: "skipped — After Effects crashed on this item" });
+  if (I.tr.errors && I.en.errors) {
+    Object.assign(I.tr.errors, { MGT_NOSAVE: (d) => "Proje dosyaya kaydedilemedi" + (d ? " (" + d + ")" : "") + ": öğe atlandı (pencere açılmadı)." });
+    Object.assign(I.en.errors, { MGT_NOSAVE: (d) => "The project couldn't be saved to a file" + (d ? " (" + d + ")" : "") + ": item skipped (no dialog shown)." });
+  }
+})();
