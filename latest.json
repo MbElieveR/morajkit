@@ -1,8 +1,8 @@
 {
-  "version": "5.9.3",
-  "ref": "eb5155f2c503639c09d6424592295f51e76e5731",
+  "version": "5.9.4",
+  "ref": "1e2bcaee9b87c2a269dd408badc6965498e8bd52",
   "notes": {
-    "tr": "Premiere: 66 hazır yazı MOGRT şablonu geldi (kutusuz, kutulu, tipografi setleri). AE olmadan eklenir; yazı, font, boyut, renk, konum düzenlenebilir.",
-    "en": "Premiere: 66 ready-made text MOGRT templates (unboxed, boxed, typography sets). Added without AE; text, font, size, color and position are editable."
+    "tr": "Premiere MOGRT: yazılar sekansın ortasına önizlemedeki boyutta gelir; büyük harf zorlaması kalktı; tipografi setlerinde satır sırası düzeldi; tüm yazı için Yerleşim (konum, ölçek, döndürme, opaklık); font, boyut, harf ve satır aralığı düzenleme; seçili MOGRT klibine canlı uygulama. En iyi sonuç için AE'de Paketle'yi yeniden çalıştır.",
+    "en": "Premiere MOGRT: texts land centered at preview size; no forced caps; typography set order fixed; whole-text Layout (position, scale, rotation, opacity); font, size, tracking and leading editing; live apply to selected MOGRT clip. Re-run Pack in AE for best results."
   }
 }
