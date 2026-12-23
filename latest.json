@@ -1,8 +1,8 @@
 {
-  "version": "5.9.1",
-  "ref": "dc16aebdd49ff712a2ec59e361d8ad527da4ec9e",
+  "version": "5.9.2",
+  "ref": "cc905086424421cef8f542bfdc8b40997db14c30",
   "notes": {
-    "tr": "Premiere: ilk hazır MOGRT kütüphanesi geldi — 9 tipografi seti + Yukarı Süzül + Büyüyerek Gel. Premiere'de AE olmadan şablon olarak eklenir; yazı, font, boyut ve renk düzenlenebilir.",
-    "en": "Premiere: first ready-made MOGRT library — 9 typography sets + Fade Up + Grow. Added as templates in Premiere without AE; text, font, size and color are editable."
+    "tr": "Paketle artık sadece yazıları paketler (66 şablon). Kaydet penceresi açılmaz. Her yazı listede tek tek görünür; çöken yazı atlanır, Çökenleri tekrar dene ile yeniden denenir. Sonuç Masaüstünde FLUX-MOGRT klasörüne yazılır.",
+    "en": "Pack now packs texts only (66 templates). No save dialogs. Each text shows in a live list; a crashing item is skipped and can be retried. Output goes to a FLUX-MOGRT folder on the Desktop."
   }
 }
