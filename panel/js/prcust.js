@@ -18,7 +18,8 @@
   const PC = () => window.PRCLIP;
   const SK = "flux.prcust";
   const st = { open: false, cat: "", id: "", P0: null, F: [], val: {}, def: null, seq: { w: 1920, h: 1080, fps: 30 }, t0: 0, raf: 0, play: true, scrub: -1,
-    dur: 3, sel: null, busy: false, msg: "", bg: "dark", fonts: null, fontsP: null, tm: 0, from: "" };
+    dur: 3, sel: null, busy: false, msg: "", bg: "dark", fonts: null, fontsP: null, tm: 0, from: "",
+    msel: null, live: true, dirty: new Set(), mbusy: false, mpend: null }; // v5.9.4 mgtq: seçili FLUX şablon (MOGRT) klibi + canlı uygula
 
   // ---------------- Kayıt (öğe başına son ayarlar) ----------------
   const store = () => { try { return JSON.parse(localStorage.getItem(SK) || "{}") || {}; } catch (e) { return {}; } };
@@ -97,12 +98,12 @@
     document.body.appendChild(d);
     return d;
   }
-  async function open(cat, id, card, cx) {
+  async function open(cat, id, card, cx, from) {
     const d = ensureDom(), it = itemOf(cat, id);
     const P0 = rawP(cat, id), F = fieldsOf(cat, id, P0);
     if (!F) return false;
     if (st.open && (st.cat !== cat || st.id !== id)) markCard(false);
-    Object.assign(st, { open: true, cat, id, P0, F, val: cx ? clean(cx, F) : clean(saved(cat, id), F), def: null, play: true, scrub: -1, msg: "", sel: null, from: cx ? "clip" : "" });
+    Object.assign(st, { open: true, cat, id, P0, F, val: cx ? clean(cx, F) : clean(saved(cat, id), F), def: null, play: true, scrub: -1, msg: "", sel: null, from: cx ? (from || "clip") : "", msel: null, dirty: new Set() });
     if (cx) persist();
     d.hidden = false; document.body.classList.add("pcxon");
     const custD = $("#cust"); if (custD && !custD.hidden) { custD.hidden = true; document.body.classList.remove("custon"); }
@@ -168,7 +169,7 @@
     // "Genel" en sonda
     groups.sort((a, b) => (/^(genel|general)$/i.test(a) ? 1 : 0) - (/^(genel|general)$/i.test(b) ? 1 : 0));
     const nt = noteOf(st.cat, st.id, st.P0);
-    body.innerHTML = (nt ? `<p class="cu-note pcx-note">${esc(nt)}</p>` : "") + (st.from === "clip" ? `<p class="cu-note pcx-from">${esc(U().fromClip)}</p>` : "") + groups.map((g, gi) => {
+    body.innerHTML = (nt ? `<p class="cu-note pcx-note">${esc(nt)}</p>` : "") + (st.from === "clip" ? `<p class="cu-note pcx-from">${esc(U().fromClip)}</p>` : st.from === "mclip" ? `<p class="cu-note pcx-from">${esc(U().fromMgt || U().fromClip)}</p>` : "") + groups.map((g, gi) => {
       const ff = by[g];
       return `<section class="cu-g pcx-g" data-gi="${gi}"><header class="cu-gh" role="button" tabindex="0"><i class="cu-ic ${GI(ff[0], g)}"></i><b>${esc(g)}</b><small>${ff.some(mod) ? esc(U().changed) : ""}</small><svg class="cu-chev" viewBox="0 0 20 20"><path d="m6 8 4 4 4-4"/></svg></header>
         <div class="cu-fs">${ff.map(fieldHTML).join("")}</div></section>`;
@@ -210,7 +211,7 @@
     if (f.t === "num") v = clampN(f, v);
     if (f.t === "bool") v = !!v;
     if (same(v, fdef(f))) delete st.val[k]; else st.val[k] = v;
-    persist(); rebuild();
+    persist(); rebuild(); liveKick(k);
     const el = $(`#pcxBody [data-fk="${k}"]`);
     if (el) { el.classList.toggle("pcx-mod", mod(f)); if (!(opt && opt.keepView)) show(f, el); }
     groupMarks();
@@ -227,12 +228,13 @@
   function groupMarks() { $$("#pcxBody .pcx-g").forEach((g) => { $(".cu-gh small", g).textContent = $(".pcx-mod", g) ? U().changed : ""; }); }
   function fieldReset(k) {
     const f = fByK(k); if (!f) return;
-    delete st.val[f.k]; persist(); rebuild();
+    delete st.val[f.k]; persist(); rebuild(); liveKick(f.k);
     const el = $(`#pcxBody [data-fk="${f.k}"]`); if (el) { el.classList.remove("pcx-mod"); show(f, el); }
     groupMarks();
   }
   function resetAll() {
     st.val = {}; st.from = ""; persist(); renderBody(); rebuild();
+    st.F.forEach((f) => liveKick(f.k));
     say(U().resetDone, "ok");
   }
 
@@ -250,7 +252,7 @@
   }
   function size() {
     const pv = $("#pcxPv"), cv = $("#pcxCv"); if (!pv || !cv) return;
-    const W = st.seq.w || 1920, Hh = st.seq.h || 1080, box = (() => { const pe = pv.parentElement, cs = getComputedStyle(pe); return (pe.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)) || 352; })(), maxH = Math.max(140, Math.round(window.innerHeight * 0.36));
+    const W = st.seq.w || 1920, Hh = st.seq.h || 1080, box = (() => { const pe = pv.parentElement, cs = getComputedStyle(pe); return (pe.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)) || 352; })(), maxH = Math.max(110, Math.round(window.innerHeight * 0.22)); // v5.9.4 mgtq: önizleme küçük, özellikler alanı geniş
     let w = box, h = Math.round(box * Hh / W);
     if (h > maxH) { h = maxH; w = Math.round(maxH * W / Hh); }
     pv.style.width = w + "px"; pv.style.height = h + "px";
@@ -320,6 +322,7 @@
     if (!o) return { err: "ERR|EX|" + r };
     if (o.w > 0 && o.h > 0) st.seq = { w: o.w, h: o.h, fps: o.fps || 30, cdir: o.cdir, dir: o.dir };
     st.sel = pickSel(o.fsel || []);
+    await mselInfo();
     selBar();
     return o;
   }
@@ -337,6 +340,8 @@
   }
   function selBar() {
     const bar = $("#pcxSel"), up = $("#pcxUpd"); if (!bar) return;
+    if (!st.sel && st.msel) return mselBar(bar, up);
+    $("span", up).textContent = U().upd; up.title = U().updT || "";
     const s = st.sel, u = U(), it = s ? itemOf(s.cat, s.id) : null;
     const same = !!(s && s.cat === st.cat && s.id === st.id);
     up.hidden = !same || st.acts !== null && st.acts !== undefined;
@@ -355,9 +360,95 @@
     if (!/^OK\|/.test(r)) return false;
     let o = null; try { o = JSON.parse(r.slice(3)); } catch (e) { return false; }
     const s = (o.fsel || []).map(parseSel).filter(Boolean).find((x) => can(x.cat, x.id));
-    if (!s) return false;
     if (o.w > 0) st.seq = { w: o.w, h: o.h, fps: o.fps || 30, cdir: o.cdir, dir: o.dir };
+    if (!s) return false; // seçili şablon (MOGRT) klibi: Özelleştir düğmesi Temel Grafikler düzenleyicisini açar (js/cust.js); bu çekmece aynı öğenin kartından açılınca o klibe canlı uygular
     return open(s.cat, s.id, null, s.cx);
+  }
+
+  // ---------------- v5.9.4 mgtq: seçili FLUX şablon (MOGRT) klibi — "Seçili klibe uygula" + canlı eşitleme ----------------
+  // Premiere'de MOV gibi: çekmecedeki her değişiklik (yazı, yazı tipi, boyut, renk, harf / satır aralığı, opaklık) seçili şablon
+  // klibinin Temel Grafikler özelliklerine yazılır (js/mgtlib.js mapCx -> Moraj.mgt('mapply')). Canlıda yalnız değiştirilen alanlar.
+  const MGT = () => window.FluxMGT || null;
+  async function mselInfo() {
+    const G = MGT(); if (!G || !G.selMgt) { st.msel = null; return null; }
+    let a = [];
+    try { a = await G.selMgt(); } catch (e) { a = []; }
+    a = (a || []).filter((x) => x && x.key && x.cat && x.id);
+    st.msel = a.find((x) => x.cat === st.cat && x.id === st.id) || a[0] || null;
+    return st.msel;
+  }
+  const sameM = () => !!(st.msel && st.msel.cat === st.cat && st.msel.id === st.id);
+  function mselBar(bar, up) {
+    const m = st.msel, u = U(), it = itemOf(m.cat, m.id), same = sameM();
+    const nm = it ? (en() ? it.en || it.tr : it.tr || it.en) : m.id;
+    up.hidden = !same || (st.acts !== null && st.acts !== undefined);
+    $("span", up).textContent = u.updM || u.upd; up.title = u.updMT || "";
+    bar.hidden = false;
+    bar.className = "pcx-sel mgt" + (same ? " same" : "");
+    bar.innerHTML = `<i class="pcx-dot"></i><div><b>${esc(same ? (u.mselSame || u.selSame) : (u.mselOther || u.selOther))}</b><small>${esc(nm)}${m.tpl ? " · " + esc(m.tpl) : ""}</small></div>` +
+      (same && st.from === "mclip" ? `<label class="pcx-live" title="${esc(u.liveT || "")}"><input type="checkbox" data-pcx="live"${st.live ? " checked" : ""}><i></i><span>${esc(u.live || "Canlı")}</span></label>`
+        : `<button class="link" type="button" data-pcx="openM">${esc(same ? u.selLoad : u.selOpen)}</button>`);
+  }
+  // Klibin gerçek değerleri -> cx (mapCx'in eşlemesi tersine: her alan anahtarı hangi Temel Grafikler özelliğine yazılıyorsa o okunur)
+  async function cxFromClip(m, F) {
+    const G = MGT(), lib = window.FluxMgtLib;
+    if (!G || !lib || !G.readSel || !G.manOf) return null;
+    const man = await G.manOf(m.key), R = await G.readSel(m.key);
+    if (!man || !R || !R.vals) return null;
+    const sent = {};
+    F.forEach((f) => { if (f.t === "text" || f.t === "color" || f.t === "font") sent[f.k] = f.t === "color" ? "#000000" : "\u00a7" + f.k; });
+    let mp = null;
+    try { mp = lib.mapCx({ cat: m.cat, id: m.id, cx: sent, fields: F, man }); } catch (e) { return null; }
+    const cx = {};
+    mp.w.forEach((w) => {
+      if (!w.key || cx[w.key] !== undefined) return;
+      const v = R.vals[w.n], f = F.find((x) => x.k === w.key);
+      if (v === undefined || v === null || !f) return;
+      if (f.t === "text" && w.a === "x" && typeof v === "object") cx[w.key] = String(v.x || "");
+      else if (f.t === "font" && w.a === "font" && typeof v === "object" && v.font) cx[w.key] = fontVal(v.font);
+      else if (f.t === "color" && w.a === "c" && typeof v === "string") cx[w.key] = v.toUpperCase();
+    });
+    return cx;
+  }
+  async function openMgt() {
+    const m = await mselInfo();
+    if (!m || !can(m.cat, m.id)) return false;
+    const F = fieldsOf(m.cat, m.id, rawP(m.cat, m.id)) || [];
+    let cx = null;
+    try { cx = await cxFromClip(m, F); } catch (e) { cx = null; }
+    const ok = await open(m.cat, m.id, null, Object.assign({}, saved(m.cat, m.id), cx || {}), "mclip");
+    st.msel = m; selBar();
+    return ok;
+  }
+  let liveT = 0;
+  function liveKick(k) {
+    if (!sameM() || !k || st.from !== "mclip") return; // canlı: yalnız çekmece klipten açıldıysa ("Klibin ayarlarını yükle" / openMgt)
+    st.dirty.add(k);
+    if (!st.live) return;
+    clearTimeout(liveT);
+    liveT = setTimeout(() => applyM(Array.from(st.dirty), true), 220);
+  }
+  const sysFont = (v) => !!v && !/^(?:ZT)?Hakimi/i.test(String(v));
+  async function applyM(keys, quiet) {
+    const G = MGT(), u = U(), t = L();
+    if (!G || !G.applySel || !st.msel) return;
+    if (st.mbusy) { st.mpend = keys || st.F.map((f) => f.k); return; }
+    st.mbusy = true;
+    try {
+      const all = keys || st.F.map((f) => f.k), cx = {};
+      st.F.forEach((f) => { if (all.indexOf(f.k) >= 0) cx[f.k] = cur(f); });
+      if (st.F.some((f) => f.t === "font" && sysFont(cx[f.k]))) await fonts();
+      const r = String(await G.applySel(st.msel.key, st.msel.cat, st.msel.id, cx, st.F, all) || ""), q = r.split("|");
+      if (q[0] === "OK") {
+        const cf = q.slice(3).find((x) => /^cxfail=/.test(x)), w = (q[2] || "").split(",").filter(Boolean).map((x) => (t.warns && t.warns[x]) || x);
+        if (cf) w.push((u.mFail || "Uygulanamayan") + ": " + cf.slice(7));
+        if (!quiet || w.length) say([u.mApplied || u.updated].concat(w).join("  ·  "), w.length ? "warn" : "ok");
+      } else say(errText(r), "err");
+    } catch (e) { say(String((e && e.message) || e), "err"); }
+    finally {
+      st.mbusy = false;
+      if (st.mpend) { const k = st.mpend; st.mpend = null; applyM(k, quiet); }
+    }
   }
 
   // ---------------- Ekle / güncelle ----------------
@@ -397,6 +488,7 @@
       let pre = "";
       const MG = window.FluxMGT;
       if (!replace && MG && MG.auto && await MG.auto(st.cat, st.id)) {
+        if (st.F.some((f) => f.t === "font" && sysFont(cur(f)))) await fonts(); // v5.9.4 mgtq: PS adı için
         const m = await MG.placeCx(st.cat, st.id, P, st.F, () => say(t.working, "busy"));
         if (m.res) {
           const q = String(m.res).split("|");
@@ -501,12 +593,24 @@
     const seen = {}, out = [];
     for (let i = 0; i < files.length && i < 4000; i++) {
       let fd = null;
-      try { const sz = fs.statSync(files[i]).size; fd = fs.openSync(files[i], "r"); readNames(fs, B, fd, sz).forEach((x) => { const v = x[0] + "-" + x[1].replace(/\s+/g, " "); if (seen[v]) return; seen[v] = 1; const F = CX() ? CX().font(v, "", 400) : { w: 400, it: false }; out.push([v, x[0], x[1], F.w, F.it]); }); } catch (e) { }
+      try { const sz = fs.statSync(files[i]).size; fd = fs.openSync(files[i], "r"); readNames(fs, B, fd, sz).forEach((x) => { const v = x[0] + "-" + x[1].replace(/\s+/g, " "); if (seen[v]) return; seen[v] = 1; const F = CX() ? CX().font(v, "", 400) : { w: 400, it: false }; out.push([v, x[0], x[1], F.w, F.it, x[2] || ""]); }); } catch (e) { }
       if (fd !== null) { try { fs.closeSync(fd); } catch (e) { } }
       if (i % 60 === 59) await new Promise((r) => setTimeout(r, 0));
     }
     out.sort((a, b) => (a[1] + " " + a[3]).localeCompare(b[1] + " " + b[3], "tr"));
     return out;
+  }
+  // v5.9.4 mgtq: çekmece değeri ("Aile-Stil") -> PostScript adı (Premiere şablonu yazı tipini yalnız PS adıyla uygular)
+  function psOf(v) {
+    const s = String(v || ""); if (!s || /^(?:ZT)?Hakimi/i.test(s)) return "";
+    const f = (st.fonts || []).find((x) => x[0] === s) || (st.fonts || []).find((x) => x[5] === s);
+    return f && f[5] ? f[5] : "";
+  }
+  // tersi: klipteki PS adı -> çekmece değeri
+  function fontVal(ps) {
+    const s = String(ps || ""); if (!s || /^(?:ZT)?Hakimi/i.test(s)) return s;
+    const f = (st.fonts || []).find((x) => x[5] === s);
+    return f ? f[0] : s;
   }
   function fonts() {
     if (st.fonts) return Promise.resolve(st.fonts);
@@ -566,6 +670,7 @@
     else { clearTimeout(st.tm); const v = el.value; st.tm = setTimeout(() => set(f.k, v, { keepView: true }), 90); }
   });
   document.addEventListener("change", (e) => {
+    if (e.target && e.target.dataset && e.target.dataset.pcx === "live") { st.live = !!e.target.checked; try { localStorage.setItem(SK + ".live", st.live ? "1" : "0"); } catch (x) { } if (st.live && st.dirty.size) applyM(Array.from(st.dirty), true); return; }
     const el = e.target; if (!inBody(el) || !el.dataset.k || el.type !== "number") return;
     const f = fByK(el.dataset.k); if (f) set(f.k, +el.value || 0);
   });
@@ -583,7 +688,8 @@
     if (b.id === "pcxReset") return resetAll();
     if (b.id === "pcxAdd") return place(false, "insert");
     if (b.id === "pcxAdj") return place(false, "applyAdj");
-    if (b.id === "pcxUpd") return place(true);
+    if (b.id === "pcxUpd") return !st.sel && sameM() ? applyM(null, false) : place(true);
+    if (b.dataset.pcx === "openM" && st.msel) { openMgt(); return; }
     if (b.dataset.pcx === "load" && st.sel) { st.val = clean(st.sel.cx, st.F); st.from = "clip"; persist(); renderBody(); rebuild(); say(U().loaded, "ok"); return; }
     if (b.dataset.pcx === "openSel" && st.sel && can(st.sel.cat, st.sel.id)) { open(st.sel.cat, st.sel.id, null, st.sel.cx); return; }
     const sb = b.closest(".pcx-seg");
@@ -623,6 +729,8 @@
   window.addEventListener("resize", () => { if (st.open) { size(); if (!st.play) paint(); } });
   window.addEventListener("focus", () => { if (st.open) info(); }); // Premiere'de klip seçimi değişmiş olabilir
   try { st.bg = localStorage.getItem(SK + ".bg") || "dark"; } catch (e) { st.bg = "dark"; }
+  try { st.live = localStorage.getItem(SK + ".live") !== "0"; } catch (e) { st.live = true; }
 
-  window.FluxPrCust = { open, close, can, attach, openSelected, getCol, setCol, refresh: info, isOpen: () => st.open, _st: st, _fieldsOf: fieldsOf, _sysFonts: sysFonts };
+  window.FluxPrCust = { open, close, can, attach, openSelected, getCol, setCol, refresh: info, isOpen: () => st.open, _st: st, _fieldsOf: fieldsOf, _sysFonts: sysFonts,
+    psOf, fontVal, applyM, openMgt, _cxFromClip: cxFromClip }; // v5.9.4 mgtq
 })();

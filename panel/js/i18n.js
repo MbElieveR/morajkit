@@ -2016,3 +2016,23 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     Object.assign(I.en.errors, { MGT_NOSAVE: (d) => "The project couldn't be saved to a file" + (d ? " (" + d + ")" : "") + ": item skipped (no dialog shown)." });
   }
 })();
+/* ==== v5.9.4 mgtq: Premiere şablon (MOGRT) klibine canlı uygula, önizleme ile aynı boyut / ortalama ==== */
+(function () {
+  const I = window.I18N; if (!I || !I.tr.pcx || !I.en.pcx) return;
+  Object.assign(I.tr.pcx, {
+    mselSame: "Seçili şablon (MOGRT) klibi bu öğe", mselOther: "Seçili şablon (MOGRT) klibi başka bir öğe",
+    updM: "Seçili şablon klibine uygula", updMT: "Bu ayarları seçili FLUX şablon klibinin Temel Grafikler özelliklerine yazar (yeniden üretmez)",
+    live: "Canlı", liveT: "Açıkken her değişiklik seçili şablon klibine hemen yazılır", mApplied: "Seçili şablon klibine uygulandı.",
+    mFail: "Uygulanamayan alanlar", fromMgt: "Ayarlar seçili şablon klibinden okundu. Değişiklikler o klibe canlı uygulanır."
+  });
+  Object.assign(I.en.pcx, {
+    mselSame: "Selected template (MOGRT) clip is this item", mselOther: "Selected template (MOGRT) clip is another item",
+    updM: "Apply to selected template clip", updMT: "Writes these settings to the selected FLUX template clip's Essential Graphics properties (no re-render)",
+    live: "Live", liveT: "When on, every change is written to the selected template clip immediately", mApplied: "Applied to the selected template clip.",
+    mFail: "Fields not applied", fromMgt: "Settings were read from the selected template clip. Changes are applied to it live."
+  });
+  if (I.tr.mgt && I.en.mgt && typeof I.tr.mgt.aeHelp === "string") {
+    I.tr.mgt.aeHelp += " Premiere'de şablon önizlemedeki boyutta ve ortada gelir; Özellikler panelinde yazı, yazı tipi, boyut, renk, harf / satır aralığı, opaklık ve “Yerleşim” (Konum, Ölçek, Döndürme, Opaklık, Bağlantı Noktası) değişir.";
+    I.en.mgt.aeHelp += " In Premiere the template arrives at the preview size, centered; the Properties panel edits text, font, size, colour, tracking / leading, opacity and “Layout” (Position, Scale, Rotation, Opacity, Anchor Point).";
+  }
+})();

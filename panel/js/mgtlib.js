@@ -169,6 +169,8 @@
     const val = (p, a, v) => (a === "c" ? (HEX.test(String(v)) ? ("#" + String(v).replace(/^#/, "")).toUpperCase() : null)
       : a === "n" || a === "fs" ? (isFinite(Number(v)) ? Number(v) : null) : a === "b" ? !!v : String(v === undefined || v === null ? "" : v));
     const xs = props.filter((p) => p.k === "st" && p.r === "x");
+    // v5.9.4 mgtq: yazı tipi değeri -> PostScript adı (Premiere yalnız PS adını uygular; o.ps panelin sistem font listesinden çözer)
+    const psOf = (v) => { const s0 = String(v === undefined || v === null ? "" : v); try { const r = typeof o.ps === "function" ? o.ps(s0) : ""; return r ? String(r) : s0; } catch (e) { return s0; } };
     const byName = (names, pool) => {
       pool = pool || props;
       for (const nm of names) { const a = pool.filter((p) => p.n === nm); if (a.length) return a; }
@@ -193,6 +195,18 @@
     }
     const T = (k, v) => { // -> [{p, a, v}]
       let m;
+      // v5.9.4 mgtq: harf aralığı (şablonda EK aralık: değer - varsayılan), satır aralığı (%), yazı opaklığı, ana opaklık
+      if (isTypo && (m = /^(k|o)(\d+)$/.exec(k)) && typoX[+m[2]] && fk["t" + m[2]]) {
+        const X = typoX[+m[2]];
+        if (m[1] === "k") return inG(X, "trk").map((p) => ({ p, a: "n", v: Number(v) - (Number(fk[k] && fk[k].def) || 0) }));
+        return inG(X, "op").map((p) => ({ p, a: "n", v }));
+      }
+      if (k === "op" && fk[k] && String(fk[k].g || "") === "Genel") return props.filter((p) => p.r === "mop").map((p) => ({ p, a: "n", v }));
+      if (cat === "text" && !isTypo && (k === "trk" || k === "lh")) {
+        const X = xs[0];
+        if (k === "trk") return inG(X, "trk").map((p) => ({ p, a: "n", v: Number(v) - (Number(fk[k] && fk[k].def) || 0) }));
+        return inG(X, "lh").map((p) => ({ p, a: "n", v }));
+      }
       if (isTypo && (m = /^(t|f|s|c)(\d+)$/.exec(k))) {
         const i = +m[2], X = typoX[i];
         if (m[1] === "c" && !fk["t" + i] && (fk["c" + i] || !X)) { // çizgi öğesi: dolgu rengi
@@ -201,7 +215,7 @@
         }
         if (!X) return [];
         if (m[1] === "t") return [{ p: X, a: "x", v }];
-        if (m[1] === "f") return [{ p: X, a: "font", v }];
+        if (m[1] === "f") return [{ p: X, a: "font", v: psOf(v) }];
         if (m[1] === "s") return inG(X, "sz").map((p) => ({ p, a: "n", v: scaled(k, v) }));
         return inG(X, "Yazı Rengi").map((p) => ({ p, a: "c", v }));
       }
@@ -210,7 +224,7 @@
       if (cat === "text" && !isTypo) {
         const X = xs[0];
         if (k === "txt") return X ? [{ p: X, a: "x", v }] : [];
-        if (k === "font") return xs.map((p) => ({ p, a: "font", v }));
+        if (k === "font") return xs.map((p) => ({ p, a: "font", v: psOf(v) }));
         if (k === "size") return inG(X, "sz").map((p) => ({ p, a: "n", v: scaled(k, v) }));
         if (k === "col") { const a = inG(X, "Yazı Rengi"); return (a.length ? a : byName(["Yazı Rengi"]).filter((p) => p.k === "c")).map((p) => ({ p, a: "c", v })); }
         if (k === "boxCol") return props.filter((p) => p.k === "c" && p.p === "box" && /Kutu/.test(p.n) && !/Vurgu/.test(p.n)).map((p) => ({ p, a: "c", v }));
@@ -224,7 +238,7 @@
       if (cat === "loc" && k === "ink") return props.filter((p) => p.k === "c" && p.r === "Yazı Rengi").map((p) => ({ p, a: "c", v }));
       if (cat === "loc" && k === "box") return props.filter((p) => p.k === "c" && /^(Kutu|Kart) · Dolgu/.test(p.n)).map((p) => ({ p, a: "c", v }));
       if (cat === "loc" && k === "acc") return props.filter((p) => p.k === "c" && /^(Nokta|Bayrak|Şerit|Radar \d+|Baş|Dalga) · (Dolgu|Kontur) Rengi/.test(p.n)).map((p) => ({ p, a: "c", v }));
-      if (k === "font" && cat !== "text") return xs.map((p) => ({ p, a: "font", v }));
+      if (k === "font" && cat !== "text") return xs.map((p) => ({ p, a: "font", v: psOf(v) }));
       const tab = NAMES[cat] || NAMES.fx, names = tab[k];
       if (!names) return [];
       return byName(names).map((p) => ({ p, a: act(p), v }));
@@ -243,6 +257,8 @@
       }
       if (user) (n ? okk : miss).push(k);
     }
+    // v5.9.4 mgtq: yazılar yazıldığı gibi — Tümü Büyük Harf kapatılır (eski paketlerde açık geliyordu); cx sayılmaz
+    if (cat === "text" && o.caps !== true) xs.forEach((p) => W.push({ n: p.n, a: "caps", v: false, key: "" }));
     return { w: W, miss, ok: okk };
   }
 
@@ -368,6 +384,7 @@
   function ctlName(c) {
     if (!c || typeof c !== "object") return "";
     if (typeof c.name === "string") return c.name;
+    if (typeof c.capPropUIName === "string") return c.capPropUIName; // v5.9.4 mgtq: sourceInfoLocalized…capsuleparams.capParams
     const u = c.uiName || c.displayName;
     if (typeof u === "string") return u;
     if (u && Array.isArray(u.strDB) && u.strDB.length) return String(u.strDB[0].str || "");
@@ -381,18 +398,39 @@
     if (c.kind === "st" || /^(text|sourcetext|source_text)$/i.test(String(c.type || ""))) return true;
     if (Object.keys(c).some(isFontBlock)) return true;
     const v = c.value;
+    if ("textEditValue" in c || (c.capPropType === 0 && "capPropDefault" in c && typeof c.capPropDefault === "string")) return true; // capParams yazı girdisi
     return !!(v && typeof v === "object" && "textEditValue" in v);
   }
-  function fontFlags(def) { // -> {texts, on (tüm bayraklar açık yazı denetimi), flags}
-    const C = defControls(def) || [], r = { texts: 0, on: 0, flags: 0 };
-    for (const c of C) {
-      if (!isTextCtl(c)) continue;
-      r.texts++;
-      let all = true, seen = 0;
-      const walk = (v, d) => { if (!v || typeof v !== "object" || d > 4) return; for (const k of Object.keys(v)) { if (FE.test(k)) { seen++; if (v[k] !== true) all = false; } else walk(v[k], d + 1); } };
-      walk(c, 0);
-      r.flags += seen;
-      if (seen >= 2 && all) r.on++;
+  // v5.9.4 mgtq: definition.json'daki TÜM denetim dizileri (clientControls + sourceInfoLocalized.<dil>.capsuleparams.capParams).
+  //   KÖK NEDEN (font Premiere'de değişmiyordu): eski patchFonts yalnız en uzun diziyi (clientControls) düzeltiyordu; Premiere'in
+  //   Kaynak Metin JSON'u capParams'taki capPropFontEdit / capPropFontSizeEdit bayraklarını taşır (bunlar false kalıyordu).
+  function ctlArrays(def) {
+    const out = [];
+    const walk = (v, d) => {
+      if (!v || typeof v !== "object" || d > 8) return;
+      if (Array.isArray(v)) { v.forEach((x) => walk(x, d + 1)); return; }
+      for (const k of Object.keys(v)) {
+        if (/^(clientControls|controllers|capParams)$/i.test(k) && Array.isArray(v[k])) out.push(v[k]);
+        else walk(v[k], d + 1);
+      }
+    };
+    walk(def, 0);
+    return out;
+  }
+  function fontFlags(def) { // -> {texts, on (tüm bayraklar açık yazı denetimi), flags, caps (Tümü Büyük Harf açık yazı)} — TÜM dizilerde
+    const r = { texts: 0, on: 0, flags: 0, caps: 0 };
+    const AC = /^fontFSAllCapsValue$/;
+    for (const C of ctlArrays(def)) {
+      for (const c of C) {
+        if (!isTextCtl(c)) continue;
+        r.texts++;
+        let all = true, seen = 0, cap = false;
+        const walk = (v, d) => { if (!v || typeof v !== "object" || d > 4) return; for (const k of Object.keys(v)) { if (FE.test(k)) { seen++; if (v[k] !== true) all = false; } else if (AC.test(k)) { if (v[k] === true || (Array.isArray(v[k]) && v[k].some((x) => x === true))) cap = true; } else walk(v[k], d + 1); } };
+        walk(c, 0);
+        r.flags += seen;
+        if (seen >= 2 && all) r.on++;
+        if (cap) r.caps++;
+      }
     }
     return r;
   }
@@ -401,36 +439,62 @@
   // fontSizeEditValue alanları (jsx/mogrt.jsx MG.readClip), topluluk örneklerinde definition.json "fonteditinfo" bloğu.
   // 1) Var olan capPropFont* bayrakları true yapılır. 2) opts.insert: bloğu olmayan yazı denetimine (font biliniyorsa)
   //    "fonteditinfo" eklenir. Dönüş: {data (yeni zip) | null (değişiklik yok / okunamadı), set, ins, texts, why}
+  //    v5.9.4 mgtq: TÜM denetim dizileri (capParams dahil); Tümü Büyük Harf kapatılır (opts.caps === true değilse);
+  //    opts.order (Temel Grafikler adları, mantıksal sıra: üst satır önce, "Yerleşim" sonda) verilirse diziler o sıraya dizilir
+  //    (Premiere Özellikler paneli definition.json sırasını gösterir; AE betikle eklenenleri TERS sırada yazıyordu).
+  //    Dönüş: {data (yeni zip) | null, set, ins, caps, ord, texts, why}
   function patchFonts(data, inflateRaw, opts) {
     opts = opts || {};
-    const I = mogrtInfo(data, inflateRaw), R = { data: null, set: 0, ins: 0, texts: 0, why: "" };
+    const I = mogrtInfo(data, inflateRaw), R = { data: null, set: 0, ins: 0, caps: 0, ord: 0, texts: 0, why: "" };
     if (!I.ok) { R.why = I.why; return R; }
-    const C = defControls(I.def) || [], fonts = opts.fonts || {}; // fonts: {görünen ad: {font, fs}}
-    for (const c of C) {
-      if (!isTextCtl(c)) continue;
-      R.texts++;
-      let has = false;
-      const walk = (v, d) => {
-        if (!v || typeof v !== "object" || d > 4) return;
-        for (const k of Object.keys(v)) {
-          if (FE.test(k)) { has = true; if (v[k] !== true) { v[k] = true; R.set++; } }
-          else walk(v[k], d + 1);
+    const fonts = opts.fonts || {}, AC = /^fontFS(AllCaps|SmallCaps)Value$/, wantCaps = opts.caps === true;
+    const arrays = ctlArrays(I.def);
+    for (const C of arrays) {
+      for (const c of C) {
+        if (!isTextCtl(c)) continue;
+        R.texts++;
+        let has = false;
+        const walk = (v, d) => {
+          if (!v || typeof v !== "object" || d > 4) return;
+          for (const k of Object.keys(v)) {
+            if (FE.test(k)) { has = true; if (v[k] !== true) { v[k] = true; R.set++; } }
+            else if (AC.test(k) && !(wantCaps && /AllCaps/.test(k))) {
+              if (v[k] === true) { v[k] = false; R.caps++; }
+              else if (Array.isArray(v[k])) v[k].forEach((x, i) => { if (x === true) { v[k][i] = false; R.caps++; } });
+            } else walk(v[k], d + 1);
+          }
+        };
+        walk(c, 0);
+        if (has) {
+          // var olan blokta eksik bayrak (ör. yalnız FontEdit) tamamlanır
+          for (const k of Object.keys(c)) if (isFontBlock(k) && c[k] && typeof c[k] === "object") for (const f of ["capPropFontEdit", "capPropFontSizeEdit", "capPropFontFauxStyleEdit"]) if (c[k][f] !== true) { c[k][f] = true; R.set++; }
+          if ("capPropFontEdit" in c) for (const f of ["capPropFontEdit", "capPropFontSizeEdit", "capPropFontFauxStyleEdit"]) if (c[f] !== true) { c[f] = true; R.set++; }
+          continue;
         }
-      };
-      walk(c, 0);
-      if (has) {
-        // var olan blokta eksik bayrak (ör. yalnız FontEdit) tamamlanır
-        for (const k of Object.keys(c)) if (isFontBlock(k) && c[k] && typeof c[k] === "object") for (const f of ["capPropFontEdit", "capPropFontSizeEdit", "capPropFontFauxStyleEdit"]) if (c[k][f] !== true) { c[k][f] = true; R.set++; }
-        continue;
-      }
-      const f = fonts[ctlName(c)];
-      if (opts.insert !== false && f && f.font) {
-        c.fonteditinfo = { capPropFontEdit: true, capPropFontFauxStyleEdit: true, capPropFontSizeEdit: true, fontEditValue: String(f.font),
-          fontSizeEditValue: Number(f.fs) > 0 ? Number(f.fs) : 100, fontFSBoldValue: false, fontFSItalicValue: false, fontFSAllCapsValue: false, fontFSSmallCapsValue: false };
-        R.ins++;
+        const f = fonts[ctlName(c)];
+        if ("capPropType" in c) { // capParams yazı girdisi: bayraklar düz alan
+          for (const k of ["capPropFontEdit", "capPropFontSizeEdit", "capPropFontFauxStyleEdit"]) { c[k] = true; R.set++; }
+          if (f && f.font && !Array.isArray(c.fontEditValue)) c.fontEditValue = [String(f.font)];
+          continue;
+        }
+        if (opts.insert !== false && f && f.font) {
+          c.fonteditinfo = { capPropFontEdit: true, capPropFontFauxStyleEdit: true, capPropFontSizeEdit: true, fontEditValue: String(f.font),
+            fontSizeEditValue: Number(f.fs) > 0 ? Number(f.fs) : 100, fontFSBoldValue: false, fontFSItalicValue: false, fontFSAllCapsValue: false, fontFSSmallCapsValue: false };
+          R.ins++;
+        }
       }
     }
-    if (!R.set && !R.ins) { R.why = R.texts ? "same" : "notext"; return R; }
+    if (Array.isArray(opts.order) && opts.order.length) {
+      const rank = {}; opts.order.forEach((n, i) => { if (!(String(n) in rank)) rank[String(n)] = i; });
+      for (const C of arrays) {
+        const before = C.map(ctlName).join("\u0001");
+        const idx = C.map((c, i) => [c, i]);
+        idx.sort((a, b) => { const ra = ctlName(a[0]) in rank ? rank[ctlName(a[0])] : 1e6 + a[1], rb = ctlName(b[0]) in rank ? rank[ctlName(b[0])] : 1e6 + b[1]; return ra - rb || a[1] - b[1]; });
+        idx.forEach((x, i) => { C[i] = x[0]; });
+        if (C.map(ctlName).join("\u0001") !== before) R.ord++;
+      }
+    }
+    if (!R.set && !R.ins && !R.caps && !R.ord) { R.why = R.texts ? "same" : "notext"; return R; }
     const out = I.ents.map((e) => (e.dir ? { name: e.name, data: new Uint8Array(0) } : defName(e.name) ? { name: e.name, data: utf8(JSON.stringify(I.def)) } : { name: e.name, data: e.data }));
     R.data = zipWrite(out);
     return R;
@@ -471,7 +535,7 @@
     for (const x of M.lost || []) miss.push("fx:" + x);
     for (const x of M.xerr || []) miss.push("expr:" + x);
     // 5) Premiere'de font düzenleme (yazı denetimi varsa)
-    if (o.fe && st.length) { const F = fontFlags(I.def); if (F.texts && F.on < F.texts) miss.push("font:" + F.on + "/" + F.texts); }
+    if (o.fe && st.length) { const F = fontFlags(I.def); if (F.texts && F.on < F.texts) miss.push("font:" + F.on + "/" + F.texts); if (F.caps) miss.push("caps:" + F.caps); }
     if (miss.length) R.st = "partial";
     return R;
   }

@@ -1310,8 +1310,21 @@ var Moraj = (function () {
         try { td.applyStroke = false; } catch (e2) { }
         try { td.justification = ParagraphJustification.CENTER_JUSTIFY; } catch (e3) { }
         try { td.tracking = 10; } catch (e5) { }
+        AE.noCaps(td);
         AE.setFont(p, td, role || "head", w || 800);
         return X;
+    };
+    // v5.9.4 mgtq: yazı yazıldığı gibi (küçük / büyük harf korunur). Yeni yazı katmanı Karakter panelinin o anki durumunu
+    //   devralır; orada "Tümü Büyük Harf" açıksa şablon (Premiere: fontFSAllCapsValue) her şeyi büyük harf gösteriyordu.
+    //   AE 24+: fontCapsOption (yazılabilir); eski sürümde allCaps salt okunur olabilir (hata yutulur). Dönüş: değişti mi
+    AE.noCaps = function (td) {
+        var ch = false;
+        try {
+            if (typeof FontCapsOption !== "undefined" && td.fontCapsOption !== undefined && td.fontCapsOption !== FontCapsOption.FONT_NORMAL_CAPS) { td.fontCapsOption = FontCapsOption.FONT_NORMAL_CAPS; ch = true; }
+        } catch (e) { }
+        try { if (td.allCaps) { td.allCaps = false; ch = true; } } catch (e2) { }
+        try { if (td.smallCaps) { td.smallCaps = false; ch = true; } } catch (e3) { }
+        return ch;
     };
     AE.shadow = function (X) {
         try {
@@ -6886,7 +6899,7 @@ var Moraj = (function () {
     AE.MOD = {};
     AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
     // prmgt: modüllerin host'a bağlandığı noktalar (mogrt.jsx: HOOK.mgt, HOOK.prCust)
-    var HOOK = {}, VERSION = "5.9.3";
+    var HOOK = {}, VERSION = "5.9.4";
     function ext(name, make) {
         AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic, PR: PR, app: APP, jstr: jstr, uniq: uniq, hook: HOOK, version: VERSION });
         return true;

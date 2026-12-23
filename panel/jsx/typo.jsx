@@ -98,7 +98,7 @@ Moraj.ext("typo", function (AE, H) {
         try { td.applyStroke = false; } catch (e2) { }
         try { td.tracking = num(it.trk, 0); } catch (e3) { }
         try { td.justification = B.S.al === "l" ? ParagraphJustification.LEFT_JUSTIFY : ParagraphJustification.CENTER_JUSTIFY; } catch (e4) { }
-        try { td.allCaps = false; } catch (e5) { }
+        if (AE.noCaps) { AE.noCaps(td); } else { try { td.allCaps = false; } catch (e5) { } }
         var f = setFont(p, td, it.ps, num(it.w, 700));
         if (it.ps && f !== it.ps) { B.fontMiss = true; }
         return X;

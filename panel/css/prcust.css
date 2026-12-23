@@ -83,3 +83,24 @@ html[data-theme="dark"] .pcx .cu-gh small { color: #ACDB3C; }
 /* iki eylem (Sekansa ekle + Seçili ayar katmanına uygula): ikinci satır tam genişlik */
 .pcx-btns.two { flex-wrap: wrap; }
 .pcx-btns.two .pcx-adj { order: 3; flex: 1 1 100%; }
+
+/* v5.9.4 mgtq: daha küçük önizleme, daha geniş ve okunur özellikler alanı (AE + Premiere Özelleştir) */
+.drawer.pcx { width: 384px; }
+.pcx-stage { padding: 6px 14px 2px 16px; }
+.pcx-tl { margin-top: 5px; }
+.pcx-body { padding-top: 0; }
+.pcx .cu-f { min-height: 32px; }
+.pcx .cu-l { font-size: 11.5px; }
+.pcx .cu-txt1.pcx-txt { width: 190px; }
+.pcx .cu-num .cu-in { width: 72px; }
+.pcx .cu-gh b { font-size: 12.5px; }
+/* seçili FLUX şablon (MOGRT) klibi: canlı uygula anahtarı */
+.pcx-sel.mgt .pcx-dot { border-radius: 2px; }
+.pcx-live { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 700 10.5px var(--fh); color: var(--tx); cursor: pointer; }
+.pcx-live input { position: absolute; opacity: 0; pointer-events: none; }
+.pcx-live i { position: relative; flex: none; width: 28px; height: 16px; border-radius: 8px; background: rgba(127, 127, 127, .3); transition: background .2s; }
+.pcx-live i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
+.pcx-live input:checked + i { background: #ACDB3C; }
+.pcx-live input:checked + i::after { transform: translateX(12px); }
+.pcx-live input:focus-visible + i { box-shadow: 0 0 0 3px rgba(172, 219, 60, .3); }
+@media (max-width: 520px) { .drawer.pcx { width: auto; } }

@@ -250,7 +250,7 @@
     try { const r0 = String(await H().evalScript(`Moraj.mgt('man', ${JSON.stringify({ key: k, ext: extP() })})`) || ""); if (/^OK\|/.test(r0)) man = JSON.parse(r0.slice(3)); } catch (e) { man = null; }
     let F = fields;
     if (!F) { try { const f = window.PRV_PARAMS && window.PRV_PARAMS[cat]; F = typeof f === "function" ? f(id, P) : null; } catch (e) { F = null; } }
-    const mp = LIB() ? LIB().mapCx({ cat, id, cx: (P && P.cx) || {}, fields: F || [], man }) : { w: [], miss: Object.keys((P && P.cx) || {}), ok: [] };
+    const mp = LIB() ? LIB().mapCx({ cat, id, cx: (P && P.cx) || {}, fields: F || [], man, ps: psName }) : { w: [], miss: Object.keys((P && P.cx) || {}), ok: [] };
     // v5.8 mgtpack: Reklam bandı şablonu — Premiere bant aracının (özel) metni şablonun "Metin" alanına yazılır (metin kaybolmaz)
     if (cat === "band" && P && P.band && P.band.txt && man && Array.isArray(man.props) && man.props.some((q) => q.n === "Metin")) mp.w.unshift({ n: "Metin", a: "x", v: String(P.band.txt), key: "" });
     let r = await placeKey(k, mp.w);
@@ -266,6 +266,39 @@
     }
     if (/^ERR\|MGT_LOCKED\|/.test(r)) return { res: r };
     return { note: errText(r) + " — " + m.fellBack };
+  }
+
+  // v5.9.4 mgtq: yazı tipi değeri -> PostScript adı (Özelleştir'in sistem font listesi; Hakimi değerleri zaten PS adı)
+  const psName = (v) => { try { const C = window.FluxPrCust; return C && C.psOf ? C.psOf(v) : ""; } catch (e) { return ""; } };
+  // v5.9.4 mgtq: seçili FLUX şablon klipleri (Premiere) -> [{tpl, key, cat, id}]
+  async function selMgt() {
+    if (!isPR || !H().evalScript) return [];
+    const r = String(await Promise.race([H().evalScript("Moraj.mgt('msel', {})"), new Promise((res) => setTimeout(() => res(""), 1500))]) || "");
+    if (!/^OK\|/.test(r)) return [];
+    try { const o = JSON.parse(r.slice(3)); return Array.isArray(o.items) ? o.items : []; } catch (e) { return []; }
+  }
+  const manCache = {};
+  async function manOf(k) {
+    if (manCache[k]) return manCache[k];
+    try { const r0 = String(await H().evalScript(`Moraj.mgt('man', ${JSON.stringify({ key: k, ext: extP() })})`) || ""); if (/^OK\|/.test(r0)) return (manCache[k] = JSON.parse(r0.slice(3))); } catch (e) { }
+    return null;
+  }
+  // Seçili şablon klibinin gerçek değerleri (özellik adı -> {x, font, fs} | "#RRGGBB" | sayı)
+  async function readSel(k) {
+    const r = String(await H().evalScript(`Moraj.mgt('mread', ${JSON.stringify({ key: k || "", ext: extP() })})`) || "");
+    if (!/^OK\|/.test(r)) return null;
+    try { return JSON.parse(r.slice(3)); } catch (e) { return null; }
+  }
+  // Özelleştir değerleri -> seçili (aynı şablondan) kliplere. only: yalnız bu cx anahtarları (canlı: kullanıcının değiştirdiği)
+  async function applySel(k, cat, id, cx, fields, only) {
+    const man = await manOf(k);
+    if (!man) return "ERR|MGT_MISSING|" + k;
+    let F = Array.isArray(fields) ? fields : [];
+    const c = Object.assign({}, cx || {});
+    if (Array.isArray(only)) { F = F.filter((f) => only.indexOf(f.k) >= 0); Object.keys(c).forEach((x) => { if (only.indexOf(x) < 0) delete c[x]; }); }
+    const mp = LIB() ? LIB().mapCx({ cat, id, cx: c, fields: F, man, ps: psName }) : { w: [] };
+    if (!mp.w.length) return "OK|0|";
+    return String(await H().evalScript(`Moraj.mgt('mapply', ${JSON.stringify({ key: k, writes: mp.w, ext: extP() })})`) || "");
   }
 
   // "KOD:sayı" biçimli uyarılar (MGT_CX_PART:3): i18n warns[KOD] işlevse sayıyla çağrılır
@@ -386,13 +419,15 @@
     let d = null;
     try { d = toU8(N.fs.readFileSync(f)); } catch (e) { d = null; }
     const man = readJ(N.fs, jf);
-    if (d && man && !man.fe && pref.fe !== false) {
+    // v5.9.4 mgtq (man.fe 2): font bayrakları TÜM denetim dizilerinde (capParams dahil), Tümü Büyük Harf kapalı, Özellikler
+    //   paneli sırası = .json özellik sırası (üst satır önce, "Yerleşim" sonda)
+    if (d && man && (Number(man.fe) || 0) < 2 && pref.fe !== false) {
       const fonts = {};
       (man.props || []).forEach((q) => { if (q && q.k === "st" && q.font) fonts[q.n] = { font: q.font, fs: q.fs }; });
       let R = null;
-      try { R = lib.patchFonts(d, inf, { fonts }); } catch (e) { R = null; }
+      try { R = lib.patchFonts(d, inf, { fonts, order: (man.props || []).map((q) => q && q.n).filter(Boolean), caps: man.caps === true }); } catch (e) { R = null; }
       if (R && R.data) { try { N.fs.writeFileSync(f, R.data); d = R.data; } catch (e) { R.data = null; } }
-      if (R && (R.data || R.why === "same" || R.why === "notext")) { man.fe = 1; try { N.fs.writeFileSync(jf, JSON.stringify(man)); } catch (e) { } }
+      if (R && (R.data || R.why === "same" || R.why === "notext")) { man.fe = 2; try { N.fs.writeFileSync(jf, JSON.stringify(man)); } catch (e) { } }
     }
     let V;
     try { V = lib.verifyMogrt({ data: d, man, key: row.k, cat: row.cat, inflate: inf, fe: pref.fe !== false }); } catch (e) { V = { st: "missing", miss: ["verify:" + (e && e.message)] }; }
@@ -813,5 +848,6 @@
     auto, placeCx, decideSync, warnText, pack, unpackData, pickZip, copyReport, fileOf, _io: io, use: () => pref.use, // v5.6 mgtlib
     buildLib, plan, autoZip, vid, coverText, // v5.7 mgtbatch
     check, packZip, // v5.8 mgtpack
-    retryKeys, deskCopy, renderList }; // v5.9.2 mgtpack3
+    retryKeys, deskCopy, renderList, // v5.9.2 mgtpack3
+    selMgt, applySel, readSel, manOf, psName }; // v5.9.4 mgtq
 })();

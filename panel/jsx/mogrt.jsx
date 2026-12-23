@@ -514,6 +514,9 @@ Moraj.ext("mogrt", function (AE, H) {
             return c;
         };
         var texts = 0, vec = 0, X, nmT, mine = {}, curPart = "", curLn = "";
+        // v5.9.4 mgtq: ana null (MG.master) varsa yazı başına / grup Konum-Bağlantı Noktası yerine TEK "Yerleşim" grubu
+        var MS = cat === "text" ? MG.masterOf(tpl) : null, typo = false;
+        if (MS) { for (i = 1; i <= tpl.numLayers; i++) { try { if (tpl.layer(i).nullLayer && /^(Kontrol|(FLUX|Moraj) Yazı)/.test(String(tpl.layer(i).name)) && AE.fx(tpl.layer(i)).property("Vurgu Rengi")) { typo = true; } } catch (eTy) { } } }
         // v5.8 mgtpack: bant yazısının rengi (görünen kayan yazı) Kontrol'deki "Yazı Rengi" ile (efekt döngüsünden ÖNCE kurulur)
         if (cat === "band") { MG.bandExtras(tpl); }
         for (i = 1; i <= tpl.numLayers; i++) {
@@ -529,7 +532,8 @@ Moraj.ext("mogrt", function (AE, H) {
             try { isNull = !!X.nullLayer; } catch (eNl) { isNull = false; }
             if (cat === "band" && isNull) { ls = ""; gL = "Bant"; }
             // v5.8 mgtpack: tipografi setinin Kontrol null'ı = grup: Premiere'de grup Konum / Bağlantı Noktası
-            if (cat === "text" && isNull && /^(FLUX|Moraj) Yazı/.test(curLn)) { MG.xform(tpl, X, "", ls || "Grup", add, uniq, mine); }
+            if (MS && X === MS) { MG.masterEss(X, add, uniq); continue; }
+            if (cat === "text" && isNull && !MS && /^(FLUX|Moraj) Yazı/.test(curLn)) { MG.xform(tpl, X, "", ls || "Grup", add, uniq, mine); }
             if (X instanceof TextLayer) {
                 var sp = null, exprOn = false;
                 try { sp = AE.CU.src(X); exprOn = !!(sp.expressionEnabled && sp.expression); } catch (eS) { sp = null; }
@@ -540,7 +544,7 @@ Moraj.ext("mogrt", function (AE, H) {
                     var grp = guide ? "Sayaç" : nmT, tdv = null;
                     try { tdv = sp.value; } catch (eTd) { tdv = null; }
                     add(sp, uniq(nmT, ""), "st", grp, guide ? "g" : "x", tdv ? { font: String(tdv.font || ""), fs: Number(tdv.fontSize) || 0 } : null);
-                    if (!guide && cat !== "counter" && cat !== "band") { MG.textExtras(tpl, X, nmT, grp, add, uniq, mine, cat); }
+                    if (!guide && cat !== "counter" && cat !== "band") { MG.textExtras(tpl, X, nmT, grp, add, uniq, mine, cat, MS ? { typo: typo } : null); }
                 }
             }
             // İfade kontrolleri (Kontrol null'ı ve öğe katmanları)
@@ -563,7 +567,27 @@ Moraj.ext("mogrt", function (AE, H) {
                 if (pp && AE.CU.free(pp)) { add(pp, uniq(curLn, ""), "p", "Noktalar", "pt"); }
             }
         }
-        return out;
+        return MS ? MG.essOrder(out) : out;
+    };
+    // v5.9.4 mgtq: mantıksal sıra (Premiere Özellikler paneli definition.json sırasını gösterir; js/mgtlib.js patchDef bu
+    //   sırayı yazar): önce yazı grupları (üstteki satır önce), sonra diğer denetimler (vurgu, kutu), en sonda "Yerleşim"
+    MG.essOrder = function (out) {
+        var a = [], b = [], c = [], i, g;
+        for (i = 0; i < out.length; i++) {
+            g = String(out[i].g || "");
+            if (g === "Yerleşim") { c.push(out[i]); } else if (/^Yazı( \d+)?$/.test(g)) { a.push(out[i]); } else { b.push(out[i]); }
+        }
+        return a.concat(b, c);
+    };
+    // Ana null'ın denetimleri (grup "Yerleşim"): Konum, Ölçek, Döndürme, Opaklık, Bağlantı Noktası
+    MG.masterEss = function (N, add, uniq) {
+        var G = "Yerleşim", p = null, E = null, f;
+        try { p = AE.tf(N, "ADBE Position"); if (p && AE.CU.free(p)) { add(p, uniq("Konum", ""), "p", G, "pos"); } } catch (e0) { }
+        try { E = AE.fx(N); } catch (e1) { E = null; }
+        try { f = E.property("Ölçek"); if (f) { add(f.property(1), uniq("Ölçek", ""), "n", G, "msc", { min: 1, max: 1000 }); } } catch (e2) { }
+        try { f = E.property("Döndürme"); if (f) { add(f.property(1), uniq("Döndürme", ""), "n", G, "mrot"); } } catch (e3) { }
+        try { f = E.property("Opaklık"); if (f) { add(f.property(1), uniq("Opaklık", ""), "n", G, "mop", { min: 0, max: 100 }); } } catch (e4) { }
+        try { p = AE.tf(N, "ADBE Anchor Point"); if (p && AE.CU.free(p)) { add(p, uniq("Bağlantı Noktası", ""), "p", G, "anc"); } } catch (e5) { }
     };
     MG.exOf = function (e, ex) {
         if (!ex) { return; }
@@ -576,7 +600,7 @@ Moraj.ext("mogrt", function (AE, H) {
     //   "Vurgulu Kelime" rengi, harf bazlı dolgu rengi) şablonda kayboluyordu; AE'de uygulanan öğede Doldur yok.
     //   Şimdi renk, seçicisiz (tüm harfler) ilk sıradaki bir "Dolgu Rengi" animatörüyle verilir; sonraki animatörler
     //   (vurgu kelimesi vb.) kendi aralığında onu ezmeye devam eder — AE'deki görünüm birebir korunur.
-    MG.textExtras = function (tpl, X, nmT, grp, add, uniq, mine, cat) {
+    MG.textExtras = function (tpl, X, nmT, grp, add, uniq, mine, cat, TQ) {
         var td = null, cn, cp, ai, A;
         try { td = AE.CU.src(X).value; } catch (e) { td = null; }
         if (!AE.CU.fillFx(X) && td && td.applyFill !== false) {
@@ -606,7 +630,37 @@ Moraj.ext("mogrt", function (AE, H) {
                 add(sl, uniq(snm, ""), "n", grp, "sz", { min: 10, max: 400 });
             } catch (eZ) { }
         }
+        if (TQ) { MG.textTune(X, nmT, grp, add, uniq, mine, TQ); return; }
         if (cat !== "counter") { MG.xform(tpl, X, nmT, grp, add, uniq, mine); }
+    };
+    // v5.9.4 mgtq: Premiere'in Kaynak Metin JSON'u harf / satır aralığı ve opaklık taşımaz: yazı başına denetimler.
+    //   Harf Aralığı (1/1000 em, yazının kendi aralığına EKLENİR) ve Satır Aralığı (% , yalnız çok satırlı olabilen yazı)
+    //   "FLUX Ayar" animatörüyle (toplanır, ön ayar animatörlerine dokunmaz); Opaklık katman Opaklık'ına çarpan (MG.wrapX).
+    MG.textTune = function (X, nmT, grp, add, uniq, mine, TQ) {
+        var ai = -1, nm, sl, fsE = "var fs = 55; try { var q = text.sourceText.style.fontSize; if (q > 0) { fs = q; } } catch (e) { }\n";
+        try {
+            nm = AE.uniqueFx(X, nmT + " Harf Aralığı"); AE.slider(X, nm, 0); mine[X.index + ":" + nm] = 1;
+            ai = AE.newAnim(X, "FLUX Ayar", [["ADBE Text Tracking Amount", 0]]);
+            AE.aprop(X, ai, "ADBE Text Tracking Amount").expression = "effect(" + AE.q(nm) + ")(1)";
+            sl = AE.fxp(X, nm, "ADBE Slider Control-0001", /slider|kaydırıcı/i);
+            add(sl, uniq(nmT + " Harf Aralığı", ""), "n", grp, "trk", { min: -300, max: 3000 });
+        } catch (eT) { }
+        if (!TQ.typo) {
+            try {
+                nm = AE.uniqueFx(X, nmT + " Satır Aralığı"); AE.slider(X, nm, 120); mine[X.index + ":" + nm] = 1;
+                if (ai < 1) { ai = AE.newAnim(X, "FLUX Ayar", [["ADBE Text Line Spacing", [0, 0]]]); }
+                else { AE.anims(X).property(ai).property("ADBE Text Animator Properties").addProperty("ADBE Text Line Spacing"); }
+                AE.aprop(X, ai, "ADBE Text Line Spacing").expression = fsE + "[0, (effect(" + AE.q(nm) + ")(1) - 120) / 100 * fs]";
+                sl = AE.fxp(X, nm, "ADBE Slider Control-0001", /slider|kaydırıcı/i);
+                add(sl, uniq(nmT + " Satır Aralığı", ""), "n", grp, "lh", { min: 50, max: 300 });
+            } catch (eL) { }
+        }
+        try {
+            nm = AE.uniqueFx(X, nmT + " Opaklığı"); AE.slider(X, nm, 100); mine[X.index + ":" + nm] = 1;
+            MG.opMul(X, "effect(" + AE.q(nm) + ")(1) / 100");
+            sl = AE.fxp(X, nm, "ADBE Slider Control-0001", /slider|kaydırıcı/i);
+            add(sl, uniq(nmT + " Opaklığı", ""), "n", grp, "op", { min: 0, max: 100 });
+        } catch (eO) { }
     };
     // v5.8 mgtpack: katman Konum / Bağlantı Noktası Temel Grafikler'de (Premiere Özellikler paneli). Serbest özellik doğrudan
     //   eklenir; anahtar kareli olan (giriş / çıkış hareketi) Nokta Denetimi + "value + kayma" ifadesiyle (animasyon korunur).
@@ -888,15 +942,19 @@ Moraj.ext("mogrt", function (AE, H) {
         return typeof X.sourceRectAtTime === "function";
     };
     // Animasyon boyunca görünür içeriğin komp koordinatlarındaki birleşik kutusu: {l, t, r, b} ya da null
-    MG.bounds = function (comp) {
-        var D = Number(comp.duration) || 1, fd = Number(comp.frameDuration) || (1 / 30), n = MG.FIT.n, R = null, i, k, j, X, t, r, c, ip, op, pts;
+    //   v5.9.4 mgtq: times (isteğe bağlı) = yalnız bu anlar (giriş bittikten sonraki duruş kareleri); textOnly = yalnız yazı katmanları
+    MG.bounds = function (comp, times, textOnly) {
+        var D = Number(comp.duration) || 1, fd = Number(comp.frameDuration) || (1 / 30), n = MG.FIT.n, R = null, i, k, j, X, t, r, c, ip, op, pts, TT = [];
+        if (isArr(times) && times.length) { for (k = 0; k < times.length; k++) { TT.push(Math.min(Math.max(0, D - fd), Math.max(0, Number(times[k]) || 0))); } }
+        else { for (k = 0; k <= n; k++) { TT.push(Math.min(Math.max(0, D - fd), D * k / n)); } }
         for (i = 1; i <= comp.numLayers; i++) {
             X = comp.layer(i);
             if (!MG.measurable(X)) { continue; }
+            if (textOnly && !(X instanceof TextLayer)) { continue; }
             ip = -1e9; op = 1e9;
             try { ip = Number(X.inPoint); op = Number(X.outPoint); } catch (eI) { }
-            for (k = 0; k <= n; k++) {
-                t = Math.min(Math.max(0, D - fd), D * k / n);
+            for (k = 0; k < TT.length; k++) {
+                t = TT[k];
                 if (t < ip || t >= op) { continue; }
                 r = null;
                 try { r = X.sourceRectAtTime(t, false); } catch (eR) { r = null; }
@@ -958,6 +1016,161 @@ Moraj.ext("mogrt", function (AE, H) {
         if ((Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5) && !MG.shift(comp, dx, dy)) { warns.push("MGT_NOCENTER"); }
         return { W: W, H: Hh, span: span, dx: Math.round(dx), dy: Math.round(dy), b: [Math.round(C.l), Math.round(C.t), Math.round(C.r), Math.round(C.b)] };
     };
+    // ------------------------------------------------------------------
+    //  v5.9.4 mgtq: YAZI şablonları önizleme / MOV ile AYNI görünsün (Premiere'de çok küçük / ortasız / kırpık geliyordu).
+    //  1) Ölçü DURUŞ karelerinde alınır (giriş bittikten sonra, çıkış başlamadan önce): ekran dışından gelen giriş yolu (harf
+    //     aralığı açılması, kayarak gelme) kutuyu genişletmez — eskiden tipografi setleri tuval genişliğini kaplayıp "bant" gibi
+    //     (span "w") sekans altına küçültülüyordu.
+    //  2) Komp KARE referans tuval (tuvalin uzun kenarı: 1920x1920): tasarım tuvali (1920x1080) yatayda da dikeyde de içinde
+    //     kalır -> tuval içindeki tüm animasyon yolu görünür, yazı içeride taşınınca / büyütülünce kırpılmaz; yatay ve dikey
+    //     sekansta aynı şablon. İçeriğin duruş merkezi kompun ortasında.
+    //  3) "FLUX Merkez" ana null'ı (tüm içerik ona bağlı): Temel Grafikler "Yerleşim" grubu = Konum, Ölçek, Döndürme, Opaklık,
+    //     Bağlantı Noktası (tüm yazı birlikte; Premiere Hareket > Konum / Ölçek de kırpmadan çalışır).
+    //  Premiere yerleştirmesi (MG.fitFree): ölçek = sekansın kısa kenarı / 1080 (MOV ile aynı birim), en geniş yazı sekans
+    //  genişliğinin F oranını aşarsa küçültülür (yazı 0.88, tipografi seti 0.86 — js/prv-text.js / js/prv-typo.js ile aynı).
+    // ------------------------------------------------------------------
+    MG.TQ = { REF: 1080, F_TEXT: 0.88, F_TYPO: 0.86, N: "FLUX Merkez" };
+    MG.holdTimes = function (comp, P) {
+        var D = Number(comp.duration) || 1, fd = Number(comp.frameDuration) || (1 / 30), a = 0, b = D, i, S = P ? P.typo : null, e = 0, sp, it;
+        var md = P && (P.mode === "both" || P.mode === "out") ? P.mode : "in";
+        if (S && isArr(S.items) && S.items.length) {
+            // jsx/typo.jsx inEnd / outLen ile aynı
+            sp = clamp(Number(S.sp) || 1, 0.3, 3);
+            for (i = 0; i < S.items.length; i++) { it = S.items[i] || {}; e = Math.max(e, ((Number(it.dl) || 0) + (it.du === undefined ? 0.9 : Number(it.du) || 0)) * sp); }
+            if (S.bar) { e = Math.max(e, ((Number(S.bar.dl) || 0) + (S.bar.du === undefined ? 0.8 : Number(S.bar.du) || 0)) * sp); }
+            a = md === "out" ? 0 : e + 0.02;
+            b = md === "in" ? D : D - ((S.items.length - 1) * 0.08 + 0.55) * sp;
+        } else {
+            var inE = 0, outS = D;
+            for (i = 1; i <= comp.numLayers; i++) {
+                MG.walk(comp.layer(i), function (p) {
+                    var k, t, nk = 0;
+                    try { nk = Number(p.numKeys) || 0; } catch (e0) { nk = 0; }
+                    for (k = 1; k <= nk; k++) {
+                        try { t = p.keyTime(k); } catch (e1) { continue; }
+                        if (t <= D / 2) { if (t > inE) { inE = t; } } else if (t < outS) { outS = t; }
+                    }
+                }, 0);
+            }
+            a = inE > 0 ? inE : D * 0.4; b = outS < D ? outS : Math.max(a, D * 0.6);
+        }
+        a = Math.max(0, a + 2 * fd); b = Math.min(D - fd, b - 2 * fd);
+        if (!(b > a)) { return [Math.min(D - fd, Math.max(0, (a + b) / 2))]; }
+        return [a, (a + b) / 2, b];
+    };
+    // Opaklık çarpanı: katmanın Opaklık'ı (anahtarı / ifadesi korunur) x M (ifade). Ebeveyninden alan (kutu) atlanır.
+    MG.wrapX = function (ex, M) {
+        if (!ex) { return "value * (" + M + ");"; }
+        var L = String(ex).replace(/\s+$/, "").split(/\r\n|\r|\n/), i = L.length - 1, last = L[i].replace(/^\s+/, "").replace(/;\s*$/, "");
+        if (last && !/^(var|function|if|for|while|return|else|do|switch|try|catch|\/\/|\/\*|\})/.test(last) && !/[{}]\s*$/.test(last) && last.indexOf(";") < 0) {
+            L[i] = "return " + last + ";";
+            return "var __fluxV = (function () {\n" + L.join("\n") + "\n})();\n__fluxV * (" + M + ");";
+        }
+        var q = '"' + String(ex).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r\n|\r|\n/g, "\\n") + '"';
+        return "var __fluxE = eval(" + q + ");\n__fluxE * (" + M + ");";
+    };
+    MG.opMul = function (X, M) {
+        var p = null, ex = "";
+        try { p = AE.tf(X, "ADBE Opacity"); } catch (e) { p = null; }
+        if (!p) { return false; }
+        try { ex = p.expressionEnabled ? String(p.expression || "") : ""; } catch (e1) { ex = ""; }
+        if (/parent\.transform\.opacity/.test(ex)) { return false; }
+        try { p.expression = MG.wrapX(ex, M); return true; } catch (e2) { return false; }
+    };
+    // Ana null: köksüz her katman ona bağlanır (dünya konumu korunur), sonra null'ın bağlantı noktası = içeriğin duruş
+    // merkezi, konumu = hedef (kompun ortası). Ölçek / Döndürme / Opaklık denetimleri null'da (Temel Grafikler: MG.ess).
+    MG.master = function (comp, anc, pos) {
+        var N = null, i, X, ni, par, nm, M;
+        try { N = comp.layers.addNull(); } catch (e) { return null; }
+        try { N.name = MG.TQ.N; } catch (eN) { }
+        try { N.comment = "FLUX#merkez"; } catch (eC) { }
+        try { AE.tf(N, "ADBE Anchor Point").setValue([0, 0]); AE.tf(N, "ADBE Position").setValue([0, 0]); } catch (eT) { }
+        ni = N.index;
+        for (i = 1; i <= comp.numLayers; i++) {
+            if (i === ni) { continue; }
+            X = comp.layer(i); par = null;
+            try { par = X.parent; } catch (eP) { par = null; }
+            if (par) { continue; }
+            try { if (typeof X.setParentWithJump === "function") { X.setParentWithJump(N); } else { X.parent = N; } } catch (eS) { }
+        }
+        try { AE.tf(N, "ADBE Anchor Point").setValue([anc[0], anc[1]]); AE.tf(N, "ADBE Position").setValue([pos[0], pos[1]]); } catch (eV) { return null; }
+        nm = String(N.name);
+        try { AE.slider(N, "Ölçek", 100); AE.tf(N, "ADBE Scale").expression = "var s = effect(\"Ölçek\")(1);\n[s, s]"; } catch (eSc) { }
+        try {
+            var ra = AE.addFx(N, "ADBE Angle Control", "Döndürme");
+            AE.tf(N, "ADBE Rotate Z").expression = "effect(" + AE.q(typeof ra === "string" ? ra : "Döndürme") + ")(1)";
+        } catch (eR) { }
+        try { AE.slider(N, "Opaklık", 100); } catch (eO) { }
+        M = "thisComp.layer(" + AE.q(nm) + ").effect(\"Opaklık\")(1) / 100";
+        for (i = 1; i <= comp.numLayers; i++) {
+            X = comp.layer(i);
+            if (X === N || !MG.measurable(X)) { continue; }
+            MG.opMul(X, M);
+        }
+        try { N.moveToEnd(); } catch (eM) { }
+        return N;
+    };
+    MG.masterOf = function (comp) {
+        var i, X;
+        for (i = comp.numLayers; i >= 1; i--) {
+            X = comp.layer(i);
+            try { if (X.nullLayer && (String(X.comment) === "FLUX#merkez" || String(X.name) === MG.TQ.N)) { return X; } } catch (e) { }
+        }
+        return null;
+    };
+    // Yazıların harf durumu: Karakter panelinden devralınan "Tümü Büyük Harf" kapatılır (anahtarlı Kaynak Metin dahil)
+    MG.normCaps = function (comp) {
+        var i, k, X, p, td, n = 0;
+        if (typeof AE.noCaps !== "function") { return 0; }
+        for (i = 1; i <= comp.numLayers; i++) {
+            X = comp.layer(i);
+            if (!(X instanceof TextLayer)) { continue; }
+            try { p = AE.CU.src(X); } catch (e) { continue; }
+            try {
+                if (Number(p.numKeys) > 0) { for (k = 1; k <= p.numKeys; k++) { td = p.keyValue(k); if (AE.noCaps(td)) { p.setValueAtKey(k, td); n++; } } }
+                else { td = p.value; if (AE.noCaps(td)) { p.setValue(td); n++; } }
+            } catch (e2) { }
+        }
+        return n;
+    };
+    // Tipografi setinin kendi sığdırması (Kontrol null'ı ölçeği = min(1, 0.86 x komp genişliği / en geniş satır) x Boyut)
+    MG.typoFit = function (comp, t) {
+        var i, X, v;
+        for (i = 1; i <= comp.numLayers; i++) {
+            X = comp.layer(i);
+            try {
+                if (!X.nullLayer || !AE.fx(X).property("Boyut")) { continue; }
+                v = AE.tf(X, "ADBE Scale").valueAtTime(t, false);
+                if (isArr(v) && Number(v[0]) > 0) { return Math.round(Number(v[0]) / Math.max(1e-6, Number(AE.fx(X).property("Boyut").property(1).valueAtTime(t, false)) || 100) * 1000) / 1000; }
+            } catch (e) { }
+        }
+        return 1;
+    };
+    MG.fitText = function (comp, warns, times, F) {
+        var W0 = Number(comp.width), H0 = Number(comp.height), R = MG.bounds(comp, times), keep = 0, ox = 0, oy = 0, out;
+        if (!R) { R = MG.bounds(comp); }
+        if (!R) { warns.push("MGT_NOBOUNDS"); MG.master(comp, [W0 / 2, H0 / 2], [W0 / 2, H0 / 2]); return { W: W0, H: H0, keep: 1 }; }
+        var T = MG.bounds(comp, times, true) || R, Q = MG.even(Math.max(W0, H0)), cx = (R.l + R.r) / 2, cy = (R.t + R.b) / 2;
+        if (Q !== W0 || Q !== H0) {
+            try { comp.width = Q; comp.height = Q; } catch (eS) { keep = 1; warns.push("MGT_NOFIT"); }
+            if (!keep) {
+                var R2 = MG.bounds(comp, times) || R, rw = R.r - R.l, rh = R.b - R.t;
+                if (Math.abs((R2.r - R2.l) - rw) > Math.max(4, rw * 0.1) || Math.abs((R2.b - R2.t) - rh) > Math.max(4, rh * 0.1)) {
+                    try { comp.width = W0; comp.height = H0; } catch (eB) { }
+                    warns.push("MGT_SIZEDEP"); keep = 1;
+                } else { ox = R2.l - R.l; oy = R2.t - R.t; }
+            }
+        }
+        var W = keep ? W0 : Q, Hh = keep ? H0 : Q, ax = cx + ox, ay = cy + oy, px = keep ? ax : W / 2, py = keep ? ay : Hh / 2;
+        if (!MG.master(comp, [ax, ay], [px, py])) { warns.push("MGT_NOCENTER"); px = ax; py = ay; }
+        var dx = px - ax, dy = py - ay, rnd = function (v) { return Math.round(v); };
+        out = { W: W, H: Hh, sq: keep ? 0 : 1, cw: W0, ch: H0, kd: Math.round(Math.min(W0, H0) / MG.TQ.REF * 1000) / 1000, F: F || MG.TQ.F_TEXT,
+            dx: rnd(dx), dy: rnd(dy), b: [rnd(R.l + ox + dx), rnd(R.t + oy + dy), rnd(R.r + ox + dx), rnd(R.b + oy + dy)], tw: rnd(T.r - T.l), th: rnd(T.b - T.t),
+            ht: [] };
+        for (var i = 0; times && i < times.length; i++) { out.ht.push(Math.round(times[i] * 1000) / 1000); }
+        if (keep) { out.keep = 1; }
+        return out;
+    };
     // Anahtar + boyut kararı: A.W / A.H verilmişse ESKİ boyutlu şablon (geriye uyum), yoksa boyuttan bağımsız (A.cw / A.ch tuval)
     MG.akey = function (A) {
         var P = A.P || {}, cat = String(P.cat || A.cat || ""), id = String(P.id || A.id || ""), kid = String(A.kid || id);
@@ -985,7 +1198,13 @@ Moraj.ext("mogrt", function (AE, H) {
             MG.make(comp, cat, P, C.warns);
             tpl = MG.tplOf(comp);
             if (tpl !== comp) { try { tpl.parentFolder = F; } catch (eF2) { } }
-            if (K.free) { C.fit = MG.fitComp(tpl, C.warns); }
+            // v5.9.4 mgtq: yazılar (tipografi setleri dahil) duruş karesine göre kare referans tuvalde + ana null
+            if (cat === "text") { MG.normCaps(tpl); }
+            if (K.free && cat === "text") {
+                var hts = MG.holdTimes(tpl, P);
+                C.fit = MG.fitText(tpl, C.warns, hts, P.typo ? MG.TQ.F_TYPO : MG.TQ.F_TEXT);
+                if (P.typo) { C.fit.fc = MG.typoFit(tpl, hts[0]); }
+            } else if (K.free) { C.fit = MG.fitComp(tpl, C.warns); }
             try { C.W = Number(tpl.width) || C.W; C.H = Number(tpl.height) || C.H; } catch (eWH) { }
             var sig0 = MG.sig(tpl);
             C.need = MG.need(tpl);
@@ -1041,7 +1260,7 @@ Moraj.ext("mogrt", function (AE, H) {
     MG.meta = function (C, st) {
         var mid = C.cat === "shape" ? C.id.replace(/^sh_/, "") : C.id;
         var M = { v: 3, key: C.key, name: C.name, tpl: C.tplName, cat: C.cat, id: mid, pid: C.id, W: C.W, H: C.H, dur: C.tdur, size: st.size, host: H.version, props: C.man };
-        if (C.free) { M.free = true; if (C.fit) { M.fit = C.fit; if (C.fit.span) { M.span = C.fit.span; } } }
+        if (C.free) { M.free = true; if (C.fit) { M.fit = C.fit; if (C.fit.span) { M.span = C.fit.span; } if (C.fit.F) { M.tq = 1; } } }
         if (C.kid !== C.id) { M.kid = C.kid; M.boxed = !!C.P.boxed; }
         M.need = C.need; M.lost = C.lost; M.xerr = C.xer; // v5.8 mgtpack: doğrulama (js/mgtlib.js verifyMogrt)
         if (C.cat === "text" && C.P.typo) { M.typo = true; }
@@ -1569,9 +1788,41 @@ Moraj.ext("mogrt", function (AE, H) {
     // v5.9 mgtpack2: boyuttan bağımsız şablon (M.free) sekansa göre YENİDEN ÜRETİLMEZ ve büyütülmez: ortaya gelir, yalnız
     //   sekanstan büyükse sığacak kadar küçültülür. Tuvalin genişliğini kaplayan şablon (M.span "w": reklam bandı) sekans
     //   genişliğine ölçeklenip alta oturtulur (Premiere Konum 0–1 oranı). Eski boyutlu şablonlar eski kural (her zaman sığdır).
+    // v5.9.4 mgtq: ölçek / konum hesabı (saf; testler için ayrı). Dönüş {k: ölçek, p: [x, y] Premiere Konum (0–1) | null}
+    //   Yazı şablonu (M.tq ya da yazı türünde boyuttan bağımsız eski şablon): MOV / önizleme ile aynı ekran boyu —
+    //   k = (sekansın kısa kenarı / 1080) / (tasarım birimi kd x şablonun kendi sığdırması fc), en geniş yazı sekans genişliğinin
+    //   F oranını (0.88 / tipografi 0.86) aşarsa küçültülür; ayrıca yükseklikte %92 sınırı. İçeriğin duruş merkezi sekansın ortasına.
+    MG.placeMath = function (sw, sh, M) {
+        var W = Number(M.W), Hh = Number(M.H), f = M.fit || {}, k, F, tw, th, b, bx, by, p = null;
+        if (!(sw > 0) || !(sh > 0) || !(W > 0) || !(Hh > 0)) { return null; }
+        var isText = M.tq || (String(M.cat || "") === "text" && M.free);
+        if (!isText) { return null; }
+        F = Number(f.F) || (M.typo ? MG.TQ.F_TYPO : MG.TQ.F_TEXT);
+        b = isArr(f.b) && f.b.length === 4 ? f.b : null;
+        tw = Number(f.tw) || (b ? b[2] - b[0] : W); th = Number(f.th) || (b ? b[3] - b[1] : Hh);
+        if (!M.tq) { b = null; } // eski şablon: kutu tuval koordinatında (komp ortası zaten içeriğin ortası)
+        k = (Math.min(sw, sh) / MG.TQ.REF) / ((Number(f.kd) || 1) * (Number(f.fc) || 1));
+        if (tw > 0 && tw * k > F * sw) { k = F * sw / tw; }
+        if (th > 0 && th * k > 0.92 * sh) { k = 0.92 * sh / th; }
+        if (b) {
+            bx = (b[0] + b[2]) / 2; by = (b[1] + b[3]) / 2;
+            if (Math.abs(bx - W / 2) > 0.5 || Math.abs(by - Hh / 2) > 0.5) { p = [0.5 + (W / 2 - bx) * k / sw, 0.5 + (Hh / 2 - by) * k / sh]; }
+        }
+        return { k: Math.round(k * 10000) / 10000, p: p };
+    };
     MG.fitFree = function (seq, ti, M, warns) {
         var sw = Number(seq.frameSizeHorizontal), sh = Number(seq.frameSizeVertical), W = Number(M.W), Hh = Number(M.H), k = 1, m, sp, pp;
         if (!(sw > 0) || !(sh > 0) || !(W > 0) || !(Hh > 0)) { return; }
+        var PM = MG.placeMath(sw, sh, M);
+        if (PM) {
+            try { m = PR.motion(ti); } catch (eM0) { m = null; }
+            if (!m) { return; }
+            if (Math.abs(PM.k - 1) > 0.001) {
+                try { sp = PR.param(m, PR.N_SCALE, 1); if (sp) { sp.setValue(Math.round(PM.k * 1000) / 10, true); } } catch (eS0) { }
+            }
+            try { pp = PR.param(m, PR.N_POS, 0); if (pp) { pp.setValue(PM.p || [0.5, 0.5], true); } } catch (eP0) { }
+            return;
+        }
         if (M.span === "w") { k = sw / W; if (Hh * k > sh) { k = sh / Hh; } }
         else { k = Math.min(1, sw / W, sh / Hh); }
         try { m = PR.motion(ti); } catch (eM) { m = null; }
@@ -1996,10 +2247,23 @@ Moraj.ext("mogrt", function (AE, H) {
                     if (o.capPropTextRunCount !== undefined) { o.capPropTextRunCount = 1; }
                 }
             }
-        } else if (a === "font" && isArr(o.fontEditValue)) {
+        } else if (a === "font") {
+            // v5.9.4 mgtq: Premiere yazı tipini yalnız PostScript adıyla ve capPropFontEdit açıkken uygular
+            if (!String(v || "")) { return false; }
+            if (!isArr(o.fontEditValue) || !o.fontEditValue.length) { o.fontEditValue = [String(v)]; }
             for (i = 0; i < o.fontEditValue.length; i++) { o.fontEditValue[i] = String(v); }
-        } else if (a === "fs" && isArr(o.fontSizeEditValue)) {
+            o.capPropFontEdit = true; o.capPropFontFauxStyleEdit = true;
+        } else if (a === "fs") {
+            if (!isArr(o.fontSizeEditValue) || !o.fontSizeEditValue.length) { o.fontSizeEditValue = [100]; }
             for (i = 0; i < o.fontSizeEditValue.length; i++) { o.fontSizeEditValue[i] = clamp(Number(v) || 1, 1, 1296); }
+            o.capPropFontSizeEdit = true;
+        } else if (a === "caps") {
+            // Tümü büyük harf: yazı yazıldığı gibi görünsün (önizleme / MOV ile aynı)
+            n = 0;
+            if (isArr(o.fontFSAllCapsValue)) { for (i = 0; i < o.fontFSAllCapsValue.length; i++) { if (o.fontFSAllCapsValue[i] !== !!v) { o.fontFSAllCapsValue[i] = !!v; n++; } } }
+            else if (o.fontFSAllCapsValue !== undefined && o.fontFSAllCapsValue !== !!v) { o.fontFSAllCapsValue = !!v; n++; }
+            if (isArr(o.fontFSSmallCapsValue)) { for (i = 0; i < o.fontFSSmallCapsValue.length; i++) { if (o.fontFSSmallCapsValue[i]) { o.fontFSSmallCapsValue[i] = false; n++; } } }
+            if (!n) { return false; }
         } else { return false; }
         return true;
     };
@@ -2018,7 +2282,7 @@ Moraj.ext("mogrt", function (AE, H) {
             if (mc) { try { p = mc.properties[Number(a[1])]; } catch (eP) { p = null; } }
             if (p) {
                 try {
-                    if (a[2] === "x" || a[2] === "font" || a[2] === "fs") {
+                    if (a[2] === "x" || a[2] === "font" || a[2] === "fs" || a[2] === "caps") {
                         var raw = p.getValue(), o = MG.stJSON(raw);
                         if (o) { if (MG.stSet(o, a[2], w.v)) { p.setValue(MG.str(o), true); done = true; } }
                         else if (a[2] === "x") { p.setValue(String(w.v), true); done = true; }
@@ -2033,6 +2297,66 @@ Moraj.ext("mogrt", function (AE, H) {
             if (done) { n++; } else { fail.push(w); }
         }
         return { n: n, fail: fail };
+    };
+    // v5.9.4 mgtq: FLUX Özelleştir -> seçili FLUX şablon (MOGRT) klibi (canlı uygula). Seçili Temel Grafikler klipleri:
+    //   [{tpl, key, cat, id}] (şablon adı .json'daki tpl ile eşlenir)
+    MG.selMgt = function () {
+        var seq = app.project.activeSequence, out = [], i, c, mc, nm, Mn;
+        if (!seq) { return { n: 0, items: [] }; }
+        var clips = MG.selClips(seq);
+        for (i = 0; i < clips.length; i++) {
+            c = clips[i]; mc = MG.mgc(c);
+            if (!mc) { continue; }
+            nm = "";
+            try { nm = String(mc.displayName || c.name || ""); } catch (eN) { nm = ""; }
+            Mn = MG.manByTpl(nm);
+            out.push({ tpl: nm, key: Mn ? String(Mn.key || "") : "", cat: Mn ? String(Mn.cat || "") : "", id: Mn ? String(Mn.kid || Mn.pid || Mn.id || "") : "" });
+        }
+        return { n: out.length, items: out };
+    };
+    // Seçili (A.key şablonundan) her klibe writes (js/mgtlib.js mapCx). Dönüş "OK|n|uyarılar[|cxfail=...]"
+    MG.applySel = function (A) {
+        if (APP !== "premierepro") { throw new Fail("PR_ONLY"); }
+        var seq = app.project.activeSequence;
+        if (!seq) { throw new Fail("NO_SEQ"); }
+        var clips = MG.selClips(seq), n = 0, warns = [], i, c, mc, nm, Mn, cxf = "";
+        for (i = 0; i < clips.length; i++) {
+            c = clips[i]; mc = MG.mgc(c);
+            if (!mc) { continue; }
+            nm = "";
+            try { nm = String(mc.displayName || c.name || ""); } catch (eN) { nm = ""; }
+            Mn = MG.manByTpl(nm);
+            if (A && A.key && (!Mn || String(Mn.key) !== String(A.key))) { continue; }
+            cxf = MG.applyCx(c, A ? A.writes : null, warns) || cxf;
+            n++;
+        }
+        if (!n) { throw new Fail("PR_CUST_SEL"); }
+        return "OK|" + n + "|" + H.uniq(warns).join(",") + cxf;
+    };
+    // Seçili şablon klibinin değerleri (özellik adı -> metin / renk / sayı): çekmece klibin GERÇEK yazısıyla açılır
+    MG.readSel = function (A) {
+        var seq = app.project.activeSequence, clips, i, j, c, mc, nm, Mn, p, n = 0, pn, raw, o, cv, vals = {};
+        if (!seq) { throw new Fail("NO_SEQ"); }
+        clips = MG.selClips(seq);
+        for (i = 0; i < clips.length; i++) {
+            c = clips[i]; mc = MG.mgc(c);
+            if (!mc) { continue; }
+            try { nm = String(mc.displayName || c.name || ""); } catch (eN) { nm = ""; }
+            Mn = MG.manByTpl(nm);
+            if (A && A.key && (!Mn || String(Mn.key) !== String(A.key))) { continue; }
+            try { n = mc.properties.numItems; } catch (eP) { n = 0; }
+            for (j = 0; j < n; j++) {
+                try {
+                    p = mc.properties[j]; pn = String(p.displayName);
+                    var me = MG.manProp(Mn, pn), k = me ? me.k : MG.guess(p, pn);
+                    if (k === "st") { raw = p.getValue(); o = MG.stJSON(raw); vals[pn] = o ? { x: String(o.textEditValue === undefined ? "" : o.textEditValue).replace(/\r\n?/g, "\n"), font: isArr(o.fontEditValue) && o.fontEditValue.length ? String(o.fontEditValue[0]) : "", fs: isArr(o.fontSizeEditValue) && o.fontSizeEditValue.length ? Number(o.fontSizeEditValue[0]) : 0 } : { x: String(raw) }; }
+                    else if (k === "c") { cv = p.getColorValue(); if (isArr(cv) && cv.length >= 3) { var o4 = cv.length >= 4 ? 1 : 0; vals[pn] = "#" + MG.hex2(cv[o4]) + MG.hex2(cv[o4 + 1]) + MG.hex2(cv[o4 + 2]); } }
+                    else if (k === "n") { vals[pn] = Number(p.getValue()); }
+                } catch (eV) { }
+            }
+            return { key: Mn ? String(Mn.key || "") : "", tpl: nm, vals: vals };
+        }
+        throw new Fail("PR_CUST_SEL");
     };
     MG.prWrite = function (W) {
         var ti = MG.prItem(), mc0 = MG.mgc(ti), warns = [];
@@ -2075,6 +2399,9 @@ Moraj.ext("mogrt", function (AE, H) {
             if (op === "pstat") { return "OK|" + MG.str(MG.pstat()); }
             if (op === "place") { return MG.place(A); }
             if (op === "seek") { return MG.seek(); }
+            if (op === "msel") { return "OK|" + MG.str(MG.selMgt()); }
+            if (op === "mapply") { return MG.applySel(A); }
+            if (op === "mread") { return "OK|" + MG.str(MG.readSel(A)); }
             if (op === "err") { return "OK|" + String(MG.lastErr || ""); }
             if (op === "nest") { return MG.nest(A); }
             if (op === "stat") { var S = MG.find(String(A.key || "")).st; return "OK|" + (MG.valid(S) ? "1" : "0") + "|" + MG.desc(S); }
