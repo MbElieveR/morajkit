@@ -728,7 +728,7 @@
       const S = LIB() ? LIB().packScope(K()) : { rows: [] }, hs = info ? info.uset || info.set : null;
       const rows = S.rows.filter((r) => r.cat !== "loc" || !info || (Array.isArray(info.loc) && info.loc.indexOf(r.id) >= 0));
       const have = hs ? rows.filter((r) => hs.has(key(r.cat, r.id))).length : 0;
-      const res = st.resume && !st.busy && (st.resume.active || (st.resume.crashed || []).length) ? `<p class="mgt-msg mgt-resume">${esc(m.resumeNote(have, rows.length))}</p>` : "";
+      const res = st.resume && !st.busy && ((st.resume.active && have < rows.length) || (st.resume.crashed || []).length) ?`<p class="mgt-msg mgt-resume">${esc(m.resumeNote(have, rows.length))}</p>` : "";
       const rk = st.busy ? [] : retryKeys();
       const retryBtn = rk.length ? `<button class="btn ghost" id="mgtRetry" title="${esc(m.retryT || "")}">${esc((m.retry || "Çökenleri tekrar dene") + " (" + rk.length + ")")}</button>` : "";
       box.innerHTML = `<div class="mgt">

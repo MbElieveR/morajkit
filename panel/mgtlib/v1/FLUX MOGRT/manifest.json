@@ -4,15 +4,333 @@
  "free": true,
  "items": [
   {
-   "key": "text_grow",
-   "file": "Yazilar/Kutusuz/text_grow.mogrt",
-   "meta": "_flux/text_grow.json",
+   "key": "text_approach",
+   "file": "Yazilar/Kutusuz/text_approach.mogrt",
+   "meta": "_flux/text_approach.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_approach_box",
+   "file": "Yazilar/Kutulu/text_approach_box.mogrt",
+   "meta": "_flux/text_approach_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_blur_in",
+   "file": "Yazilar/Kutusuz/text_blur_in.mogrt",
+   "meta": "_flux/text_blur_in.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_blur_in_box",
+   "file": "Yazilar/Kutulu/text_blur_in_box.mogrt",
+   "meta": "_flux/text_blur_in_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_cine_title",
+   "file": "Yazilar/Kutusuz/text_cine_title.mogrt",
+   "meta": "_flux/text_cine_title.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_cine_title_box",
+   "file": "Yazilar/Kutulu/text_cine_title_box.mogrt",
+   "meta": "_flux/text_cine_title_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_cine_zoom",
+   "file": "Yazilar/Kutusuz/text_cine_zoom.mogrt",
+   "meta": "_flux/text_cine_zoom.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_cine_zoom_box",
+   "file": "Yazilar/Kutulu/text_cine_zoom_box.mogrt",
+   "meta": "_flux/text_cine_zoom_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_drift_in",
+   "file": "Yazilar/Kutusuz/text_drift_in.mogrt",
+   "meta": "_flux/text_drift_in.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_drift_in_box",
+   "file": "Yazilar/Kutulu/text_drift_in_box.mogrt",
+   "meta": "_flux/text_drift_in_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_drop_in",
+   "file": "Yazilar/Kutusuz/text_drop_in.mogrt",
+   "meta": "_flux/text_drop_in.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_drop_in_box",
+   "file": "Yazilar/Kutulu/text_drop_in_box.mogrt",
+   "meta": "_flux/text_drop_in_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_echo_zoom",
+   "file": "Yazilar/Kutusuz/text_echo_zoom.mogrt",
+   "meta": "_flux/text_echo_zoom.json",
    "status": "ok"
   },
   {
    "key": "text_fade_up",
    "file": "Yazilar/Kutusuz/text_fade_up.mogrt",
    "meta": "_flux/text_fade_up.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_fade_up_box",
+   "file": "Yazilar/Kutulu/text_fade_up_box.mogrt",
+   "meta": "_flux/text_fade_up_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_flash_in",
+   "file": "Yazilar/Kutusuz/text_flash_in.mogrt",
+   "meta": "_flux/text_flash_in.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_flash_in_box",
+   "file": "Yazilar/Kutulu/text_flash_in_box.mogrt",
+   "meta": "_flux/text_flash_in_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_flicker_in",
+   "file": "Yazilar/Kutusuz/text_flicker_in.mogrt",
+   "meta": "_flux/text_flicker_in.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_flicker_in_box",
+   "file": "Yazilar/Kutulu/text_flicker_in_box.mogrt",
+   "meta": "_flux/text_flicker_in_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_focus_in",
+   "file": "Yazilar/Kutusuz/text_focus_in.mogrt",
+   "meta": "_flux/text_focus_in.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_focus_in_box",
+   "file": "Yazilar/Kutulu/text_focus_in_box.mogrt",
+   "meta": "_flux/text_focus_in_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_glitch",
+   "file": "Yazilar/Kutusuz/text_glitch.mogrt",
+   "meta": "_flux/text_glitch.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_glitch_box",
+   "file": "Yazilar/Kutulu/text_glitch_box.mogrt",
+   "meta": "_flux/text_glitch_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_grow",
+   "file": "Yazilar/Kutusuz/text_grow.mogrt",
+   "meta": "_flux/text_grow.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_grow_box",
+   "file": "Yazilar/Kutulu/text_grow_box.mogrt",
+   "meta": "_flux/text_grow_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_light_sweep",
+   "file": "Yazilar/Kutusuz/text_light_sweep.mogrt",
+   "meta": "_flux/text_light_sweep.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_light_sweep_box",
+   "file": "Yazilar/Kutulu/text_light_sweep_box.mogrt",
+   "meta": "_flux/text_light_sweep_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_mask_reveal",
+   "file": "Yazilar/Kutusuz/text_mask_reveal.mogrt",
+   "meta": "_flux/text_mask_reveal.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_mask_reveal_box",
+   "file": "Yazilar/Kutulu/text_mask_reveal_box.mogrt",
+   "meta": "_flux/text_mask_reveal_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_pop",
+   "file": "Yazilar/Kutusuz/text_pop.mogrt",
+   "meta": "_flux/text_pop.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_pop_box",
+   "file": "Yazilar/Kutulu/text_pop_box.mogrt",
+   "meta": "_flux/text_pop_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_rack_focus",
+   "file": "Yazilar/Kutusuz/text_rack_focus.mogrt",
+   "meta": "_flux/text_rack_focus.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_rack_focus_box",
+   "file": "Yazilar/Kutulu/text_rack_focus_box.mogrt",
+   "meta": "_flux/text_rack_focus_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_random",
+   "file": "Yazilar/Kutusuz/text_random.mogrt",
+   "meta": "_flux/text_random.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_random_box",
+   "file": "Yazilar/Kutulu/text_random_box.mogrt",
+   "meta": "_flux/text_random_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_rise_line",
+   "file": "Yazilar/Kutusuz/text_rise_line.mogrt",
+   "meta": "_flux/text_rise_line.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_rise_line_box",
+   "file": "Yazilar/Kutulu/text_rise_line_box.mogrt",
+   "meta": "_flux/text_rise_line_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_rise_up",
+   "file": "Yazilar/Kutusuz/text_rise_up.mogrt",
+   "meta": "_flux/text_rise_up.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_rise_up_box",
+   "file": "Yazilar/Kutulu/text_rise_up_box.mogrt",
+   "meta": "_flux/text_rise_up_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_shadow_reveal",
+   "file": "Yazilar/Kutusuz/text_shadow_reveal.mogrt",
+   "meta": "_flux/text_shadow_reveal.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_shadow_reveal_box",
+   "file": "Yazilar/Kutulu/text_shadow_reveal_box.mogrt",
+   "meta": "_flux/text_shadow_reveal_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_slam_in",
+   "file": "Yazilar/Kutusuz/text_slam_in.mogrt",
+   "meta": "_flux/text_slam_in.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_slam_in_box",
+   "file": "Yazilar/Kutulu/text_slam_in_box.mogrt",
+   "meta": "_flux/text_slam_in_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_slide_in",
+   "file": "Yazilar/Kutusuz/text_slide_in.mogrt",
+   "meta": "_flux/text_slide_in.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_slide_in_box",
+   "file": "Yazilar/Kutulu/text_slide_in_box.mogrt",
+   "meta": "_flux/text_slide_in_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_spin_in",
+   "file": "Yazilar/Kutusuz/text_spin_in.mogrt",
+   "meta": "_flux/text_spin_in.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_spin_in_box",
+   "file": "Yazilar/Kutulu/text_spin_in_box.mogrt",
+   "meta": "_flux/text_spin_in_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_swift_slide",
+   "file": "Yazilar/Kutusuz/text_swift_slide.mogrt",
+   "meta": "_flux/text_swift_slide.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_swift_slide_box",
+   "file": "Yazilar/Kutulu/text_swift_slide_box.mogrt",
+   "meta": "_flux/text_swift_slide_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_tilt_in",
+   "file": "Yazilar/Kutusuz/text_tilt_in.mogrt",
+   "meta": "_flux/text_tilt_in.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_tilt_in_box",
+   "file": "Yazilar/Kutulu/text_tilt_in_box.mogrt",
+   "meta": "_flux/text_tilt_in_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_tracking",
+   "file": "Yazilar/Kutusuz/text_tracking.mogrt",
+   "meta": "_flux/text_tracking.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_tracking_box",
+   "file": "Yazilar/Kutulu/text_tracking_box.mogrt",
+   "meta": "_flux/text_tracking_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_ty_accent",
+   "file": "Yazilar/Tipografi Setleri/text_ty_accent.mogrt",
+   "meta": "_flux/text_ty_accent.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_ty_divider",
+   "file": "Yazilar/Tipografi Setleri/text_ty_divider.mogrt",
+   "meta": "_flux/text_ty_divider.json",
    "status": "ok"
   },
   {
@@ -28,27 +346,15 @@
    "status": "ok"
   },
   {
+   "key": "text_ty_legacy",
+   "file": "Yazilar/Tipografi Setleri/text_ty_legacy.mogrt",
+   "meta": "_flux/text_ty_legacy.json",
+   "status": "ok"
+  },
+  {
    "key": "text_ty_number",
    "file": "Yazilar/Tipografi Setleri/text_ty_number.mogrt",
    "meta": "_flux/text_ty_number.json",
-   "status": "ok"
-  },
-  {
-   "key": "text_ty_underline",
-   "file": "Yazilar/Tipografi Setleri/text_ty_underline.mogrt",
-   "meta": "_flux/text_ty_underline.json",
-   "status": "ok"
-  },
-  {
-   "key": "text_ty_divider",
-   "file": "Yazilar/Tipografi Setleri/text_ty_divider.mogrt",
-   "meta": "_flux/text_ty_divider.json",
-   "status": "ok"
-  },
-  {
-   "key": "text_ty_tracking",
-   "file": "Yazilar/Tipografi Setleri/text_ty_tracking.mogrt",
-   "meta": "_flux/text_ty_tracking.json",
    "status": "ok"
   },
   {
@@ -58,15 +364,39 @@
    "status": "ok"
   },
   {
-   "key": "text_ty_accent",
-   "file": "Yazilar/Tipografi Setleri/text_ty_accent.mogrt",
-   "meta": "_flux/text_ty_accent.json",
+   "key": "text_ty_tracking",
+   "file": "Yazilar/Tipografi Setleri/text_ty_tracking.mogrt",
+   "meta": "_flux/text_ty_tracking.json",
    "status": "ok"
   },
   {
-   "key": "text_ty_legacy",
-   "file": "Yazilar/Tipografi Setleri/text_ty_legacy.mogrt",
-   "meta": "_flux/text_ty_legacy.json",
+   "key": "text_ty_underline",
+   "file": "Yazilar/Tipografi Setleri/text_ty_underline.mogrt",
+   "meta": "_flux/text_ty_underline.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_typewriter",
+   "file": "Yazilar/Kutusuz/text_typewriter.mogrt",
+   "meta": "_flux/text_typewriter.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_typewriter_box",
+   "file": "Yazilar/Kutulu/text_typewriter_box.mogrt",
+   "meta": "_flux/text_typewriter_box.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_word_slide",
+   "file": "Yazilar/Kutusuz/text_word_slide.mogrt",
+   "meta": "_flux/text_word_slide.json",
+   "status": "ok"
+  },
+  {
+   "key": "text_word_slide_box",
+   "file": "Yazilar/Kutulu/text_word_slide_box.mogrt",
+   "meta": "_flux/text_word_slide_box.json",
    "status": "ok"
   }
  ]
