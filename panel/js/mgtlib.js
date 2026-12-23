@@ -434,6 +434,66 @@
     }
     return r;
   }
+  // v5.9.6 mgtfont: capParams yazı girdisi TEK biçim parçasına (style run) indirgenir. Premiere'in Kaynak Metin JSON'u
+  //   (capParams ile aynı şekil): {textEditValue, fontEditValue: [PS], fontSizeEditValue: [n], fontFSBoldValue: [b], …,
+  //   fontTextRunLength: [uzunluk], capPropTextRunCount: n}. Birden çok parça (karakter başına farklı font / boyut) olursa
+  //   Premiere yazı tipi seçicisini "karışık" sayar; yazı tipi yazımı yalnız ilk parçaya gider. Dize fontEditValue diziye
+  //   çevrilir, eksik biçim dizileri tamamlanır. Dönüş: değişti mi.
+  const RUN_KEYS = ["fontEditValue", "fontSizeEditValue", "fontFSBoldValue", "fontFSItalicValue", "fontFSAllCapsValue", "fontFSSmallCapsValue"];
+  function oneRun(c, f) {
+    if (!c || typeof c !== "object" || c.capPropType !== 0) return false;
+    const before = JSON.stringify(c);
+    const txt = typeof c.textEditValue === "string" ? c.textEditValue : (typeof c.capPropDefault === "string" ? c.capPropDefault : "");
+    if (typeof c.fontEditValue === "string") c.fontEditValue = [c.fontEditValue];
+    if (!Array.isArray(c.fontEditValue) && f && f.font) c.fontEditValue = [String(f.font)];
+    if (Array.isArray(c.fontEditValue) && c.fontEditValue.length) {
+      const def = { fontSizeEditValue: Number(f && f.fs) > 0 ? Number(f.fs) : 100, fontFSBoldValue: false, fontFSItalicValue: false, fontFSAllCapsValue: false, fontFSSmallCapsValue: false };
+      for (const k of RUN_KEYS) {
+        let v = c[k];
+        if (v === undefined || v === null) { if (k in def) c[k] = [def[k]]; continue; }
+        if (!Array.isArray(v)) v = [v];
+        if (v.length > 1) v = [v[0]];
+        c[k] = v;
+      }
+      if (Array.isArray(c.fontTextRunLength) ? c.fontTextRunLength.length !== 1 || Number(c.fontTextRunLength[0]) !== txt.length : true) c.fontTextRunLength = [txt.length];
+      if (c.capPropTextRunCount !== 1) c.capPropTextRunCount = 1;
+    }
+    return JSON.stringify(c) !== before;
+  }
+  // v5.9.6 mgtfont: önbellekteki TEK şablonu yerinde yamar (paket sonrası AE paneli + Premiere güvenlik ağı aynı yolu kullanır).
+  //   fs: Node fs (readFileSync / writeFileSync / renameSync), inflateRaw: zlib.inflateRawSync. Sıra: .json (fe >= 2 ise iş yok)
+  //   -> .mogrt patchFonts (font bayrakları + sıra + Tümü Büyük Harf kapalı + tek biçim parçası) -> geçici dosyaya yaz + yeniden
+  //   adlandır (Premiere yarım dosya görmesin) -> .json fe = 2. Dönüş {ok, why ("had" | "patched" | "same" | "notext" |
+  //   "nojson" | "nomogrt" | "<patchFonts sebebi>" | "write:<hata>"), R}
+  function patchFile(fs, inflateRaw, mogrtPath, jsonPath, o) {
+    o = o || {};
+    let man = null, d = null;
+    try { man = jparse(fs.readFileSync(jsonPath)); } catch (e) { man = null; }
+    if (!man || typeof man !== "object") return { ok: false, why: "nojson" };
+    if ((Number(man.fe) || 0) >= 2 && !o.force) return { ok: true, why: "had", man };
+    try { d = u8(fs.readFileSync(mogrtPath)); } catch (e) { d = null; }
+    if (!d) return { ok: false, why: "nomogrt", man };
+    const fonts = {};
+    (man.props || []).forEach((q) => { if (q && q.k === "st" && q.font) fonts[q.n] = { font: q.font, fs: q.fs }; });
+    let R = null;
+    try { R = patchFonts(d, inflateRaw, { fonts, order: (man.props || []).map((q) => q && q.n).filter(Boolean), caps: man.caps === true }); } catch (e) { return { ok: false, why: "ex:" + ((e && e.message) || e), man }; }
+    if (!R.data && R.why !== "same" && R.why !== "notext") return { ok: false, why: R.why || "patch", man, R };
+    if (R.data) {
+      const tmp = mogrtPath + ".fe.tmp";
+      try {
+        fs.writeFileSync(tmp, R.data);
+        let mv = false;
+        if (typeof fs.renameSync === "function") { try { fs.renameSync(tmp, mogrtPath); mv = true; } catch (x) { mv = false; } }
+        if (!mv) { fs.writeFileSync(mogrtPath, R.data); try { if (typeof fs.unlinkSync === "function") fs.unlinkSync(tmp); } catch (x) { } }
+      } catch (e) {
+        try { if (typeof fs.unlinkSync === "function") fs.unlinkSync(tmp); } catch (x) { }
+        return { ok: false, why: "write:" + ((e && (e.code || e.message)) || e), man, R };
+      }
+    }
+    man.fe = 2;
+    try { fs.writeFileSync(jsonPath, JSON.stringify(man)); } catch (e) { return { ok: false, why: "write:" + ((e && (e.code || e.message)) || e), man, R }; }
+    return { ok: true, why: R.data ? "patched" : R.why, man, R, data: R.data || d };
+  }
   // ---- Font düzenleme bayrakları (NEEDS REAL-PR CHECK: definition.json şeması Adobe'de belgelenmemiştir) ----
   // Kanıt: Premiere'de AE şablonunun Kaynak Metin değeri JSON'unda capPropFontEdit / capPropFontSizeEdit + fontEditValue /
   // fontSizeEditValue alanları (jsx/mogrt.jsx MG.readClip), topluluk örneklerinde definition.json "fonteditinfo" bloğu.
@@ -445,7 +505,7 @@
   //    Dönüş: {data (yeni zip) | null, set, ins, caps, ord, texts, why}
   function patchFonts(data, inflateRaw, opts) {
     opts = opts || {};
-    const I = mogrtInfo(data, inflateRaw), R = { data: null, set: 0, ins: 0, caps: 0, ord: 0, texts: 0, why: "" };
+    const I = mogrtInfo(data, inflateRaw), R = { data: null, set: 0, ins: 0, caps: 0, ord: 0, run: 0, texts: 0, why: "" };
     if (!I.ok) { R.why = I.why; return R; }
     const fonts = opts.fonts || {}, AC = /^fontFS(AllCaps|SmallCaps)Value$/, wantCaps = opts.caps === true;
     const arrays = ctlArrays(I.def);
@@ -453,6 +513,7 @@
       for (const c of C) {
         if (!isTextCtl(c)) continue;
         R.texts++;
+        if ("capPropType" in c && oneRun(c, fonts[ctlName(c)])) R.run++;
         let has = false;
         const walk = (v, d) => {
           if (!v || typeof v !== "object" || d > 4) return;
@@ -494,7 +555,7 @@
         if (C.map(ctlName).join("\u0001") !== before) R.ord++;
       }
     }
-    if (!R.set && !R.ins && !R.caps && !R.ord) { R.why = R.texts ? "same" : "notext"; return R; }
+    if (!R.set && !R.ins && !R.caps && !R.ord && !R.run) { R.why = R.texts ? "same" : "notext"; return R; }
     const out = I.ents.map((e) => (e.dir ? { name: e.name, data: new Uint8Array(0) } : defName(e.name) ? { name: e.name, data: utf8(JSON.stringify(I.def)) } : { name: e.name, data: e.data }));
     R.data = zipWrite(out);
     return R;
@@ -596,7 +657,8 @@
   }
   const api = { zipWrite, zipRead, crc32, okName, isMogrt, packDir, unpackTo, mapCx, decide, missCount, NAMES, ZipErr,
     PACK, ascii, packScope, keyOf, zipPathOf, mogrtInfo, defControls, fontFlags, patchFonts, verifyMogrt, packLibrary, findManifest, // v5.8 mgtpack
-    packEntries, writeTree, deskDir }; // v5.9.2 mgtpack3
+    packEntries, writeTree, deskDir, // v5.9.2 mgtpack3
+    oneRun, patchFile }; // v5.9.6 mgtfont
   root.FluxMgtLib = api;
   if (typeof module === "object" && module && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -200,9 +200,20 @@ Moraj.ext("mogrt", function (AE, H) {
         return b + "/" + key + (ext || ".mogrt");
     };
     // Yerleştirilecek dosya: geçerli kullanıcı dosyası -> geçerli paketli dosya -> (ikisi de yoksa) kullanıcı yolu
+    // v5.9.6 mgtfont: .json font yaması düzeyi (fe; 2 = font bayrakları + sıra + büyük harf kapalı); okunamazsa -1
+    MG.feOf = function (path) { var m = path ? MG.manRead(path) : null; return m ? (Number(m.fe) || 0) : -1; };
     MG.find = function (key) {
         var u = MG.path(key), su = MG.stat(u), lp, sl;
-        if (MG.valid(su)) { return { path: u, st: su, lib: false }; }
+        if (MG.valid(su)) {
+            // v5.9.6 mgtfont: önbellek kopyası yamanmamış (fe < 2: font seçici yok, ters sıra) ve paketli kütüphanedeki kopya
+            //   yamalıysa kütüphane seçilir (panel önbelleği yamayabildiyse fe = 2 olur ve önbellek kullanılır)
+            lp = MG.libPath(key);
+            if (lp && MG.feOf(MG.path(key, ".json")) < 2 && MG.feOf(MG.libPath(key, ".json")) >= 2) {
+                sl = MG.stat(lp);
+                if (MG.valid(sl)) { return { path: lp, st: sl, lib: true, ust: su, fe: true }; }
+            }
+            return { path: u, st: su, lib: false };
+        }
         lp = MG.libPath(key);
         if (lp) { sl = MG.stat(lp); if (MG.valid(sl)) { return { path: lp, st: sl, lib: true, ust: su }; } }
         return { path: u, st: su, lib: false };
@@ -1855,6 +1866,10 @@ Moraj.ext("mogrt", function (AE, H) {
         if (key && !MG.valid(st)) {
             var FD = MG.find(key);
             if (FD.lib) { if (st.ex && !st.dir) { MG.drop(key); } path = FD.path; st = FD.st; }
+        } else if (key) {
+            // v5.9.6 mgtfont: geçerli ama yamasız önbellek kopyası + yamalı paketli kopya -> paketli (önbellek SİLİNMEZ)
+            var FD2 = MG.find(key);
+            if (FD2.lib && FD2.fe) { path = FD2.path; st = FD2.st; }
         }
         if (!key || !st.ex) { throw new Fail("MGT_MISSING", key); }
         if (!MG.valid(st)) { MG.drop(key); throw new Fail("MGT_BAD", key + " — " + MG.desc(st)); }
@@ -2153,7 +2168,9 @@ Moraj.ext("mogrt", function (AE, H) {
                         if (me && me.r === "g") { grp("Sayaç", "counter", "counter").f.push(fld({ id: P + "x" + sx, k: "t", r: "g:" + pn, v: tx, one: true })); continue; }
                         var GT = grp(g, "text", "text");
                         GT.f.push(fld({ id: P + "x" + sx, k: "t", r: "x", v: tx }));
-                        if (o.capPropFontEdit && isArr(o.fontEditValue) && o.fontEditValue.length) { GT.f.push(fld({ id: P + "font" + sx, k: "font", r: "font", v: String(o.fontEditValue[0]) })); }
+                        // v5.9.6 mgtfont: font düzenlemesi kapalı (eski / yamanmamış şablon) yazıda da alan gösterilir (lock): yazınca
+                        //   host uyarır (MGT_FONT_LOCK); kullanıcı alanın neden çalışmadığını görür
+                        if (isArr(o.fontEditValue) && o.fontEditValue.length) { GT.f.push(fld({ id: P + "font" + sx, k: "font", r: "font", v: String(o.fontEditValue[0]), lock: o.capPropFontEdit ? undefined : true })); }
                         if (o.capPropFontSizeEdit && isArr(o.fontSizeEditValue) && o.fontSizeEditValue.length) { GT.f.push(fld({ id: P + "fs" + sx, k: "n", r: "fs", v: Number(o.fontSizeEditValue[0]) || 0, min: 1, max: 1296, step: 1, u: "px" })); }
                     } else if (k === "c") {
                         var cv = p.getColorValue();
@@ -2283,9 +2300,17 @@ Moraj.ext("mogrt", function (AE, H) {
             if (p) {
                 try {
                     if (a[2] === "x" || a[2] === "font" || a[2] === "fs" || a[2] === "caps") {
-                        var raw = p.getValue(), o = MG.stJSON(raw);
+                        var raw = p.getValue(), o = MG.stJSON(raw), lock = !!(o && o.capPropFontEdit === false);
                         if (o) { if (MG.stSet(o, a[2], w.v)) { p.setValue(MG.str(o), true); done = true; } }
                         else if (a[2] === "x") { p.setValue(String(w.v), true); done = true; }
+                        // v5.9.6 mgtfont: yazı tipi geri okunur. Premiere kabul etmediyse (şablonda font düzenleme kapalı ya da
+                        //   PostScript adı bu bilgisayarda yok) sessiz kalınmaz: uyarı + alan "uygulanamadı" listesine
+                        if (done && a[2] === "font") {
+                            var o2 = null;
+                            try { o2 = MG.stJSON(p.getValue()); } catch (eRb) { o2 = null; }
+                            if (o2 ? o2.capPropFontEdit === false : lock) { warns.push("MGT_FONT_LOCK"); done = false; }
+                            else if (o2 && isArr(o2.fontEditValue) && o2.fontEditValue.length && String(o2.fontEditValue[0]) !== String(w.v)) { warns.push("MGT_FONT_REJ"); done = false; }
+                        }
                     } else if (a[2] === "c") {
                         var c = AE.rgb(w.v, [1, 1, 1]);
                         p.setColorValue(255, Math.round(c[0] * 255), Math.round(c[1] * 255), Math.round(c[2] * 255), true); done = true;

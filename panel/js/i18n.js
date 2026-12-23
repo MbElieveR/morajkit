@@ -2036,3 +2036,27 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     I.en.mgt.aeHelp += " In Premiere the template arrives at the preview size, centered; the Properties panel edits text, font, size, colour, tracking / leading, opacity and “Layout” (Position, Scale, Rotation, Opacity, Anchor Point).";
   }
 })();
+/* ==== v5.9.6 mgtfont: MOGRT yazı tipi değiştirme uyarıları, paket font yaması raporu ==== */
+(function () {
+  const I = window.I18N; if (!I || !I.tr || !I.en) return;
+  if (I.tr.warns && I.en.warns) {
+    Object.assign(I.tr.warns, {
+      MGT_FONT_LOCK: "Bu klipte yazı tipi değiştirilemiyor: klip eski (font düzenlemesi kapalı) bir şablondan eklenmiş. Klibi silip şablonu yeniden ekle — yeni eklenen şablonlarda yazı tipi açık.",
+      MGT_FONT_REJ: "Premiere yazı tipini kabul etmedi (PostScript adı bu bilgisayarda bulunamadı). Yüklü bir yazı tipi seç.",
+      MGT_FONT_MISS: (n) => "“" + (n || "?") + "” bu bilgisayarda yüklü görünmüyor; Premiere başka bir yazı tipi gösterebilir."
+    });
+    Object.assign(I.en.warns, {
+      MGT_FONT_LOCK: "This clip's font can't be changed: it was added from an older template with font editing off. Delete the clip and add the template again — newly added templates allow font changes.",
+      MGT_FONT_REJ: "Premiere rejected the font (PostScript name not found on this computer). Pick an installed font.",
+      MGT_FONT_MISS: (n) => "“" + (n || "?") + "” doesn't seem to be installed on this computer; Premiere may show a different font."
+    });
+  }
+  if (I.tr.mgt && I.en.mgt) {
+    I.tr.mgt.feFail = (n, why) => n + " şablona font düzenleme yaması yapılamadı" + (why ? " (" + why + ")" : "") + ": Premiere bunları ilk eklemede yeniden yamamayı dener.";
+    I.en.mgt.feFail = (n, why) => "Font-editing patch couldn't be applied to " + n + " template(s)" + (why ? " (" + why + ")" : "") + ": Premiere retries the patch when they are first added.";
+  }
+  if (I.tr.cu && I.en.cu) {
+    I.tr.cu.fontLock = "Bu klibin şablonunda yazı tipi düzenlemesi kapalı: şablonu yeniden ekle.";
+    I.en.cu.fontLock = "Font editing is off in this clip's template: add the template again.";
+  }
+})();

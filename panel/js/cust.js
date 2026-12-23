@@ -107,8 +107,9 @@
     if (f.k === "ro") return `<div class="cu-f cu-col"><span class="cu-l">${lab}</span><p class="cu-ro">${esc(v)}</p></div>`; // prmgt: salt okunur
     if (f.k === "font") {
       const nm = fontName(f);
-      if (!st.d.fontApi) return `<label class="cu-f cu-col"><span class="cu-l">${lab}</span><input class="cu-in cu-ps" data-fid="${id}" data-r="font" type="text" spellcheck="false" placeholder="${esc(u.fontPs)}" value="${esc(v)}"><small class="cu-note">${esc(st.d.pr ? u.fontPr : u.fontApi)}</small></label>`;
-      return `<div class="cu-f cu-col"><span class="cu-l">${lab}</span><button class="cu-font" data-fid="${id}" data-r="font" type="button" title="${esc(v)}"><span style="font-family:${esc(cssFam(f.fam))}">${esc(nm)}</span><svg viewBox="0 0 20 20"><path d="m6 8 4 4 4-4"/></svg></button></div>`;
+      const lk = f.lock ? `<small class="cu-note cu-lock">${esc(u.fontLock || "")}</small>` : ""; // v5.9.6 mgtfont
+      if (!st.d.fontApi && !prFonts()) return `<label class="cu-f cu-col"><span class="cu-l">${lab}</span><input class="cu-in cu-ps" data-fid="${id}" data-r="font" type="text" spellcheck="false" placeholder="${esc(u.fontPs)}" value="${esc(v)}"><small class="cu-note">${esc(st.d.pr ? u.fontPr : u.fontApi)}</small></label>`;
+      return `<div class="cu-f cu-col"><span class="cu-l">${lab}</span><button class="cu-font" data-fid="${id}" data-r="font" type="button" title="${esc(v)}"><span style="font-family:${esc(cssFam(f.fam))}">${esc(nm)}</span><svg viewBox="0 0 20 20"><path d="m6 8 4 4 4-4"/></svg></button>${lk}</div>`;
     }
     if (f.k === "c") {
       const hx = String(v || "#000000").toUpperCase();
@@ -227,10 +228,23 @@
   document.addEventListener("pointerup", endDrag); document.addEventListener("pointercancel", endDrag);
 
   // ---------------- Font listesi (aramalı) ----------------
+  // v5.9.6 mgtfont: Premiere'de ExtendScript font listesi yok -> Premiere Özelleştir'in (js/prcust.js) sistem font listesi
+  //   (Node ile font dosyalarının ad tablosu). Değer PostScript adı (Premiere şablon yazısı yalnız PS adını uygular).
+  const prFonts = () => { try { const C = window.FluxPrCust; return !!(st.d && st.d.pr && C && typeof C.fonts === "function"); } catch (e) { return false; } };
+  async function prFontList() {
+    const C = window.FluxPrCust, out = [], seen = {};
+    const add = (ps, fam, sty) => { if (!ps || seen[ps]) return; seen[ps] = 1; out.push([ps, fam, sty]); };
+    (C.HAK || []).forEach((x) => add("ZTHakimi-" + x[0], "ZT Hakimi", x[0]));
+    let sys = [];
+    try { sys = (await C.fonts()) || []; } catch (e) { sys = []; }
+    sys.forEach((x) => add(x[5] || (C.psOf ? C.psOf(x[0]) : "") || x[0], x[1], x[2]));
+    return out;
+  }
   async function fonts() {
     if (st.fonts) return st.fonts;
     if (!st.fontsP) st.fontsP = (async () => {
       const H = host(); let a = [];
+      if (prFonts()) { try { a = await prFontList(); } catch (e) { a = []; } st.fonts = a; return a; }
       try { const r = String(await H.evalScript("Moraj.cust('fonts')") || ""); if (r.indexOf("OK|") === 0) a = JSON.parse(r.slice(3)); } catch (e) { a = []; }
       a.sort((x, y) => (x[1] + " " + x[2]).localeCompare(y[1] + " " + y[2], "tr"));
       st.fonts = a; return a;
@@ -257,6 +271,9 @@
       const q = inp.value.trim().toLocaleLowerCase("tr");
       const hit = (q ? all.filter((x) => (x[1] + " " + x[2] + " " + x[0]).toLocaleLowerCase("tr").indexOf(q) >= 0) : all).slice(0, 250);
       list.innerHTML = hit.length ? hit.map((x) => `<button type="button" data-ps="${esc(x[0])}" class="${x[0] === cur ? "on" : ""}"><b style="font-family:${esc(cssFam(x[1]))}">${esc(x[1])}</b><small>${esc(x[2])}</small></button>`).join("") : `<p class="cu-note">${esc(all.length ? u.fontNone : u.fontApi)}</p>`;
+      // v5.9.6 mgtfont: Premiere'de listede olmayan font (ör. yeni etkinleştirilmiş) PostScript adıyla elle yazılabilir
+      const typed = inp.value.trim();
+      if (st.d && st.d.pr && typed && !/\s/.test(typed) && !all.some((x) => x[0] === typed)) list.innerHTML += `<button type="button" data-ps="${esc(typed)}"><b>${esc(typed)}</b><small>${esc(u.fontPs || "PostScript")}</small></button>`;
       const on = $("button.on", list); if (on && !q) on.scrollIntoView({ block: "center" });
     };
     draw();

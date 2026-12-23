@@ -589,6 +589,9 @@
         else if (depth < 3 && !/\./.test(n)) { try { if (fs.statSync(p).isDirectory()) walk(p, depth + 1); } catch (e) { } }
       });
     };
+    // v5.9.6 mgtfont: Adobe Fonts (Creative Cloud ile etkinleştirilen) yazı tipleri de listelenir (gizli ".r" / "r" klasörü)
+    if (plat === "win32") dirs.push((env.APPDATA || (home + "\\AppData\\Roaming")) + "\\Adobe\\CoreSync\\plugins\\livetype\\r");
+    else if (plat === "darwin") dirs.push(home + "/Library/Application Support/Adobe/CoreSync/plugins/livetype/.r");
     dirs.forEach((d) => walk(d, 0));
     const seen = {}, out = [];
     for (let i = 0; i < files.length && i < 4000; i++) {
@@ -601,10 +604,24 @@
     return out;
   }
   // v5.9.4 mgtq: çekmece değeri ("Aile-Stil") -> PostScript adı (Premiere şablonu yazı tipini yalnız PS adıyla uygular)
+  // v5.9.6 mgtfont: listede PS adı yoksa (ad tablosunda 6 yok) aile + stilden tahmin ("Open Sans" + "Semibold Italic" ->
+  //   "OpenSans-SemiboldItalic"); liste henüz yüklenmediyse ve değer boşluk içeren "Aile-Stil" ise aynı tahmin. Boşluksuz değer
+  //   (zaten PS adı / elle yazılmış) olduğu gibi kalır (mapCx boş dönüşte değeri kullanır).
+  const psGuess = (fam, sty) => { const a = String(fam || "").replace(/\s+/g, ""), b = String(sty || "").replace(/\s+/g, ""); return a ? a + (b ? "-" + b : "") : ""; };
   function psOf(v) {
     const s = String(v || ""); if (!s || /^(?:ZT)?Hakimi/i.test(s)) return "";
     const f = (st.fonts || []).find((x) => x[0] === s) || (st.fonts || []).find((x) => x[5] === s);
-    return f && f[5] ? f[5] : "";
+    if (f) return f[5] || psGuess(f[1], f[2]);
+    if (!/\s/.test(s)) return "";
+    const i = s.indexOf("-");
+    return i > 0 ? psGuess(s.slice(0, i), s.slice(i + 1)) : s.replace(/\s+/g, "");
+  }
+  // Yazı tipi bu bilgisayarda var mı: true / false; liste yüklenmediyse ya da boşsa undefined (uyarı verilmez)
+  function fontKnown(v) {
+    const s = String(v || ""); if (!s) return undefined;
+    if (/^(?:ZT)?Hakimi/i.test(s)) return true;
+    if (!st.fonts || !st.fonts.length) return undefined;
+    return st.fonts.some((x) => x[0] === s || x[5] === s);
   }
   // tersi: klipteki PS adı -> çekmece değeri
   function fontVal(ps) {
@@ -732,5 +749,6 @@
   try { st.live = localStorage.getItem(SK + ".live") !== "0"; } catch (e) { st.live = true; }
 
   window.FluxPrCust = { open, close, can, attach, openSelected, getCol, setCol, refresh: info, isOpen: () => st.open, _st: st, _fieldsOf: fieldsOf, _sysFonts: sysFonts,
-    psOf, fontVal, applyM, openMgt, _cxFromClip: cxFromClip }; // v5.9.4 mgtq
+    psOf, fontVal, applyM, openMgt, _cxFromClip: cxFromClip, // v5.9.4 mgtq
+    fonts, fontKnown, HAK }; // v5.9.6 mgtfont
 })();

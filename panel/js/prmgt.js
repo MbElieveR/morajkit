@@ -64,7 +64,9 @@
       // v5.6: set = iki kökün birleşimi (Premiere araması), uset = kullanıcı önbelleği (AE üretimi / paketleme), lset = paketli
       o.uset = new Set(Array.isArray(o.ukeys) ? o.ukeys : (o.keys || [])); o.lset = new Set(o.lkeys || []);
       o.set = new Set((o.keys || []).concat(Array.from(o.lset)));
-      st.info = o; st.t = Date.now(); return o;
+      st.info = o; st.t = Date.now();
+      if (isPR && !st.swept) { st.swept = true; setTimeout(() => { sweep().catch(() => { }); }, 1200); } // v5.9.6 mgtfont
+      return o;
     } catch (e) { st.info = null; return null; }
   }
   async function seqInfo() {
@@ -164,7 +166,8 @@
     return "";
   }
   // v5.6: anahtarın dosyası — kullanıcı önbelleği öncelikli, yoksa paketli kütüphane
-  const fileOf = (k) => (!k || !st.info ? "" : (st.info.uset && st.info.uset.has(k)) || !st.info.lib || !(st.info.lset && st.info.lset.has(k)) ? st.info.dir + "/" + k + ".mogrt" : st.info.lib + "/" + k + ".mogrt");
+  // v5.9.6 mgtfont: önbellek kopyası yamanamadıysa (feSeen) ve paketli kütüphanede varsa kütüphane (host MG.find ile aynı karar)
+  const fileOf = (k) => (!k || !st.info ? "" : ((st.info.uset && st.info.uset.has(k)) && !(feSeen[k] && !feSeen[k].ok && st.info.lib && st.info.lset && st.info.lset.has(k))) || !st.info.lib || !(st.info.lset && st.info.lset.has(k)) ? st.info.dir + "/" + k + ".mogrt" : st.info.lib + "/" + k + ".mogrt");
   function pathSync(cat, id) {
     if (!st.info) return "";
     const q = st.seq || { w: 1920, h: 1080 }, k = pick(cat, id, q.w, q.h);
@@ -184,6 +187,7 @@
     // v5.9: şablon hiç yoksa ve After Effects açıksa bir kez boyuttan bağımsız üretilir (BridgeTalk); eski boyutlu şablon varsa o kullanılır
     if (!k && info.bt) { const b = await btBuild(cat, id, onMsg); if (b) k = b; }
     if (k) {
+      feFix(k); // v5.9.6 mgtfont: yamanmamış önbellek şablonu eklemeden ÖNCE yamanır
       let r = await placeKey(k);
       // Bozuk önbellek dosyası silindi (MGT_BAD): AE açıksa bir kez yeniden üretilir
       if (/^ERR\|MGT_BAD\|/.test(r) && info.bt) { const b = await btBuild(cat, id, onMsg); if (b) r = await placeKey(b); }
@@ -246,6 +250,8 @@
     const k = pick(cat, vid(cat, id, P), I.w, I.h);
     if (!k) return {};
     if (onMsg) onMsg(m.placing || "");
+    feFix(k); // v5.9.6 mgtfont
+    await fontsReady(P && P.cx);
     let man = null;
     try { const r0 = String(await H().evalScript(`Moraj.mgt('man', ${JSON.stringify({ key: k, ext: extP() })})`) || ""); if (/^OK\|/.test(r0)) man = JSON.parse(r0.slice(3)); } catch (e) { man = null; }
     let F = fields;
@@ -261,6 +267,7 @@
       const n = LIB() ? LIB().missCount(mp.miss, fails) : mp.miss.length;
       const w = (q[2] || "").split(",").filter(Boolean);
       if (n > 0) w.push("MGT_CX_PART:" + n);
+      fontMiss((P && P.cx) || {}).forEach((x) => { if (w.indexOf(x) < 0) w.push(x); }); // v5.9.6 mgtfont
       mark();
       return { res: "OK|" + (q[1] || "1") + "|" + w.join(","), key: k, miss: n, writes: mp.w.length };
     }
@@ -270,6 +277,71 @@
 
   // v5.9.4 mgtq: yazı tipi değeri -> PostScript adı (Özelleştir'in sistem font listesi; Hakimi değerleri zaten PS adı)
   const psName = (v) => { try { const C = window.FluxPrCust; return C && C.psOf ? C.psOf(v) : ""; } catch (e) { return ""; } };
+  // v5.9.6 mgtfont: font eşlemesinden ÖNCE sistem font listesi yüklenmiş olmalı (yoksa psOf boş döner ve "Aile-Stil" yazılırdı;
+  //   Premiere yalnız PostScript adını uygular). Eklemeden önce (placeCx) ve seçili klibe (applySel) uygularken beklenir.
+  const isSysFont = (v) => !!v && typeof v === "string" && !/^(?:ZT)?Hakimi/i.test(v) && !/^#[0-9A-Fa-f]{6}$/.test(v);
+  async function fontsReady(cx) {
+    const C = window.FluxPrCust;
+    if (!C || typeof C.fonts !== "function" || !cx || typeof cx !== "object") return;
+    if (!Object.keys(cx).some((k) => /^(font|f\d+)$/.test(k) && isSysFont(cx[k]))) return;
+    try { await Promise.race([C.fonts(), sleep(8000)]); } catch (e) { }
+  }
+  // v5.9.6 mgtfont: seçilen sistem yazı tipi bu bilgisayarda yüklü değilse uyarı kodu (Premiere başka fonta düşer ya da reddeder)
+  const fontMiss = (cx) => {
+    const C = window.FluxPrCust;
+    if (!C || typeof C.fontKnown !== "function" || !cx || typeof cx !== "object") return [];
+    return Object.keys(cx).filter((k) => /^(font|f\d+)$/.test(k) && isSysFont(cx[k]) && C.fontKnown(cx[k]) === false).map((k) => "MGT_FONT_MISS:" + String(cx[k]).replace(/[,|]/g, " "));
+  };
+  const addW = (r, codes) => {
+    r = String(r || "");
+    if (!codes || !codes.length || !/^OK\|/.test(r)) return r;
+    const q = r.split("|"); while (q.length < 3) q.push("");
+    const w = (q[2] || "").split(",").filter(Boolean);
+    codes.forEach((c) => { if (w.indexOf(c) < 0) w.push(c); });
+    q[2] = w.join(","); return q.join("|");
+  };
+  // v5.9.6 mgtfont: Premiere güvenlik ağı — kullanıcı önbelleğindeki (After Effects "Paketle" ile üretilmiş) şablon .json'u fe < 2
+  //   ise (font bayrakları kapalı, Tümü Büyük Harf, ters sıra) .mogrt eklenmeden önce yamanır (js/mgtlib.js patchFile). Anahtar
+  //   başına bir kez denenir. Yamanamazsa (yazma izni / kilit) host MG.find paketli kütüphanedeki yamalı kopyayı seçer.
+  const feSeen = {};
+  function feFix(k) {
+    if (!k || !st.info || !st.info.dir || !(st.info.uset && st.info.uset.has(k))) return null;
+    if (feSeen[k]) return feSeen[k];
+    const lib = LIB(), N = io.node();
+    if (!lib || !lib.patchFile || !N) return null;
+    const inf = N.zlib && N.zlib.inflateRawSync ? (u) => N.zlib.inflateRawSync(u) : null;
+    let r = null;
+    try { r = lib.patchFile(N.fs, inf, st.info.dir + "/" + k + ".mogrt", st.info.dir + "/" + k + ".json"); } catch (e) { r = { ok: false, why: "ex:" + ((e && e.message) || e) }; }
+    feSeen[k] = { ok: !!(r && r.ok), why: (r && r.why) || "" };
+    return feSeen[k];
+  }
+  // Premiere paneli açılınca BİR KEZ: önbellekteki fe < 2 şablonlar arka planda yamanır (her dosya arasında arayüze nefes)
+  //   v5.9.6: After Effects "Paketle" sonunda da çağrılır (any = true): satır durumu ne olursa olsun (ör. host çağrısı hata
+  //   döndü ama dosya yazıldı) önbellekte yamasız kalan şablon bırakılmaz.
+  async function sweep(any) {
+    const N = io.node(), lib = LIB();
+    if ((!isPR && !any) || !N || !lib || !lib.patchFile || !st.info || !st.info.dir) return { n: 0, node: !!N };
+    const dir = st.info.dir;
+    let names = [];
+    try { names = N.fs.readdirSync(dir).map(String); } catch (e) { return { n: 0 }; }
+    const have = new Set(names);
+    let n = 0, bad = 0;
+    for (const nm of names) {
+      if (!/^[A-Za-z0-9_\-]+\.json$/.test(nm)) continue;
+      const k = nm.slice(0, -5);
+      if (!have.has(k + ".mogrt") || (feSeen[k] && !any)) continue;
+      if (any) delete feSeen[k];
+      const man = readJ(N.fs, dir + "/" + nm);
+      if (!man || (Number(man.fe) || 0) >= 2 || !Array.isArray(man.props) || !man.props.some((q) => q && q.k === "st")) continue;
+      if (st.info.uset && !st.info.uset.has(k)) st.info.uset.add(k);
+      const r = feFix(k);
+      if (r && r.ok && r.why === "patched") n++; else if (r && !r.ok) bad++;
+      await sleep(0);
+    }
+    if (n) { try { await H().evalScript(`Moraj.mgt('flush', ${JSON.stringify({ ext: extP() })})`); } catch (e) { } }
+    st.sweep = { n, bad, t: Date.now() };
+    return st.sweep;
+  }
   // v5.9.4 mgtq: seçili FLUX şablon klipleri (Premiere) -> [{tpl, key, cat, id}]
   async function selMgt() {
     if (!isPR || !H().evalScript) return [];
@@ -296,9 +368,10 @@
     let F = Array.isArray(fields) ? fields : [];
     const c = Object.assign({}, cx || {});
     if (Array.isArray(only)) { F = F.filter((f) => only.indexOf(f.k) >= 0); Object.keys(c).forEach((x) => { if (only.indexOf(x) < 0) delete c[x]; }); }
+    await fontsReady(c);
     const mp = LIB() ? LIB().mapCx({ cat, id, cx: c, fields: F, man, ps: psName }) : { w: [] };
     if (!mp.w.length) return "OK|0|";
-    return String(await H().evalScript(`Moraj.mgt('mapply', ${JSON.stringify({ key: k, writes: mp.w, ext: extP() })})`) || "");
+    return addW(String(await H().evalScript(`Moraj.mgt('mapply', ${JSON.stringify({ key: k, writes: mp.w, ext: extP() })})`) || ""), fontMiss(c));
   }
 
   // "KOD:sayı" biçimli uyarılar (MGT_CX_PART:3): i18n warns[KOD] işlevse sayıyla çağrılır
@@ -413,25 +486,24 @@
   // verifyMogrt sonucu row.vst ("ok" | "partial" | "missing") + row.miss. Node yoksa doğrulanamaz ("unverified").
   function check(row) {
     const lib = LIB(), N = io.node();
-    if (!lib || !N || !st.info || !st.info.dir || !lib.verifyMogrt) { row.vst = "unverified"; row.miss = []; return false; }
+    // v5.9.6 mgtfont: Node yoksa font yaması da doğrulama da yapılamaz — artık sessizce "tamam" sayılmaz (raporda "node")
+    if (!lib || !N || !st.info || !st.info.dir || !lib.verifyMogrt) { row.vst = "unverified"; row.miss = [N ? "lib" : "node"]; row.fe = N ? "lib" : "node"; return false; }
     const f = st.info.dir + "/" + row.k + ".mogrt", jf = st.info.dir + "/" + row.k + ".json";
     const inf = N.zlib && N.zlib.inflateRawSync ? (u) => N.zlib.inflateRawSync(u) : null;
-    let d = null;
-    try { d = toU8(N.fs.readFileSync(f)); } catch (e) { d = null; }
-    const man = readJ(N.fs, jf);
     // v5.9.4 mgtq (man.fe 2): font bayrakları TÜM denetim dizilerinde (capParams dahil), Tümü Büyük Harf kapalı, Özellikler
-    //   paneli sırası = .json özellik sırası (üst satır önce, "Yerleşim" sonda)
-    if (d && man && (Number(man.fe) || 0) < 2 && pref.fe !== false) {
-      const fonts = {};
-      (man.props || []).forEach((q) => { if (q && q.k === "st" && q.font) fonts[q.n] = { font: q.font, fs: q.fs }; });
-      let R = null;
-      try { R = lib.patchFonts(d, inf, { fonts, order: (man.props || []).map((q) => q && q.n).filter(Boolean), caps: man.caps === true }); } catch (e) { R = null; }
-      if (R && R.data) { try { N.fs.writeFileSync(f, R.data); d = R.data; } catch (e) { R.data = null; } }
-      if (R && (R.data || R.why === "same" || R.why === "notext")) { man.fe = 2; try { N.fs.writeFileSync(jf, JSON.stringify(man)); } catch (e) { } }
-    }
+    //   paneli sırası = .json özellik sırası (üst satır önce, "Yerleşim" sonda). v5.9.6: tek yol js/mgtlib.js patchFile
+    //   (geçici dosya + yeniden adlandırma, tek biçim parçası); sonuç row.fe ("had" | "patched" | sebep) raporda görünür
+    let FE = null;
+    if (pref.fe !== false && lib.patchFile) { try { FE = lib.patchFile(N.fs, inf, f, jf); } catch (e) { FE = { ok: false, why: "ex:" + ((e && e.message) || e) }; } }
+    row.fe = FE ? (FE.ok ? FE.why : "x:" + FE.why) : "";
+    let d = null;
+    if (FE && FE.data) d = toU8(FE.data);
+    else { try { d = toU8(N.fs.readFileSync(f)); } catch (e) { d = null; } }
+    const man = (FE && FE.man) || readJ(N.fs, jf);
     let V;
     try { V = lib.verifyMogrt({ data: d, man, key: row.k, cat: row.cat, inflate: inf, fe: pref.fe !== false }); } catch (e) { V = { st: "missing", miss: ["verify:" + (e && e.message)] }; }
     row.vst = V.st; row.miss = V.miss || [];
+    if (FE && !FE.ok && V.st !== "missing") { row.vst = "partial"; row.miss = row.miss.concat(["fe:" + FE.why]); }
     // v5.9: başka bir FLUX sürümüyle üretilmiş şablon "eski" sayılır (Paketle yeniden üretir)
     if (V.st !== "missing" && man && man.host && st.info.host && String(man.host) !== String(st.info.host)) { row.vst = "stale"; row.miss = ["host:" + man.host]; }
     return row.vst === "ok";
@@ -568,9 +640,13 @@
     st.busy = false; st.prog = null; st.abort = false;
     await list(true);
     try { await H().evalScript(`Moraj.mgt('flush', ${JSON.stringify({ ext: extP() })})`); } catch (e) { }
+    // v5.9.6 mgtfont: önbellekteki TÜM yamasız şablonlar (bu çalışmada hata / çökme sayılan ama dosyası yazılmış olanlar dahil)
+    try { await sweep(true); } catch (e) { }
     // Son doğrulama: paketlenecek her satır
     const done = PL.rows.filter((r) => r.k && (r.st === "built" || r.st === "had"));
     for (const r of done) check(r);
+    // v5.9.6 mgtfont: font yaması yapılamadıysa (Node yok / yazılamadı) raporda açıkça söylenir
+    { const nf = done.filter((r) => r.fe === "node" || /^x:/.test(String(r.fe || ""))).length; if (nf && m.feFail) notes.push(m.feFail(nf, (done.find((r) => r.fe === "node" || /^x:/.test(String(r.fe || ""))) || {}).fe)); }
     for (const r of PL.rows) {
       if (!r.k) continue;
       if (r.st === "err" || r.st === "crash") bad.push(r.nm + " [" + r.k + "]: " + (r.why || m.st[r.st]));
@@ -849,5 +925,6 @@
     buildLib, plan, autoZip, vid, coverText, // v5.7 mgtbatch
     check, packZip, // v5.8 mgtpack
     retryKeys, deskCopy, renderList, // v5.9.2 mgtpack3
-    selMgt, applySel, readSel, manOf, psName }; // v5.9.4 mgtq
+    selMgt, applySel, readSel, manOf, psName, // v5.9.4 mgtq
+    feFix, sweep, fontsReady, _feSeen: feSeen }; // v5.9.6 mgtfont
 })();
