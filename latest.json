@@ -1,8 +1,8 @@
 {
-  "version": "5.9.2",
-  "ref": "cc905086424421cef8f542bfdc8b40997db14c30",
+  "version": "5.9.3",
+  "ref": "eb5155f2c503639c09d6424592295f51e76e5731",
   "notes": {
-    "tr": "Paketle artık sadece yazıları paketler (66 şablon). Kaydet penceresi açılmaz. Her yazı listede tek tek görünür; çöken yazı atlanır, Çökenleri tekrar dene ile yeniden denenir. Sonuç Masaüstünde FLUX-MOGRT klasörüne yazılır.",
-    "en": "Pack now packs texts only (66 templates). No save dialogs. Each text shows in a live list; a crashing item is skipped and can be retried. Output goes to a FLUX-MOGRT folder on the Desktop."
+    "tr": "Premiere: 66 hazır yazı MOGRT şablonu geldi (kutusuz, kutulu, tipografi setleri). AE olmadan eklenir; yazı, font, boyut, renk, konum düzenlenebilir.",
+    "en": "Premiere: 66 ready-made text MOGRT templates (unboxed, boxed, typography sets). Added without AE; text, font, size, color and position are editable."
   }
 }
