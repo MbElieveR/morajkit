@@ -1,8 +1,8 @@
 {
-  "version": "5.10.2",
-  "ref": "68a8ab185715b74d4214b35c98b550d25ebf6c26",
+  "version": "5.11.0",
+  "ref": "154b00299edd91dbf84f642d53110f23c84e0987",
   "notes": {
-    "tr": "Premiere geçişleri: ayar katmanı oluşturmana gerek yok, FLUX sekansın boyutunda kendisi ekler. İki klibi seç, geçişe çift tıkla. Whip Pan, Blur Kayma ve Wipe geçişleri Premiere 26 ve 27 için düzeltildi.",
-    "en": "Premiere transitions: no need to create an adjustment layer, FLUX adds one at your sequence size. Select two clips, double-click a transition. Whip Pan, Blur Slide and Wipes fixed for Premiere 26 and 27."
+    "tr": "Yeni: Premiere için otomatik Türkçe altyazı. Altyazı sekmesini aç, konuşmayı yazıya çevir, düzelt, FLUX yazılarıyla ekle. İlk kullanımda bir kez dosya indirir; ses bilgisayarından çıkmaz.",
+    "en": "New: automatic Turkish subtitles for Premiere. Open the Subtitles tab, transcribe, fix the text, add it as FLUX captions. Downloads its files once on first use; your audio stays on your computer."
   }
 }
