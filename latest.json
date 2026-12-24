@@ -1,8 +1,8 @@
 {
-  "version": "5.9.6",
-  "ref": "ba47125087a6c94eb7a1bf0cea88cf7bfc7edfdb",
+  "version": "5.10.0",
+  "ref": "90393f996736c1013b473b55b7c5ffc0024c8e8a",
   "notes": {
-    "tr": "Premiere MOGRT: font değiştirme düzeltildi. Eski şablon kopyaları Premiere açılınca kendiliğinden onarılır. Özelleştir panelinde sistem fontlarını gösteren seçici var. Daha önce eklenmiş klipleri silip yeniden ekle.",
-    "en": "Premiere MOGRT: font changing fixed. Old template copies are repaired when Premiere opens. The Customize panel now has a system font picker. Delete and re-add clips placed earlier."
+    "tr": "Premiere geçişleri artık kesmenin üstüne kısa bir ayar katmanı olarak gelir, kliplerine dokunmaz ve her sekans boyutuna uyar. Yan yana iki klibi seç, geçişe tıkla. Projede ayar katmanı yoksa bir kez File > New > Adjustment Layer ile oluştur.",
+    "en": "Premiere transitions now land on the cut as a short adjustment layer, leave your clips alone and fit any sequence size. Select two adjacent clips, click a transition. If the project has no adjustment layer, create one once with File > New > Adjustment Layer."
   }
 }
