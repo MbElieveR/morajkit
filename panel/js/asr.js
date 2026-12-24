@@ -210,10 +210,12 @@
   }
   const head16 = (samples) => { const h = Buffer.alloc(44), n = samples * 2; h.write("RIFF", 0); h.writeUInt32LE(36 + n, 4); h.write("WAVEfmt ", 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(SR, 24); h.writeUInt32LE(SR * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(n, 40); return h; };
   const pcm = (a) => { const b = Buffer.alloc(a.length * 2); for (let i = 0; i < a.length; i++) { const v = Math.round(a[i] * 32767); b.writeInt16LE(v > 32767 ? 32767 : v < -32768 ? -32768 : v, i * 2); } return b; };
-  async function toWav16(fs, src, dst, ctl) {
+  async function toWav16(fs, src, dst, ctl, cut) { // cut: [başlangıç, bitiş] sn
     const fd = fs.openSync(src, "r"); let fo = null;
     try {
-      const I = wavInfo(fs, fd), RS = Resampler(I.rate), STEP = Math.max(1, Math.floor((1 << 20) / I.align)) * I.align, b = Buffer.alloc(STEP), by = I.bits / 8;
+      const I = wavInfo(fs, fd);
+      if (cut) { const A0 = Math.min(I.bytes, Math.max(0, Math.round(cut[0] * I.rate)) * I.align), B0 = Math.min(I.bytes, Math.round(cut[1] * I.rate) * I.align); I.pos += A0; I.bytes = Math.max(0, B0 - A0); }
+      const RS = Resampler(I.rate), STEP = Math.max(1, Math.floor((1 << 20) / I.align)) * I.align, b = Buffer.alloc(STEP), by = I.bits / 8;
       fo = fs.openSync(dst, "w"); fs.writeSync(fo, head16(0), 0, 44, 0);
       let p = 0, n = 0, pos = 44, peak = 0;
       const put = (a) => { if (!a.length) return; for (let i = 0; i < a.length; i++) { const v = Math.abs(a[i]); if (v > peak) peak = v; } const o = pcm(a); fs.writeSync(fo, o, 0, o.length, pos); pos += o.length; n += a.length; };
@@ -445,12 +447,12 @@
     const tmpList = () => { try { return fs.readdirSync(dir).filter((n) => /^(in|c\d+|vad-out)\.wav$/.test(n)); } catch (e) { return []; } };
     const clean = () => tmpList().forEach((n) => { try { fs.unlinkSync(f(n)); } catch (e) { } });
     // wav: kaynak WAV yolu | {pcm: Float32Array 16 kHz}. Dönüş {words, regs, dur}
-    async function transcribe(wav, on, ctl) {
+    async function transcribe(wav, on, ctl, cut) {
       if (!ready()) throw new AsrErr("ASR_NEED");
       clean();
       try {
         on({ ph: "prep", f: 0 });
-        const I = typeof wav === "string" ? await toWav16(fs, wav, f("in.wav"), ctl) : writeWav16(fs, f("in.wav"), wav.pcm);
+        const I = typeof wav === "string" ? await toWav16(fs, wav, f("in.wav"), ctl, cut) : writeWav16(fs, f("in.wav"), cut ? wav.pcm.subarray(Math.round(cut[0] * SR), Math.round(cut[1] * SR)) : wav.pcm);
         if (!(I.dur > 0.2)) throw new AsrErr("ASR_EMPTY");
         const vo = await run("sherpa-onnx-vad", ["--silero-vad-model=silero_vad.onnx", "--silero-vad-min-silence-duration=0.3", "in.wav", "vad-out.wav"], ctl);
         const regs = []; vo.split("\n").forEach((l) => { const m = /^\s*([\d.]+) -- ([\d.]+)\s*$/.exec(l); if (m) regs.push([+m[1], +m[2]]); });

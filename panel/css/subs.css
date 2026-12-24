@@ -35,3 +35,16 @@ body.tabsubs #cta { display: none; }
 #subsBox .sb-x { height: 28px; border-radius: 4px; font-size: 16px; line-height: 1; color: var(--mut); }
 #subsBox .sb-x:hover { color: #E5484D; background: var(--s3); }
 #subsBox .sb-foot { padding: 2px 0 10px; }
+/* v5.12: önizleme, konum, bağlantı noktası */
+#subsBox .sb-look { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+#subsBox .sb-look .toolbar { flex: 1 1 320px; min-width: 0; }
+#subsBox .sb-prev { position: relative; flex: none; overflow: hidden; border-radius: 10px; background: linear-gradient(160deg, #8a8f8c, #4c524f 60%, #2f3432); }
+#subsBox .sb-prev b { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; text-align: center; }
+#subsBox .sb-xy { display: grid; grid-template-columns: auto minmax(70px, 1fr) 36px; gap: 2px 8px; align-items: center; }
+#subsBox .sb-xy label { margin: 0; width: auto; min-width: 0; }
+#subsBox .sb-xy output { font-size: 11px; color: var(--tx2); font-variant-numeric: tabular-nums; }
+#subsBox .sb-anc { display: grid; grid-template-columns: repeat(3, 18px); gap: 3px; }
+#subsBox .sb-anc button { width: 18px; height: 18px; padding: 0; border-radius: 4px; border: 1px solid var(--bd2); background: var(--s1); }
+#subsBox .sb-anc button:hover { background: var(--s3); }
+#subsBox .sb-anc button.on { background: var(--acc); border-color: var(--acc); }
+#subsBox input[type=range] { accent-color: var(--acc); width: 100%; }

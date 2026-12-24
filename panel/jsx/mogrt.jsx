@@ -195,6 +195,8 @@ Moraj.ext("mogrt", function (AE, H) {
     MG.libPath = function (key, ext) {
         var b = MG.libBase(), I, e;
         if (!b) { return ""; }
+        // v5.12: sabit altyazı şablonları panelle gelir (tools/build_subs_tpl.py)
+        if (/^text_caption/.test(String(key))) { return MG.EXT + "/assets/subs/" + key + (ext || ".mogrt"); }
         I = MG.libIndex(); e = I ? I[key] : null;
         if (e) { if ((ext || ".mogrt") === ".mogrt") { return e.f; } if (ext === ".json" && e.j) { return e.j; } }
         return b + "/" + key + (ext || ".mogrt");
@@ -2417,12 +2419,28 @@ Moraj.ext("mogrt", function (AE, H) {
         for (g = 0; g < 2; g++) { for (i = 0; i < G[g].numTracks; i++) { tr = G[g][i]; for (j = 0; j < tr.clips.numItems; j++) { e = Math.max(e, tr.clips[j].end.seconds); } } }
         return e;
     };
+    // Seçili kliplerin kapladığı aralıklar (yazı şablonları sayılmaz): [[başlangıç, bitiş]], birleşik ve sıralı
+    MG.sbSel = function (seq) {
+        var a = [], R = [], g, i, c, s, e;
+        try { g = seq.getSelection(); } catch (eG) { g = null; }
+        for (i = 0; g && i < g.length; i++) {
+            c = g[i];
+            try { if (MG.mgc(c)) { continue; } } catch (eM) { }
+            try { s = Number(c.start.seconds); e = Number(c.end.seconds); if (e > s) { a.push([Math.max(0, s), e]); } } catch (eT) { }
+        }
+        a.sort(function (x, y) { return x[0] - y[0]; });
+        for (i = 0; i < a.length; i++) {
+            if (R.length && a[i][0] <= R[R.length - 1][1] + 0.05) { R[R.length - 1][1] = Math.max(R[R.length - 1][1], a[i][1]); } else { R.push([a[i][0], a[i][1]]); }
+        }
+        return R;
+    };
     MG.sbInfo = function () {
         var seq = MG.sbSeq(), o = { id: String(seq.sequenceID), nm: String(seq.name), w: Number(seq.frameSizeHorizontal), h: Number(seq.frameSizeVertical), fps: PR.fps(seq), end: MG.sbEnd(seq), io: null, app: "", au: 0 }, a = -1, b = -1, i;
         try { a = Number(seq.getInPointAsTime().seconds); b = Number(seq.getOutPointAsTime().seconds); } catch (e) { a = -1; b = -1; }
         if (!(a >= 0)) { a = 0; }
         if (b > a && (a > 0.02 || b < o.end - 0.05)) { o.io = [a, Math.min(b, o.end)]; }
         try { o.app = String(app.path || ""); } catch (eA) { o.app = ""; }
+        o.sel = MG.sbSel(seq);
         try { for (i = 0; i < seq.audioTracks.numTracks; i++) { o.au += seq.audioTracks[i].clips.numItems; } } catch (eU) { o.au = -1; }
         return o;
     };
@@ -2435,9 +2453,15 @@ Moraj.ext("mogrt", function (AE, H) {
         r = String(seq.exportAsMediaDirect(out.fsName, epr.fsName, A.io ? 1 : 0));
         return r;
     };
-    // Bütün altyazıların gireceği tek boş iz. A: {id, s, e}
+    // Bütün altyazıların gireceği tek boş iz. A: {id, s, e, vi: önceki altyazı izi (boşsa o kullanılır)}
     MG.sbTrack = function (A) {
         var seq = MG.sbSeq(A.id), warns = [], d = Math.max(1, Number(A.e) - Number(A.s) + 8), i, n = seq.videoTracks.numTracks, top = -1, tr;
+        i = Number(A.vi);
+        if (i >= 0 && i < n && !MG.locked(seq.videoTracks[i]) && PR.trackFree(seq.videoTracks[i], Number(A.s), d)) {
+            for (top = i + 1; top < n && PR.trackFree(seq.videoTracks[top], Number(A.s), d - 8); top++) { }
+            if (top >= n) { return i; } // üstünde bu aralıkta klip yok: altyazı örtülmez
+            top = -1;
+        }
         for (i = 0; i < n; i++) { if (seq.videoTracks[i].clips.numItems) { top = i; } }
         for (i = top + 1; i < n; i++) { if (!MG.locked(seq.videoTracks[i])) { return i; } }
         try { app.enableQE(); qe.project.getActiveSequence().addTracks(1, n, 0); } catch (eQ) { }
@@ -2446,7 +2470,7 @@ Moraj.ext("mogrt", function (AE, H) {
         throw new Fail("SB_TRACK");
     };
     MG.sbSnap = function (seq, t) { var f = PR.fps(seq); return Math.round(Number(t) * f) / f; };
-    // Bir satır. A: {id, key, vi, s, e, writes, sz (55 birime göre), y (0-1), mw (tahmini genişlik, sekans pikseli)}
+    // Bir satır. A: {id, key, vi, s, e, writes, sz (55 birime göre), x, y (satır kutusunun ortası, 0-1)}
     MG.sbPlace = function (A) {
         var seq = MG.sbSeq(A.id), key = String(A.key || ""), F = MG.find(key), warns = [], s = MG.sbSnap(seq, A.s), e = MG.sbSnap(seq, A.e), vi = Number(A.vi) || 0, k, a, r, ti = null, s0, tries, er = "";
         if (!key || !MG.valid(F.st)) { throw new Fail("MGT_MISSING", key); }
@@ -2465,11 +2489,10 @@ Moraj.ext("mogrt", function (AE, H) {
         if (M) {
             f = M.fit || {}; b = isArr(f.b) && f.b.length === 4 ? f.b : null;
             z = (Math.min(sw, sh) / MG.TQ.REF) / ((Number(f.kd) || 1) * (Number(f.fc) || 1)) * (Number(A.sz) || 1);
-            if (Number(A.mw) > 0.92 * sw) { z = z * 0.92 * sw / Number(A.mw); }
             bx = b ? (b[0] + b[2]) / 2 : Number(M.W) / 2; by = b ? (b[1] + b[3]) / 2 : Number(M.H) / 2;
             try { m = PR.motion(ti); } catch (eM) { m = null; }
             try { sp = PR.param(m, PR.N_SCALE, 1); sp.setValue(Math.round(z * 1000) / 10, true); } catch (eS) { warns.push("SB_MOTION"); }
-            try { pp = PR.param(m, PR.N_POS, 0); pp.setValue([0.5 + (Number(M.W) / 2 - bx) * z / sw, Number(A.y) + (Number(M.H) / 2 - by) * z / sh], true); } catch (eP) { warns.push("SB_MOTION"); }
+            try { pp = PR.param(m, PR.N_POS, 0); pp.setValue([(A.x === undefined ? 0.5 : Number(A.x)) + (Number(M.W) / 2 - bx) * z / sw, Number(A.y) + (Number(M.H) / 2 - by) * z / sh], true); } catch (eP) { warns.push("SB_MOTION"); }
         }
         var cx = MG.applyCx(ti, A.writes, warns), nid = "";
         try { nid = String(ti.nodeId); } catch (eN) { nid = ""; }
