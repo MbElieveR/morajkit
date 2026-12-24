@@ -6,7 +6,8 @@
  *   (kelime zamanı bundan hesaplanır). Protobuf'ta uç uca ekleme birleştirme demektir.
  */
 (function (root, make) {
-  if (typeof module === "object" && module.exports) module.exports = make(); else root.FluxASR = make();
+  // CEP'te (--enable-nodejs --mixed-context) sayfada da `module` tanımlıdır: önce pencereye yazılır
+  const api = make(); if (typeof window !== "undefined") window.FluxASR = api; else if (typeof module === "object" && module.exports) module.exports = api; else root.FluxASR = api;
 })(typeof window !== "undefined" ? window : this, function () {
   "use strict";
   const BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download";

@@ -7,7 +7,8 @@
   const A = window.FluxASR, cep = window.__adobe_cep__, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (x) => String(x === undefined || x === null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   let app = ""; try { app = cep ? JSON.parse(cep.getHostEnvironment()).appName : ""; } catch (e) { app = ""; }
-  const box = $("#subsBox"); if (!A || !box || app !== "PPRO") return;
+  const box = $("#subsBox"); if (!box || app !== "PPRO") return;
+  if (!A) { box.innerHTML = `<div class="notice">Altyazı bölümü yüklenemedi (asr.js). FLUX'u yeniden güncelle. / Subtitles failed to load (asr.js). Update FLUX again.</div>`; return; }
   const L = () => window.I18N[document.documentElement.lang === "en" ? "en" : "tr"], T = () => L().sb, H = () => window.FluxHost;
   // Altyazıya uygun, kısa girişli yazı efektleri
   const STY = ["fade_up", "pop", "blur_in", "word_slide", "rise_line", "mask_reveal", "typewriter", "drop_in", "slam_in", "glitch"];

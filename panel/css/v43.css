@@ -377,3 +377,7 @@ body .flow .jfield { display: block !important; z-index: 0; }
 html[data-theme="dark"] .pv.elp { background: #0F1112; }
 .btn.track.gnd { background: transparent; color: var(--tx); box-shadow: inset 0 0 0 1.4px var(--tx); border-radius: 8px; }
 .btn.track.gnd:hover { background: var(--tx); color: var(--pg); }
+
+/* v5.11.1: orta genişlikte üst çubuk ikinci satıra taşmasın, arama kutusu daralsın */
+@media (min-width: 761px) { .v43 .bar.top { flex-wrap: nowrap; } .v43 .bar.top .search { min-width: 90px; } .v43 .bar.top .tools, .topnav { flex: none; } }
+@media (min-width: 761px) and (max-width: 960px) { .topnav button { padding: 0 11px; } .v43 .bar.top .custbtn span { display: none; } }
