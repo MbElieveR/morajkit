@@ -1,8 +1,8 @@
 {
-  "version": "5.11.0",
-  "ref": "154b00299edd91dbf84f642d53110f23c84e0987",
+  "version": "5.11.1",
+  "ref": "d8c49dd19f0b12344a408f84d0d3b4de17df095b",
   "notes": {
-    "tr": "Yeni: Premiere için otomatik Türkçe altyazı. Altyazı sekmesini aç, konuşmayı yazıya çevir, düzelt, FLUX yazılarıyla ekle. İlk kullanımda bir kez dosya indirir; ses bilgisayarından çıkmaz.",
-    "en": "New: automatic Turkish subtitles for Premiere. Open the Subtitles tab, transcribe, fix the text, add it as FLUX captions. Downloads its files once on first use; your audio stays on your computer."
+    "tr": "Altyazı sayfasının boş açılması düzeltildi. Yeni: Premiere için otomatik Türkçe altyazı. Altyazı sekmesini aç, konuşmayı yazıya çevir, düzelt, FLUX yazılarıyla ekle. İlk kullanımda bir kez dosya indirir; ses bilgisayarından çıkmaz.",
+    "en": "Fixed the Subtitles page opening empty. New: automatic Turkish subtitles for Premiere. Open the Subtitles tab, transcribe, fix the text, add it as FLUX captions. Downloads its files once on first use; your audio stays on your computer."
   }
 }
