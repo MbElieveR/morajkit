@@ -1,8 +1,8 @@
 {
-  "version": "5.10.0",
-  "ref": "90393f996736c1013b473b55b7c5ffc0024c8e8a",
+  "version": "5.10.1",
+  "ref": "a4eb6c4827b550e03d8b74ae9a3451e81d246f81",
   "notes": {
-    "tr": "Premiere geçişleri artık kesmenin üstüne kısa bir ayar katmanı olarak gelir, kliplerine dokunmaz ve her sekans boyutuna uyar. Yan yana iki klibi seç, geçişe tıkla. Projede ayar katmanı yoksa bir kez File > New > Adjustment Layer ile oluştur.",
-    "en": "Premiere transitions now land on the cut as a short adjustment layer, leave your clips alone and fit any sequence size. Select two adjacent clips, click a transition. If the project has no adjustment layer, create one once with File > New > Adjustment Layer."
+    "tr": "Premiere 26 ve 27: Whip Pan ve Blur Kayma geçişleri yeniden yapıldı, artık kaldırılan eski efektlere ihtiyaç duymuyor. Wipe geçişleri yeni adlarla bulunuyor ve eklendiği kontrol ediliyor.",
+    "en": "Premiere 26 and 27: Whip Pan and Blur Slide transitions rebuilt without the removed legacy effects. Wipes are found under their new names and checked after adding."
   }
 }
