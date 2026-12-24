@@ -1,0 +1,19 @@
+:œ
+<
+/Softmax_5_output_0
+flux_h2flux_a2"Gather*
+axis 
+<
+/Softmax_7_output_0
+flux_h3flux_a3"Gather*
+axis 
+@
+flux_a2
+flux_a3cross_attention_weights"Concat*
+axis *:Bflux_h2*:Bflux_h3b4
+cross_attention_weights
+
+b
+
+t
+f

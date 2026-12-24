@@ -2399,6 +2399,93 @@ Moraj.ext("mogrt", function (AE, H) {
             return "ERR|EX|" + String(e) + (e.line ? " (line " + e.line + ")" : "");
         }
     };
+    // ------------------------------------------------------------------
+    //  v5.11 Otomatik altyazı (js/subs.js): sekans bilgisi, ses dışa aktarma, satır satır şablon yerleştirme
+    // ------------------------------------------------------------------
+    MG.sbSeq = function (id) {
+        if (APP !== "premierepro") { throw new Fail("PR_ONLY"); }
+        var seq = app.project.activeSequence;
+        if (!seq) { throw new Fail("NO_SEQ"); }
+        if (id && String(seq.sequenceID) !== String(id)) { throw new Fail("SB_SEQ"); }
+        return seq;
+    };
+    MG.sbEnd = function (seq) {
+        var e = 0, i, j, tr, G = [seq.videoTracks, seq.audioTracks], g;
+        try { e = parseFloat(seq.end) / 254016000000; } catch (x) { e = 0; }
+        if (e > 0) { return e; }
+        e = 0;
+        for (g = 0; g < 2; g++) { for (i = 0; i < G[g].numTracks; i++) { tr = G[g][i]; for (j = 0; j < tr.clips.numItems; j++) { e = Math.max(e, tr.clips[j].end.seconds); } } }
+        return e;
+    };
+    MG.sbInfo = function () {
+        var seq = MG.sbSeq(), o = { id: String(seq.sequenceID), nm: String(seq.name), w: Number(seq.frameSizeHorizontal), h: Number(seq.frameSizeVertical), fps: PR.fps(seq), end: MG.sbEnd(seq), io: null, app: "", au: 0 }, a = -1, b = -1, i;
+        try { a = Number(seq.getInPointAsTime().seconds); b = Number(seq.getOutPointAsTime().seconds); } catch (e) { a = -1; b = -1; }
+        if (!(a >= 0)) { a = 0; }
+        if (b > a && (a > 0.02 || b < o.end - 0.05)) { o.io = [a, Math.min(b, o.end)]; }
+        try { o.app = String(app.path || ""); } catch (eA) { o.app = ""; }
+        try { for (i = 0; i < seq.audioTracks.numTracks; i++) { o.au += seq.audioTracks[i].clips.numItems; } } catch (eU) { o.au = -1; }
+        return o;
+    };
+    // A: {id, out, epr, io}
+    MG.sbExport = function (A) {
+        var seq = MG.sbSeq(A.id), out = new File(String(A.out)), epr = new File(String(A.epr)), r = "";
+        if (!epr.exists) { throw new Fail("SB_EPR"); }
+        if (typeof seq.exportAsMediaDirect !== "function") { throw new Fail("SB_EXP", "API"); }
+        if (out.exists) { out.remove(); }
+        r = String(seq.exportAsMediaDirect(out.fsName, epr.fsName, A.io ? 1 : 0));
+        return r;
+    };
+    // Bütün altyazıların gireceği tek boş iz. A: {id, s, e}
+    MG.sbTrack = function (A) {
+        var seq = MG.sbSeq(A.id), warns = [], d = Math.max(1, Number(A.e) - Number(A.s) + 8), i, n = seq.videoTracks.numTracks, top = -1, tr;
+        for (i = 0; i < n; i++) { if (seq.videoTracks[i].clips.numItems) { top = i; } }
+        for (i = top + 1; i < n; i++) { if (!MG.locked(seq.videoTracks[i])) { return i; } }
+        try { app.enableQE(); qe.project.getActiveSequence().addTracks(1, n, 0); } catch (eQ) { }
+        if (seq.videoTracks.numTracks > n) { return seq.videoTracks.numTracks - 1; }
+        for (i = n - 1; i >= 0; i--) { tr = seq.videoTracks[i]; if (!MG.locked(tr) && PR.trackFree(tr, Number(A.s), d)) { return i; } }
+        throw new Fail("SB_TRACK");
+    };
+    MG.sbSnap = function (seq, t) { var f = PR.fps(seq); return Math.round(Number(t) * f) / f; };
+    // Bir satır. A: {id, key, vi, s, e, writes, sz (55 birime göre), y (0-1), mw (tahmini genişlik, sekans pikseli)}
+    MG.sbPlace = function (A) {
+        var seq = MG.sbSeq(A.id), key = String(A.key || ""), F = MG.find(key), warns = [], s = MG.sbSnap(seq, A.s), e = MG.sbSnap(seq, A.e), vi = Number(A.vi) || 0, k, a, r, ti = null, s0, tries, er = "";
+        if (!key || !MG.valid(F.st)) { throw new Fail("MGT_MISSING", key); }
+        if (typeof seq.importMGT !== "function") { throw new Fail("MGT_API_PR"); }
+        if (!(e > s)) { e = s + 1 / PR.fps(seq); }
+        s0 = MG.snap(seq); tries = MG.tries(seq, new File(F.path), s, vi);
+        for (k = 0; k < tries.length && !ti; k++) {
+            a = tries[k]; r = null;
+            try { r = seq.importMGT(a[1], a[2], a[3], a[4]); } catch (eI) { r = null; er = String(eI); }
+            ti = MG.newClip(seq, s0, r);
+        }
+        if (!ti) { throw new Fail("MGT_IMPORT", er); }
+        try { ti.end = PR.T(e); } catch (eE) { warns.push("SB_TRIM"); }
+        try { if (Math.abs(ti.end.seconds - e) > 1.5 / PR.fps(seq)) { warns.push("SB_TRIM"); } } catch (eC) { }
+        var M = MG.man(key), sw = Number(seq.frameSizeHorizontal), sh = Number(seq.frameSizeVertical), m = null, sp, pp, f, b, z, bx, by;
+        if (M) {
+            f = M.fit || {}; b = isArr(f.b) && f.b.length === 4 ? f.b : null;
+            z = (Math.min(sw, sh) / MG.TQ.REF) / ((Number(f.kd) || 1) * (Number(f.fc) || 1)) * (Number(A.sz) || 1);
+            if (Number(A.mw) > 0.92 * sw) { z = z * 0.92 * sw / Number(A.mw); }
+            bx = b ? (b[0] + b[2]) / 2 : Number(M.W) / 2; by = b ? (b[1] + b[3]) / 2 : Number(M.H) / 2;
+            try { m = PR.motion(ti); } catch (eM) { m = null; }
+            try { sp = PR.param(m, PR.N_SCALE, 1); sp.setValue(Math.round(z * 1000) / 10, true); } catch (eS) { warns.push("SB_MOTION"); }
+            try { pp = PR.param(m, PR.N_POS, 0); pp.setValue([0.5 + (Number(M.W) / 2 - bx) * z / sw, Number(A.y) + (Number(M.H) / 2 - by) * z / sh], true); } catch (eP) { warns.push("SB_MOTION"); }
+        }
+        var cx = MG.applyCx(ti, A.writes, warns), nid = "";
+        try { nid = String(ti.nodeId); } catch (eN) { nid = ""; }
+        return { id: nid, w: H.uniq(warns), bad: cx ? cx.replace("|cxfail=", "") : "" };
+    };
+    // Son eklenen altyazıları kaldır (yalnız kimliği verilen klipler). A: {id, ids}
+    MG.sbClear = function (A) {
+        var seq = MG.sbSeq(A.id), ids = {}, i, j, tr, n = 0;
+        for (i = 0; i < (A.ids || []).length; i++) { if (A.ids[i]) { ids[String(A.ids[i])] = 1; } }
+        for (i = 0; i < seq.videoTracks.numTracks; i++) {
+            tr = seq.videoTracks[i];
+            for (j = tr.clips.numItems - 1; j >= 0; j--) { try { if (ids[String(tr.clips[j].nodeId)]) { tr.clips[j].remove(false, false); n++; } } catch (e) { } }
+        }
+        return n;
+    };
+    MG.sbGo = function (A) { var seq = MG.sbSeq(A.id); seq.setPlayerPosition(String(PR.T(MG.sbSnap(seq, A.t)).ticks)); return 1; };
     H.hook.mgt = function (op, A) {
         A = A || {};
         if (A.ext) { MG.setExt(A.ext); }
@@ -2423,6 +2510,12 @@ Moraj.ext("mogrt", function (AE, H) {
             if (op === "pend") { return "OK|" + MG.str(MG.pfinish()); }
             if (op === "pstat") { return "OK|" + MG.str(MG.pstat()); }
             if (op === "place") { return MG.place(A); }
+            if (op === "sbinfo") { return "OK|" + MG.str(MG.sbInfo()); }
+            if (op === "sbexport") { return "OK|" + MG.sbExport(A); }
+            if (op === "sbtrack") { return "OK|" + MG.sbTrack(A); }
+            if (op === "sbplace") { return "OK|" + MG.str(MG.sbPlace(A)); }
+            if (op === "sbclear") { return "OK|" + MG.sbClear(A); }
+            if (op === "sbgo") { return "OK|" + MG.sbGo(A); }
             if (op === "seek") { return MG.seek(); }
             if (op === "msel") { return "OK|" + MG.str(MG.selMgt()); }
             if (op === "mapply") { return MG.applySel(A); }

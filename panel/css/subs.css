@@ -1,0 +1,37 @@
+/* FLUX v5.11 — Otomatik altyazı sekmesi (js/subs.js) */
+#subsBox { display: grid; gap: 12px; }
+#subsBox .sb-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+#subsBox .btn { display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; white-space: nowrap; }
+#subsBox .btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+#subsBox .btn[disabled] { opacity: .45; pointer-events: none; }
+#subsBox .sb-top { align-items: center; }
+#subsBox .sb-top .ctl { flex: 0 1 auto; display: flex; align-items: center; gap: 8px; margin: 0; }
+#subsBox .sb-top .ctl label { width: auto; min-width: 0; }
+#subsBox .sb-card { display: grid; gap: 8px; padding: 16px; border-radius: 10px; border: 1px solid var(--bd2); background: var(--s1); }
+#subsBox .sb-card b { font-size: 14px; color: var(--tx); }
+#subsBox .sb-card p { margin: 0; max-width: 62ch; font-size: 12px; line-height: 1.55; color: var(--tx2); }
+#subsBox .sb-prog { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 10px; }
+#subsBox .sb-prog i { grid-column: 1 / -1; display: block; height: 6px; border-radius: 6px; background: var(--s3); overflow: hidden; }
+#subsBox .sb-prog b { display: block; height: 100%; width: 0; border-radius: 6px; background: var(--acc); transition: width .3s; }
+#subsBox .sb-prog span { font-size: 12px; color: var(--tx2); font-variant-numeric: tabular-nums; }
+#subsBox .sb-msg { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--tx2); word-break: break-word; }
+#subsBox .sb-msg:empty { display: none; }
+#subsBox .sb-msg.ok { color: var(--acc-tx); }
+#subsBox .sb-msg.err { color: #E5484D; }
+#subsBox .sb-msg.warn { color: #C98A00; }
+#subsBox .hint, #subsBox .toolbar { margin: 0; }
+#subsBox select.inp { width: 100%; height: 30px; color: var(--tx); background-color: var(--bg2); }
+#subsBox select.inp option { color: var(--tx); background: var(--bg2); }
+#subsBox .sb-opts { row-gap: 12px; }
+body.tabsubs #cta { display: none; }
+#subsBox .sb-cols { display: flex; gap: 6px; align-items: center; height: 30px; }
+#subsBox .sb-cols button { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--bd2); }
+#subsBox .sb-cols button.on { box-shadow: 0 0 0 2px var(--bg, #0A0C0C), 0 0 0 4px var(--acc); }
+#subsBox .sb-list { display: grid; gap: 4px; max-height: 46vh; overflow: auto; padding: 2px; }
+#subsBox .sb-line { display: grid; grid-template-columns: 46px minmax(0, 1fr) 28px; gap: 6px; align-items: center; }
+#subsBox .sb-line .inp { width: 100%; height: 32px; padding: 0 10px; font-size: 13px; }
+#subsBox .sb-t { height: 28px; border-radius: 4px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--tx2); }
+#subsBox .sb-t:hover { color: var(--tx); background: var(--s3); }
+#subsBox .sb-x { height: 28px; border-radius: 4px; font-size: 16px; line-height: 1; color: var(--mut); }
+#subsBox .sb-x:hover { color: #E5484D; background: var(--s3); }
+#subsBox .sb-foot { padding: 2px 0 10px; }

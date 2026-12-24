@@ -13,7 +13,7 @@
     shA: "#ACDB3C", shB: "#FFFFFF", shW: "mid", shPace: "medium", shLabel: "", shPack: "pre", favs: [],
     txtPack: "pre", ctA: "#ACDB3C", ctInk: "#FFFFFF", ctTo: "", ctDur: "2", ctLabel: "", fxCol: "auto", fxA: "#7FD8FF", fxB: "#FFFFFF", fxSize: "m", fxPace: "medium",
     elSize: "m", elFlip: "off", elLoop: "off", ovAmt: "mid", ovBlend: "auto", ovFps: "12", dvColor: "night", dvPace: "med", dvSize: "m", clickMode: "sel", seen: [], prTextMode: "clip" };
-  const TABS = ["home", "lib", "tools", "fav", "text", "band", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "bg", "look", "sfx", "maps"];
+  const TABS = ["home", "lib", "tools", "fav", "text", "band", "subs", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "bg", "look", "sfx", "maps"];
   const PR0 = (() => { try { return JSON.parse(cep.getHostEnvironment()).appName === "PPRO"; } catch (e) { return false; } })(); // v5.5 prcust: Cihazlar yalnız AE
   const MODS = ["text", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "bg", "look", "sfx"].filter((m) => ((m !== "overlay" && m !== "device") || (window.MORAJ && window.MORAJ[m])) && !(m === "device" && PR0));
   const SFX = window.MORAJ_SFX || [];
@@ -21,6 +21,7 @@
   try { Object.assign(S, JSON.parse(localStorage.getItem("moraj.v3") || "{}")); } catch (e) { }
   if (TABS.indexOf(S.tab) < 0) S.tab = "home";
   if (S.tab === "device" && PR0) S.tab = "home";
+  if (S.tab === "subs" && !PR0) S.tab = "home"; // v5.11: Otomatik altyazı yalnız Premiere
   if (S.tab === "maps" && /PPRO/.test((() => { try { return JSON.parse(cep.getHostEnvironment()).appName; } catch (e) { return ""; } })())) S.tab = "home"; // Haritalar yalnız AE
   // v4.1: stüdyo yerleşimi Keşfet ile açılır
   if (!S.flux41) { S.tab = "home"; S.flux41 = 1; }
@@ -580,6 +581,7 @@
     const total = MODS.reduce((a, m) => a + LIB[m]().length, 0);
     const counts = { text: K.text.length, camera: K.camera.length, trans: K.trans.length, loc: K.loc.filter((p) => (isPR ? !window.PRLOC || window.PRLOC.ok(p) : !p.prOnly)).length, shape: K.shape.length, counter: K.counter.length, fx: K.fx.length, el: (K.el || []).length, overlay: (K.overlay || []).length, device: (K.device || []).length, bg: K.bg.length, look: K.look.length, sfx: SFX.length, maps: "", home: "", lib: "", tools: "", fav: S.favs.length || "" };
     counts.band = (K.band || []).length; // v5.5
+    counts.subs = ""; // v5.11
     $("#lcTitle").textContent = t.lcTitle; $("#lcSub").textContent = t.lcSub(total, MODS.length);
     $("#lcFill").style.width = Math.min(100, Math.round(total / 2.4)) + "%";
     renderHome();
@@ -656,6 +658,7 @@
   function renderCTA(from) {
     const t = T(), bar = $("#cta"), it = PICK ? find(PICK.cat, PICK.id) : null;
     document.body.classList.toggle("selmode", S.clickMode !== "now");
+    document.body.classList.toggle("tabsubs", S.tab === "subs"); // v5.11: altyazıda seçim çubuğu gereksiz
     bar.classList.toggle("on", !!it);
     $("#ctaL").textContent = isPR ? t.ctaPR : t.ctaAE;
     $("#ctaBtn").disabled = !it;
@@ -1424,7 +1427,7 @@
       g.hidden = !n; const h = g.previousElementSibling; if (h && h.classList.contains("sec")) h.hidden = !n;
       if (n) any = true;
     });
-    $("#empty").hidden = any || S.tab === "tools" || S.tab === "maps";
+    $("#empty").hidden = any || S.tab === "tools" || S.tab === "maps" || S.tab === "subs";
     document.body.classList.toggle("searching", !!q);
     if (!q) { if (S.tab === "lib") libFilter(); if (S.tab === "home") featFilter(); }
   }
@@ -1434,7 +1437,7 @@
     const tag = (e.target && e.target.tagName) || "";
     if (e.key === "/" && !/INPUT|TEXTAREA/.test(tag) && $("#fb").hidden) { e.preventDefault(); $("#q").focus(); }
     if (/INPUT|TEXTAREA/.test(tag)) return;
-    const i = "123456789".indexOf(e.key); if (i >= 0 && !e.ctrlKey && !e.metaKey && $("#fb").hidden) $$(".nv")[i].click();
+    const i = "123456789".indexOf(e.key); if (i >= 0 && !e.ctrlKey && !e.metaKey && $("#fb").hidden) $$(".nv").filter((n) => !n.hidden)[i].click();
   });
 
   // ---------------- Arka plan: aurora + dönen amblem ----------------
