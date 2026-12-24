@@ -41,6 +41,7 @@
   S.prOutMode = S.prOutMode === "mgt" ? "mgt" : "clip";
   if (["mgt", "clip", "own"].indexOf(S.prTextMode) < 0) S.prTextMode = "clip";
   if (!S.prcust1) { if (S.prTextMode !== "own") S.prTextMode = "clip"; S.prOutMode = "clip"; S.prcust1 = 1; S.prmgt1 = 1; }
+  S.prTransMode = S.prTransMode === "clips" ? "clips" : "adj"; // Premiere geçişleri: varsayılan ayar katmanı
   S.prLocIn = S.prLocIn || "pop"; S.prLocDur = S.prLocDur || "5"; S.prLocOut = S.prLocOut || "on"; S.prLocSize = S.prLocSize || "m"; // v4.8 Premiere Konum
   if (!S.vars || typeof S.vars !== "object") S.vars = {};
   const save = () => localStorage.setItem("moraj.v3", JSON.stringify(S));
@@ -243,6 +244,7 @@
     camMode: [["in", "modeIn"], ["out", "modeOut"], ["both", "modeBoth"]],
     camSfx: [["on", "sfxOn"], ["off", "sfxOff"]],
     transSfx: [["on", "sfxOn"], ["off", "sfxOff"]],
+    prTransMode: [["adj", "prTrAdj"], ["clips", "prTrClips"]], // Premiere geçişi: ayar katmanı / kliplere yaz
     txtBoxed: [["off", "boxOff"], ["on", "boxOn"]],
     lookPace: [["soft", "soft"], ["medium", "medium"], ["strong", "strong"]],
     locColor: [["mint", "cMint"], ["lav", "cLav"], ["white", "cWhite"], ["indigo", "cIndigo"]],
@@ -1032,6 +1034,10 @@
     if (cat === "trans") {
       const p = K.trans.find((x) => x.id === id) || {}, P = Object.assign({ cat, id, power: { soft: 1, medium: 2, strong: 3 }[S.transPace] || 2 }, K.transPace[S.transPace]);
       const f = p.snd && S.transSfx === "on" ? SFX.find((x) => x.id === p.snd) : null;
+      if (isPR && !p.wipe) { // ayar katmanı yolu: klip adı, paketteki ayar katmanı projesi, yenilenen geçişin eski sesini bulmak için ses listesi
+        P.via = S.prTransMode; P.nm = S.lang === "tr" ? p.tr : p.en; P.adjProj = extPath() + "/assets/flux-adj.prproj";
+        P.sfxs = [...new Set(K.trans.map((x) => x.snd).filter(Boolean))].map((k) => SFX.find((x) => x.id === k)).filter(Boolean).map((x) => [extPath() + "/sfx/" + x.file, x.pt || 0]);
+      }
       if (f) P.sfx = { file: extPath() + "/sfx/" + f.file, pk: f.pt || 0, dur: f.dur, name: S.lang === "tr" ? f.tr : f.en };
       return P;
     }
@@ -1332,7 +1338,7 @@
     $("#steps").innerHTML = t.steps.map((s, i) => `<li><em>${i + 1}</em><div><b>${s[0]}</b><p>${s[1]}</p>${i === 0 ? `<button class="btn primary track" id="trackBtn" data-cat="track" data-id="track_camera"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="1.6"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3"/></svg>${t.trackBtn}</button>` : i === 1 ? `<button class="btn track gnd" id="groundBtn" data-cat="loc" data-id="ground"><svg viewBox="0 0 20 20"><path d="M2 14.5 8 11l10 3.5-6 3.5z"/><path d="M8 11V3.5M8 3.5l3 1.6-3 1.6"/></svg>${t.groundBtn}</button>` : ""}</div></li>`).join("");
     $$(".pane").forEach((p) => { p.classList.toggle("on", p.dataset.pane === S.tab); p.classList.toggle("stagger", !!stagger); });
     $$("[data-t]").forEach((el) => { el.textContent = t[el.dataset.t]; });
-    $$("[data-hint]").forEach((el) => { const k = el.dataset.hint; el.innerHTML = (k === "text" && isPR ? (pcHas("text") ? t.pcHintText : t.hint.textPR) : pcHas(k) && t.pcHint && t.pcHint[k] ? t.pcHint[k] : t.hint[k]); });
+    $$("[data-hint]").forEach((el) => { const k = el.dataset.hint; el.innerHTML = (k === "text" && isPR ? (pcHas("text") ? t.pcHintText : t.hint.textPR) : k === "trans" && isPR ? t.hint.transPR : pcHas(k) && t.pcHint && t.pcHint[k] ? t.pcHint[k] : t.hint[k]); });
     const n = $("#prLoc"); n.hidden = !isPR; n.textContent = t.prLoc; $("#steps").hidden = isPR; // v4.8: PR'de kamera takibi adımları yok
     $$(".prOnly").forEach((x) => { x.hidden = !isPR; });
     // v4.9: hazır klip renderer'ı olan sekmelerde "yalnız AE" notu gizlenir, PR klip satırı görünür

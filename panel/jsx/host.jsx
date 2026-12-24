@@ -5421,44 +5421,6 @@ var Moraj = (function () {
             throw new Fail("UNKNOWN", id);
         }
     };
-    PR.allClips = function (seq) {
-        var r = [], t, c;
-        for (t = seq.videoTracks.numTracks - 1; t >= 0; t--) { var tr = seq.videoTracks[t]; for (c = 0; c < tr.clips.numItems; c++) { r.push(tr.clips[c]); } }
-        return r;
-    };
-    PR.findCut = function (seq, clips, t, fps) {
-        var tol = Math.max(3.5 / fps, 0.3), all = PR.allClips(seq), pools = [clips, all], i, k, X, c = null, bd = 1e9;
-        for (k = 0; k < 2 && c === null; k++) {
-            for (i = 0; i < pools[k].length; i++) {
-                X = pools[k][i];
-                var e2 = [X.start.seconds, X.end.seconds];
-                for (var j = 0; j < 2; j++) { var d = Math.abs(e2[j] - t); if (d <= tol && d < bd) { bd = d; c = e2[j]; } }
-            }
-        }
-        if (c === null) { return { A: null, B: null, t: t }; }
-        var A = null, B = null, near = 1.5 / fps, trA = null;
-        for (k = 0; k < 2; k++) {
-            for (i = 0; i < pools[k].length; i++) {
-                X = pools[k][i];
-                if (!A && Math.abs(X.end.seconds - c) <= near) { A = X; }
-            }
-        }
-        if (A) { trA = PR.trackOf(seq, A); }
-        for (k = 0; k < 2 && !B; k++) {
-            for (i = 0; i < pools[k].length; i++) {
-                X = pools[k][i];
-                if (Math.abs(X.start.seconds - c) <= near && (!A || X.nodeId !== A.nodeId)) {
-                    if (!B || (trA && PR.trackOf(seq, X) === trA)) { B = X; }
-                }
-            }
-        }
-        return { A: A, B: B, t: c };
-    };
-    PR.clipAt = function (seq, clips, t) {
-        var i, pools = [clips, PR.allClips(seq)];
-        for (var k = 0; k < 2; k++) { for (i = 0; i < pools[k].length; i++) { var X = pools[k][i]; if (X.start.seconds <= t && X.end.seconds > t) { return X; } } }
-        return null;
-    };
     PR.transInClip = function (seq, X, id, P, t, fps, warns) {
         var c = PR.ctx(seq, X), h = P.dur / 2;
         var m0 = PR.mt(X, Math.max(c.cs, t - h)), m = PR.mt(X, t), m1 = PR.mt(X, Math.min(c.ce - 1 / fps, t + h));
@@ -5492,31 +5454,404 @@ var Moraj = (function () {
             throw new Fail("UNKNOWN", id);
         }
     };
-    PR.transition = function (seq, clips, id, P, fps, warns) {
-        var t = PR.ph(seq), cut = PR.findCut(seq, clips, t, fps);
-        if (P.sfx && (cut.A || cut.B)) { try { PR.sfx(seq, { file: P.sfx.file, dur: P.sfx.dur }, warns, Math.max(0, cut.t - (P.sfx.pk || 0))); } catch (eS) { warns.push("SFX_SKIP"); } }
-        // Kameradan taşınan dinamik geçişler: A klibi çıkış, B klibi giriş hareketi (kesmeye hizalı)
+    // ---- Kesme bulma (geçişler + wipe) ----
+    // Sıra: (1) seçili klipler: aynı izde (ya da izler arasında) art arda duran her seçili çiftin kesmesi; ikiden çok klip
+    // seçiliyse aradaki HER kesmeye uygulanır. (2) imlece en yakın kesme (en çok PR.CUT_TOL sn): tek klip seçiliyse onun izinde,
+    // seçim yoksa önce hedeflenen izlerde, sonra tüm izlerde, en son izler arası bitişik kliplerde. (3) tek seçili klibin komşusu
+    // olan kenarı (imlece yakın olan). Hiçbiri yoksa hata: geçiş tek klibin içine sessizce uygulanmaz.
+    // Ayar katmanları (FLUX geçişleri dahil) kesme sayılmaz; yalnız FLUX geçişi seçiliyse onun ortasındaki kesme kullanılır.
+    PR.CUT_TOL = 1.0;   // imleç - kesme uzaklığı (sn)
+    PR.CUT_GAP = 0.5;   // iki klip arasında kabul edilen en büyük boşluk (sn)
+    PR.fr = function (x, fps) { return Math.round(x * fps) / fps; };
+    PR.isAdj = function (it) {
+        try { if (typeof it.isAdjustmentLayer === "function" && it.isAdjustmentLayer()) { return true; } } catch (e) { }
+        return PR.fx3IsAdj(it);
+    };
+    PR.trNAME = "FLUX \u00B7 ";
+    PR.trMade = {};     // ad yazılamayan sürümler için: bu oturumda eklenen geçiş kliplerinin nodeId'leri
+    PR.isTrans = function (it) {
+        try { if (PR.trMade[it.nodeId]) { return true; } } catch (e) { }
+        try { return String(it.name).indexOf(PR.trNAME) === 0 && PR.isAdj(it); } catch (e2) { return false; }
+    };
+    // İki klip -> kesme ya da null. Aynı iz: arka arkaya (küçük boşluk olabilir). Farklı iz: uç uca ya da üst üste binen;
+    // üst üste binmede görünen kesme üstteki klibin başı / sonudur.
+    PR.cutOf = function (seq, X, Y, fps) {
+        var A = X, B = Y, h = 0.5 / fps, ia, ib, t, gap;
+        if (B.start.seconds < A.start.seconds) { A = Y; B = X; }
+        ia = PR.trackIdx(seq, A); ib = PR.trackIdx(seq, B);
+        gap = B.start.seconds - A.end.seconds;
+        if (gap > PR.CUT_GAP + h) { return null; }
+        if (gap >= -h) { t = (gap <= 1.5 / fps) ? B.start.seconds : (A.end.seconds + B.start.seconds) / 2; }
+        else if (ia === ib) { return null; }
+        else { t = (ib > ia) ? B.start.seconds : A.end.seconds; }
+        t = PR.fr(t, fps);
+        if (t - A.start.seconds < h || B.end.seconds - t < h) { return null; }
+        return { A: A, B: B, t: t, gap: gap > 1.5 / fps, top: ib > ia ? B : A, ia: ia, ib: ib };
+    };
+    PR.trClips = function (tr) {
+        var r = [], i;
+        for (i = 0; i < tr.clips.numItems; i++) { try { if (!PR.isAdj(tr.clips[i])) { r.push(tr.clips[i]); } } catch (e) { } }
+        r.sort(function (a, b) { return a.start.seconds - b.start.seconds; });
+        return r;
+    };
+    PR.chain = function (seq, L, fps) {
+        var r = [], i, c;
+        for (i = 0; i + 1 < L.length; i++) { c = PR.cutOf(seq, L[i], L[i + 1], fps); if (c) { r.push(c); } }
+        return r;
+    };
+    PR.nearCut = function (L, t, tol) {
+        var b = null, bd = 1e9, i, d;
+        for (i = 0; i < L.length; i++) { d = Math.abs(L[i].t - t); if (d <= tol + 1e-6 && d < bd - 1e-6) { bd = d; b = L[i]; } }
+        return b;
+    };
+    PR.crossCuts = function (seq, fps) {
+        var n = seq.videoTracks.numTracks, T = [], r = [], i, j, a, b, c;
+        for (i = 0; i < n; i++) { T.push(PR.trClips(seq.videoTracks[i])); }
+        for (i = 0; i < n; i++) { for (j = 0; j < n; j++) {
+            if (i === j) { continue; }
+            for (a = 0; a < T[i].length; a++) { for (b = 0; b < T[j].length; b++) {
+                if (Math.abs(T[i][a].end.seconds - T[j][b].start.seconds) <= 1.5 / fps) { c = PR.cutOf(seq, T[i][a], T[j][b], fps); if (c) { r.push(c); } }
+            } }
+        } }
+        return r;
+    };
+    PR.cuts = function (seq, clips, fps, warns) {
+        var sel = [], own = [], i, k, r = [], c = null, t = PR.ph(seq), nT = seq.videoTracks.numTracks, all = [], tg = [], L;
+        for (i = 0; i < clips.length; i++) { if (PR.isTrans(clips[i])) { own.push(clips[i]); } else if (!PR.isAdj(clips[i])) { sel.push(clips[i]); } }
+        if (sel.length >= 2) {
+            for (k = 0; k < nT; k++) {
+                L = [];
+                for (i = 0; i < sel.length; i++) { if (PR.trackIdx(seq, sel[i]) === k) { L.push(sel[i]); } }
+                L.sort(function (a, b) { return a.start.seconds - b.start.seconds; });
+                r = r.concat(PR.chain(seq, L, fps));
+            }
+            if (!r.length) { sel.sort(function (a, b) { return a.start.seconds - b.start.seconds; }); r = PR.chain(seq, sel, fps); }
+            if (!r.length) { throw new Fail("PRT_NOTADJ"); }
+        } else {
+            for (k = 0; k < nT; k++) {
+                L = PR.chain(seq, PR.trClips(seq.videoTracks[k]), fps);
+                all = all.concat(L);
+                try { if (seq.videoTracks[k].isTargeted()) { tg = tg.concat(L); } } catch (eT) { }
+            }
+            if (sel.length === 1) {
+                var X = sel[0], ti = PR.trackIdx(seq, X), mine = [], edge = [], cr;
+                for (i = 0; i < all.length; i++) {
+                    if (all[i].ia === ti && all[i].ib === ti) { mine.push(all[i]); }
+                    if (all[i].A.nodeId === X.nodeId || all[i].B.nodeId === X.nodeId) { edge.push(all[i]); }
+                }
+                if (t >= 0) { c = PR.nearCut(mine, t, PR.CUT_TOL); }
+                if (!c) {
+                    if (!edge.length) { cr = PR.crossCuts(seq, fps); for (i = 0; i < cr.length; i++) { if (cr[i].A.nodeId === X.nodeId || cr[i].B.nodeId === X.nodeId) { edge.push(cr[i]); } } }
+                    c = PR.nearCut(edge, t >= 0 ? t : X.end.seconds, 1e8);
+                }
+            } else {
+                var tol = PR.CUT_TOL;
+                if (own.length) { t = (own[0].start.seconds + own[0].end.seconds) / 2; tol = Math.max(1.5 / fps, (own[0].end.seconds - own[0].start.seconds) / 2); }
+                if (t >= 0) { c = PR.nearCut(own.length ? all : tg, t, tol) || PR.nearCut(all, t, tol) || PR.nearCut(PR.crossCuts(seq, fps), t, tol); }
+            }
+            if (!c) { throw new Fail("PRT_NOCUT"); }
+            r = [c];
+        }
+        for (i = 0; i < r.length; i++) { if (r[i].gap) { warns.push("PRT_GAP"); } }
+        return r;
+    };
+
+    // ---- Ayar katmanıyla geçiş (varsayılan; After Effects'teki AE.transFx'in karşılığı) ----
+    // Ayar katmanı proje öğesi: 1) projedeki (boyutu / oranı sekansa uyan) ayar katmanı, 2) paketteki assets/flux-adj.prproj (P.adjProj),
+    // 3) hata. Premiere betik API'sinde ayar katmanı OLUŞTURAN bir çağrı yok (belgelerde yalnız isAdjustmentLayer okunur).
+    PR.ADJ_BIN = "FLUX Ayar Katman\u0131";
+    PR.adjScan = function (bin, out, depth) {
+        var i, n = 0;
+        try { n = bin.children.numItems; } catch (e) { return out; }
+        for (i = 0; i < n; i++) {
+            var c = bin.children[i], ok = false, api = false;
+            if (!c) { continue; }
+            try { if (c.type === ProjectItemType.BIN) { if (depth < 20) { PR.adjScan(c, out, depth + 1); } continue; } } catch (e1) { }
+            try { if (typeof c.isAdjustmentLayer === "function") { ok = !!c.isAdjustmentLayer(); api = true; } } catch (e2) { api = false; }
+            // API yoksa ad; medyası olan dosyalar ("adjustment layer.mp4") sayılmaz
+            if (!api) {
+                var mp = "";
+                try { mp = String(c.getMediaPath() || ""); } catch (e3) { mp = ""; }
+                ok = !/[\/\\]/.test(mp) && /adjustment layer|ayar katman/i.test(String(c.name || ""));
+            }
+            if (ok) { out.push({ pi: c, flux: String(bin.name || "") === PR.ADJ_BIN || /^FLUX/.test(String(c.name || "")) }); }
+        }
+        return out;
+    };
+    // En uygun öğe: { pi, sz: [w, h] | null, k: bölgeyi sekansa eşitleyen ölçek }. Oranı farklı olan burada alınmaz (PR.adjFit).
+    PR.adjBest = function (seq, L) {
+        var W = seq.frameSizeHorizontal, H = seq.frameSizeVertical, best = null, bs = -1, i;
+        for (i = 0; i < L.length; i++) {
+            var sz = PR.srcSize({ projectItem: L[i].pi }), s;
+            if (!sz) { s = 2; }
+            else if (Math.abs(sz[0] - W) < 1.5 && Math.abs(sz[1] - H) < 1.5) { s = 6; }
+            else if (Math.abs((sz[0] / sz[1]) / (W / H) - 1) < 0.005) { s = 4; }
+            else { continue; }
+            if (L[i].flux) { s += 1; }
+            if (s > bs) { bs = s; best = { pi: L[i].pi, sz: sz, k: sz ? W / sz[0] : 1 }; if (s >= 6) { best.k = 1; } }
+        }
+        return best;
+    };
+    // Oranı tutan yoksa: oranı en yakın ayar katmanı; bölgesi Hareket'te en / boy ayrı ölçeklenerek sekans karesine oturtulur (kx, ky)
+    PR.adjFit = function (seq, L) {
+        var W = seq.frameSizeHorizontal, H = seq.frameSizeVertical, best = null, bd = 1e9, i;
+        for (i = 0; i < L.length; i++) {
+            var sz = PR.srcSize({ projectItem: L[i].pi });
+            if (!sz) { continue; }
+            var d = Math.abs(Math.log((sz[0] / sz[1]) / (W / H)));
+            if (d < bd - 1e-9) { bd = d; best = { pi: L[i].pi, sz: sz, k: 1, kx: W / sz[0], ky: H / sz[1] }; }
+        }
+        return best;
+    };
+    PR.adjItem = function (seq, P, warns) {
+        var root = app.project.rootItem, L = PR.adjScan(root, [], 0), b = PR.adjBest(seq, L), i, j, f = null;
+        if (b) { return b; }
+        try { f = P.adjProj ? new File(P.adjProj) : null; if (f && !f.exists) { f = null; } } catch (e0) { f = null; }
+        if (f) {
+            var bin = PR.bin(PR.ADJ_BIN), had = [];
+            // Kutu doluysa paket bu projeye daha önce alınmıştır: yeniden içe aktarılmaz
+            if (!bin.children.numItems) {
+                for (i = 0; i < L.length; i++) { had.push(L[i].pi); }
+                try { app.project.importFiles([f.fsName], true, bin, false); } catch (e1) { }
+                L = PR.adjScan(root, [], 0);
+                for (i = 0; i < L.length; i++) {
+                    var old = false;
+                    for (j = 0; j < had.length; j++) { if (had[j] === L[i].pi || (had[j].nodeId !== undefined && had[j].nodeId === L[i].pi.nodeId)) { old = true; } }
+                    if (!old && !L[i].flux) { try { L[i].pi.moveBin(bin); } catch (e2) { } }
+                }
+                if (!bin.children.numItems) { try { bin.deleteBin(); } catch (e3) { } }
+                b = PR.adjBest(seq, PR.adjScan(root, [], 0));
+                if (b) { return b; }
+            }
+        }
+        b = PR.adjFit(seq, PR.adjScan(root, [], 0));
+        if (b) { return b; }
+        throw new Fail(L.length ? "PRT_ADJSIZE" : "PRT_NOADJ", seq.frameSizeHorizontal + " x " + seq.frameSizeVertical);
+    };
+
+    // Geçişin süresi (yarısı, sn): move -> P.dur / 2; dyn -> AE.transFx ile aynı pay
+    PR.trHalfDur = function (id, P) {
+        if (id.indexOf("spin360") === 0) { return P.dur * 0.8 + 0.15; }
+        if (id.indexOf("blur_slide") === 0) { return P.dur * 0.6 + 0.08; }
+        if (id === "blur_shake" || id === "blur_swing") { return P.dur * 0.6 + 0.1; }
+        return P.dur / 2;
+    };
+    // İçerik yönü: whip'ler panel önizlemesi ve eski Premiere yolu gibi (PR.WHIP), kaymalar ok yönünde
+    PR.trDir = function (id) {
+        if (PR.WHIP[id]) { return PR.WHIP[id]; }
+        return id === "blur_slide_left" ? [-1, 0] : (id === "blur_slide_right" ? [1, 0] : null);
+    };
+    PR.TR_IDS = ["whip_left", "whip_right", "whip_up", "whip_down", "zoom", "spin"].concat(AE.CAM_DYN);
+    PR.trNeeds = function (id) { return PR.trDir(id) ? [PR.FX_OFFSET, PR.FX_DBLUR, PR.FX_TRANSFORM] : [PR.FX_TRANSFORM]; };
+    // Hiçbir şeye dokunmadan önce: QE ve gereken efektler var mı?
+    PR.trCheck = function (id) {
+        var N = PR.trNeeds(id), i, q = null;
+        try { app.enableQE(); q = (typeof qe === "undefined" || !qe) ? null : qe.project.getActiveSequence(); } catch (e) { q = null; }
+        if (!q) { throw new Fail("PRT_FX", "QE"); }
+        for (i = 0; i < N.length; i++) { if (!PR.fxByName(N[i][0], N[i][2])) { throw new Fail("PRT_FX", N[i][0][0]); } }
+    };
+    PR.trRemove = function (seq, it) {
+        var id = it.nodeId, tr = PR.trackOf(seq, it), i, there = function () { for (i = 0; tr && i < tr.clips.numItems; i++) { if (tr.clips[i].nodeId === id) { return true; } } return false; };
+        try { it.remove(false, false); } catch (e) { }
+        if (there()) { try { PR.qeItem(seq, it).remove(false, false); } catch (e2) { } }
+        return !there();
+    };
+    // Bu kesmeyi içine alan FLUX geçişleri (yalnız FLUX adlı ayar katmanları)
+    PR.trOld = function (seq, t, fps) {
+        var r = [], i, k;
+        for (i = 0; i < seq.videoTracks.numTracks; i++) {
+            var tr = seq.videoTracks[i];
+            for (k = 0; k < tr.clips.numItems; k++) {
+                var c = tr.clips[k], a = c.start.seconds, b = c.end.seconds;
+                if (a < t - 0.5 / fps && b > t + 0.5 / fps && Math.abs((a + b) / 2 - t) <= Math.max(1.5 / fps, (b - a) * 0.3) && PR.isTrans(c)) { r.push(c); }
+            }
+        }
+        return r;
+    };
+    PR.secs = function (o, fn) { try { var v = o[fn]().seconds; v = Number(v); return isNaN(v) ? null : v; } catch (e) { return null; } };
+    // Ayar katmanını [t0, t0 + d) aralığına koyar; proje öğesinin giriş / çıkışı geri yüklenir
+    PR.trPut = function (seq, pi, top, t0, d, fps) {
+        var in0 = PR.secs(pi, "getInPoint"), out0 = PR.secs(pi, "getOutPoint"), a = in0 === null ? 0 : in0, set = false, L, it = null, i, ids = {}, tr, V;
+        try {
+            try { if (in0 === null) { pi.setInPoint(0, 4); } pi.setOutPoint(a + d, 4); set = true; } catch (e1) { }
+            // Süre ayarlanamadıysa öğe kendi uzunluğuyla düşer: o kadar boş yer aranır ki sonraki klipler ezilmesin
+            var o1 = PR.secs(pi, "getOutPoint");
+            L = (o1 !== null) ? Math.max(d, o1 - a) : (set ? d : 3600);
+            tr = PR.fx3Above(seq, top, t0, L);
+            for (i = 0; i < tr.clips.numItems; i++) { ids[tr.clips[i].nodeId] = 1; }
+            if (!PR.fx3Put(tr, pi, t0)) { throw new Fail("PRT_PLACE"); }
+            for (i = 0; i < tr.clips.numItems; i++) { V = tr.clips[i]; if (!ids[V.nodeId] && Math.abs(V.start.seconds - t0) < 1.5 / fps) { it = V; } }
+        } finally {
+            try { if (in0 === null) { pi.clearInPoint(); } else { pi.setInPoint(in0, 4); } } catch (e2) { }
+            try { if (out0 === null) { pi.clearOutPoint(); } else { pi.setOutPoint(out0, 4); } } catch (e3) { }
+        }
+        if (!it) { throw new Fail("PRT_PLACE"); }
+        if (Math.abs(it.end.seconds - (t0 + d)) > 0.5 / fps) { PR.setDur(it, it.start.seconds, t0 + d - it.start.seconds); }
+        return it;
+    };
+    PR.trMust = function (seq, it, spec) {
+        var c = PR.addFx(seq, it, spec);
+        if (!c) { throw new Fail("PRT_FX", spec[0][0]); }
+        return c;
+    };
+    PR.trParam = function (c, names, idx) {
+        var p = PR.param(c, names, idx);
+        if (!p) { throw new Fail("PRT_FX", names[0]); }
+        return p;
+    };
+    // Keyframe'ler yalnız uygulanan efektlere yazılır (Dönüştür / Ofset / Yönlü Bulanıklık): ayar katmanının kendi Hareket'i
+    // alttaki görüntüyü değil katmanın bölgesini oynatır. Konum birimi (0..1 ya da piksel) efektin varsayılan merkezinden
+    // okunur: merkez x 2 = tam kare boyu. Uçlarda nötr, tepe kesmede.
+    // S: { t0, c, t1 (sn, kareye oturmuş), w, h (katman pikseli) }
+    PR.trKeys = function (seq, it, id, P, S, fps, warns) {
+        var nA = Math.round((S.c - S.t0) * fps), nB = Math.round((S.t1 - S.c) * fps) - 1, n = nA + nB, I = P.power || 2, i;
+        var acc = curve("accel", false), dec = curve("decel", false), W = S.w, H = S.h, U = resU(W, H), G = [geoRect(W, H, W / 2, H / 2, W, H, 0, 0)];
+        // Oranı farklı katman: efekt katmanın ya da sekansın karesinde çalışabilir; dönüş payı ikisinin en kötüsüne göre
+        if (S.sw && Math.abs((S.sw / S.sh) / (W / H) - 1) > 0.005) { G.push(geoRect(S.sw, S.sh, S.sw / 2, S.sh / 2, S.sw, S.sh, 0, 0)); }
+        var mt = function (k) { return PR.mt(it, S.t0 + k / fps); };
+        // Kesme öncesi 0 -> 1 (hızlanan), sonrası 1 -> 0 (yavaşlayan); x = k / n
+        var env = function (x) { var k = x * n; return k <= nA ? acc(k / nA) : 1 - dec((k - nA) / nB); };
+        var keys = function (p, f) { var q = [], k; for (k = 0; k <= n; k++) { q.push([mt(k), f(k / n)]); } PR.setKeys(p, q, PR.KI.LIN); };
+        var dir = PR.trDir(id), off = null, db = null, tf, sc, rot;
+        if (dir) { off = PR.trMust(seq, it, PR.FX_OFFSET); db = PR.trMust(seq, it, PR.FX_DBLUR); }
+        tf = PR.trMust(seq, it, PR.FX_TRANSFORM);
+        try { PR.param(tf, PR.N_UNI, 2).setValue(true, true); } catch (e0) { }
+        sc = PR.trParam(tf, PR.N_SCALE, 3);
+        var bs = Number(PR.val(sc, mt(0)));
+        if (!(bs > 0)) { bs = 100; }
+        if (!dir) {
+            var mb = 0;
+            try { PR.param(tf, ["Use Composition's Shutter Angle", "Kompozisyonun Deklanşör Açısını Kullan", "Kompozisyon Deklanşör Açısını Kullan"], 9).setValue(false, true); mb++; } catch (e1) { }
+            try { PR.param(tf, ["Shutter Angle", "Deklanşör Açısı"], 10).setValue(360, true); mb++; } catch (e2) { }
+            if (mb < 2) { warns.push("NO_MBLUR"); }
+        }
+        if (dir) {
+            var slide = id.indexOf("blur_slide") === 0, sh = PR.trParam(off, ["Shift Center To", "Merkezi Şuraya Kaydır", "Merkezi Kaydır"], 0), b0 = PR.val(sh, mt(0));
+            var dg = PR.trParam(db, ["Direction", "Yön"], 0), ln = PR.trParam(db, ["Blur Length", "Bulanıklık Uzunluğu"], 1), dim = dir[0] !== 0 ? W : H;
+            if (!isArr(b0) || !(b0[0] > 0) || !(b0[1] > 0)) { throw new Fail("PRT_FX", "Offset"); }
+            // Bir tam kare sarma: Ofset görüntüyü sarar, sonda aynı kareye döner; en yüksek hız kesmede
+            var tw = cubic(0.8, 0, 0.2, 1), bl = Math.min((slide ? 70 + 25 * I : P.blur) * U, 0.12 * dim), z0 = slide ? 0.12 : 0;
+            keys(sh, function (x) { var k = x * n, e = tw(k <= nA ? 0.5 * k / nA : 0.5 + 0.5 * (k - nA) / nB); return [b0[0] + dir[0] * 2 * b0[0] * e, b0[1] + dir[1] * 2 * b0[1] * e]; });
+            dg.setValue(dir[0] !== 0 ? 90 : 0, true);
+            keys(ln, function (x) { return bl * env(x); });
+            // Yönlü bulanıklık kare kenarını yarı saydam bırakır: bulanıklık boyu kadar büyütme kenarı kadraj dışına iter
+            keys(sc, function (x) { return bs * (1 + Math.max(z0, 2 * bl / dim) * env(x)); });
+            return;
+        }
+        var two = function (angA, angB, z) {
+            // Kesmede açı atlaması (A sonda +a, B başta -a): iki yarı ayrı hesaplanır, dönüş yönü sürer
+            var K = coverK(G, 90, 0), a, q;
+            for (q = 0; q < 90; q++) { if (q <= Math.max(Math.abs(angA), Math.abs(angB))) { K = q ? Math.max(K, coverK(G, q, 0)) : 1; } }
+            z = Math.max(z, K + 0.02);
+            var pA = rsPlan(G, nA - 1, function (u) { return angA * acc(u); }, function (u) { return 1 + (z - 1) * acc(u); }, 0);
+            var pB = rsPlan(G, nB, function (u) { return angB * (1 - dec(u)); }, function (u) { return 1 + (z - 1) * (1 - dec(u)); }, 0);
+            a = pA.concat(pB);
+            // Tepe tam kesmede: kapsama payı komşu karelerde tasarım ölçeğini aşmış olabilir
+            for (q = 0; q < a.length; q++) { a[nA][1] = Math.max(a[nA][1], a[q][1]); }
+            keys(rot, function (x) { return br + a[Math.round(x * n)][0]; });
+            keys(sc, function (x) { return bs * a[Math.round(x * n)][1]; });
+        };
+        rot = PR.trParam(tf, PR.N_ROT, 7);
+        var br = Number(PR.val(rot, mt(0))) || 0;
+        if (id === "zoom" || id === "whip_zoom" || id === "blur_punch") {
+            var zp = id === "zoom" ? 2.6 : (id === "whip_zoom" ? 1.8 + 0.4 * I : 1.18 + 0.08 * I);
+            keys(sc, function (x) { return bs * (1 + (zp - 1) * env(x)); });
+        } else if (id === "spin" || id.indexOf("spin360") === 0) {
+            // Kesintisiz 360: köşeler boş kalmasın diye ölçek kesme çevresinde kapsama düzlüğüne (köşegen / kısa kenar) çıkar
+            var dr = id === "spin360_ccw" ? -1 : 1, Km = 1, sm = function (u) { u = clamp(u / 0.6, 0, 1); return u * u * (3 - 2 * u); };
+            for (i = 0; i <= 90; i++) { Km = Math.max(Km, coverK(G, i, 0)); }
+            var pl = rsPlan(G, n, function (x) { var k = x * n; return 360 * dr * (k <= nA ? 0.5 * acc(k / nA) : 0.5 + 0.5 * dec((k - nA) / nB)); },
+                function (x) { var k = x * n; return 1 + (Km + 0.01 - 1) * sm(k <= nA ? k / nA : 1 - (k - nA) / nB); }, 0);
+            for (i = 0; i <= n; i++) { pl[nA][1] = Math.max(pl[nA][1], pl[i][1]); }
+            keys(rot, function (x) { return br + pl[Math.round(x * n)][0]; });
+            keys(sc, function (x) { return bs * pl[Math.round(x * n)][1]; });
+        } else if (id === "spin_zoom") {
+            two(90, -90, 2.6);
+        } else if (id === "blur_swing") {
+            var as = 8 + 4 * I;
+            two(-as, as, coverK(G, as, 0) + 0.04);
+        } else if (id === "blur_shake") {
+            // Kesmeye doğru artan, sonra sönen titreşim; ölçek aynı zarfla kaymanın gerektirdiği kadar büyür
+            var pos = PR.trParam(tf, PR.N_POS, 1), p0 = PR.val(pos, mt(0)), rr = rng(19), amp = 38.4 * U * I;
+            if (!isArr(p0) || !(p0[0] > 0) || !(p0[1] > 0)) { throw new Fail("PRT_FX", "Transform"); }
+            var zk = Math.max(1.12, coverK(G, 0, 0, amp, amp * 0.7) + 0.01), wave = function (x) { var k = x * n; return Math.sin(Math.PI / 2 * (k <= nA ? k / nA : 1 - (k - nA) / nB)); };
+            keys(pos, function (x) {
+                var k = Math.round(x * n), e = wave(x), dx = (rr() - 0.5) * 2, dy = (rr() - 0.5) * 1.4;
+                if (k === nA) { dx = 1; dy = -0.7; }
+                if (k === 0 || k === n) { return [p0[0], p0[1]]; }
+                return [p0[0] + dx * amp * e / W * 2 * p0[0], p0[1] + dy * amp * e / H * 2 * p0[1]];
+            });
+            keys(sc, function (x) { return bs * (1 + (zk - 1) * wave(x)); });
+        } else { throw new Fail("UNKNOWN", id); }
+    };
+    // Yerine yenisi konan geçişin sesi: yalnız FLUX geçiş seslerinin (P.sfxs: [dosya, tepe]) tam o kesmeye hizalı kopyaları silinir
+    PR.trOldSfx = function (seq, t, P, fps) {
+        var L = P.sfxs || [], i, k, j;
+        for (i = 0; i < seq.audioTracks.numTracks; i++) {
+            var A = seq.audioTracks[i];
+            for (k = A.clips.numItems - 1; k >= 0; k--) {
+                var c = A.clips[k], mp = PR.mediaPath(c), hit = false;
+                for (j = 0; mp && j < L.length; j++) { if (mp === String(new File(L[j][0]).fsName).replace(/\\/g, "/") && Math.abs(c.start.seconds - Math.max(0, t - L[j][1])) < 1.5 / fps) { hit = true; } }
+                if (hit) { try { c.remove(false, false); } catch (e) { } }
+            }
+        }
+    };
+    PR.transOne = function (seq, cut, id, P, adj, fps, warns) {
+        var fd = 1 / fps, h = Math.max(3, Math.round(PR.trHalfDur(id, P) * fps)), lim = Math.floor(Math.min(cut.t - cut.A.start.seconds, cut.B.end.seconds - cut.t) * fps + 0.01), old, i, it = null, f0;
+        if (h > lim) { h = Math.max(3, lim); warns.push("PRT_SHORT"); }
+        // Sekansın başında yarı süre sığmıyorsa
+        if (cut.t - h * fd < 0) { h = Math.max(2, Math.floor(cut.t * fps + 0.01)); if (cut.t - h * fd < -1e-6) { throw new Fail("PRT_PLACE"); } }
+        old = PR.trOld(seq, cut.t, fps);
+        for (i = 0; i < old.length; i++) { if (!PR.trRemove(seq, old[i])) { throw new Fail("PRT_LOCKED"); } }
+        try {
+            it = PR.trPut(seq, adj.pi, cut.top, cut.t - h * fd, 2 * h * fd, fps);
+            if (Math.abs(it.start.seconds - (cut.t - h * fd)) > 0.6 * fd || Math.abs(it.end.seconds - (cut.t + h * fd)) > 0.6 * fd) { throw new Fail("PRT_PLACE"); }
+            PR.trMade[it.nodeId] = 1;
+            try { it.name = PR.trNAME + (P.nm || AE.TRANS_NAMES[id]); } catch (eN) { }
+            // Oranı aynı, boyutu farklı ayar katmanı: bölge sabit bir Hareket ölçeğiyle sekans karesine eşitlenir (keyframe yok)
+            if (Math.abs(adj.k - 1) > 0.001) { try { PR.param(PR.motion(it), PR.N_SCALE, 1).setValue(100 * adj.k, true); } catch (eM) { throw new Fail("PRT_ADJSIZE", seq.frameSizeHorizontal + " x " + seq.frameSizeVertical); } }
+            if (adj.kx) {
+                try {
+                    var mo = PR.motion(it), sw = PR.param(mo, PR.N_SCALEW, 2), un = PR.param(mo, PR.N_UNI, 3), sh = PR.param(mo, PR.N_SCALE, 1);
+                    un.setValue(false, true); sh.setValue(100 * adj.ky, true); sw.setValue(100 * adj.kx, true);
+                } catch (eF) { throw new Fail("PRT_ADJSIZE", seq.frameSizeHorizontal + " x " + seq.frameSizeVertical); }
+            }
+            f0 = PR.keyFail;
+            PR.trKeys(seq, it, id, P, { t0: cut.t - h * fd, c: cut.t, t1: cut.t + h * fd, w: adj.sz ? adj.sz[0] : seq.frameSizeHorizontal, h: adj.sz ? adj.sz[1] : seq.frameSizeVertical, sw: seq.frameSizeHorizontal, sh: seq.frameSizeVertical }, fps, warns);
+            if (PR.keyFail > f0) { throw new Fail("PRT_KEYS"); }
+        } catch (e) {
+            if (it && !PR.trRemove(seq, it)) { warns.push("PRT_LEFT"); }
+            throw e;
+        }
+        if (old.length) { PR.trOldSfx(seq, cut.t, P, fps); warns.push("PRT_REPLACED"); }
+    };
+    PR.transSfx = function (seq, P, t, warns) {
+        if (!P.sfx) { return; }
+        try { PR.sfx(seq, { file: P.sfx.file, dur: P.sfx.dur }, warns, Math.max(0, t - (P.sfx.pk || 0))); } catch (eS) { warns.push("SFX_SKIP"); }
+    };
+    // "Kliplere yaz" (P.via "clips", kullanıcının açık seçimi): A klibinin sonuna çıkış, B klibinin başına giriş keyframe'leri
+    PR.transClips = function (seq, cut, id, P, fps, warns) {
+        var tA = Math.min(cut.A.end.seconds, cut.t), tB = Math.max(cut.B.start.seconds, cut.t);
         if (inArr(AE.CAM_DYN, id)) {
-            if (!cut.A && !cut.B) { throw new Fail("NO_CUT"); }
             var Q = { power: P.power || 2, dur: P.dur, spinDur: P.dur * 1.6 + 0.3 };
-            if (cut.A) { Q.mode = "out"; Q.cutT = cut.A.end.seconds; PR.camDyn(seq, cut.A, id, Q, fps, warns); }
-            if (cut.B) { Q.mode = "in"; Q.cutT = cut.B.start.seconds; PR.camDyn(seq, cut.B, id, Q, fps, warns); }
-            if (!cut.A || !cut.B) { warns.push("NO_PAIR"); }
-            return 1;
+            Q.mode = "out"; Q.cutT = tA; PR.camDyn(seq, cut.A, id, Q, fps, warns);
+            Q.mode = "in"; Q.cutT = tB; PR.camDyn(seq, cut.B, id, Q, fps, warns);
+        } else {
+            PR.transHalf(seq, cut.A, id, P, true, tA, fps, warns);
+            PR.transHalf(seq, cut.B, id, P, false, tB, fps, warns);
         }
-        if (cut.A || cut.B) {
-            if (cut.A) { PR.transHalf(seq, cut.A, id, P, true, cut.A.end.seconds, fps, warns); }
-            if (cut.B) { PR.transHalf(seq, cut.B, id, P, false, cut.B.start.seconds, fps, warns); }
-            if (!cut.A || !cut.B) { warns.push("NO_PAIR"); }
-            return 1;
+    };
+    PR.transition = function (seq, clips, id, P, fps, warns) {
+        if (!inArr(PR.TR_IDS, id)) { throw new Fail("UNKNOWN", id); }
+        var L = PR.cuts(seq, clips, fps, warns), own = P.via === "clips", adj = null, i, n = 0;
+        if (!own) { PR.trCheck(id); adj = PR.adjItem(seq, P, warns); }
+        for (i = 0; i < L.length; i++) {
+            try { if (own) { PR.transClips(seq, L[i], id, P, fps, warns); } else { PR.transOne(seq, L[i], id, P, adj, fps, warns); } }
+            catch (e) { if (!n) { throw e; } warns.push("PRT_PARTIAL"); break; }
+            PR.transSfx(seq, P, L[i].t, warns);
+            n++;
         }
-        var X = PR.clipAt(seq, clips, t);
-        if (X && t > X.start.seconds + 1 / fps && t < X.end.seconds - 1 / fps) {
-            PR.transInClip(seq, X, id, P, t, fps, warns);
-            warns.push("IN_CLIP");
-            return 1;
-        }
-        throw new Fail("NO_CUT");
+        return n;
     };
 
     // ---- Premiere hız: API hız değişimine izin vermiyor -> marker + (isteğe bağlı) sarsıntı ----
@@ -5585,14 +5920,17 @@ var Moraj = (function () {
         return "00" + sep + "00" + sep + p2(s) + sep + p2(ff);
     };
     PR.wipe = function (seq, clips, id, P, fps, warns) {
-        var t = PR.ph(seq), cut = PR.findCut(seq, clips, t, fps);
-        if (!cut.A && !cut.B) { throw new Fail("NO_CUT"); }
-        var tr = null;
+        var L = PR.cuts(seq, clips, fps, warns), tr = null, i, n = 0;
         try { app.enableQE(); tr = PR.findTransition(id); } catch (e) { tr = null; }
         if (!tr) { throw new Fail("PR_NEED_QE"); }
-        var tries = [];
-        if (cut.A) { tries.push([cut.A, false]); }
-        if (cut.B) { tries.push([cut.B, true]); }
+        for (i = 0; i < L.length; i++) {
+            try { PR.wipeAt(seq, L[i], tr, P, fps, warns); n++; } catch (e1) { if (!n) { throw e1; } warns.push("PRT_PARTIAL"); break; }
+        }
+        if (id === "fluid_wipe" || id === "grunge_wipe" || id === "wipe_left") { warns.push("PR_WIPE_EDIT"); }
+        return n;
+    };
+    PR.wipeAt = function (seq, cut, tr, P, fps, warns) {
+        var tries = [[cut.A, false], [cut.B, true]];
         var seps = [";", ":"], ok = false;
         for (var i = 0; i < tries.length && !ok; i++) {
             var it = PR.qeItem(seq, tries[i][0]);
@@ -5604,9 +5942,6 @@ var Moraj = (function () {
             }
         }
         if (!ok) { throw new Fail("PR_WIPE_FAIL"); }
-        if (id === "fluid_wipe" || id === "grunge_wipe" || id === "wipe_left") { warns.push("PR_WIPE_EDIT"); }
-        if (!cut.A || !cut.B) { warns.push("NO_PAIR"); }
-        return 1;
     };
 
     // ---- Premiere Time Remapping (deneysel): Speed parametresine keyframe ----
@@ -6899,7 +7234,7 @@ var Moraj = (function () {
     AE.MOD = {};
     AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
     // prmgt: modüllerin host'a bağlandığı noktalar (mogrt.jsx: HOOK.mgt, HOOK.prCust)
-    var HOOK = {}, VERSION = "5.9.6";
+    var HOOK = {}, VERSION = "5.10.0";
     function ext(name, make) {
         AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic, PR: PR, app: APP, jstr: jstr, uniq: uniq, hook: HOOK, version: VERSION });
         return true;

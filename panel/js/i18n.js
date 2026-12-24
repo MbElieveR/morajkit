@@ -2060,3 +2060,39 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     I.en.cu.fontLock = "Font editing is off in this clip's template: add the template again.";
   }
 })();
+/* ==== prtrans: Premiere geçişleri ayar katmanıyla (kesme bulma, ayar katmanı öğesi, eski "kliplere yaz" seçeneği) ==== */
+(function () {
+  const I = window.I18N; if (!I || !I.tr || !I.en) return;
+  Object.assign(I.tr, { prTransMode: "Yöntem", prTrAdj: "Ayar katmanı", prTrClips: "Kliplere yaz" });
+  Object.assign(I.en, { prTransMode: "Method", prTrAdj: "Adjustment layer", prTrClips: "Write into clips" });
+  I.tr.hint.transPR = "Yan yana duran <b>iki klibi seç</b> ya da <b>oynatma imlecini</b> kesmenin üstüne getir, sonra geçişe tıkla. Geçiş, kesmeye ortalanmış kısa bir <b>ayar katmanı</b> olarak üstteki boş ize konur; kliplerine dokunulmaz. Aynı kesmede yeniden tıklarsan yenisi eskisinin yerine geçer. İkiden çok klip seçiliyse aradaki her kesmeye uygulanır. Projede ayar katmanı yoksa bir kez <b>Dosya > Yeni > Ayar Katmanı</b> ile oluştur. Wipe'lar Premiere'in kendi geçişleridir.";
+  I.en.hint.transPR = "<b>Select the two clips</b> that meet, or park the <b>playhead</b> on the cut, then click a transition. It is placed as a short <b>adjustment layer</b> centered on the cut, on a free track above; your clips aren't changed. Click again at the same cut to replace it. With more than two clips selected, every cut between them gets it. If the project has no adjustment layer, create one once with <b>File > New > Adjustment Layer</b>. Wipes are Premiere's own transitions.";
+  Object.assign(I.tr.errors, {
+    PRT_NOCUT: "Burada bir kesme bulunamadı. Yan yana duran iki klibi seç (ya da imleci kesmenin üstüne getir), sonra geçişe tıkla.",
+    PRT_NOTADJ: "Seçili klipler yan yana değil. Kesmede birleşen iki klibi seç, sonra geçişe tıkla.",
+    PRT_NOADJ: "Projede ayar katmanı yok. Bir kez Dosya > Yeni > Ayar Katmanı (File > New > Adjustment Layer) ile oluştur, sonra geçişe yeniden tıkla.",
+    PRT_ADJSIZE: (d) => "Projedeki ayar katmanının oranı bu sekansa uymuyor" + (d ? " (" + d + ")" : "") + ". Bu sekans açıkken bir kez Dosya > Yeni > Ayar Katmanı (File > New > Adjustment Layer) ile oluştur, sonra yeniden tıkla.",
+    PRT_FX: (d) => "Premiere gereken efekti ekleyemedi" + (d ? " (" + d + ")" : "") + "; yarım kalan geçiş bırakılmadı. Premiere'i yeniden başlatıp dene ya da “Kliplere yaz” seçeneğini kullan.",
+    PRT_KEYS: "Premiere keyframe'leri kabul etmedi; yarım kalan geçiş silindi. Yeniden dene.",
+    PRT_PLACE: "Ayar katmanı kesmenin üstüne yerleştirilemedi. Üstte boş bir video izi açıp yeniden dene.",
+    PRT_LOCKED: "Bu kesmedeki eski FLUX geçişi silinemedi. İzin kilidini aç, sonra yeniden tıkla."
+  });
+  Object.assign(I.en.errors, {
+    PRT_NOCUT: "No cut found here. Select the two clips that meet (or park the playhead on the cut), then click the transition.",
+    PRT_NOTADJ: "The selected clips aren't next to each other. Select two clips that meet at a cut, then click the transition.",
+    PRT_NOADJ: "The project has no adjustment layer. Create one once with File > New > Adjustment Layer, then click the transition again.",
+    PRT_ADJSIZE: (d) => "The project's adjustment layer has a different aspect ratio from this sequence" + (d ? " (" + d + ")" : "") + ". With this sequence open, use File > New > Adjustment Layer once, then click again.",
+    PRT_FX: (d) => "Premiere couldn't add a required effect" + (d ? " (" + d + ")" : "") + "; no half-built transition was left behind. Restart Premiere and try again, or use “Write into clips”.",
+    PRT_KEYS: "Premiere rejected the keyframes; the half-built transition was removed. Try again.",
+    PRT_PLACE: "The adjustment layer couldn't be placed over the cut. Add an empty video track above and try again.",
+    PRT_LOCKED: "The previous FLUX transition at this cut couldn't be removed. Unlock its track, then click again."
+  });
+  Object.assign(I.tr.warns, {
+    PRT_REPLACED: "Bu kesmedeki önceki geçişin yerine kondu", PRT_SHORT: "Klip kısa olduğu için geçiş kısaltıldı", PRT_GAP: "İki klip arasında boşluk var: geçiş boşluğun ortasına kondu, siyah kare görünebilir",
+    PRT_PARTIAL: "Bazı kesmelere uygulanamadı", PRT_LEFT: "Yarım kalan ayar katmanı silinemedi: elle sil"
+  });
+  Object.assign(I.en.warns, {
+    PRT_REPLACED: "Replaced the previous transition at this cut", PRT_SHORT: "Shortened because a clip is short", PRT_GAP: "There's a gap between the clips: the transition sits in the middle of it, black may show",
+    PRT_PARTIAL: "Some cuts couldn't be processed", PRT_LEFT: "Couldn't remove the half-built adjustment layer: delete it by hand"
+  });
+})();
