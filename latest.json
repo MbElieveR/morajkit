@@ -1,8 +1,8 @@
 {
-  "version": "5.10.1",
-  "ref": "a4eb6c4827b550e03d8b74ae9a3451e81d246f81",
+  "version": "5.10.2",
+  "ref": "68a8ab185715b74d4214b35c98b550d25ebf6c26",
   "notes": {
-    "tr": "Premiere 26 ve 27: Whip Pan ve Blur Kayma geçişleri yeniden yapıldı, artık kaldırılan eski efektlere ihtiyaç duymuyor. Wipe geçişleri yeni adlarla bulunuyor ve eklendiği kontrol ediliyor.",
-    "en": "Premiere 26 and 27: Whip Pan and Blur Slide transitions rebuilt without the removed legacy effects. Wipes are found under their new names and checked after adding."
+    "tr": "Premiere geçişleri: ayar katmanı oluşturmana gerek yok, FLUX sekansın boyutunda kendisi ekler. İki klibi seç, geçişe çift tıkla. Whip Pan, Blur Kayma ve Wipe geçişleri Premiere 26 ve 27 için düzeltildi.",
+    "en": "Premiere transitions: no need to create an adjustment layer, FLUX adds one at your sequence size. Select two clips, double-click a transition. Whip Pan, Blur Slide and Wipes fixed for Premiere 26 and 27."
   }
 }
