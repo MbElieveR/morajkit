@@ -1035,7 +1035,7 @@
       const p = K.trans.find((x) => x.id === id) || {}, P = Object.assign({ cat, id, power: { soft: 1, medium: 2, strong: 3 }[S.transPace] || 2 }, K.transPace[S.transPace]);
       const f = p.snd && S.transSfx === "on" ? SFX.find((x) => x.id === p.snd) : null;
       if (isPR && !p.wipe) { // ayar katmanı yolu: klip adı, paketteki ayar katmanı projesi, yenilenen geçişin eski sesini bulmak için ses listesi
-        P.via = S.prTransMode; P.nm = S.lang === "tr" ? p.tr : p.en; P.adjProj = extPath() + "/assets/flux-adj.prproj";
+        P.via = S.prTransMode; P.nm = S.lang === "tr" ? p.tr : p.en; P.adjProj = extPath() + "/assets/flux-adj.prproj"; P.adjTpl = extPath() + "/assets/flux-adj.xml";
         P.sfxs = [...new Set(K.trans.map((x) => x.snd).filter(Boolean))].map((k) => SFX.find((x) => x.id === k)).filter(Boolean).map((x) => [extPath() + "/sfx/" + x.file, x.pt || 0]);
       }
       if (f) P.sfx = { file: extPath() + "/sfx/" + f.file, pk: f.pt || 0, dur: f.dur, name: S.lang === "tr" ? f.tr : f.en };

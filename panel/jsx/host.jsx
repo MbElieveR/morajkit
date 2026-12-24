@@ -5580,15 +5580,22 @@ var Moraj = (function () {
                 try { mp = String(c.getMediaPath() || ""); } catch (e3) { mp = ""; }
                 ok = !/[\/\\]/.test(mp) && /adjustment layer|ayar katman/i.test(String(c.name || ""));
             }
-            if (ok) { out.push({ pi: c, flux: String(bin.name || "") === PR.ADJ_BIN || /^FLUX/.test(String(c.name || "")) }); }
+            if (ok) { out.push({ pi: c, bin: String(bin.name || ""), flux: String(bin.name || "") === PR.ADJ_BIN || /^FLUX/.test(String(c.name || "")) }); }
         }
         return out;
+    };
+    // Boyut: FLUX'un ürettiği katmanın adında yazar; yoksa Premiere'in video bilgisi
+    PR.ADJ_NM = "FLUX Adjustment Layer ";
+    PR.adjSize = function (pi) {
+        var m = null;
+        try { m = /^FLUX Adjustment Layer (\d+)x(\d+)/.exec(String(pi.name)); } catch (e) { m = null; }
+        return m ? [Number(m[1]), Number(m[2])] : PR.srcSize({ projectItem: pi });
     };
     // En uygun öğe: { pi, sz: [w, h] | null, k: bölgeyi sekansa eşitleyen ölçek }. Oranı farklı olan burada alınmaz (PR.adjFit).
     PR.adjBest = function (seq, L) {
         var W = seq.frameSizeHorizontal, H = seq.frameSizeVertical, best = null, bs = -1, i;
         for (i = 0; i < L.length; i++) {
-            var sz = PR.srcSize({ projectItem: L[i].pi }), s;
+            var sz = PR.adjSize(L[i].pi), s;
             if (!sz) { s = 2; }
             else if (Math.abs(sz[0] - W) < 1.5 && Math.abs(sz[1] - H) < 1.5) { s = 6; }
             else if (Math.abs((sz[0] / sz[1]) / (W / H) - 1) < 0.005) { s = 4; }
@@ -5602,37 +5609,74 @@ var Moraj = (function () {
     PR.adjFit = function (seq, L) {
         var W = seq.frameSizeHorizontal, H = seq.frameSizeVertical, best = null, bd = 1e9, i;
         for (i = 0; i < L.length; i++) {
-            var sz = PR.srcSize({ projectItem: L[i].pi });
+            var sz = PR.adjSize(L[i].pi);
             if (!sz) { continue; }
             var d = Math.abs(Math.log((sz[0] / sz[1]) / (W / H)));
             if (d < bd - 1e-9) { bd = d; best = { pi: L[i].pi, sz: sz, k: 1, kx: W / sz[0], ky: H / sz[1] }; }
         }
         return best;
     };
+    PR.uuid = function () { return "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, function () { return Math.floor(Math.random() * 16).toString(16); }); };
+    // Şablondan (P.adjTpl: içinde tek ayar katmanı olan Premiere projesinin XML'i) sekans boyutunda bir proje yazar.
+    // Kimlikler yenilenir: aynı kimlikli iki katman Premiere'de tek medya sayılabilir. Dosya yolu ya da null.
+    PR.adjWrite = function (P, W, H) {
+        try {
+            var f = new File(P.adjTpl), x, ids, i, d, o, v = 0;
+            if (!P.adjTpl || !f.exists) { return null; }
+            f.encoding = "UTF-8"; f.open("r"); x = f.read(); f.close();
+            if (x.indexOf("<FrameRect>0,0,1080,1920</FrameRect>") < 0) { return null; }
+            x = x.replace("<FrameRect>0,0,1080,1920</FrameRect>", "<FrameRect>0,0," + W + "," + H + "</FrameRect>").split("<Name>Adjustment Layer</Name>").join("<Name>" + PR.ADJ_NM + W + "x" + H + "</Name>");
+            ids = x.match(/(ObjectUID="|<ClipID>|<MZ\.Project\.GUID>)[0-9a-f\-]{36}/g) || [];
+            for (i = 0; i < ids.length; i++) { x = x.split(ids[i].slice(-36)).join(PR.uuid()); }
+            // Dosya Premiere 27 biçiminde: eski sürümler proje sürümü düşük yazılırsa açmayı dener
+            try { v = parseInt(app.version, 10) || 0; } catch (eV) { v = 0; }
+            if (v && v < 27) { x = x.replace(/(<Project ObjectID="1"[^>]* Version=")\d+"/, function (m0, m1) { return m1 + '1"'; }); }
+            d = new Folder(Folder.userData.fsName + "/FLUX"); if (!d.exists) { d.create(); }
+            d = new Folder(d.fsName + "/adj"); if (!d.exists) { d.create(); }
+            o = new File(d.fsName + "/flux-adj-" + W + "x" + H + ".prproj");
+            o.encoding = "UTF-8"; o.lineFeed = "Unix";
+            if (!o.open("w")) { return null; }
+            var okW = o.write(x); o.close();
+            return okW ? o.fsName : null;
+        } catch (e) { return null; }
+    };
+    // Projeyi arayüzsüz içe aktarır; yeni gelen ayar katmanlarını FLUX kutusuna taşır, boş kalan aktarma kutusunu siler
+    PR.adjImport = function (path) {
+        var root = app.project.rootItem, had = PR.adjScan(root, [], 0), bin = PR.bin(PR.ADJ_BIN), L, i, j, n = 0;
+        try { app.project.importFiles([path], true, bin, false); } catch (e1) { }
+        L = PR.adjScan(root, [], 0);
+        for (i = 0; i < L.length; i++) {
+            var old = false;
+            for (j = 0; j < had.length; j++) { if (had[j].pi === L[i].pi || (had[j].pi.nodeId !== undefined && had[j].pi.nodeId === L[i].pi.nodeId)) { old = true; } }
+            if (old) { continue; }
+            n++;
+            if (L[i].bin !== PR.ADJ_BIN) { try { L[i].pi.moveBin(bin); } catch (e2) { } }
+        }
+        var sweep = function (b) {
+            for (var k = b.children.numItems - 1; k >= 0; k--) {
+                var c = b.children[k];
+                try { if (c.type === ProjectItemType.BIN && /^flux-adj/i.test(String(c.name)) && !c.children.numItems) { c.deleteBin(); } } catch (e3) { }
+            }
+        };
+        sweep(root); sweep(bin);
+        if (!bin.children.numItems) { try { bin.deleteBin(); } catch (e4) { } }
+        return n;
+    };
+    // Sıra: 1) projede tam boyutta olan, 2) sekans boyutunda üretilip içe aktarılan, 3) projede oranı tutan, 4) paketteki hazır proje,
+    // 5) oranı en yakın katman (en / boy ayrı ölçekle oturtulur). Kullanıcının ayar katmanı oluşturması gerekmez.
     PR.adjItem = function (seq, P, warns) {
-        var root = app.project.rootItem, L = PR.adjScan(root, [], 0), b = PR.adjBest(seq, L), i, j, f = null;
+        var root = app.project.rootItem, W = seq.frameSizeHorizontal, H = seq.frameSizeVertical, all = function () { return PR.adjScan(root, [], 0); };
+        var exact = function (b) { return !!(b && b.sz && Math.abs(b.sz[0] - W) < 1.5 && Math.abs(b.sz[1] - H) < 1.5); };
+        var b = PR.adjBest(seq, all()), p, f = null;
+        if (exact(b)) { return b; }
+        p = PR.adjWrite(P, W, H);
+        if (p && PR.adjImport(p)) { var g = PR.adjBest(seq, all()); if (g) { return g; } }
+        if (b) { return b; }
+        b = PR.adjFit(seq, all());
         if (b) { return b; }
         try { f = P.adjProj ? new File(P.adjProj) : null; if (f && !f.exists) { f = null; } } catch (e0) { f = null; }
-        if (f) {
-            var bin = PR.bin(PR.ADJ_BIN), had = [];
-            // Kutu doluysa paket bu projeye daha önce alınmıştır: yeniden içe aktarılmaz
-            if (!bin.children.numItems) {
-                for (i = 0; i < L.length; i++) { had.push(L[i].pi); }
-                try { app.project.importFiles([f.fsName], true, bin, false); } catch (e1) { }
-                L = PR.adjScan(root, [], 0);
-                for (i = 0; i < L.length; i++) {
-                    var old = false;
-                    for (j = 0; j < had.length; j++) { if (had[j] === L[i].pi || (had[j].nodeId !== undefined && had[j].nodeId === L[i].pi.nodeId)) { old = true; } }
-                    if (!old && !L[i].flux) { try { L[i].pi.moveBin(bin); } catch (e2) { } }
-                }
-                if (!bin.children.numItems) { try { bin.deleteBin(); } catch (e3) { } }
-                b = PR.adjBest(seq, PR.adjScan(root, [], 0));
-                if (b) { return b; }
-            }
-        }
-        b = PR.adjFit(seq, PR.adjScan(root, [], 0));
-        if (b) { return b; }
-        throw new Fail(L.length ? "PRT_ADJSIZE" : "PRT_NOADJ", seq.frameSizeHorizontal + " x " + seq.frameSizeVertical);
+        if (f && PR.adjImport(f.fsName)) { b = PR.adjBest(seq, all()) || PR.adjFit(seq, all()); if (b) { return b; } }
+        throw new Fail(all().length ? "PRT_ADJSIZE" : "PRT_NOADJ", W + " x " + H);
     };
 
     // Geçişin süresi (yarısı, sn): move -> P.dur / 2; dyn -> AE.transFx ile aynı pay
@@ -7252,7 +7296,7 @@ var Moraj = (function () {
     AE.MOD = {};
     AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
     // prmgt: modüllerin host'a bağlandığı noktalar (mogrt.jsx: HOOK.mgt, HOOK.prCust)
-    var HOOK = {}, VERSION = "5.10.1";
+    var HOOK = {}, VERSION = "5.10.2";
     function ext(name, make) {
         AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic, PR: PR, app: APP, jstr: jstr, uniq: uniq, hook: HOOK, version: VERSION });
         return true;
