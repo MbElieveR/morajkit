@@ -94,7 +94,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     warns: {
       PR_CLIPLEVEL: "Premiere harf harf animasyona izin vermiyor; klibin bütününe uygulandı.",
       PR_RAMP_MARKERS: "Premiere hız keyframe'i eklenmesine izin vermedi; hız noktaları marker olarak eklendi.",
-      PR_WHIP_FALLBACK: "Offset efekti eklenemedi; whip, Motion ile yapıldı.",
+      PR_WHIP_FALLBACK: "Bu Premiere sürümünde eski bulanıklık efekti yok; whip, Motion ile yapıldı.",
       NO_PAIR: "Kesmenin diğer tarafında klip yok; sadece tek taraf uygulandı.",
       TEXT_CREATED: "Yazı katmanı seçili değildi; imleçte yeni yazı katmanı oluşturuldu.",
       TEXT_CREATED_NONTEXT: "Seçili katman yazı değil; videoya dokunulmadı, yeni yazı katmanı oluşturuldu.",
@@ -229,7 +229,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     warns: {
       PR_CLIPLEVEL: "Premiere doesn't allow per-character animation; applied to the whole clip.",
       PR_RAMP_MARKERS: "Speed points added as markers.",
-      PR_WHIP_FALLBACK: "Couldn't add Offset; whip done with Motion.",
+      PR_WHIP_FALLBACK: "This Premiere version lacks the old blur effect; whip done with Motion.",
       NO_PAIR: "No clip on the other side of the cut; only one half was applied.",
       TEXT_CREATED: "No text layer was selected; a new text layer was created at the playhead.",
       TEXT_CREATED_NONTEXT: "The selected layer isn't text; it was left untouched and a new text layer was created.",

@@ -4999,11 +4999,17 @@ var Moraj = (function () {
         if (!r) { try { if (clip.components.numItems > n0) { r = clip.components[clip.components.numItems - 1]; } } catch (e3) { r = null; } }
         return r;
     };
-    PR.FX_BLUR = [["Gaussian Blur", "Gauss Bulanıklığı", "Gauss Bulanıklaştırma", "Gaussian Bulanıklığı", "Gauss Bulanıklaştırması"], "AE.ADBE Gaussian Blur 2", /gauss/i];
+    PR.FX_BLUR = [["Gaussian Blur (Legacy)", "Gaussian Blur", "Gauss Bulanıklığı", "Gauss Bulanıklaştırma", "Gaussian Bulanıklığı", "Gauss Bulanıklaştırması"], "AE.ADBE Gaussian Blur 2", /gauss/i];
     PR.FX_TRANSFORM = [["Transform", "Dönüştür", "Dönüşüm", "Dönüştürme"], "AE.ADBE Geometry2", /^(transform|dönüştür(me)?|dönüşüm)$/i];
     PR.FX_OFFSET = [["Offset", "Ofset", "Kaydırma", "Kaydır"], "AE.ADBE Offset", /^(offset|ofset|kaydır(ma)?)$/i];
-    PR.FX_DBLUR = [["Directional Blur", "Yönlü Bulanıklık", "Yönlü Bulanıklaştırma"], "AE.ADBE Motion Blur", /directional|yönlü/i];
+    PR.FX_DBLUR = [["Directional Blur (Legacy)", "Directional Blur", "Yönlü Bulanıklık", "Yönlü Bulanıklaştırma"], "AE.ADBE Motion Blur", /directional|yönlü/i];
 
+    // Premiere 26+: "Directional Blur" adı artık parametreleri farklı yeni bir efektin; eskisi "(Legacy)" (27'de kaldırıldı)
+    PR.dblurOK = function () {
+        var v = 0;
+        try { v = parseInt(app.version, 10) || 0; } catch (e) { v = 0; }
+        return v < 26 || !!PR.fxByName([PR.FX_DBLUR[0][0]]);
+    };
     PR.blurTarget = function (seq, clip, c, warns) {
         var t = PR.addFx(seq, clip, PR.FX_TRANSFORM);
         if (!t) { warns.push("NO_MBLUR"); return { sc: c.sc, rot: c.rot, bs: c.bs, br: c.br }; }
@@ -5393,7 +5399,7 @@ var Moraj = (function () {
         var e = isOut ? "accel" : "decel";
         if (PR.WHIP[id]) {
             var v = PR.WHIP[id];
-            var off = PR.addFx(seq, X, PR.FX_OFFSET), db = off ? PR.addFx(seq, X, PR.FX_DBLUR) : null;
+            var off = PR.dblurOK() ? PR.addFx(seq, X, PR.FX_OFFSET) : null, db = off ? PR.addFx(seq, X, PR.FX_DBLUR) : null;
             if (off) {
                 var sh = off.properties[0], base = PR.val(sh, t0), ws = PR.whipSpace(seq, X, base);
                 var dx = 0.6 * v[0] * ws.w, dy = 0.6 * v[1] * ws.h;
@@ -5425,7 +5431,7 @@ var Moraj = (function () {
         var c = PR.ctx(seq, X), h = P.dur / 2;
         var m0 = PR.mt(X, Math.max(c.cs, t - h)), m = PR.mt(X, t), m1 = PR.mt(X, Math.min(c.ce - 1 / fps, t + h));
         if (PR.WHIP[id]) {
-            var v = PR.WHIP[id], off = PR.addFx(seq, X, PR.FX_OFFSET), db = off ? PR.addFx(seq, X, PR.FX_DBLUR) : null;
+            var v = PR.WHIP[id], off = PR.dblurOK() ? PR.addFx(seq, X, PR.FX_OFFSET) : null, db = off ? PR.addFx(seq, X, PR.FX_DBLUR) : null;
             if (!off) {
                 // Offset eklenemedi: Motion ile kısa kayma + büyütme (kenarlar görünmesin)
                 warns.push("PR_WHIP_FALLBACK");
@@ -5642,7 +5648,8 @@ var Moraj = (function () {
         return id === "blur_slide_left" ? [-1, 0] : (id === "blur_slide_right" ? [1, 0] : null);
     };
     PR.TR_IDS = ["whip_left", "whip_right", "whip_up", "whip_down", "zoom", "spin"].concat(AE.CAM_DYN);
-    PR.trNeeds = function (id) { return PR.trDir(id) ? [PR.FX_OFFSET, PR.FX_DBLUR, PR.FX_TRANSFORM] : [PR.FX_TRANSFORM]; };
+    // Yalnız Dönüştür (Transform): Ofset / Yönlü Bulanıklık Premiere 26-27'de değişti ya da kaldırıldı
+    PR.trNeeds = function (id) { return [PR.FX_TRANSFORM]; };
     // Hiçbir şeye dokunmadan önce: QE ve gereken efektler var mı?
     PR.trCheck = function (id) {
         var N = PR.trNeeds(id), i, q = null;
@@ -5699,7 +5706,7 @@ var Moraj = (function () {
         if (!p) { throw new Fail("PRT_FX", names[0]); }
         return p;
     };
-    // Keyframe'ler yalnız uygulanan efektlere yazılır (Dönüştür / Ofset / Yönlü Bulanıklık): ayar katmanının kendi Hareket'i
+    // Keyframe'ler yalnız uygulanan Dönüştür (Transform) efektine yazılır: ayar katmanının kendi Hareket'i
     // alttaki görüntüyü değil katmanın bölgesini oynatır. Konum birimi (0..1 ya da piksel) efektin varsayılan merkezinden
     // okunur: merkez x 2 = tam kare boyu. Uçlarda nötr, tepe kesmede.
     // S: { t0, c, t1 (sn, kareye oturmuş), w, h (katman pikseli) }
@@ -5712,30 +5719,29 @@ var Moraj = (function () {
         // Kesme öncesi 0 -> 1 (hızlanan), sonrası 1 -> 0 (yavaşlayan); x = k / n
         var env = function (x) { var k = x * n; return k <= nA ? acc(k / nA) : 1 - dec((k - nA) / nB); };
         var keys = function (p, f) { var q = [], k; for (k = 0; k <= n; k++) { q.push([mt(k), f(k / n)]); } PR.setKeys(p, q, PR.KI.LIN); };
-        var dir = PR.trDir(id), off = null, db = null, tf, sc, rot;
-        if (dir) { off = PR.trMust(seq, it, PR.FX_OFFSET); db = PR.trMust(seq, it, PR.FX_DBLUR); }
+        var dir = PR.trDir(id), tf, sc, rot;
         tf = PR.trMust(seq, it, PR.FX_TRANSFORM);
         try { PR.param(tf, PR.N_UNI, 2).setValue(true, true); } catch (e0) { }
         sc = PR.trParam(tf, PR.N_SCALE, 3);
         var bs = Number(PR.val(sc, mt(0)));
         if (!(bs > 0)) { bs = 100; }
-        if (!dir) {
-            var mb = 0;
-            try { PR.param(tf, ["Use Composition's Shutter Angle", "Kompozisyonun Deklanşör Açısını Kullan", "Kompozisyon Deklanşör Açısını Kullan"], 9).setValue(false, true); mb++; } catch (e1) { }
-            try { PR.param(tf, ["Shutter Angle", "Deklanşör Açısı"], 10).setValue(360, true); mb++; } catch (e2) { }
-            if (mb < 2) { warns.push("NO_MBLUR"); }
-        }
+        var mb = 0;
+        try { PR.param(tf, ["Use Composition's Shutter Angle", "Kompozisyonun Deklanşör Açısını Kullan", "Kompozisyon Deklanşör Açısını Kullan"], 9).setValue(false, true); mb++; } catch (e1) { }
+        try { PR.param(tf, ["Shutter Angle", "Deklanşör Açısı"], 10).setValue(360, true); mb++; } catch (e2) { }
+        if (mb < 2) { warns.push("NO_MBLUR"); }
         if (dir) {
-            var slide = id.indexOf("blur_slide") === 0, sh = PR.trParam(off, ["Shift Center To", "Merkezi Şuraya Kaydır", "Merkezi Kaydır"], 0), b0 = PR.val(sh, mt(0));
-            var dg = PR.trParam(db, ["Direction", "Yön"], 0), ln = PR.trParam(db, ["Blur Length", "Bulanıklık Uzunluğu"], 1), dim = dir[0] !== 0 ? W : H;
-            if (!isArr(b0) || !(b0[0] > 0) || !(b0[1] > 0)) { throw new Fail("PRT_FX", "Offset"); }
-            // Bir tam kare sarma: Ofset görüntüyü sarar, sonda aynı kareye döner; en yüksek hız kesmede
-            var tw = cubic(0.8, 0, 0.2, 1), bl = Math.min((slide ? 70 + 25 * I : P.blur) * U, 0.12 * dim), z0 = slide ? 0.12 : 0;
-            keys(sh, function (x) { var k = x * n, e = tw(k <= nA ? 0.5 * k / nA : 0.5 + 0.5 * (k - nA) / nB); return [b0[0] + dir[0] * 2 * b0[0] * e, b0[1] + dir[1] * 2 * b0[1] * e]; });
-            dg.setValue(dir[0] !== 0 ? 90 : 0, true);
-            keys(ln, function (x) { return bl * env(x); });
-            // Yönlü bulanıklık kare kenarını yarı saydam bırakır: bulanıklık boyu kadar büyütme kenarı kadraj dışına iter
-            keys(sc, function (x) { return bs * (1 + Math.max(z0, 2 * bl / dim) * env(x)); });
+            // Whip / kayma: A yönünde hızlanıp çıkar, kesmede karşı taraftan girip yavaşlar; bulanıklık Dönüştür'ün deklanşöründen.
+            // Ölçek kaymayla aynı zarfta büyür: s >= 1 + 2 x kayma, kenar hiçbir anda kadraja girmez
+            var slide = id.indexOf("blur_slide") === 0, ps = PR.trParam(tf, PR.N_POS, 1), q0 = PR.val(ps, mt(0)), am = slide ? 0.2 + 0.04 * I : 0.3 + 0.05 * I, pk = [], kk;
+            if (!isArr(q0) || !(q0[0] > 0) || !(q0[1] > 0)) { throw new Fail("PRT_FX", "Transform"); }
+            var at = function (e) { return [q0[0] + dir[0] * 2 * q0[0] * am * e, q0[1] + dir[1] * 2 * q0[1] * am * e]; };
+            for (kk = 0; kk <= n; kk++) {
+                // Kesmeden 1 ms önce çıkış tepesi: taraf değişimi iki kare arasına yayılıp ters yönde bulanıklaşmasın
+                if (kk === nA) { pk.push([mt(nA) - 0.001, at(1)]); }
+                pk.push([mt(kk), at(kk < nA ? env(kk / n) : -env(kk / n))]);
+            }
+            PR.setKeys(ps, pk, PR.KI.LIN);
+            keys(sc, function (x) { return bs * (1 + 2.04 * am * env(x)); });
             return;
         }
         var two = function (angA, angB, z) {
@@ -5892,27 +5898,38 @@ var Moraj = (function () {
     PR.EASE = { easy: "easy", kin: "kin", kinStrong: "kinStrong", decel: "decel", accel: "accel", linear: "linear", glide: "glide", spin: "spin", hold: "linear" };
 
     // ---- Premiere wipe: gerçek Premiere geçişleri (QE) ----
+    // Adaylar sırayla denenir: [ad ya da matchName, matchName mi]. Premiere 26+ eski silmeleri "(Legacy)" diye adlandırdı, yenilerini ekledi;
+    // getVideoTransitionList 26'da boş dönebiliyor. Eklendiği izin geçiş sayısından doğrulanır (PR.wipeAt).
     PR.WIPE_NAMES = {
-        wipe_left: [["Wipe", "Silme", "Sil"], /^(wipe|sil(me)?)$/i],
-        wipe_right: [["Wipe", "Silme", "Sil"], /^(wipe|sil(me)?)$/i],
-        clock_wipe: [["Clock Wipe", "Saat Silme", "Saat Yönünde Silme"], /clock|saat/i],
-        blinds: [["Venetian Blinds", "Jaluzi", "Venedik Panjuru", "Panjur"], /venetian|jaluzi|panjur/i],
-        fluid_wipe: [["Gradient Wipe", "Degrade Silme", "Gradyan Silme", "Wipe", "Silme"], /gradient|degrade|gradyan/i],
-        grunge_wipe: [["Paint Splatter", "Boya Sıçraması", "Random Wipe", "Rastgele Silme", "Wipe"], /splatter|sıçra|random|rastgele/i]
+        wipe_left: ["ADBE Wipe", "Wipe (Legacy)", "Wipe", "Linear Wipe", "Silme", "Sil", "Doğrusal Silme"],
+        wipe_right: ["ADBE Wipe", "Wipe (Legacy)", "Wipe", "Linear Wipe", "Silme", "Sil", "Doğrusal Silme"],
+        clock_wipe: ["ADBE Clock Wipe", "Clock Wipe (Legacy)", "Clock Wipe", "Saat Silme", "Saat Yönünde Silme"],
+        blinds: ["ADBE Venetian Blinds Transition", "Venetian Blinds (Legacy)", "Venetian Blinds", "Jaluzi", "Venedik Panjuru", "Panjur"],
+        fluid_wipe: ["ADBE Gradient Wipe Transition", "Gradient Wipe (Legacy)", "Gradient Wipe", "Degrade Silme", "Gradyan Silme", "Soft Wipe"],
+        grunge_wipe: ["ADBE Paint Splatter", "Paint Splatter (Legacy)", "Paint Splatter", "Boya Sıçraması", "ADBE Random Wipe", "Random Wipe (Legacy)", "Random Wipe", "Rastgele Silme"]
     };
-    PR.findTransition = function (id) {
-        var spec = PR.WIPE_NAMES[id], tr = null, i;
-        for (i = 0; i < spec[0].length && !tr; i++) { try { tr = qe.project.getVideoTransitionByName(spec[0][i]); } catch (e) { tr = null; } }
-        if (!tr) {
-            try {
-                var list = qe.project.getVideoTransitionList();
-                for (i = 0; i < list.length && !tr; i++) {
-                    var nm = list[i].name || String(list[i]);
-                    if (spec[1].test(nm)) { tr = qe.project.getVideoTransitionByName(nm); }
-                }
-            } catch (e2) { }
+    PR.WIPE_RE = { wipe_left: /^(linear )?(wipe|sil(me)?)( \(.*\))?$/i, wipe_right: /^(linear )?(wipe|sil(me)?)( \(.*\))?$/i, clock_wipe: /clock|saat/i, blinds: /venetian|jaluzi|panjur/i,
+        fluid_wipe: /gradient|degrade|gradyan|soft wipe/i, grunge_wipe: /splatter|sıçra|random wipe|rastgele/i };
+    PR.findTransitions = function (id) {
+        var L = PR.WIPE_NAMES[id], r = [], i, x, list;
+        for (i = 0; i < L.length; i++) {
+            x = null;
+            try { x = L[i].indexOf("ADBE ") === 0 ? qe.project.getVideoTransitionByName(L[i], true) : qe.project.getVideoTransitionByName(L[i]); } catch (e) { x = null; }
+            if (x) { r.push(x); }
         }
-        return tr;
+        try {
+            list = qe.project.getVideoTransitionList();
+            var n = list.numItems !== undefined ? list.numItems : list.length;
+            for (i = 0; i < n; i++) {
+                var nm = (list[i] && list[i].name) || String(list[i]);
+                if (PR.WIPE_RE[id].test(nm)) { x = qe.project.getVideoTransitionByName(nm); if (x) { r.push(x); } }
+            }
+        } catch (e2) { }
+        return r;
+    };
+    // İzdeki geçiş sayısı; okunamıyorsa -1
+    PR.trCount = function (seq, clip) {
+        try { var n = Number(PR.trackOf(seq, clip).transitions.numItems); return isNaN(n) ? -1 : n; } catch (e) { return -1; }
     };
     PR.tc = function (sec, fps, sep) {
         var f = Math.round(sec * fps), r = Math.round(fps), ff = f % r, s = Math.floor(f / r);
@@ -5920,28 +5937,29 @@ var Moraj = (function () {
         return "00" + sep + "00" + sep + p2(s) + sep + p2(ff);
     };
     PR.wipe = function (seq, clips, id, P, fps, warns) {
-        var L = PR.cuts(seq, clips, fps, warns), tr = null, i, n = 0;
-        try { app.enableQE(); tr = PR.findTransition(id); } catch (e) { tr = null; }
-        if (!tr) { throw new Fail("PR_NEED_QE"); }
+        var L = PR.cuts(seq, clips, fps, warns), T = [], i, n = 0;
+        try { app.enableQE(); T = PR.findTransitions(id); } catch (e) { T = []; }
+        if (!T.length) { throw new Fail("PR_NEED_QE"); }
         for (i = 0; i < L.length; i++) {
-            try { PR.wipeAt(seq, L[i], tr, P, fps, warns); n++; } catch (e1) { if (!n) { throw e1; } warns.push("PRT_PARTIAL"); break; }
+            try { PR.wipeAt(seq, L[i], T, P, fps, warns); n++; } catch (e1) { if (!n) { throw e1; } warns.push("PRT_PARTIAL"); break; }
         }
         if (id === "fluid_wipe" || id === "grunge_wipe" || id === "wipe_left") { warns.push("PR_WIPE_EDIT"); }
         return n;
     };
-    PR.wipeAt = function (seq, cut, tr, P, fps, warns) {
-        var tries = [[cut.A, false], [cut.B, true]];
-        var seps = [";", ":"], ok = false;
-        for (var i = 0; i < tries.length && !ok; i++) {
-            var it = PR.qeItem(seq, tries[i][0]);
+    // Sıra: önce kesmeye ortalanmış (iki yanlı), hiçbiri olmazsa tek yanlı. addTransition hata vermeden boş dönebildiği için sayı okunur
+    PR.wipeAt = function (seq, cut, T, P, fps, warns) {
+        var sides = [[cut.B, true], [cut.A, false]], seps = [":", ";"], one, i, k, s, it, c0, c1;
+        for (one = 0; one < 2; one++) { for (k = 0; k < T.length; k++) { for (i = 0; i < 2; i++) {
+            it = PR.qeItem(seq, sides[i][0]);
             if (!it) { continue; }
-            for (var s = 0; s < seps.length && !ok; s++) {
-                var dur = PR.tc(P.dur, fps, seps[s]), zero = PR.tc(0, fps, seps[s]);
-                try { it.addTransition(tr, tries[i][1], dur, zero, 0.5, false, true); ok = true; } catch (e1) { }
-                if (!ok) { try { it.addTransition(tr, tries[i][1], dur, zero, tries[i][1] ? 0 : 1, true, true); ok = true; warns.push("PR_WIPE_SINGLE"); } catch (e2) { } }
+            for (s = 0; s < 2; s++) {
+                c0 = PR.trCount(seq, sides[i][0]);
+                try { it.addTransition(T[k], sides[i][1], PR.tc(P.dur, fps, seps[s]), PR.tc(0, fps, seps[s]), one ? (sides[i][1] ? 0 : 1) : 0.5, !!one, true); } catch (e) { continue; }
+                c1 = PR.trCount(seq, sides[i][0]);
+                if (c0 < 0 || c1 < 0 || c1 > c0) { if (one) { warns.push("PR_WIPE_SINGLE"); } return; }
             }
-        }
-        if (!ok) { throw new Fail("PR_WIPE_FAIL"); }
+        } } }
+        throw new Fail("PR_WIPE_FAIL");
     };
 
     // ---- Premiere Time Remapping (deneysel): Speed parametresine keyframe ----
@@ -7234,7 +7252,7 @@ var Moraj = (function () {
     AE.MOD = {};
     AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
     // prmgt: modüllerin host'a bağlandığı noktalar (mogrt.jsx: HOOK.mgt, HOOK.prCust)
-    var HOOK = {}, VERSION = "5.10.0";
+    var HOOK = {}, VERSION = "5.10.1";
     function ext(name, make) {
         AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic, PR: PR, app: APP, jstr: jstr, uniq: uniq, hook: HOOK, version: VERSION });
         return true;
