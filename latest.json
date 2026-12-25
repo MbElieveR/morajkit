@@ -1,8 +1,8 @@
 {
-  "version": "5.12.0",
-  "ref": "c9a78e89fce7ea2ea0f9659a714be321a9b97679",
+  "version": "5.13.0",
+  "ref": "b88e05cc365d0fd03a8d025e60cc70b92ef77b3d",
   "notes": {
-    "tr": "Altyazı yenilendi: yazı artık sabit duruyor ve kadrajdan taşmıyor. Yalnız seçili klibi çevirebilirsin. Yazı tipi, konum, bağlantı noktası ve önizleme eklendi. Konturlu, düz ve kutulu görünüm var.",
-    "en": "Subtitles reworked: captions now stay still and inside the frame. Transcribe just the selected clip. New font, position, anchor point and preview. Outlined, plain and boxed looks."
+    "tr": "Altyazı artık sesle eşzamanlı. İkinci bir motor her kelimenin sesteki yerini bulur, satırlar nefese göre bölünür. Seçili klipte öteki izlerin müziği karışmaz. Altyazı sekmesinde bir kez küçük bir indirme ister.",
+    "en": "Subtitles now stay in sync with the voice. A second engine finds where each word is spoken, and lines break at breaths. Music on other tracks no longer interferes with a selected clip. The Subtitles tab asks for one small download."
   }
 }
