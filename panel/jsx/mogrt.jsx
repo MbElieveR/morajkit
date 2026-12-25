@@ -2444,14 +2444,34 @@ Moraj.ext("mogrt", function (AE, H) {
         try { for (i = 0; i < seq.audioTracks.numTracks; i++) { o.au += seq.audioTracks[i].clips.numItems; } } catch (eU) { o.au = -1; }
         return o;
     };
-    // A: {id, out, epr, io}
+    // Seçimde ses klibi varsa sesi olmayan öteki izleri sustur. Dönüş: susturulan izler (iş bitince açılır)
+    MG.sbSolo = function (seq) {
+        var ids = {}, g, i, j, tr, keep = [], n = 0, out = [], c;
+        try { g = seq.getSelection(); } catch (eG) { g = null; }
+        for (i = 0; g && i < g.length; i++) { try { if (g[i].nodeId) { ids[String(g[i].nodeId)] = 1; } } catch (eI) { } }
+        for (i = 0; i < seq.audioTracks.numTracks; i++) {
+            tr = seq.audioTracks[i]; keep[i] = false;
+            for (j = 0; j < tr.clips.numItems; j++) { c = tr.clips[j]; try { if (ids[String(c.nodeId)]) { keep[i] = true; n++; break; } } catch (eC) { } }
+            try { if (keep[i] && tr.isMuted()) { return []; } } catch (eK) { return []; } // seçili iz zaten kapalı: karışma
+        }
+        if (!n) { return out; }
+        for (i = 0; i < seq.audioTracks.numTracks; i++) {
+            tr = seq.audioTracks[i];
+            if (keep[i] || !tr.clips.numItems) { continue; }
+            try { if (!tr.isMuted()) { tr.setMute(1); out.push(tr); } } catch (eM) { }
+        }
+        return out;
+    };
+    // A: {id, out, epr, io, solo}
     MG.sbExport = function (A) {
         var seq = MG.sbSeq(A.id), out = new File(String(A.out)), epr = new File(String(A.epr)), r = "";
         if (!epr.exists) { throw new Fail("SB_EPR"); }
         if (typeof seq.exportAsMediaDirect !== "function") { throw new Fail("SB_EXP", "API"); }
         if (out.exists) { out.remove(); }
-        r = String(seq.exportAsMediaDirect(out.fsName, epr.fsName, A.io ? 1 : 0));
-        return r;
+        var mt = A.solo ? MG.sbSolo(seq) : [], i;
+        try { r = String(seq.exportAsMediaDirect(out.fsName, epr.fsName, A.io ? 1 : 0)); }
+        finally { for (i = 0; i < mt.length; i++) { try { mt[i].setMute(0); } catch (eU) { } } }
+        return (mt.length ? "S:" : "") + r;
     };
     // Bütün altyazıların gireceği tek boş iz. A: {id, s, e, vi: önceki altyazı izi (boşsa o kullanılır)}
     MG.sbTrack = function (A) {

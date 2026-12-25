@@ -1,0 +1,5 @@
+FLUX subtitles use these components, downloaded on first use:
+- sherpa-onnx, k2-fsa (Apache 2.0): https://github.com/k2-fsa/sherpa-onnx
+- Whisper large-v3-turbo, OpenAI (MIT): https://github.com/openai/whisper
+- Silero VAD (MIT): https://github.com/snakers4/silero-vad
+- Turkish MFA acoustic model v3.0.0, Montreal Corpus Tools (CC BY 4.0): https://github.com/MontrealCorpusTools/mfa-models

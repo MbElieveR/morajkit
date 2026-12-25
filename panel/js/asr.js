@@ -16,8 +16,11 @@
     darwin: { url: `${BASE}/${V}/sherpa-onnx-${V}-osx-universal2-shared.tar.bz2`, size: 68564774, sha: "b1bc569a86bedb086561a3545eade4516387938b76c5ad28bbff092e61812e2a" },
     win32: { url: `${BASE}/${V}/sherpa-onnx-${V}-win-x64-shared-MT-Release.tar.bz2`, size: 33731595, sha: "111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc" },
     model: { url: `${BASE}/asr-models/sherpa-onnx-whisper-turbo.tar.bz2`, size: 563790207, sha: "b11acbbcd660b44a8e0df33724feb5aaa709cf65668f2823d59f656312544f22" },
-    vad: { url: `${BASE}/asr-models/silero_vad.onnx`, size: 643854, sha: "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6" }
+    vad: { url: `${BASE}/asr-models/silero_vad.onnx`, size: 643854, sha: "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6" },
+    // Kelime hizalama: Montreal Forced Aligner Türkçe ses modeli v3.0.0 (CC BY 4.0)
+    align: { url: "https://github.com/MontrealCorpusTools/mfa-models/releases/download/acoustic-turkish_mfa-v3.0.0/turkish_mfa.zip", size: 61522528, sha: "78f5126b89dcbc2cc3c7f029195786d9423af35e0fbc0c5fa9fd522201fdcce0" }
   };
+  const ALF = ["final.alimdl", "tree", "lda.mat", "meta.json", "phones.txt"];
   const ENC = "turbo-encoder.int8.onnx", DEC = "turbo-decoder.int8.onnx", TOK = "turbo-tokens.txt", WDEC = "turbo-decoder-w.onnx";
   const SR = 16000;
   class AsrErr extends Error { constructor(code, detail) { super(code + (detail ? ": " + detail : "")); this.code = code; this.detail = detail || ""; } }
@@ -129,6 +132,17 @@
 
   // ---------------- tar (akış) ----------------
   // want(ad) -> hedef yol | "" ; open(yol, boyut) -> {write(buf), end()}
+  // Küçük zip açıcı (depolanmış / deflate): {dosya adı: Buffer}
+  function unzip(b, zlib, want) {
+    let e = b.length - 22; while (e >= 0 && b.readUInt32LE(e) !== 0x06054b50) e--; if (e < 0) throw new AsrErr("ASR_TAR", "zip");
+    const o = {}; let p = b.readUInt32LE(e + 16);
+    for (let i = b.readUInt16LE(e + 10); i > 0; i--) {
+      const m = b.readUInt16LE(p + 10), z = b.readUInt32LE(p + 20), nl = b.readUInt16LE(p + 28), at = b.readUInt32LE(p + 42), n = b.toString("utf8", p + 46, p + 46 + nl).split("/").pop();
+      if (n && want(n)) { const d = at + 30 + b.readUInt16LE(at + 26) + b.readUInt16LE(at + 28), q = b.slice(d, d + z); o[n] = m ? zlib.inflateRawSync(q) : q; }
+      p += 46 + nl + b.readUInt16LE(p + 30) + b.readUInt16LE(p + 32);
+    }
+    return o;
+  }
   function untar(want, open) {
     const head = Buffer.alloc(512); let hn = 0, left = 0, pad = 0, cur = null, long = null, longT = "", nextName = "";
     const str = (b, a, n) => { let e = a; while (e < a + n && b[e]) e++; return b.toString("utf8", a, e); };
@@ -296,21 +310,105 @@
     return W;
   }
 
+  // ---------------- Türkçe okunuş (hizalama için) ----------------
+  const N1 = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"], N10 = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"], NB = ["", "bin", "milyon", "milyar", "trilyon"];
+  function numTr(d) {
+    d = String(d).replace(/^0+(?=\d)/, ""); if (d === "0") return "sıfır"; if (d.length > 15) return d.split("").map((c) => N1[+c] || "sıfır").join(" ");
+    const o = []; for (let i = Math.ceil(d.length / 3) - 1; i >= 0; i--) {
+      const g = +d.slice(Math.max(0, d.length - 3 * (i + 1)), d.length - 3 * i), y = Math.floor(g / 100); if (!g) continue;
+      if (y) o.push((y > 1 ? N1[y] + " " : "") + "yüz"); if (Math.floor(g / 10) % 10) o.push(N10[Math.floor(g / 10) % 10]); if (g % 10 && !(i === 1 && g === 1)) o.push(N1[g % 10]); if (i) o.push(NB[i]);
+    }
+    return o.join(" ");
+  }
+  const UNIT = { cm: "santimetre", mm: "milimetre", km: "kilometre", m: "metre", m2: "metrekare", "m²": "metrekare", kg: "kilogram", gr: "gram", g: "gram", lt: "litre", ml: "mililitre", tl: "türk lirası", dk: "dakika", sn: "saniye", vb: "ve benzeri", vs: "vesaire", dr: "doktor", "₺": "lira", "$": "dolar", "€": "euro", "&": "ve", "+": "artı" };
+  const LET = { b: "be", c: "ce", ç: "çe", d: "de", f: "fe", g: "ge", ğ: "ge", h: "he", j: "je", k: "ka", l: "le", m: "me", n: "ne", p: "pe", r: "re", s: "se", ş: "şe", t: "te", v: "ve", y: "ye", z: "ze", w: "ve", x: "iks", q: "kü", ü: "ü", ö: "ö" };
+  // Yazılı kelime -> olası okunuşlar (harfle). "60'a" -> "altmış a", "%50" -> "yüzde elli", "KDV" -> "ka de ve"
+  function sayTr(w) {
+    let t = String(w || "").replace(/^[^\p{L}\p{N}%₺$€&+]+|[^\p{L}\p{N}%₺$€&²]+$/gu, ""); const out = [];
+    const low = t.toLocaleLowerCase("tr");
+    if (/\d/.test(t)) {
+      const say = (dec) => low.replace(/(\d)[.](?=\d{3}(?!\d))/g, "$1").replace(/(\d+):(\d\d)/g, "$1 $2").replace(/%\s*/g, " yüzde ").replace(/(\d+)[.,](\d+)/g, (m, a, b) => numTr(a) + (dec && b === "5" ? " buçuk " : " " + dec + "virgül ".slice(dec ? 7 : 0) + (dec ? "nokta " : "") + (b[0] === "0" ? "sıfır " : "") + numTr(b)))
+        .replace(/\d+/g, (d) => " " + numTr(d) + " ").replace(/[a-zçğıöşü₺$€&²]+/g, (x) => UNIT[x] && !/^(m|g|vs)$/.test(x) ? UNIT[x] : x);
+      out.push(say("")); if (/\d[.,]\d/.test(t)) out.push(say(" "));
+    } else if (UNIT[low]) { out.push(UNIT[low]); if (low === "tl") out.push("te le", "lira"); if (low === "cm") out.push("santim"); if (low === "kg") out.push("kilo"); }
+    else {
+      const p = t.split(/['’]/), a = p[0];
+      if (a.length > 1 && a.length < 6 && a === a.toLocaleUpperCase("tr") && !/[AEIİOÖUÜ]/.test(a)) out.push(a.toLocaleLowerCase("tr").split("").map((c) => LET[c] || c).join(" ") + " " + p.slice(1).join("").toLocaleLowerCase("tr"));
+      else out.push(low);
+    }
+    return out.map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
+  }
+  // Harften sese: MFA Türkçe ses kümesi. 41 bin kelimelik MFA sözlüğüyle ölçüldü (tests/subs/g2p.js)
+  const VOW = /[aeıioöuüâîû]/, FRV = /[eiöüî]/, PV = { a: "a", e: "e", ı: "ɯ", i: "i", o: "o", ö: "ø", u: "u", ü: "y", â: "a", î: "i", û: "u" };
+  const PC = { b: "b", c: "dʒ", ç: "tʃ", d: "d̪", f: "f", h: "h", j: "ʒ", m: "m", p: "p", r: "ɾ", s: "s̪", ş: "ʃ", t: "t̪", v: "v", y: "j", z: "z̪" };
+  function g2p(text) {
+    const w = String(text).toLocaleLowerCase("tr").replace(/x/g, "ks").replace(/w/g, "v").replace(/q/g, "k").replace(/[éèê]/g, "e").replace(/ä/g, "e").replace(/[^a-zçğıöşüâîû]/g, ""), o = [];
+    const front = (i) => {
+      if (w[i + 1] && VOW.test(w[i + 1])) return FRV.test(w[i + 1]) || /[âû]/.test(w[i + 1]);
+      for (let j = i - 1; j >= 0; j--) if (VOW.test(w[j])) return FRV.test(w[j]);
+      for (let j = i + 1; j < w.length; j++) if (VOW.test(w[j])) return FRV.test(w[j]);
+      return false;
+    };
+    for (let i = 0; i < w.length; i++) {
+      const c = w[i], pr = w[i - 1] || "", nx = w[i + 1] || "", l = o[o.length - 1]; let p = "";
+      if (PV[c]) { p = PV[c]; if (l === p && pr === "ğ") { o[o.length - 1] = p + "ː"; continue; } }
+      else if (c === "ğ") {
+        if (!l) continue;
+        if (/[ei]/.test(pr)) p = "j"; else { if (!(nx && VOW.test(nx)) && /^[aeiouyøɯ]$/.test(l)) o[o.length - 1] = l + "ː"; continue; }
+      } else if (c === "k") p = front(i) ? "c" : "k"; else if (c === "g") p = front(i) ? "ɟ" : "ɡ"; else if (c === "l") p = front(i) ? "ʎ" : "ɫ";
+      else if (c === "n") p = /[kg]/.test(nx) ? (front(i + 1) ? "ɲ" : "ŋ") : "n̪"; else p = PC[c] || "";
+      if (!p) continue;
+      if (l === p && pr === c && !VOW.test(c)) { o[o.length - 1] = p + "ː"; continue; }
+      o.push(p);
+    }
+    return o;
+  }
+  const abc = (n) => { let s = ""; do { s = String.fromCharCode(97 + n % 26) + s; n = Math.floor(n / 26); } while (n); return "k" + s; };
+  // Parçanın kelimeleri -> hizalayıcı girdisi. at[i]: i. söylenen kelimenin W'deki sırası
+  function alignIn(W) {
+    const lex = [], ids = {}, text = [], at = [];
+    W.forEach((w, i) => {
+      const P = sayTr(w.w).map((x) => g2p(x).join(" ")).filter((x, k, a) => x && a.indexOf(x) === k); if (!P.length) return;
+      const k = P.join("|"); if (!ids[k]) { ids[k] = abc(Object.keys(ids).length); P.forEach((x) => lex.push(ids[k] + "\t" + x)); }
+      text.push(ids[k]); at.push(i);
+    });
+    return { lex: lex.join("\n") + "\n", text: text.join(" "), ids: text, at };
+  }
+  function gridWords(t) {
+    const a = t.indexOf('"words"'); if (a < 0) return [];
+    const q = t.slice(a).split(/item \[/)[0], re = /xmin = ([\d.]+)\s+xmax = ([\d.]+)\s+text = "([^"]*)"/g, o = []; let m;
+    while ((m = re.exec(q))) if (m[3]) o.push([+m[1], +m[2], m[3]]);
+    return o;
+  }
+  // Hizalanan zamanları yaz. Sonuç metinle örtüşmüyorsa ya da akla yatkın değilse false (Whisper zamanları kalır)
+  function alignOut(W, I, G, off) {
+    if (!G.length || G.length !== I.ids.length || G.some((g, i) => g[2] !== I.ids[i])) return false;
+    const d = G.map((g, i) => Math.abs(off + g[0] - W[I.at[i]].s)).sort((a, b) => a - b); if (d[d.length >> 1] > 1.2) return false;
+    const S = {}; G.forEach((g, i) => { S[I.at[i]] = g; });
+    W.forEach((w, i) => { if (S[i]) { w.s = off + S[i][0]; w.e = off + S[i][1]; w.al = 1; } });
+    W.forEach((w, i) => { if (!S[i]) { const a = i ? W[i - 1].e : w.s, b = i + 1 < W.length ? W[i + 1].s : a + 0.3; w.s = a; w.e = Math.max(a + 0.02, b); } });
+    return true;
+  }
+
   // ---------------- Satırlar ----------------
+  // Satır sonunda asılı kalmaması gereken kelimeler ("çok | güzel" yerine "| çok güzel")
+  const HANG = /^(bir|ve|çok|daha|en|her|bu|şu|o|ya|veya|ama|hiç|tek|ne|için)$/;
   const HARD = /[.!?…]["”’)]*$/, SOFT = /[,;:]["”’)]*$/;
+  const breath = (g) => (g < 0.1 ? 0 : 0.35 + Math.min(1, (g - 0.1) / 0.3) * 1.1);
   function lines(W, o) {
-    const MAX = (o && o.max) || 24, GAP = (o && o.gap) || 0.6, DUR = (o && o.dur) || 5, out = [];
+    const MAX = (o && o.max) || 24, GAP = (o && o.gap) || 0.45, DUR = (o && o.dur) || 5, out = [];
     let i = 0;
     while (i < W.length) {
       let j = i; while (j + 1 < W.length && !HARD.test(W[j].w) && W[j + 1].s - W[j].e < GAP) j++;
       const P = W.slice(i, j + 1), n = P.length, best = new Array(n + 1).fill(Infinity), from = new Array(n + 1).fill(0); best[0] = 0;
       for (let b = 1; b <= n; b++) {
-        let len = -1;
+        let len = -1, brk = 0; // brk: satırın içinde kalan nefes payı
         for (let a = b - 1; a >= 0; a--) {
-          len += P[a].w.length + 1;
+          len += P[a].w.length + 1; if (a + 1 < b) brk += breath(P[a + 1].s - P[a].e);
           const one = b - a === 1; if (!one && (len > MAX || P[b - 1].e - P[a].s > DUR)) break;
           const slack = Math.max(0, MAX - len) / MAX, end = P[b - 1].w;
-          const c = best[a] + 0.35 + slack * slack * (b === n ? 0.5 : 1) - (b < n && SOFT.test(end) ? 0.3 : 0) + (one && end.length < 5 && n > 1 ? 0.5 : 0);
+          const c = best[a] + 0.16 + slack * slack * (b === n ? 0.4 : 0.8) - (b < n && SOFT.test(end) ? 0.3 : 0) + (one && end.length < 5 && n > 1 ? 0.5 : 0)
+            + brk + Math.max(0, 0.75 - (P[b - 1].e - P[a].s)) * 1.6 + (b < n && HANG.test(end.toLocaleLowerCase("tr")) ? 0.4 : 0);
           if (c < best[b]) { best[b] = c; from[b] = a; }
         }
       }
@@ -331,7 +429,7 @@
   }
   // Ekrandaki süreler: biraz erken gel, kısa boşlukta titreme yapma, okunacak kadar kal
   function times(L, o) {
-    const lead = 0.1, tail = 0.25, join = 0.5, min = 0.6, end = (o && o.end) || Infinity, R = L.filter((x) => String(x.t || "").trim()).map((x) => ({ s: Math.max(0, x.s - lead), e: x.e, t: x.t })).sort((a, b) => a.s - b.s);
+    const lead = 0.04, tail = 0.35, join = 0.45, min = 0.7, end = (o && o.end) || Infinity, R = L.filter((x) => String(x.t || "").trim()).map((x) => ({ s: Math.max(0, x.s - lead), e: x.e, t: x.t })).sort((a, b) => a.s - b.s);
     R.forEach((r, i) => { const nx = R[i + 1] ? R[i + 1].s : end; r.e = nx - r.e < join ? nx : Math.min(nx, Math.max(r.e + tail, r.s + min)); if (r.e > end) r.e = end; });
     return R.filter((r) => r.e - r.s > 0.04);
   }
@@ -353,9 +451,10 @@
     const EXE = plat === "win32" ? ".exe" : "", f = (n) => path.join(dir, n), ex = (n) => { try { return fs.statSync(f(n)).size; } catch (e) { return 0; } };
     const mk = () => { fs.mkdirSync(dir, { recursive: true }); };
     const mark = (k) => k + "-" + src[k === "eng" ? plat : k].sha.slice(0, 12) + ".ok";
-    const ok = () => ({ sup: !!src[plat], eng: !!src[plat] && !!ex(mark("eng")) && !!ex("sherpa-onnx-offline" + EXE), model: !!ex(mark("model")) && ex(WDEC) > 1e6 && ex(ENC) > 1e6 && !!ex(TOK), vad: !!ex(mark("vad")) && !!ex("silero_vad.onnx") });
-    const need = () => { const s = ok(); return (s.eng ? 0 : (src[plat] || { size: 0 }).size) + (s.model ? 0 : src.model.size) + (s.vad ? 0 : src.vad.size); };
-    const ready = () => { const s = ok(); return s.sup && s.eng && s.model && s.vad; };
+    const ok = () => ({ sup: !!src[plat], eng: !!src[plat] && !!ex(mark("eng")) && !!ex("sherpa-onnx-offline" + EXE), model: !!ex(mark("model")) && ex(WDEC) > 1e6 && ex(ENC) > 1e6 && !!ex(TOK), align: !!ex(mark("align")) && !!ex("sherpa-onnx-fa" + EXE) && ALF.every((n) => ex("tr-align/" + n)), vad: !!ex(mark("vad")) && !!ex("silero_vad.onnx") });
+    const need = () => { const s = ok(); return (engOK(s) ? 0 : (src[plat] || { size: 0 }).size) + (s.align || ex(mark("align")) ? 0 : src.align.size) + (s.model ? 0 : src.model.size) + (s.vad ? 0 : src.vad.size); };
+    const ready = () => { const s = ok(); return s.sup && s.eng && s.model && s.vad && s.align; };
+    const engOK = (s) => s.eng && !!ex("sherpa-onnx-fa" + EXE); // 5.12 ve öncesi kurulumda hizalayıcı yok
 
     function sha(file) { return new Promise((res, rej) => { const h = N.crypto.createHash("sha256"), r = fs.createReadStream(file, { highWaterMark: 1 << 20 }); r.on("data", (d) => h.update(d)); r.on("end", () => res(h.digest("hex"))); r.on("error", rej); }); }
     function get(url, part, ctl, onB, hops) {
@@ -418,10 +517,16 @@
       const s = ok(), total = need(); let base = 0;
       const down = async (S, name, what) => { const p = await fetch1(S, name, ctl, (n) => on({ ph: "down", what, n: base + n, of: total, f: (base + n) / total })); base += S.size; return p; };
       if (!s.vad) { const p = await down(src.vad, "vad", "vad"); if (ex("silero_vad.onnx")) fs.unlinkSync(f("silero_vad.onnx")); fs.renameSync(p, f("silero_vad.onnx")); fs.writeFileSync(f(mark("vad")), "1"); }
-      if (!s.eng) {
+      if (!ex(mark("align"))) {
+        const p = await down(src.align, "align", "align"), b = fs.readFileSync(p); try { fs.mkdirSync(f("tr-align")); } catch (e) { }
+        const got = unzip(b, N.zlib, (n) => ALF.indexOf(n) >= 0); if (ALF.some((n) => !got[n])) throw new AsrErr("ASR_TAR", "align");
+        try { ALF.forEach((n) => fs.writeFileSync(f("tr-align/" + n), got[n])); } catch (e) { throw new AsrErr(e.code === "ENOSPC" ? "ASR_DISK" : "ASR_IO", e.message); }
+        fs.writeFileSync(f(mark("align")), "1"); fs.unlinkSync(p);
+      }
+      if (!engOK(s)) {
         const p = await down(src[plat], "engine", "engine");
-        const got = await unpack(p, (n) => { const m = /\/(?:bin|lib)\/([^/]+)$/.exec(n); if (!m) return ""; const b = m[1], bin = /\/bin\//.test(n); return (bin && (b === "sherpa-onnx-offline" + EXE || b === "sherpa-onnx-vad" + EXE)) || /^(lib)?onnxruntime[^/]*\.(dll|dylib|so[.\d]*)$/.test(b) ? f(b) : ""; }, ctl, (q) => on({ ph: "open", what: "engine", f: q }));
-        if (got.length < 3) throw new AsrErr("ASR_TAR", "engine");
+        const got = await unpack(p, (n) => { const m = /\/(?:bin|lib)\/([^/]+)$/.exec(n); if (!m) return ""; const b = m[1], bin = /\/bin\//.test(n); return (bin && (b === "sherpa-onnx-offline" + EXE || b === "sherpa-onnx-vad" + EXE || b === "sherpa-onnx-fa" + EXE)) || /^(lib)?onnxruntime[^/]*\.(dll|dylib|so[.\d]*)$/.test(b) ? f(b) : ""; }, ctl, (q) => on({ ph: "open", what: "engine", f: q }));
+        if (got.length < 4) throw new AsrErr("ASR_TAR", "engine");
         if (plat !== "win32") got.forEach((g) => fs.chmodSync(g, 0o755));
         fs.writeFileSync(f(mark("eng")), "1"); fs.unlinkSync(p);
       }
@@ -444,8 +549,22 @@
       });
     }
     const threads = () => { const n = N.os.cpus().length || 4; return Math.max(2, Math.min(8, n <= 4 ? n : Math.round(n * 0.6))); };
-    const tmpList = () => { try { return fs.readdirSync(dir).filter((n) => /^(in|c\d+|vad-out)\.wav$/.test(n)); } catch (e) { return []; } };
+    const tmpList = () => { try { return fs.readdirSync(dir).filter((n) => /^(in|c\d+|vad-out)\.wav$|^al\d*\.(txt|lex|grid)$/.test(n)); } catch (e) { return []; } };
     const clean = () => tmpList().forEach((n) => { try { fs.unlinkSync(f(n)); } catch (e) { } });
+    // İkinci motor: metin belli, her kelimenin sesteki yeri aranır. Olmazsa false
+    async function align(W, wav, off, ctl) {
+      if (!W.length) return true;
+      const I = alignIn(W); if (!I.ids.length) return false;
+      fs.writeFileSync(f("al.lex"), I.lex, "utf8"); fs.writeFileSync(f("al.txt"), I.text, "utf8");
+      for (const beam of [["10", "40"], ["100", "400"]]) {
+        try {
+          try { fs.unlinkSync(f("al.grid")); } catch (e) { }
+          await run("sherpa-onnx-fa", ["--model-dir=tr-align", "--lexicon=al.lex", "--wav=" + wav, "--text-file=al.txt", "--out=al.grid", "--beam=" + beam[0], "--retry-beam=" + beam[1]], ctl);
+          if (alignOut(W, I, gridWords(fs.readFileSync(f("al.grid"), "utf8")), off)) return true;
+        } catch (e) { if (e.code === "ASR_STOP") throw e; }
+      }
+      return false;
+    }
     // wav: kaynak WAV yolu | {pcm: Float32Array 16 kHz}. Dönüş {words, regs, dur}
     async function transcribe(wav, on, ctl, cut) {
       if (!ready()) throw new AsrErr("ASR_NEED");
@@ -468,14 +587,15 @@
           const g = C.slice(i, i + G), gs = S.slice(i, i + G).reduce((a, s) => a + s[1] - s[0], 0); on({ ph: "asr", f: doneS / sec, next: (doneS + gs) / sec, eta: doneS ? (Date.now() - t0) / doneS * (sec - doneS) / 1000 : 0, sec, words: W });
           const r = await run("sherpa-onnx-offline", ["--whisper-encoder=" + ENC, "--whisper-decoder=" + WDEC, "--tokens=" + TOK, "--whisper-language=tr", "--whisper-task=transcribe", "--whisper-enable-token-timestamps=true", "--num-threads=" + threads()].concat(g), ctl);
           const J = r.split("\n").filter((l) => /^\s*\{.*"text"/.test(l)).map((l) => { try { return JSON.parse(l); } catch (e) { return null; } });
-          if (J.length !== g.length || J.some((x) => !x)) throw new AsrErr("ASR_RUN", "json " + J.length + "/" + g.length);
-          J.forEach((j, k) => { const s = S[i + k], sp = regs.reduce((a, x) => a + Math.max(0, Math.min(x[1], s[1]) - Math.max(x[0], s[0])), 0); W = W.concat(wordsOf(j, s[0], s[1] - s[0], sp)); });
+          const ws = []; if (J.length !== g.length || J.some((x) => !x)) throw new AsrErr("ASR_RUN", "json " + J.length + "/" + g.length);
+          J.forEach((j, k) => { const s = S[i + k], sp = regs.reduce((a, x) => a + Math.max(0, Math.min(x[1], s[1]) - Math.max(x[0], s[0])), 0); ws.push(wordsOf(j, s[0], s[1] - s[0], sp)); });
+          for (let k = 0; k < ws.length; k++) { chk(ctl); if (!(await align(ws[k], g[k], S[i + k][0], ctl))) clampWords(ws[k], regs); W = W.concat(ws[k]); }
           doneS += gs;
         }
         on({ ph: "asr", f: 1, next: 1, eta: 0, sec, words: W });
-        W = unloop(clampWords(W, regs));
+        W = unloop(W);
         if (!W.length) throw new AsrErr("ASR_NOSPEECH");
-        return { words: W, regs, dur: I.dur };
+        return { words: W, regs, dur: I.dur, al: W.filter((w) => w.al).length / W.length };
       } finally { clean(); }
     }
     return { dir, ok, need, ready, install, transcribe, run, clean };
@@ -497,5 +617,5 @@
     }
     return null;
   }
-  return { Engine, AsrErr, SRC, bunzip, untar, toWav16, wavInfo, spans, wordsOf, clampWords, unloop, lines, wordsFrom, times, styleText, srt, wavPreset, SR };
+  return { Engine, AsrErr, SRC, bunzip, untar, toWav16, wavInfo, spans, wordsOf, clampWords, unloop, sayTr, numTr, g2p, alignIn, alignOut, gridWords, unzip, lines, wordsFrom, times, styleText, srt, wavPreset, SR };
 });

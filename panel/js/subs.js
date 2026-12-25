@@ -57,7 +57,7 @@
     let h = "";
     if (!E) { box.innerHTML = `<div class="notice">${esc(t.noNode)}</div>`; return; }
     if (!E.ok().sup) { box.innerHTML = `<div class="notice">${esc(t.err.ASR_PLAT)}</div>`; return; }
-    if (!ready) h += `<div class="sb-card"><b>${esc(t.setT)}</b><p>${esc(t.setP(mb(E.need())))}</p><div class="sb-row"><button class="btn primary" data-do="install" ${busy ? "disabled" : ""}>${esc(t.setB)}</button></div></div>`;
+    if (!ready) h += `<div class="sb-card"><b>${esc(E.ok().model ? t.upT : t.setT)}</b><p>${esc((E.ok().model ? t.upP : t.setP)(mb(E.need())))}</p><div class="sb-row"><button class="btn primary" data-do="install" ${busy ? "disabled" : ""}>${esc(t.setB)}</button></div></div>`;
     else h += `<div class="sb-row sb-top sb-rng"><div class="ctl"><label>${esc(t.range)}</label>${seg("rng", [["sel", t.rSel], ["all", t.rAll], ["io", t.rIO]], O.rng)}</div></div><div class="sb-row sb-top"><button class="btn primary" data-do="run" ${busy ? "disabled" : ""}><svg viewBox="0 0 20 20"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5"/></svg>${esc(has ? t.again : t.run)}</button>` +
       `<button class="btn" data-do="file" ${busy ? "disabled" : ""} title="${esc(t.fileTip)}">${esc(t.file)}</button></div>`;
     h += `<div class="sb-prog" ${busy ? "" : "hidden"}><i><b></b></i><span></span><button class="btn" data-do="stop">${esc(t.stop)}</button></div><p class="sb-msg ${st.kind}" role="status">${esc(st.msg)}</p>`;
@@ -148,7 +148,7 @@
   }
   const isWav = (N, f) => { try { const d = N.fs.openSync(f, "r"), b = window.Buffer ? window.Buffer.alloc(12) : Buffer.alloc(12); N.fs.readSync(d, b, 0, 12, 0); N.fs.closeSync(d); return /^(RIFF|RF64|BW64)....WAVE$/s.test(b.toString("latin1")); } catch (e) { return false; } };
   async function run(file) {
-    const E = engine(), N = node(), t = T(); let tmp = "", off = 0, R0 = null, none = false; start("run");
+    const E = engine(), N = node(), t = T(); let tmp = "", off = 0, R0 = null, none = false, grab = null, used = false; start("run");
     try {
       prog({ f: 0, t: t.pAudio }); await paint();
       const I = JSON.parse(await host("sbinfo"));
@@ -158,17 +158,25 @@
         if (O.rng === "sel") { if (I.sel && I.sel.length) R0 = I.sel; else none = true; }
         const io = O.rng === "io"; if (io && !I.io) { const e = new Error(); e.code = "SB_NOIO"; throw e; }
         const P = A.wavPreset(N, N.plat, I.app); if (!P) { const e = new Error(); e.code = "SB_EPR"; throw e; }
-        const nm = "flux-altyazi-" + Date.now(), d = N.os.tmpdir(); tmp = N.path.join(d, nm + "." + P.ext);
-        const r = await host("sbexport", { id: I.id, out: tmp, epr: P.path, io: io ? 1 : 0 });
-        let hit = ""; for (let i = 0, last = -1; i < 40 && !hit; i++) { const f = N.fs.readdirSync(d).find((x) => x.indexOf(nm) === 0 && /\.(wav|aiff?|mp3|aac|m4a)$/i.test(x)); if (f) { const z = N.fs.statSync(N.path.join(d, f)).size; if (z > 44 && z === last) hit = N.path.join(d, f); last = z; } if (!hit) { if (st.ctl.stop) throw Object.assign(new Error(), { code: "ASR_STOP" }); await new Promise((q) => setTimeout(q, 250)); } }
-        if (!hit) { const e = new Error(); e.code = "SB_EXP"; e.detail = r; throw e; }
-        src = tmp = hit; if (io) { off = I.io[0]; R0 = null; } else if (R0) off = R0[0][0];
+        // solo: seçili klibin ses izi dışındakiler dışa aktarma sürerken susturulur (müzik karışmasın)
+        grab = async (solo) => {
+          const nm = "flux-altyazi-" + Date.now(), d = N.os.tmpdir(), out = N.path.join(d, nm + "." + P.ext); tmp = out;
+          const r = await host("sbexport", { id: I.id, out, epr: P.path, io: io ? 1 : 0, solo: solo ? 1 : 0 }); used = /^S:/.test(r);
+          let hit = ""; for (let i = 0, last = -1; i < 40 && !hit; i++) { const f = N.fs.readdirSync(d).find((x) => x.indexOf(nm) === 0 && /\.(wav|aiff?|mp3|aac|m4a)$/i.test(x)); if (f) { const z = N.fs.statSync(N.path.join(d, f)).size; if (z > 44 && z === last) hit = N.path.join(d, f); last = z; } if (!hit) { if (st.ctl.stop) throw Object.assign(new Error(), { code: "ASR_STOP" }); await new Promise((q) => setTimeout(q, 250)); } }
+          if (!hit) { const e = new Error(); e.code = "SB_EXP"; e.detail = r.replace(/^S:/, ""); throw e; }
+          return hit;
+        };
+        src = tmp = await grab(!!R0); if (io) { off = I.io[0]; R0 = null; } else if (R0) off = R0[0][0];
       }
       const wav = isWav(N, src) ? src : await decode(src);
-      const R = await E.transcribe(wav, (p) => {
+      const hear = (x) => E.transcribe(x, (p) => {
         if (p.ph === "prep") { prog({ f: 0.02, t: t.pPrep }); return; }
         prog({ f: 0.05 + 0.95 * p.f, t: t.pAsr + (p.eta > 1 ? " · " + t.left(mm(p.eta)) : "") });
       }, st.ctl, R0 ? [R0[0][0], R0[R0.length - 1][1]] : null);
+      let R; try { R = await hear(wav); } catch (e) { // seçili klibin kendi sesinde konuşma yoksa bütün izler dinlenir
+        if (e.code !== "ASR_NOSPEECH" || !used) throw e;
+        try { N.fs.unlinkSync(tmp); } catch (x) { } src = tmp = await grab(false); R = await hear(isWav(N, src) ? src : await decode(src));
+      }
       st.seq = { id: I.id, nm: I.nm, w: I.w, h: I.h, end: I.end, rng: R0 }; st.cur = 0;
       R.words.forEach((w) => { w.s += off; w.e += off; });
       if (R0) R.words = R.words.filter((w) => { const m = (w.s + w.e) / 2; return R0.some((q) => m >= q[0] && m <= q[1]); });
