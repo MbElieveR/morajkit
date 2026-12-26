@@ -1,8 +1,8 @@
 {
-  "version": "5.15.0",
-  "ref": "f16290468fc0169c1e29d0b65d543700aa193c97",
+  "version": "5.16.0",
+  "ref": "dc1fdaae690e3409eda87e85e300c40898e725ed",
   "notes": {
-    "tr": "Kutu opaklığı artık Premiere'in Özellikler panelinden ve FLUX Özelleştir'den canlı değişiyor; birden çok altyazı seçersen hepsine uygulanır. Altyazı söz bitmeden kaybolmuyor. Yalnız görüntü seçiliyken sesin tamamı çevriliyor. Eklenen satırlar sonda denetleniyor. Varsayılan yazı Hakimi Medium.",
-    "en": "Box opacity can now be changed live in Premiere's Properties panel and in FLUX Customize, for all selected captions at once. Captions no longer vanish before the phrase ends. If only video is selected, the full audio is transcribed. Added lines are checked at the end. Default font is Hakimi Medium."
+    "tr": "Altyazı düzeltmesi: yazı, klibin son bir saniyesinde silinip boş kutu bırakıyordu. Şablon düzeltildi, yazı artık klibin sonuna kadar duruyor. Kaydın yalnız bir parçası seçiliyse FLUX haber veriyor. Eski altyazıları kaldırıp yeniden ekle.",
+    "en": "Caption fix: text vanished in the last second of each clip and left an empty box. The template is fixed and text now stays until the end. FLUX also tells you when only part of a recording is selected. Remove old captions and add them again."
   }
 }
