@@ -3,7 +3,7 @@
  * Kartlar data-tool taşır: tıklama main.js'teki mevcut [data-tool] işleyicisiyle (Araçlar sekmesiyle aynı) çalışır.
  * İkonlar #toolGrid'den alınır; ortamda olmayan (ör. Premiere'de yalnız-AE) araçlar zaten orada yoktur, burada da gösterilmez. */
 (function () {
-  const ORDER = ["expr", "keys", "organize", "deepdup", "track", "fonts"];
+  const ORDER = ["subs", "expr", "keys", "organize", "deepdup", "track", "fonts"];
   // Kart üstündeki küçük çizimler (120x56), aracın ne yaptığını anlatır
   const ART = {
     expr: '<svg viewBox="0 0 120 56" aria-hidden="true"><rect x="6" y="8" width="108" height="40" rx="8" class="a-bg"/>' +
@@ -18,6 +18,7 @@
     track: '<svg viewBox="0 0 120 56" aria-hidden="true"><rect x="6" y="6" width="108" height="44" rx="6" class="a-bg"/>' +
       [[24, 36], [44, 20], [66, 32], [84, 16], [98, 38], [34, 14], [76, 42]].map((p, i) => `<path d="M${p[0] - 3} ${p[1]}h6M${p[0]} ${p[1] - 3}v6" class="a-tp" style="--d:${(i * 0.17).toFixed(2)}s"/>`).join("") +
       '<circle cx="62" cy="28" r="9" class="a-tgt"/><circle cx="62" cy="28" r="2" class="a-dot"/></svg>',
+    subs: '<svg viewBox="0 0 120 56" aria-hidden="true"><rect x="6" y="6" width="108" height="44" rx="6" class="a-bg"/><path d="M22 22v6M30 17v16M38 20v10M46 14v22M54 19v12M62 22v6M70 16v18M78 20v10M86 18v14M94 22v6" class="a-crv"/><rect x="32" y="39" width="56" height="5" rx="2.5" class="a-txt"/></svg>',
     fonts: '<svg viewBox="0 0 120 56" aria-hidden="true"><text x="14" y="44" class="a-aa">Aa</text><text x="70" y="26" class="a-f1">MENDA</text><text x="70" y="42" class="a-f2">Hakimi</text></svg>'
   };
   function render(t) {

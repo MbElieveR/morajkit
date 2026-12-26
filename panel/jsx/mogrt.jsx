@@ -2497,13 +2497,37 @@ Moraj.ext("mogrt", function (AE, H) {
         }
         return n;
     };
+    // Ses klipleri, kaynak dosyadan okunmak üzere: {p dosya, s, e, i kaynaktaki başı, g kazanç, k iz, q seçili}. Okunamayacak bir klip varsa null
+    MG.sbParts = function (seq) {
+        var ids = {}, g, i, j, tr, c, o, m, v, out = [];
+        try { g = seq.getSelection(); } catch (eG) { g = null; }
+        for (i = 0; g && i < g.length; i++) { try { if (g[i].nodeId) { ids[String(g[i].nodeId)] = 1; } } catch (eI) { } }
+        for (i = 0; i < seq.audioTracks.numTracks; i++) {
+            tr = seq.audioTracks[i]; m = false;
+            try { m = !!tr.isMuted(); } catch (eM) { m = false; }
+            for (j = 0; j < tr.clips.numItems; j++) {
+                c = tr.clips[j];
+                try {
+                    if (m || c.disabled === true) { continue; }
+                    o = { p: String(c.projectItem.getMediaPath() || ""), s: Number(c.start.seconds), e: Number(c.end.seconds), i: Number(c.inPoint.seconds), g: 1, k: i, q: ids[String(c.nodeId)] ? 1 : 0 };
+                    if (!o.p || !(o.e > o.s) || !(o.i >= 0)) { return null; }
+                    if (typeof c.getSpeed === "function" && Math.abs(Number(c.getSpeed()) - 1) > 0.001) { return null; }
+                    if (typeof c.isSpeedReversed === "function" && Number(c.isSpeedReversed())) { return null; }
+                } catch (eC) { return null; }
+                // Ses düzeyi: 0 dB = 0,17783
+                try { v = c.components[0].properties[1]; v = v.isTimeVarying() ? null : v.getValue(); if (typeof v === "number" && v >= 0 && v <= 1) { o.g = Math.round(v / 0.17782794 * 1000) / 1000; } } catch (eV) { }
+                out.push(o);
+            }
+        }
+        return out.length ? out : null;
+    };
     MG.sbInfo = function () {
         var seq = MG.sbSeq(), o = { id: String(seq.sequenceID), nm: String(seq.name), w: Number(seq.frameSizeHorizontal), h: Number(seq.frameSizeVertical), fps: PR.fps(seq), end: MG.sbEnd(seq), io: null, app: "", au: 0 }, a = -1, b = -1, i;
         try { a = Number(seq.getInPointAsTime().seconds); b = Number(seq.getOutPointAsTime().seconds); } catch (e) { a = -1; b = -1; }
         if (!(a >= 0)) { a = 0; }
         if (b > a && (a > 0.02 || b < o.end - 0.05)) { o.io = [a, Math.min(b, o.end)]; }
         try { o.app = String(app.path || ""); } catch (eA) { o.app = ""; }
-        o.sel = MG.sbSel(seq, o); o.more = MG.sbMore(seq, o.sel);
+        o.sel = MG.sbSel(seq, o); o.more = MG.sbMore(seq, o.sel); o.parts = MG.sbParts(seq);
         try { for (i = 0; i < seq.audioTracks.numTracks; i++) { o.au += seq.audioTracks[i].clips.numItems; } } catch (eU) { o.au = -1; }
         return o;
     };
@@ -2559,6 +2583,20 @@ Moraj.ext("mogrt", function (AE, H) {
         for (i = 0; i < n; i++) { try { if (String(mc.properties[i].displayName) === "Yazı Boyutu") { return Number(mc.properties[i].getValue()); } } catch (eP) { } }
         return 0;
     };
+    // Yükselerek gelme: klibin ilk 0,3 sn'sinde konum aşağıdan yerine, opaklık 0'dan 100'e (Premiere keyframe'i, Efekt Denetimleri'nden düzenlenir)
+    MG.sbRise = function (ti, pp, v, dy, fps, warns) {
+        var a = ti.start.seconds, d = Math.min(0.3, (ti.end.seconds - a) / 3), t0 = PR.mt(ti, a), t1 = PR.mt(ti, a + d), op, k = PR.keyFail;
+        try {
+            PR.tween(pp, t0, t1, [v[0], v[1] + dy], v, "decel", false, fps);
+            op = PR.param(PR.comp(ti, "AE.ADBE Opacity"), PR.N_OP, 0);
+            if (op) { PR.tween(op, t0, t1, 0, 100, "decel", false, fps); }
+            if (PR.keyFail > k) { throw new Error("key"); }
+        } catch (e) { // yarım kalan hareket yazıyı görünmez bırakmasın
+            try { pp.setTimeVarying(false); pp.setValue(v, true); } catch (e1) { }
+            try { if (op) { op.setTimeVarying(false); op.setValue(100, true); } } catch (e2) { }
+            warns.push("SB_FX");
+        }
+    };
     // Bir satır. A: {id, key, vi, s, e, writes, sz (55 birime göre), wp: satırın piksel eni, x, y (satır kutusunun ortası, 0-1)}
     // Keskinlik: büyütmeyi şablonun içindeki yazı yapar (vektör, "Yazı Boyutu"); Hareket ölçeği %100 kalır, konum tam piksele oturur
     MG.sbPlace = function (A) {
@@ -2589,6 +2627,7 @@ Moraj.ext("mogrt", function (AE, H) {
             try { sp = PR.param(m, PR.N_SCALE, 1); sp.setValue(Math.round(mot * 1000) / 10, true); } catch (eS) { warns.push("SB_MOTION"); }
             bx = Math.round((A.x === undefined ? 0.5 : Number(A.x)) * sw + (Number(M.W) / 2 - bx) * z); by = Math.round(Number(A.y) * sh + (Number(M.H) / 2 - by) * z);
             try { pp = PR.param(m, PR.N_POS, 0); pp.setValue([bx / sw, by / sh], true); } catch (eP) { warns.push("SB_MOTION"); }
+            if (A.fx === "rise") { MG.sbRise(ti, pp, [bx / sw, by / sh], z * 24 / sh, PR.fps(seq), warns); }
         }
         var cx = MG.applyCx(ti, A.writes, warns), nid = "";
         try { nid = String(ti.nodeId); } catch (eN) { nid = ""; }

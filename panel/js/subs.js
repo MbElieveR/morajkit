@@ -1,5 +1,5 @@
-/* FLUX v5.16 — Otomatik altyazı sekmesi (yalnız Premiere Pro, Türkçe).
- * Sekansın sesi (Premiere'in kendi WAV ön ayarı) -> js/asr.js (bilgisayarda çalışan konuşma tanıma) -> düzeltilebilir satırlar ->
+/* FLUX v5.17 — Otomatik altyazı sekmesi (yalnız Premiere Pro, Türkçe).
+ * Sekansın sesi (kaynak dosyalardan; olmazsa Premiere'in WAV ön ayarı) -> js/asr.js (bilgisayarda çalışan konuşma tanıma) -> düzeltilebilir satırlar ->
  *   sabit altyazı şablonları (assets/subs, jsx/mogrt.jsx MG.sb*): her satır ayrı, Premiere'de düzenlenebilir bir şablon klibi, tek izde.
  */
 (function () {
@@ -13,7 +13,7 @@
   const COL = ["#FFFFFF", "#FFE14D", "#ACDB3C", "#111212"], MAXC = { xs: 12, s: 24, l: 42 }, SZ = { s: 0.95, m: 1.25, l: 1.65 }, CANV = 1920 * 0.97;
   // Şablon ölçüleri (55 birimlik yazıya göre; tools/build_subs_tpl.py ile aynı): satır 78 yüksek; kutu: yanlardan pay, yükseklik 52 + 1,3 pay, köşe yüzdesi
   const BR = { bop: "bop", bxp: "bpad", bxr: "brad" }, UN = 55, BH = 78, BOXH = 52, BK = 1.3;
-  const KEY = "flux.subs", DEF = { v: 4, look: "plain", box: false, bcol: "#111212", bop: 90, bpad: 20, brad: 35, font: "ZTHakimi-Medium", len: "auto", sz: 1.25, pos: "low", x: 50, y: 74, anc: "1,1", col: "#FFFFFF", punct: false, upper: false, rng: "sel" };
+  const KEY = "flux.subs", DEF = { v: 4, look: "plain", box: false, bcol: "#111212", bop: 90, bpad: 20, brad: 35, font: "ZTHakimi-Medium", len: "auto", sz: 1.25, pos: "low", x: 50, y: 74, anc: "1,1", col: "#FFFFFF", punct: false, upper: false, rng: "sel", fx: "none" };
   const O = (() => { const o = load().o || {}; const g = Object.assign({}, DEF, o.v >= 2 ? o : { len: o.len || DEF.len, sz: o.sz, col: o.col || DEF.col, punct: !!o.punct, upper: !!o.upper });
     if (!(o.v >= 3)) { g.box = o.look === "box"; g.look = "plain"; if (g.box && g.col === "#111212") g.bcol = "#FFFFFF"; } // 5.14: varsayılan temiz yazı, kutu ayrı ayar
     if (!(o.v >= 4) && g.font === "ZTHakimi-Bold") g.font = DEF.font; g.v = 4; // 5.15: varsayılan daha ince
@@ -70,6 +70,7 @@
       h += `<div class="sb-look"><div class="sb-pv"><div class="sb-prev" aria-label="${esc(t.prev)}"><b></b></div><span class="hint">${st.seq ? st.seq.w + " × " + st.seq.h : ""}</span></div><div class="toolbar sb-opts"><div class="ctl"><label>${esc(t.look)}</label>${seg("look", [["plain", t.lookO.plain], ["outline", t.lookO.outline]], O.look)}</div>` +
         `<div class="ctl sb-boxc"><label>${esc(t.bx.t)}</label>${seg("box", [[true, t.yes], [false, t.no]], O.box)}</div>` +
         (O.box ? `<div class="ctl sb-xy sb-bx">${rng("bop", 0, 100, 1, "%")}${rng("bpad", 0, 60, 1, "")}${rng("brad", 0, 100, 5, "%")}<label>${esc(t.bx.col)}</label><div class="sb-cols">${BCOL.map((c) => `<button data-bcol="${c}" class="${c === O.bcol ? "on" : ""}" style="background:${c}" title="${c}" aria-label="${esc(t.bx.col)} ${c}"></button>`).join("")}</div></div>` : "") +
+        `<div class="ctl"><label>${esc(t.fx)}</label>${seg("fx", [["none", t.fxO.none], ["rise", t.fxO.rise]], O.fx)}</div>` +
         `<div class="ctl"><label>${esc(t.font)}</label><select class="inp" data-sel="font">${fontOpts()}</select></div>` +
         `<div class="ctl"><label>${esc(t.len)}</label>${seg("len", [["auto", t.lenO.auto], ["xs", t.lenO.xs], ["s", t.lenO.s], ["l", t.lenO.l]], O.len)}</div>` +
         `<div class="ctl"><label>${esc(t.size)}</label>${seg("sz", [[SZ.s, t.szO.s], [SZ.m, t.szO.m], [SZ.l, t.szO.l]], O.sz)}<div class="sb-szr"><input type="range" min="0.6" max="3" step="0.05" data-r="sz" value="${O.sz}" aria-label="${esc(t.size)}"><output class="sb-px">${pxOf()}</output></div></div>` +
@@ -157,7 +158,7 @@
   const isWav = (N, f) => { try { const d = N.fs.openSync(f, "r"), b = window.Buffer ? window.Buffer.alloc(12) : Buffer.alloc(12); N.fs.readSync(d, b, 0, 12, 0); N.fs.closeSync(d); return /^(RIFF|RF64|BW64)....WAVE$/s.test(b.toString("latin1")); } catch (e) { return false; } };
   const wavDur = (N, f) => { let d = 0, h = null; try { h = N.fs.openSync(f, "r"); d = A.wavInfo(N.fs, h).dur || 0; } catch (e) { d = 0; } finally { try { if (h !== null) N.fs.closeSync(h); } catch (e) { } } return d; };
   async function run(file) {
-    const E = engine(), N = node(), t = T(); let tmp = "", off = 0, R0 = null, none = false, grab = null, used = false, less = null, wide = false; start("run");
+    const E = engine(), N = node(), t = T(); let tmp = "", off = 0, R0 = null, none = false, grab = null, used = false, less = null, wide = false, from = "", heard = 0; start("run");
     try {
       prog({ f: 0, t: t.pAudio }); await paint();
       const I = JSON.parse(await host("sbinfo"));
@@ -166,9 +167,20 @@
         if (I.au === 0) { const e = new Error(); e.code = "SB_NOAUD"; throw e; }
         if (O.rng === "sel") { if (I.sel && I.sel.length) { R0 = I.sel; wide = !!I.wide; } else none = true; }
         const io = O.rng === "io"; if (io && !I.io) { const e = new Error(); e.code = "SB_NOIO"; throw e; }
-        const P = A.wavPreset(N, N.plat, I.app); if (!P) { const e = new Error(); e.code = "SB_EPR"; throw e; }
+        const P = A.wavPreset(N, N.plat, I.app);
+        // 1. yol: kliplerin kendi dosyaları. Premiere'e hiç dışa aktarma yaptırmaz, ses yarım gelemez. Olmazsa 2. yol: dışa aktarma
+        const rg = io ? I.io : R0 ? [R0[0][0], R0[R0.length - 1][1]] : [0, I.end];
+        const direct = async (solo) => {
+          if (!I.parts) return null;
+          const K = {}; I.parts.forEach((x) => { if (x.q) K[x.k] = 1; }); used = solo && Object.keys(K).length > 0 && I.parts.some((x) => !K[x.k]);
+          const Q = I.parts.filter((x) => (!used || K[x.k]) && x.e > rg[0] && x.s < rg[1]); if (!Q.length) return null;
+          try { const pcm = await A.mix(N.fs, Q, rg, async (f) => (await decode(f)).pcm, (f) => isWav(N, f), st.ctl); less = null; return { pcm }; } catch (e) { if (e.code === "ASR_STOP") throw e; used = false; return null; }
+        };
         // solo: seçili klibin ses izi dışındakiler dışa aktarma sürerken susturulur (müzik karışmasın)
         grab = async (solo) => {
+          const m = await direct(solo); if (m) { from = "file"; heard = rg[1] - rg[0]; off = rg[0]; return m; }
+          if (!P) { const e = new Error(); e.code = "SB_EPR"; throw e; }
+          from = "pr"; off = io ? I.io[0] : R0 ? R0[0][0] : 0;
           const nm = "flux-altyazi-" + Date.now(), d = N.os.tmpdir(), out = N.path.join(d, nm + "." + P.ext); tmp = out;
           const r = await host("sbexport", { id: I.id, out, epr: P.path, io: io ? 1 : 0, solo: solo ? 1 : 0 }); used = /^S:/.test(r);
           let hit = ""; for (let i = 0, last = -1, same = 0; i < 60 && !hit; i++) { const f = N.fs.readdirSync(d).find((x) => x.indexOf(nm) === 0 && /\.(wav|aiff?|mp3|aac|m4a)$/i.test(x)); if (f) { const z = N.fs.statSync(N.path.join(d, f)).size; same = z > 44 && z === last ? same + 1 : 0; if (same > 2) hit = N.path.join(d, f); last = z; } if (!hit) { if (st.ctl.stop) throw Object.assign(new Error(), { code: "ASR_STOP" }); await new Promise((q) => setTimeout(q, 250)); } }
@@ -176,18 +188,18 @@
           // Dosya hâlâ yazılıyor olabilir: süresi beklenenden kısaysa uzamasını bekle (en çok ~8 sn)
           const want = io ? I.io[1] - I.io[0] : I.end; let d0 = wavDur(N, hit);
           for (let i = 0; i < 16 && d0 > 0 && want > 0 && d0 < want - 1; i++) { if (st.ctl.stop) throw Object.assign(new Error(), { code: "ASR_STOP" }); await new Promise((q) => setTimeout(q, 500)); d0 = wavDur(N, hit); }
-          less = d0 > 0 && want > 0 && d0 < want - 1 ? [d0, want] : null; return hit;
+          less = d0 > 0 && want > 0 && d0 < want - 1 ? [d0, want] : null; heard = R0 ? rg[1] - rg[0] : d0; return hit;
         };
-        src = tmp = await grab(!!R0); if (io) { off = I.io[0]; R0 = null; } else if (R0) off = R0[0][0];
+        src = await grab(!!R0); if (io) R0 = null;
       }
-      const wav = isWav(N, src) ? src : await decode(src);
+      const open = async (x) => (typeof x !== "string" ? x : isWav(N, x) ? x : await decode(x)), wav = await open(src);
       const hear = (x) => E.transcribe(x, (p) => {
         if (p.ph === "prep") { prog({ f: 0.02, t: t.pPrep }); return; }
         prog({ f: 0.05 + 0.95 * p.f, t: t.pAsr + (p.eta > 1 ? " · " + t.left(mm(p.eta)) : "") });
-      }, st.ctl, R0 ? [R0[0][0], R0[R0.length - 1][1]] : null);
+      }, st.ctl, R0 && from !== "file" ? [R0[0][0], R0[R0.length - 1][1]] : null);
       let R; try { R = await hear(wav); } catch (e) { // seçili klibin kendi sesinde konuşma yoksa bütün izler dinlenir
         if (e.code !== "ASR_NOSPEECH" || !used) throw e;
-        try { N.fs.unlinkSync(tmp); } catch (x) { } src = tmp = await grab(false); R = await hear(isWav(N, src) ? src : await decode(src));
+        if (tmp) { try { N.fs.unlinkSync(tmp); } catch (x) { } } src = await grab(false); R = await hear(await open(src));
       }
       st.seq = { id: I.id, nm: I.nm, w: I.w, h: I.h, end: I.end, rng: R0 }; st.cur = 0;
       R.words.forEach((w) => { w.s += off; w.e += off; });
@@ -196,7 +208,7 @@
       await fontReady(O.font);
       st.L = [{ s: 0, e: 0, t: R.words.map((w) => w.w).join(" "), ws: R.words }]; reflow();
       const wn = [none ? t.noSel : "", wide ? t.wide : "", R0 && I.more > 0 ? t.more(I.more) : "", less ? t.short(mm(less[0]), mm(less[1])) : ""].filter(Boolean), W = R.words;
-      stop(); save(); render(); say([t.done(st.L.length), t.cov(mm(W[0].s), mm(W[W.length - 1].e))].concat(wn).join(" · "), wn.length ? "warn" : "ok");
+      stop(); save(); render(); say([t.done(st.L.length), t.cov(mm(W[0].s), mm(W[W.length - 1].e)) + (from ? " (" + t.heard(heard ? mm(heard) : "", from) + ")" : "")].concat(wn).join(" · "), wn.length ? "warn" : "ok");
     } catch (e) { stop(); render(); say(e.code === "ASR_STOP" ? t.stopped : errOf(e), e.code === "ASR_STOP" ? "" : "err"); }
     finally { if (tmp) { try { N.fs.unlinkSync(tmp); } catch (e) { } } }
   }
@@ -227,7 +239,7 @@
       }
       vi = +(await host("sbtrack", { id: I.id, s: R[0].s, e: R[R.length - 1].e, vi })); const t0 = Date.now();
       const put = async (i) => {
-        const q = layout(R[i].t, I.w, I.h), r = JSON.parse(await host("sbplace", { id: I.id, key, vi, s: R[i].s, e: R[i].e, x: q.x, y: q.y, sz: O.sz * q.k, wp: wpx(q), writes: cx(R[i].t) }));
+        const q = layout(R[i].t, I.w, I.h), r = JSON.parse(await host("sbplace", { id: I.id, key, vi, s: R[i].s, e: R[i].e, x: q.x, y: q.y, sz: O.sz * q.k, wp: wpx(q), fx: O.fx, writes: cx(R[i].t) }));
         (r.w || []).forEach((w) => { warn[w] = 1; }); if (r.bad) warn.SB_WRITE = 1; return r.id;
       };
       const NID = [];

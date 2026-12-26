@@ -684,7 +684,7 @@
   });
 
   // ---------------- Üst gezinme (Ana Sayfa / Varlıklar / Araçlar / Favoriler) ----------------
-  const topOf = (tab) => (tab === "home" || tab === "tools" || tab === "fav") ? tab : "lib";
+  const topOf = (tab) => (tab === "home" || tab === "tools" || tab === "fav") ? tab : tab === "subs" ? "tools" : "lib";
   function moveTopInk() {
     const on = $(`#topnav [data-top="${topOf(S.tab)}"]`), ink = $("#tnInk"); if (!on || !ink) return;
     $$("#topnav button").forEach((b) => { b.classList.toggle("on", b === on); b.setAttribute("aria-selected", b === on); });
@@ -766,7 +766,8 @@
     $("#libTiles").innerHTML = MODS.map((m) => tileHTML(m, false)).join("");
     $("#featChips").innerHTML = FEATG.filter((g) => !g[1] || g[1].some((m) => MODS.indexOf(m) >= 0)).map((g) => `<button class="chip${featCat === g[0] ? " on" : ""}" data-fc="${g[0]}">${g[0] === "all" ? t.all : t.tabs[g[0]]}</button>`).join("");
     $("#libChips").innerHTML = [["all"]].concat(MODS.map((m) => [m])).map((g) => `<button class="chip${libCat === g[0] ? " on" : ""}" data-lc="${g[0]}">${g[0] === "all" ? t.all : t.tabs[g[0]]}</button>`).join("");
-    const T2 = t.toolT, AE_ONLY = ["track", "organize", "deepdup", "expr", "keys", "maps"], ic = {
+    const T2 = t.toolT, AE_ONLY = ["track", "organize", "deepdup", "expr", "keys", "maps"], PR_ONLY = ["subs"], ic = {
+      subs: '<svg viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="M5.5 10h4M12 10h2.5M5.5 13h2M10 13h4.5"/></svg>',
       cust: '<svg viewBox="0 0 20 20"><path d="M4 5h7M15 5h1M4 10h2M10 10h6M4 15h9M17 15h-1"/><circle cx="13" cy="5" r="1.8"/><circle cx="8" cy="10" r="1.8"/><circle cx="15" cy="15" r="1.8"/></svg>',
       track: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="1.6"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3"/></svg>',
       newText: '<svg viewBox="0 0 20 20"><path d="M4 5h9M8.5 5v11M13 12h5M15.5 9.5v5"/></svg>',
@@ -779,7 +780,7 @@
       update: '<svg viewBox="0 0 20 20"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.2h-3.2"/></svg>',
       settings: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.2v2.2M10 15.6v2.2M2.2 10h2.2M15.6 10h2.2M4.5 4.5l1.6 1.6M13.9 13.9l1.6 1.6M4.5 15.5l1.6-1.6M13.9 6.1l1.6-1.6"/><circle cx="10" cy="10" r="5.4"/></svg>',
       feedback: '<svg viewBox="0 0 20 20"><path d="M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 2.8V14.5H4A1.5 1.5 0 0 1 2.5 13V6A1.5 1.5 0 0 1 4 4.5Z"/></svg>' };
-    $("#toolGrid").innerHTML = Object.keys(ic).filter((k) => !(isPR && AE_ONLY.indexOf(k) >= 0)).map((k) => `<button class="tool" data-tool="${k}"><i class="ti">${ic[k]}</i><div><b>${T2[k][0]}</b><small>${T2[k][1]}</small></div><svg class="chev" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></button>`).join("");
+    $("#toolGrid").innerHTML = Object.keys(ic).filter((k) => (isPR ? AE_ONLY : PR_ONLY).indexOf(k) < 0).map((k) => `<button class="tool" data-tool="${k}"><i class="ti">${ic[k]}</i><div><b>${T2[k][0]}</b><small>${T2[k][1]}</small></div><svg class="chev" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></button>`).join("");
     if (window.FluxHomeTools) window.FluxHomeTools.render(t); // v4.6: ana sayfa Araçlar vitrini (js/home-tools.js)
     featFilter(); libFilter();
   }
@@ -812,7 +813,7 @@
     else if (k === "organize" || k === "deepdup") { if (window.FluxOrganize) window.FluxOrganize.open(k); }
     else if (k === "expr") { if (window.FluxExpr) window.FluxExpr.open(); }
     else if (k === "keys") { if (window.FluxKeys) window.FluxKeys.open(); }
-    else if (k === "maps") goTab("maps");
+    else if (k === "maps" || k === "subs") goTab(k);
     else if (k === "feedback") openFb();
     else if (k === "cust") $("#custBtn").click();
   });

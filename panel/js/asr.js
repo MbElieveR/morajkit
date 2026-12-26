@@ -224,15 +224,14 @@
   }
   const head16 = (samples) => { const h = Buffer.alloc(44), n = samples * 2; h.write("RIFF", 0); h.writeUInt32LE(36 + n, 4); h.write("WAVEfmt ", 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(SR, 24); h.writeUInt32LE(SR * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(n, 40); return h; };
   const pcm = (a) => { const b = Buffer.alloc(a.length * 2); for (let i = 0; i < a.length; i++) { const v = Math.round(a[i] * 32767); b.writeInt16LE(v > 32767 ? 32767 : v < -32768 ? -32768 : v, i * 2); } return b; };
-  async function toWav16(fs, src, dst, ctl, cut) { // cut: [başlangıç, bitiş] sn
-    const fd = fs.openSync(src, "r"); let fo = null;
+  // WAV -> 16 kHz mono parçalar; her parça put() ile verilir. cut: [başlangıç, bitiş] sn
+  async function feed(fs, src, ctl, cut, put) {
+    const fd = fs.openSync(src, "r");
     try {
       const I = wavInfo(fs, fd);
       if (cut) { const A0 = Math.min(I.bytes, Math.max(0, Math.round(cut[0] * I.rate)) * I.align), B0 = Math.min(I.bytes, Math.round(cut[1] * I.rate) * I.align); I.pos += A0; I.bytes = Math.max(0, B0 - A0); }
       const RS = Resampler(I.rate), STEP = Math.max(1, Math.floor((1 << 20) / I.align)) * I.align, b = Buffer.alloc(STEP), by = I.bits / 8;
-      fo = fs.openSync(dst, "w"); fs.writeSync(fo, head16(0), 0, 44, 0);
-      let p = 0, n = 0, pos = 44, peak = 0;
-      const put = (a) => { if (!a.length) return; for (let i = 0; i < a.length; i++) { const v = Math.abs(a[i]); if (v > peak) peak = v; } const o = pcm(a); fs.writeSync(fo, o, 0, o.length, pos); pos += o.length; n += a.length; };
+      let p = 0;
       while (p < I.bytes) {
         chk(ctl);
         const k = fs.readSync(fd, b, 0, Math.min(STEP, I.bytes - p), I.pos + p); if (!k) break;
@@ -244,9 +243,32 @@
         }
         p += m * I.align; put(RS(x, p >= I.bytes)); await tick();
       }
+    } finally { fs.closeSync(fd); }
+  }
+  async function toWav16(fs, src, dst, ctl, cut) {
+    const fo = fs.openSync(dst, "w"); let n = 0, pos = 44, peak = 0;
+    try {
+      fs.writeSync(fo, head16(0), 0, 44, 0);
+      await feed(fs, src, ctl, cut, (a) => { if (!a.length) return; for (let i = 0; i < a.length; i++) { const v = Math.abs(a[i]); if (v > peak) peak = v; } const o = pcm(a); fs.writeSync(fo, o, 0, o.length, pos); pos += o.length; n += a.length; });
       fs.writeSync(fo, head16(n), 0, 44, 0);
       return { dur: n / SR, peak };
-    } finally { fs.closeSync(fd); if (fo !== null) fs.closeSync(fo); }
+    } finally { fs.closeSync(fo); }
+  }
+  // Sekanstaki ses klipleri kaynak dosyalarından okunup zaman çizgisindeki yerlerine karıştırılır (Premiere'in dışa aktarımı yarım gelebiliyor).
+  // P: [{p, s, e, i, g}] (dosya, sekansta başı/sonu, kaynakta başı, kazanç), rg: [başlangıç, bitiş]. dec(dosya): WAV olmayanı çözer -> Float32Array 16 kHz mono
+  async function mix(fs, P, rg, dec, isWav, ctl) {
+    const L = Math.round((rg[1] - rg[0]) * SR), bad = (d) => new AsrErr("ASR_MIX", d), all = {}; if (!(L > 0) || L > 3 * 3600 * SR) throw bad("len");
+    const o = new Float32Array(L);
+    for (const c of P) {
+      const a = Math.max(c.s, rg[0]), b = Math.min(c.e, rg[1]); if (b - a < 0.005) continue;
+      const i0 = c.i + a - c.s, i1 = i0 + b - a, at = Math.round((a - rg[0]) * SR), g = c.g; let n = 0;
+      const add = (x) => { for (let i = 0; i < x.length; i++) { const k = at + n + i; if (k < L) o[k] += x[i] * g; } n += x.length; };
+      if (i0 < -0.05) throw bad("in");
+      if (isWav(c.p)) await feed(fs, c.p, ctl, [Math.max(0, i0), i1], add);
+      else { const d = all[c.p] || (all[c.p] = await dec(c.p)); add(d.subarray(Math.round(Math.max(0, i0) * SR), Math.round(i1 * SR))); }
+      if (n < (b - a - 0.5) * SR) throw bad("short " + (n / SR).toFixed(1) + "/" + (b - a).toFixed(1)); // kaynak saati uymuyor
+    }
+    return o;
   }
   // Tarayıcının çözdüğü ses (AudioBuffer mono 16 kHz Float32Array) -> dosya
   function writeWav16(fs, dst, f32) { const fo = fs.openSync(dst, "w"); try { fs.writeSync(fo, head16(f32.length), 0, 44); for (let i = 0; i < f32.length; i += 65536) { const b = pcm(f32.subarray(i, i + 65536)); fs.writeSync(fo, b, 0, b.length); } } finally { fs.closeSync(fo); } return { dur: f32.length / SR }; }
@@ -429,7 +451,7 @@
   }
   // Ekrandaki süreler: söz bitmeden yazı kaybolmaz. Kısa arada sonraki satıra kadar kalır, uzun arada sözün ardından yarım saniye durur
   function times(L, o) {
-    const lead = 0.04, tail = 0.55, join = 0.9, min = 0.8, end = (o && o.end) || Infinity, R = L.filter((x) => String(x.t || "").trim()).map((x) => ({ s: Math.max(0, x.s - lead), e: x.e, t: x.t })).sort((a, b) => a.s - b.s);
+    const lead = 0.1, tail = 0.55, join = 0.9, min = 0.8, end = (o && o.end) || Infinity, R = L.filter((x) => String(x.t || "").trim()).map((x) => ({ s: Math.max(0, x.s - lead), e: x.e, t: x.t })).sort((a, b) => a.s - b.s);
     R.forEach((r, i) => { if (i) r.s = Math.max(r.s, Math.min(R[i - 1].e0, r.s + lead)); r.e0 = r.e; });
     R.forEach((r, i) => { const nx = R[i + 1] ? R[i + 1].s : end; r.e = nx - r.e < join ? nx : Math.min(nx, Math.max(r.e + tail, r.s + min)); if (r.e > end) r.e = end; });
     return R.filter((r) => r.e - r.s > 0.04).map((r) => ({ s: r.s, e: r.e, t: r.t }));
@@ -618,5 +640,5 @@
     }
     return null;
   }
-  return { Engine, AsrErr, SRC, bunzip, untar, toWav16, wavInfo, spans, wordsOf, clampWords, unloop, sayTr, numTr, g2p, alignIn, alignOut, gridWords, unzip, lines, wordsFrom, times, styleText, srt, wavPreset, SR };
+  return { Engine, AsrErr, SRC, bunzip, untar, toWav16, wavInfo, spans, wordsOf, clampWords, unloop, sayTr, numTr, g2p, alignIn, alignOut, gridWords, unzip, mix, lines, wordsFrom, times, styleText, srt, wavPreset, SR };
 });
