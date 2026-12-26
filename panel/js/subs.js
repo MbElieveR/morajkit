@@ -1,4 +1,4 @@
-/* FLUX v5.15 — Otomatik altyazı sekmesi (yalnız Premiere Pro, Türkçe).
+/* FLUX v5.16 — Otomatik altyazı sekmesi (yalnız Premiere Pro, Türkçe).
  * Sekansın sesi (Premiere'in kendi WAV ön ayarı) -> js/asr.js (bilgisayarda çalışan konuşma tanıma) -> düzeltilebilir satırlar ->
  *   sabit altyazı şablonları (assets/subs, jsx/mogrt.jsx MG.sb*): her satır ayrı, Premiere'de düzenlenebilir bir şablon klibi, tek izde.
  */
@@ -195,7 +195,7 @@
       if (!R.words.length) { const e = new Error(); e.code = "ASR_NOSPEECH"; throw e; }
       await fontReady(O.font);
       st.L = [{ s: 0, e: 0, t: R.words.map((w) => w.w).join(" "), ws: R.words }]; reflow();
-      const wn = [none ? t.noSel : "", wide ? t.wide : "", less ? t.short(mm(less[0]), mm(less[1])) : ""].filter(Boolean), W = R.words;
+      const wn = [none ? t.noSel : "", wide ? t.wide : "", R0 && I.more > 0 ? t.more(I.more) : "", less ? t.short(mm(less[0]), mm(less[1])) : ""].filter(Boolean), W = R.words;
       stop(); save(); render(); say([t.done(st.L.length), t.cov(mm(W[0].s), mm(W[W.length - 1].e))].concat(wn).join(" · "), wn.length ? "warn" : "ok");
     } catch (e) { stop(); render(); say(e.code === "ASR_STOP" ? t.stopped : errOf(e), e.code === "ASR_STOP" ? "" : "err"); }
     finally { if (tmp) { try { N.fs.unlinkSync(tmp); } catch (e) { } } }

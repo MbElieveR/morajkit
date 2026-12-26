@@ -2480,13 +2480,30 @@ Moraj.ext("mogrt", function (AE, H) {
         }
         return R;
     };
+    // Seçili aralığın dışında kalan, aynı ses dosyasından gelen parça sayısı (kayıt kesilmiş, yalnız bir parçası seçilmiş)
+    MG.sbMore = function (seq, R) {
+        var src = {}, n = 0, i, j, k, q, c, nm, m, inn;
+        for (q = 0; q < 2 && R.length; q++) {
+            for (i = 0; i < seq.audioTracks.numTracks; i++) {
+                for (j = 0; j < seq.audioTracks[i].clips.numItems; j++) {
+                    c = seq.audioTracks[i].clips[j]; nm = "";
+                    try { nm = String(c.projectItem.nodeId || c.projectItem.name || ""); } catch (e) { nm = ""; }
+                    if (!nm) { continue; }
+                    try { m = (Number(c.start.seconds) + Number(c.end.seconds)) / 2; } catch (eM) { continue; }
+                    inn = false; for (k = 0; k < R.length; k++) { if (m >= R[k][0] && m <= R[k][1]) { inn = true; } }
+                    if (q === 0) { if (inn) { src[i + ":" + nm] = 1; } } else if (!inn && src[i + ":" + nm]) { n++; }
+                }
+            }
+        }
+        return n;
+    };
     MG.sbInfo = function () {
         var seq = MG.sbSeq(), o = { id: String(seq.sequenceID), nm: String(seq.name), w: Number(seq.frameSizeHorizontal), h: Number(seq.frameSizeVertical), fps: PR.fps(seq), end: MG.sbEnd(seq), io: null, app: "", au: 0 }, a = -1, b = -1, i;
         try { a = Number(seq.getInPointAsTime().seconds); b = Number(seq.getOutPointAsTime().seconds); } catch (e) { a = -1; b = -1; }
         if (!(a >= 0)) { a = 0; }
         if (b > a && (a > 0.02 || b < o.end - 0.05)) { o.io = [a, Math.min(b, o.end)]; }
         try { o.app = String(app.path || ""); } catch (eA) { o.app = ""; }
-        o.sel = MG.sbSel(seq, o);
+        o.sel = MG.sbSel(seq, o); o.more = MG.sbMore(seq, o.sel);
         try { for (i = 0; i < seq.audioTracks.numTracks; i++) { o.au += seq.audioTracks[i].clips.numItems; } } catch (eU) { o.au = -1; }
         return o;
     };
