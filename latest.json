@@ -1,8 +1,8 @@
 {
-  "version": "5.14.0",
-  "ref": "34750a50e5f4e107219b25c0ad811672b7affec9",
+  "version": "5.15.0",
+  "ref": "f16290468fc0169c1e29d0b65d543700aa193c97",
   "notes": {
-    "tr": "Altyazı artık her boyutta net: yazı büyütülmüyor, gereken boyda çiziliyor. Kutu ayarı geldi: opaklık, büyüklük, köşe, renk. Boyut sürgüsü eklendi. Varsayılan yazı temiz, konturu yok.",
-    "en": "Subtitles are now sharp at any size: text is drawn at the size it needs, not scaled up. New box settings: opacity, size, roundness, color. New size slider. Text is clean by default, with no outline."
+    "tr": "Kutu opaklığı artık Premiere'in Özellikler panelinden ve FLUX Özelleştir'den canlı değişiyor; birden çok altyazı seçersen hepsine uygulanır. Altyazı söz bitmeden kaybolmuyor. Yalnız görüntü seçiliyken sesin tamamı çevriliyor. Eklenen satırlar sonda denetleniyor. Varsayılan yazı Hakimi Medium.",
+    "en": "Box opacity can now be changed live in Premiere's Properties panel and in FLUX Customize, for all selected captions at once. Captions no longer vanish before the phrase ends. If only video is selected, the full audio is transcribed. Added lines are checked at the end. Default font is Hakimi Medium."
   }
 }
