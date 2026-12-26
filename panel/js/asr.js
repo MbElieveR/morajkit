@@ -404,7 +404,7 @@
       for (let b = 1; b <= n; b++) {
         let len = -1, brk = 0; // brk: satırın içinde kalan nefes payı
         for (let a = b - 1; a >= 0; a--) {
-          len += P[a].w.length + 1; if (a + 1 < b) brk += breath(P[a + 1].s - P[a].e);
+          len += P[a].w.length + 1; if (a + 1 < b) brk += breath(P[a + 1].s - P[a].e) + (SOFT.test(P[a].w) ? 0.45 : 0);
           const one = b - a === 1; if (!one && (len > MAX || P[b - 1].e - P[a].s > DUR)) break;
           const slack = Math.max(0, MAX - len) / MAX, end = P[b - 1].w;
           const c = best[a] + 0.16 + slack * slack * (b === n ? 0.4 : 0.8) - (b < n && SOFT.test(end) ? 0.3 : 0) + (one && end.length < 5 && n > 1 ? 0.5 : 0)

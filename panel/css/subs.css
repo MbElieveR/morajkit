@@ -48,3 +48,10 @@ body.tabsubs #cta { display: none; }
 #subsBox .sb-anc button:hover { background: var(--s3); }
 #subsBox .sb-anc button.on { background: var(--acc); border-color: var(--acc); }
 #subsBox input[type=range] { accent-color: var(--acc); width: 100%; }
+/* v5.14: boyut sürgüsü, kutu ayarları */
+#subsBox .sb-pv { flex: none; text-align: center; }
+#subsBox .sb-pv .hint { display: block; margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+#subsBox .sb-szr { display: flex; align-items: center; gap: 8px; height: 30px; }
+#subsBox .sb-szr input { width: 110px; margin: 0; }
+#subsBox .sb-px { font-size: 11px; color: var(--tx2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#subsBox .sb-bx .sb-cols { grid-column: 2 / 4; }

@@ -1,4 +1,4 @@
-/* FLUX v5.12 — Otomatik altyazı sekmesi (yalnız Premiere Pro, Türkçe).
+/* FLUX v5.14 — Otomatik altyazı sekmesi (yalnız Premiere Pro, Türkçe).
  * Sekansın sesi (Premiere'in kendi WAV ön ayarı) -> js/asr.js (bilgisayarda çalışan konuşma tanıma) -> düzeltilebilir satırlar ->
  *   sabit altyazı şablonları (assets/subs, jsx/mogrt.jsx MG.sb*): her satır ayrı, Premiere'de düzenlenebilir bir şablon klibi, tek izde.
  */
@@ -10,11 +10,13 @@
   const box = $("#subsBox"); if (!box || app !== "PPRO") return;
   if (!A) { box.innerHTML = `<div class="notice">Altyazı bölümü yüklenemedi (asr.js). FLUX'u yeniden güncelle. / Subtitles failed to load (asr.js). Update FLUX again.</div>`; return; }
   const L = () => window.I18N[document.documentElement.lang === "en" ? "en" : "tr"], T = () => L().sb, H = () => window.FluxHost;
-  const COL = ["#FFFFFF", "#FFE14D", "#ACDB3C", "#111212"], MAXC = { xs: 12, s: 24, l: 42 }, SZ = { s: 0.95, m: 1.25, l: 1.65 };
-  // Şablon ölçüleri (55 birimlik yazıya göre; tools/build_subs_tpl.py ile aynı): satır kutusu 78 yüksek, yanlardan 20'şer pay
-  const UN = 55, BH = 78, PADX = 40, LOOK = { plain: "text_caption", outline: "text_caption_outline", box: "text_caption_box" };
-  const KEY = "flux.subs", DEF = { v: 2, look: "outline", font: "ZTHakimi-Bold", len: "auto", sz: "m", pos: "low", x: 50, y: 74, anc: "1,1", col: "#FFFFFF", punct: false, upper: false, rng: "sel" };
-  const O = (() => { const o = load().o || {}; return Object.assign({}, DEF, o.v === 2 ? o : { len: o.len || DEF.len, sz: o.sz || DEF.sz, col: o.col || DEF.col, punct: !!o.punct, upper: !!o.upper }); })();
+  const COL = ["#FFFFFF", "#FFE14D", "#ACDB3C", "#111212"], MAXC = { xs: 12, s: 24, l: 42 }, SZ = { s: 0.95, m: 1.25, l: 1.65 }, CANV = 1920 * 0.97;
+  // Şablon ölçüleri (55 birimlik yazıya göre; tools/build_subs_tpl.py ile aynı): satır 78 yüksek; kutu: yanlardan pay, yükseklik 52 + 1,3 pay, köşe yüzdesi
+  const UN = 55, BH = 78, BOXH = 52, BK = 1.3;
+  const KEY = "flux.subs", DEF = { v: 3, look: "plain", box: false, bcol: "#111212", bop: 90, bpad: 20, brad: 35, font: "ZTHakimi-Bold", len: "auto", sz: 1.25, pos: "low", x: 50, y: 74, anc: "1,1", col: "#FFFFFF", punct: false, upper: false, rng: "sel" };
+  const O = (() => { const o = load().o || {}; const g = Object.assign({}, DEF, o.v >= 2 ? o : { len: o.len || DEF.len, sz: o.sz, col: o.col || DEF.col, punct: !!o.punct, upper: !!o.upper });
+    if (o.v !== 3) { g.box = o.look === "box"; g.look = "plain"; g.v = 3; if (g.box && g.col === "#111212") g.bcol = "#FFFFFF"; } // 5.14: varsayılan temiz yazı, kutu ayrı ayar
+    if (!(+g.sz > 0)) g.sz = SZ[g.sz] || DEF.sz; return g; })();
   const st = { busy: "", ctl: null, p: null, msg: "", kind: "", L: [], seq: null, placed: null, raw: null };
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } }
   let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ o: O, L: st.L, seq: st.seq, placed: st.placed })); } catch (e) { } }, 150); };
@@ -52,6 +54,8 @@
 
   // ---------------- Görünüm ----------------
   const seg = (k, vals, cur) => `<div class="seg" data-sb="${k}">` + vals.map((v) => `<button data-v="${esc(v[0])}" class="${String(v[0]) === String(cur) ? "on" : ""}">${esc(v[1])}</button>`).join("") + `</div>`;
+  const BCOL = ["#111212", "#FFFFFF", "#ACDB3C", "#FFE14D", "#E5484D", "#2F6BFF"], pxOf = () => { const s = st.seq || { w: 1080, h: 1920 }; return Math.round(UN * upx(s.w, s.h)) + " px"; };
+  const rng = (k, a, b, c, u) => `<label>${esc(T().bx[k])}</label><input type="range" min="${a}" max="${b}" step="${c}" data-r="${k}" data-u="${u}" value="${O[k]}" aria-label="${esc(T().bx[k])}"><output>${O[k]}${u}</output>`;
   function render() {
     const t = T(), E = engine(), ready = !!E && E.ready(), busy = st.busy, has = st.L.length > 0;
     let h = "";
@@ -62,10 +66,12 @@
       `<button class="btn" data-do="file" ${busy ? "disabled" : ""} title="${esc(t.fileTip)}">${esc(t.file)}</button></div>`;
     h += `<div class="sb-prog" ${busy ? "" : "hidden"}><i><b></b></i><span></span><button class="btn" data-do="stop">${esc(t.stop)}</button></div><p class="sb-msg ${st.kind}" role="status">${esc(st.msg)}</p>`;
     if (has) {
-      h += `<div class="sb-look"><div class="sb-prev" aria-label="${esc(t.prev)}"><b></b></div><div class="toolbar sb-opts"><div class="ctl"><label>${esc(t.look)}</label>${seg("look", [["outline", t.lookO.outline], ["plain", t.lookO.plain], ["box", t.lookO.box]], O.look)}</div>` +
+      h += `<div class="sb-look"><div class="sb-pv"><div class="sb-prev" aria-label="${esc(t.prev)}"><b></b></div><span class="hint">${st.seq ? st.seq.w + " × " + st.seq.h : ""}</span></div><div class="toolbar sb-opts"><div class="ctl"><label>${esc(t.look)}</label>${seg("look", [["plain", t.lookO.plain], ["outline", t.lookO.outline]], O.look)}</div>` +
+        `<div class="ctl sb-boxc"><label>${esc(t.bx.t)}</label>${seg("box", [[true, t.yes], [false, t.no]], O.box)}</div>` +
+        (O.box ? `<div class="ctl sb-xy sb-bx">${rng("bop", 10, 100, 10, "%")}${rng("bpad", 0, 60, 1, "")}${rng("brad", 0, 100, 5, "%")}<label>${esc(t.bx.col)}</label><div class="sb-cols">${BCOL.map((c) => `<button data-bcol="${c}" class="${c === O.bcol ? "on" : ""}" style="background:${c}" title="${c}" aria-label="${esc(t.bx.col)} ${c}"></button>`).join("")}</div></div>` : "") +
         `<div class="ctl"><label>${esc(t.font)}</label><select class="inp" data-sel="font">${fontOpts()}</select></div>` +
         `<div class="ctl"><label>${esc(t.len)}</label>${seg("len", [["auto", t.lenO.auto], ["xs", t.lenO.xs], ["s", t.lenO.s], ["l", t.lenO.l]], O.len)}</div>` +
-        `<div class="ctl"><label>${esc(t.size)}</label>${seg("sz", [["s", t.szO.s], ["m", t.szO.m], ["l", t.szO.l]], O.sz)}</div>` +
+        `<div class="ctl"><label>${esc(t.size)}</label>${seg("sz", [[SZ.s, t.szO.s], [SZ.m, t.szO.m], [SZ.l, t.szO.l]], O.sz)}<div class="sb-szr"><input type="range" min="0.6" max="3" step="0.05" data-r="sz" value="${O.sz}" aria-label="${esc(t.size)}"><output class="sb-px">${pxOf()}</output></div></div>` +
         `<div class="ctl"><label>${esc(t.pos)}</label>${seg("pos", [["low", t.posO.low], ["mid", t.posO.mid], ["top", t.posO.top]], O.pos)}</div>` +
         `<div class="ctl sb-xy"><label>X</label><input type="range" min="0" max="100" step="1" data-xy="x" value="${xy().x}" aria-label="X %"><output>${xy().x}%</output><label>Y</label><input type="range" min="0" max="100" step="1" data-xy="y" value="${xy().y}" aria-label="Y %"><output>${xy().y}%</output></div>` +
         `<div class="ctl"><label title="${esc(t.ancTip)}">${esc(t.anc)}</label><div class="sb-anc" title="${esc(t.ancTip)}">${[0, 1, 2].map((j) => [0, 1, 2].map((i) => `<button data-anc="${i},${j}" class="${O.anc === i + "," + j ? "on" : ""}" aria-label="${esc(t.anc)} ${i + 1},${j + 1}"></button>`).join("")).join("")}</div></div>` +
@@ -102,20 +108,21 @@
     return f.p;
   }
   const emW = (s) => { cv.font = css(O.font, 100); return cv.measureText(s).width / 100; };
-  const upx = (w, h) => SZ[O.sz] * Math.min(w, h) / 1080; // bir şablon biriminin sekans pikseli
+  const upx = (w, h) => O.sz * Math.min(w, h) / 1080; // bir şablon biriminin sekans pikseli
   const xy = () => { const s = st.seq || { w: 1080, h: 1920 }, P = O.pos === "free" ? O.y : O.pos === "mid" ? 50 : s.h > s.w * 1.05 ? (O.pos === "top" ? 17 : 74) : (O.pos === "top" ? 12 : 87); return { x: O.pos === "free" ? O.x : 50, y: P }; };
   // Satırın yeri: bağlantı noktası (x, y) üstüne gelir; kutu kadrajdan taşmaz, sığmıyorsa küçülür. Dönüş: ölçek çarpanı + kutu ortası (0-1)
   function layout(txt, w, h) {
-    const u = upx(w, h), M = 0.04, pad = O.look === "plain" ? 0 : O.look === "box" ? PADX : 8, tw = emW(txt) * UN + pad, k = Math.min(1, (1 - 2 * M) * w / (tw * u)), bw = tw * u * k / w, bh = BH * u * k / h, p = xy(), a = O.anc.split(",").map(Number);
+    const u = upx(w, h), M = 0.04, pad = O.box ? 2 * O.bpad : O.look === "outline" ? 8 : 0, H0 = O.box ? BOXH + BK * O.bpad : BH, tw = emW(txt) * UN + pad, k = Math.min(1, (1 - 2 * M) * w / (tw * u)), bw = tw * u * k / w, bh = H0 * u * k / h, p = xy(), a = O.anc.split(",").map(Number);
     const c = (v, half) => Math.max(M + half, Math.min(1 - M - half, v));
     return { k, u: u * k, bw, bh, x: c(p.x / 100 + (1 - a[0]) * bw / 2, bw / 2), y: c(p.y / 100 + (1 - a[1]) * bh / 2, bh / 2) };
   }
+  const rgba = (c, a) => `rgba(${[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).join(",")},${a / 100})`;
   function preview() {
     const el = $(".sb-prev", box); if (!el || !st.L.length) return;
     const s = st.seq || { w: 1080, h: 1920 }, r = Math.min(230 / s.w, 260 / s.h), l = st.L[st.cur || 0] || st.L[0], t = A.styleText(l.t, O) || "Aa", b = el.firstElementChild, q = layout(t, s.w, s.h), dark = O.col === "#111212", px = UN * q.u * r;
     el.style.width = Math.round(s.w * r) + "px"; el.style.height = Math.round(s.h * r) + "px";
-    b.textContent = t; b.className = O.look;
-    b.style.cssText = `font:${css(O.font, px)};line-height:${BH * q.u * r}px;height:${BH * q.u * r}px;width:${q.bw * s.w * r + 2}px;left:${q.x * 100}%;top:${q.y * 100}%;color:${O.col};` + (O.look === "box" ? `background:${dark ? "#fff" : "#111212"};border-radius:${12 * q.u * r}px` : O.look === "outline" && !dark ? "text-shadow:" + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => `${(3.5 * q.u * r * Math.cos(i * Math.PI / 6)).toFixed(2)}px ${(3.5 * q.u * r * Math.sin(i * Math.PI / 6)).toFixed(2)}px 0 #000`).join(",") : "");
+    b.textContent = t; b.className = O.box ? "box" : O.look; const bh = q.bh * s.h * r;
+    b.style.cssText = `font:${css(O.font, px)};line-height:${bh}px;height:${bh}px;width:${q.bw * s.w * r + 2}px;left:${q.x * 100}%;top:${q.y * 100}%;color:${O.col};` + (O.box ? `background:${rgba(O.bcol, O.bop)};border-radius:${bh / 2 * O.brad / 100}px` : O.look === "outline" && !dark ? "text-shadow:" + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => `${(3.5 * q.u * r * Math.cos(i * Math.PI / 6)).toFixed(2)}px ${(3.5 * q.u * r * Math.sin(i * Math.PI / 6)).toFixed(2)}px 0 #000`).join(",") : "");
     b.dataset.t = t;
   }
   let FL = null;
@@ -201,10 +208,12 @@
     try {
       const I = JSON.parse(await host("sbinfo")); if (st.seq && st.seq.id !== I.id) { const e = new Error(); e.code = "SB_SEQ"; throw e; }
       st.seq = { id: I.id, nm: I.nm, w: I.w, h: I.h, end: I.end, rng: (st.seq && st.seq.rng) || null };
-      const dark = O.col === "#111212", key = LOOK[O.look === "outline" && dark ? "plain" : O.look] || LOOK.plain, R = final(); if (!R.length) { const e = new Error(); e.code = "SB_NOLINE"; throw e; }
+      const dark = O.col === "#111212", R = final(); if (!R.length) { const e = new Error(); e.code = "SB_NOLINE"; throw e; }
       await fontReady(O.font);
+      // 1920'den geniş satır varsa büyük tuval: yazı hiçbir boyutta büyütülmüş görüntü olmaz
+      const wpx = (q) => q.bw * I.w, key = "text_caption" + (O.box ? "_box" + Math.max(10, Math.min(100, Math.round(O.bop / 10) * 10)) : O.look === "outline" && !dark ? "_outline" : "") + (R.some((x) => wpx(layout(x.t, I.w, I.h)) > CANV) ? "_4k" : "");
       const man = JSON.parse(await host("man", { key }));
-      const cx = (x) => window.FluxMgtLib.mapCx({ cat: "text", id: "caption", cx: Object.assign({ txt: x, col: O.col, font: O.font }, O.look === "box" ? { boxCol: dark ? "#FFFFFF" : "#111212" } : {}), fields: [], man }).w;
+      const cx = (x) => window.FluxMgtLib.mapCx({ cat: "text", id: "caption", cx: Object.assign({ txt: x, col: O.col, font: O.font }, O.box ? { boxCol: O.bcol } : {}), fields: [], man }).w.concat(O.box ? man.props.filter((x) => x.r === "bxp" || x.r === "bxr").map((x) => ({ n: x.n, a: "n", v: x.r === "bxp" ? O.bpad : O.brad, key: x.r })) : []);
       if (old && old.seq === I.id && old.ids.length) { // yalnız bu aralıktaki eskiler kalkar; başka klibin altyazısı kalır
         prog({ f: 0, t: t.pOld }); const rg = st.seq.rng, rm = [];
         old.ids.forEach((id, i) => { const x = old.t && old.t[i]; if (rg && x !== undefined && !rg.some((q) => x >= q[0] - 0.05 && x < q[1])) keep.push([id, x]); else rm.push(id); });
@@ -214,7 +223,7 @@
       for (let i = 0; i < R.length; i++) {
         if (st.ctl.stop) throw Object.assign(new Error(), { code: "ASR_STOP" });
         prog({ f: i / R.length, t: t.pPlace(i + 1, R.length) + (i > 4 ? " · " + t.left(mm((Date.now() - t0) / i * (R.length - i) / 1000)) : "") });
-        const q = layout(R[i].t, I.w, I.h), r = JSON.parse(await host("sbplace", { id: I.id, key, vi, s: R[i].s, e: R[i].e, x: q.x, y: q.y, sz: SZ[O.sz] * q.k, writes: cx(R[i].t) }));
+        const q = layout(R[i].t, I.w, I.h), r = JSON.parse(await host("sbplace", { id: I.id, key, vi, s: R[i].s, e: R[i].e, x: q.x, y: q.y, sz: O.sz * q.k, wp: wpx(q), writes: cx(R[i].t) }));
         if (r.id) { ids.push(r.id); ts.push(R[i].s); } (r.w || []).forEach((w) => { warn[w] = 1; }); if (r.bad) warn.SB_WRITE = 1;
       }
       done(I.id); stop(); save(); render();
@@ -237,13 +246,15 @@
     if (g) { host("sbgo", { id: st.seq && st.seq.id, t: st.L[+g.dataset.go].s }).catch((er) => say(errOf(er), "err")); return; }
     if (st.busy) return;
     const an = e.target.closest("[data-anc]"); if (an) { O.anc = an.dataset.anc; save(); render(); return; }
-    if (s) { const k = s.parentNode.dataset.sb, v = s.dataset.v; if (k === "pos") O.anc = "1,1"; O[k] = v === "true" ? true : v === "false" ? false : v; if (k === "len" || k === "sz" || k === "upper") reflow(); save(); render(); return; }
+    if (s) { const k = s.parentNode.dataset.sb, v = s.dataset.v; if (k === "pos") O.anc = "1,1"; O[k] = v === "true" ? true : v === "false" ? false : k === "sz" ? +v : v; if (k === "len" || k === "sz" || k === "upper") reflow(); save(); render(); return; }
+    const bc = e.target.closest("[data-bcol]"); if (bc) { O.bcol = bc.dataset.bcol; save(); render(); return; }
     if (c) { O.col = c.dataset.col; save(); render(); return; }
     if (x) { st.L.splice(+x.dataset.del, 1); save(); listOnly(); }
   });
-  box.addEventListener("change", (e) => { if (e.target.dataset.sel) { O[e.target.dataset.sel] = e.target.value; save(); fontReady(O.font).then(() => { reflow(); save(); render(); }); } });
+  box.addEventListener("change", (e) => { if (e.target.dataset.r === "sz") { reflow(); save(); render(); return; } if (e.target.dataset.sel) { O[e.target.dataset.sel] = e.target.value; save(); fontReady(O.font).then(() => { reflow(); save(); render(); }); } });
   box.addEventListener("focusin", (e) => { const r = e.target.closest(".sb-line"); if (r) { st.cur = +r.dataset.i; preview(); } });
   box.addEventListener("input", (e) => {
+    const rk = e.target.dataset.r; if (rk) { O[rk] = +e.target.value; e.target.nextElementSibling.textContent = rk === "sz" ? pxOf() : e.target.value + (e.target.dataset.u || ""); if (rk === "sz") $$("[data-sb=sz] .on", box).forEach((b) => b.classList.remove("on")); save(); preview(); return; }
     const k = e.target.dataset.xy; if (k) { const p = xy(); O.x = p.x; O.y = p.y; O[k] = +e.target.value; O.pos = "free"; e.target.nextElementSibling.textContent = e.target.value + "%"; $$("[data-sb=pos] .on", box).forEach((b) => b.classList.remove("on")); save(); preview(); return; }
     const r = e.target.closest(".sb-line"); if (r) { st.L[+r.dataset.i].t = e.target.value; save(); preview(); } });
   box.addEventListener("keydown", (e) => {

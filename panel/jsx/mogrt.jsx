@@ -2490,7 +2490,14 @@ Moraj.ext("mogrt", function (AE, H) {
         throw new Fail("SB_TRACK");
     };
     MG.sbSnap = function (seq, t) { var f = PR.fps(seq); return Math.round(Number(t) * f) / f; };
-    // Bir satır. A: {id, key, vi, s, e, writes, sz (55 birime göre), x, y (satır kutusunun ortası, 0-1)}
+    MG.sbSize = function (ti) {
+        var mc = MG.mgc(ti), i, n = 0;
+        try { n = mc.properties.numItems; } catch (e) { n = 0; }
+        for (i = 0; i < n; i++) { try { if (String(mc.properties[i].displayName) === "Yazı Boyutu") { return Number(mc.properties[i].getValue()); } } catch (eP) { } }
+        return 0;
+    };
+    // Bir satır. A: {id, key, vi, s, e, writes, sz (55 birime göre), wp: satırın piksel eni, x, y (satır kutusunun ortası, 0-1)}
+    // Keskinlik: büyütmeyi şablonun içindeki yazı yapar (vektör, "Yazı Boyutu"); Hareket ölçeği %100 kalır, konum tam piksele oturur
     MG.sbPlace = function (A) {
         var seq = MG.sbSeq(A.id), key = String(A.key || ""), F = MG.find(key), warns = [], s = MG.sbSnap(seq, A.s), e = MG.sbSnap(seq, A.e), vi = Number(A.vi) || 0, k, a, r, ti = null, s0, tries, er = "";
         if (!key || !MG.valid(F.st)) { throw new Fail("MGT_MISSING", key); }
@@ -2505,14 +2512,20 @@ Moraj.ext("mogrt", function (AE, H) {
         if (!ti) { throw new Fail("MGT_IMPORT", er); }
         try { ti.end = PR.T(e); } catch (eE) { warns.push("SB_TRIM"); }
         try { if (Math.abs(ti.end.seconds - e) > 1.5 / PR.fps(seq)) { warns.push("SB_TRIM"); } } catch (eC) { }
-        var M = MG.man(key), sw = Number(seq.frameSizeHorizontal), sh = Number(seq.frameSizeVertical), m = null, sp, pp, f, b, z, bx, by;
+        var M = MG.man(key), sw = Number(seq.frameSizeHorizontal), sh = Number(seq.frameSizeVertical), m = null, sp, pp, f, b, z, bx, by, mot, got, want;
         if (M) {
             f = M.fit || {}; b = isArr(f.b) && f.b.length === 4 ? f.b : null;
             z = (Math.min(sw, sh) / MG.TQ.REF) / ((Number(f.kd) || 1) * (Number(f.fc) || 1)) * (Number(A.sz) || 1);
             bx = b ? (b[0] + b[2]) / 2 : Number(M.W) / 2; by = b ? (b[1] + b[3]) / 2 : Number(M.H) / 2;
             try { m = PR.motion(ti); } catch (eM) { m = null; }
-            try { sp = PR.param(m, PR.N_SCALE, 1); sp.setValue(Math.round(z * 1000) / 10, true); } catch (eS) { warns.push("SB_MOTION"); }
-            try { pp = PR.param(m, PR.N_POS, 0); pp.setValue([(A.x === undefined ? 0.5 : Number(A.x)) + (Number(M.W) / 2 - bx) * z / sw, Number(A.y) + (Number(M.H) / 2 - by) * z / sh], true); } catch (eP) { warns.push("SB_MOTION"); }
+            mot = Math.max(1, (Number(A.wp) || 0) / (Number(M.W) * 0.97)); // yalnız tuvale sığmayan dev satırda
+            want = Math.round(z / mot * 1000) / 10;
+            MG.applyCx(ti, [{ n: "Yazı Boyutu", a: "n", v: want, key: "size" }], []);
+            got = MG.sbSize(ti); if (!(got > 0)) { got = 100; }
+            if (Math.abs(got - want) > 0.2) { mot = z * 100 / got; warns.push("SB_SOFT"); } // yazılamadıysa eski yol: Hareket ölçeği
+            try { sp = PR.param(m, PR.N_SCALE, 1); sp.setValue(Math.round(mot * 1000) / 10, true); } catch (eS) { warns.push("SB_MOTION"); }
+            bx = Math.round((A.x === undefined ? 0.5 : Number(A.x)) * sw + (Number(M.W) / 2 - bx) * z); by = Math.round(Number(A.y) * sh + (Number(M.H) / 2 - by) * z);
+            try { pp = PR.param(m, PR.N_POS, 0); pp.setValue([bx / sw, by / sh], true); } catch (eP) { warns.push("SB_MOTION"); }
         }
         var cx = MG.applyCx(ti, A.writes, warns), nid = "";
         try { nid = String(ti.nodeId); } catch (eN) { nid = ""; }
