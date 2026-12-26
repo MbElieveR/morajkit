@@ -1,8 +1,8 @@
 {
-  "version": "5.13.0",
-  "ref": "b88e05cc365d0fd03a8d025e60cc70b92ef77b3d",
+  "version": "5.14.0",
+  "ref": "34750a50e5f4e107219b25c0ad811672b7affec9",
   "notes": {
-    "tr": "Altyazı artık sesle eşzamanlı. İkinci bir motor her kelimenin sesteki yerini bulur, satırlar nefese göre bölünür. Seçili klipte öteki izlerin müziği karışmaz. Altyazı sekmesinde bir kez küçük bir indirme ister.",
-    "en": "Subtitles now stay in sync with the voice. A second engine finds where each word is spoken, and lines break at breaths. Music on other tracks no longer interferes with a selected clip. The Subtitles tab asks for one small download."
+    "tr": "Altyazı artık her boyutta net: yazı büyütülmüyor, gereken boyda çiziliyor. Kutu ayarı geldi: opaklık, büyüklük, köşe, renk. Boyut sürgüsü eklendi. Varsayılan yazı temiz, konturu yok.",
+    "en": "Subtitles are now sharp at any size: text is drawn at the size it needs, not scaled up. New box settings: opacity, size, roundness, color. New size slider. Text is clean by default, with no outline."
   }
 }
