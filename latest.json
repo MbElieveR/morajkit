@@ -1,8 +1,8 @@
 {
-  "version": "5.16.0",
-  "ref": "dc1fdaae690e3409eda87e85e300c40898e725ed",
+  "version": "5.17.0",
+  "ref": "cd1ccba44555cf23b6311692752c9844be9a8bc7",
   "notes": {
-    "tr": "Altyazı düzeltmesi: yazı, klibin son bir saniyesinde silinip boş kutu bırakıyordu. Şablon düzeltildi, yazı artık klibin sonuna kadar duruyor. Kaydın yalnız bir parçası seçiliyse FLUX haber veriyor. Eski altyazıları kaldırıp yeniden ekle.",
-    "en": "Caption fix: text vanished in the last second of each clip and left an empty box. The template is fixed and text now stays until the end. FLUX also tells you when only part of a recording is selected. Remove old captions and add them again."
+    "tr": "Otomatik Altyazı artık Araçlar'da. Ses, Premiere'in dışa aktarımı yerine doğrudan kaynak dosyadan okunuyor; böylece kaydın yarısı eksik kalmıyor. Yeni giriş efekti: yazılar istersen yükselerek gelir, istersen efektsiz.",
+    "en": "Auto Subtitles now lives in Tools. Audio is read straight from the source file instead of Premiere's export, so recordings are no longer cut short. New entrance option: lines can rise in, or appear without an effect."
   }
 }
