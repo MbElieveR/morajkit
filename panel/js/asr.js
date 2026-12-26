@@ -427,11 +427,12 @@
     const tot = p.reduce((a, w) => a + w.length + 1, 0) || 1; let c = 0;
     return p.map((w) => { const s = L.s + (L.e - L.s) * c / tot; c += w.length + 1; return { w, s, e: L.s + (L.e - L.s) * c / tot }; });
   }
-  // Ekrandaki süreler: biraz erken gel, kısa boşlukta titreme yapma, okunacak kadar kal
+  // Ekrandaki süreler: söz bitmeden yazı kaybolmaz. Kısa arada sonraki satıra kadar kalır, uzun arada sözün ardından yarım saniye durur
   function times(L, o) {
-    const lead = 0.04, tail = 0.35, join = 0.45, min = 0.7, end = (o && o.end) || Infinity, R = L.filter((x) => String(x.t || "").trim()).map((x) => ({ s: Math.max(0, x.s - lead), e: x.e, t: x.t })).sort((a, b) => a.s - b.s);
+    const lead = 0.04, tail = 0.55, join = 0.9, min = 0.8, end = (o && o.end) || Infinity, R = L.filter((x) => String(x.t || "").trim()).map((x) => ({ s: Math.max(0, x.s - lead), e: x.e, t: x.t })).sort((a, b) => a.s - b.s);
+    R.forEach((r, i) => { if (i) r.s = Math.max(r.s, Math.min(R[i - 1].e0, r.s + lead)); r.e0 = r.e; });
     R.forEach((r, i) => { const nx = R[i + 1] ? R[i + 1].s : end; r.e = nx - r.e < join ? nx : Math.min(nx, Math.max(r.e + tail, r.s + min)); if (r.e > end) r.e = end; });
-    return R.filter((r) => r.e - r.s > 0.04);
+    return R.filter((r) => r.e - r.s > 0.04).map((r) => ({ s: r.s, e: r.e, t: r.t }));
   }
   function styleText(t, o) {
     let s = String(t || "").replace(/\s+/g, " ").trim();
