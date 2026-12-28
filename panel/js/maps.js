@@ -1487,6 +1487,8 @@
     pinStyle, pinMeta, legFrom, timesLoad, logoFile, zoomModel, M: () => M,
     // logo görüntüsü çözülünce (açılışta localStorage'dan): önizleme + kartlar
     logoLoaded: () => { if (!built) return; rebuild(); cardM = {}; renderCards(); renderPinX(); } };
+  // Panel Haritalar sekmesinde açılırsa süre modülü (js/prv-maps.js) henüz yüklenmemiştir: "Oto" süresi yükleme bitince yazılır
+  if (root.addEventListener) root.addEventListener("load", () => { if (built && M) renderOut(); });
   // main.js ilk render()'ı bu dosyadan önce çalışır: sekme açıksa burada kur
   if (doc) setTimeout(render, 0);
 })(typeof window !== "undefined" ? window : this);

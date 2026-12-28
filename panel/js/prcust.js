@@ -37,7 +37,9 @@
   }
 
   // ---------------- Şema ----------------
+  const AE = () => !(H().isPR && H().isPR()) && !!window.FluxAeCx; // v6: After Effects'te alanlar js/aecx.js'ten
   const fieldsOf = (cat, id, P) => {
+    if (AE()) return window.FluxAeCx.fields(cat, id, P || {});
     const f = window.PRV_PARAMS && window.PRV_PARAMS[cat];
     if (typeof f !== "function") return null;
     try { const a = f(id, P || {}); return Array.isArray(a) && a.length ? a.filter((x) => x && x.k && x.t) : null; } catch (e) { return null; }
@@ -56,6 +58,7 @@
   }
   const OVER = ["bg", "overlay", "look"]; // PRFX3.previewOver ile önizlenir
   function can(cat, id) {
+    if (AE()) return !!fieldsOf(cat, id, rawP(cat, id));
     if (!PC() || !fieldsOf(cat, id, rawP(cat, id))) return false;
     if (acts(cat, id, rawP(cat, id)) !== null) return !!FX3(); // eylemli türler: boş liste de açılır (not gösterilir)
     try { return PC().supports(cat, id, rawP(cat, id)); } catch (e) { return false; }
@@ -103,6 +106,7 @@
     const P0 = rawP(cat, id), F = fieldsOf(cat, id, P0);
     if (!F) return false;
     if (st.open && (st.cat !== cat || st.id !== id)) markCard(false);
+    st.inl = false; d.insertBefore($("#pcxBody"), $(".pcx-foot", d)); // v6: gövde bölmedeyse çekmeceye döner
     Object.assign(st, { open: true, cat, id, P0, F, val: cx ? clean(cx, F) : clean(saved(cat, id), F), def: null, play: true, scrub: -1, msg: "", sel: null, from: cx ? (from || "clip") : "", msel: null, dirty: new Set() });
     if (cx) persist();
     d.hidden = false; document.body.classList.add("pcxon");
@@ -118,7 +122,18 @@
     const d = $("#pcx"); if (d) d.hidden = true;
     st.open = false; cancelAnimationFrame(st.raf); st.raf = 0; fontClose(); markCard(false);
     document.body.classList.remove("pcxon");
+    if (window.FluxUI) window.FluxUI.on("det");
   }
+  // v6: aynı alanlar çekmece açılmadan seçili öğe bölmesinde (js/ui6.js #u6det). Kayıt, renk seçici ve yazı tipi listesi ortaktır.
+  function inline(cat, id, box) {
+    if (st.open) return true;
+    fontClose(); ensureDom(); const P0 = cat ? rawP(cat, id) : null, F = cat && can(cat, id) ? fieldsOf(cat, id, P0) : null;
+    if (!F || !F.length) { st.inl = false; box.hidden = true; return false; }
+    Object.assign(st, { inl: true, cat, id, P0, F, val: clean(saved(cat, id), F), sel: null, msel: null, from: "", acts: null, dirty: new Set() });
+    box.hidden = false; const body = $("#pcxBody"); if (body.parentNode !== box) box.appendChild(body);
+    renderBody(); inlMark(); return true;
+  }
+  const inlMark = () => { const b = $("#u6rst"); if (b) b.hidden = !st.inl || !Object.keys(st.val).length; };
   function markCard(on, card) {
     $$(".card.pcx-on").forEach((c) => c.classList.remove("pcx-on"));
     if (on) $$(`.card[data-cat="${st.cat}"][data-id="${st.id}"]`).forEach((c) => c.classList.add("pcx-on"));
@@ -243,6 +258,7 @@
     try { const o = H().pcOpts ? H().pcOpts(st.cat, { w: st.seq.w, h: st.seq.h, fps: st.seq.fps }) : {}; return Number(o.dur) || 0; } catch (e) { return 0; }
   }
   function rebuild() {
+    if (st.inl && !st.open) { inlMark(); if (window.FluxUI) window.FluxUI.on("cx"); return; }
     if (!st.open || !PC()) return;
     st.P = P1();
     vidSetup();
@@ -694,7 +710,7 @@
   document.addEventListener("click", (e) => {
     if (!e.target.closest) return;
     if (!e.target.closest("#pcxFdd") && !e.target.closest(".pcx-font")) fontClose();
-    const d = e.target.closest("#pcx"); if (!d) return;
+    const d = e.target.closest("#pcx, #u6det, #u6dh"); if (!d) return;
     const rk = e.target.closest("[data-rk]");
     if (rk) { e.preventDefault(); e.stopPropagation(); fieldReset(rk.dataset.rk); return; }
     const b = e.target.closest("button");
@@ -702,7 +718,7 @@
     if (b.id === "pcxClose") return close();
     if (b.id === "pcxPlay") return togglePlay();
     if (b.id === "pcxBg") { st.bg = st.bg === "dark" ? "check" : st.bg === "check" ? "light" : "dark"; $("#pcxPv").dataset.bg = st.bg; try { localStorage.setItem(SK + ".bg", st.bg); } catch (x) { } return; }
-    if (b.id === "pcxReset") return resetAll();
+    if (b.id === "pcxReset" || b.id === "u6rst") return resetAll();
     if (b.id === "pcxAdd") return place(false, "insert");
     if (b.id === "pcxAdj") return place(false, "applyAdj");
     if (b.id === "pcxUpd") return !st.sel && sameM() ? applyM(null, false) : place(true);
@@ -748,7 +764,7 @@
   try { st.bg = localStorage.getItem(SK + ".bg") || "dark"; } catch (e) { st.bg = "dark"; }
   try { st.live = localStorage.getItem(SK + ".live") !== "0"; } catch (e) { st.live = true; }
 
-  window.FluxPrCust = { open, close, can, attach, openSelected, getCol, setCol, refresh: info, isOpen: () => st.open, _st: st, _fieldsOf: fieldsOf, _sysFonts: sysFonts,
+  window.FluxPrCust = { inline, open, close, can, attach, openSelected, getCol, setCol, refresh: info, isOpen: () => st.open, _st: st, _fieldsOf: fieldsOf, _sysFonts: sysFonts,
     psOf, fontVal, applyM, openMgt, _cxFromClip: cxFromClip, // v5.9.4 mgtq
     fonts, fontKnown, HAK }; // v5.9.6 mgtfont
 })();

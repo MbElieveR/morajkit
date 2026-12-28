@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr" data-theme="light">
+<html lang="tr" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <title>FLUX</title>
@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="css/band.css">
   <link rel="stylesheet" href="css/prcust.css">
   <link rel="stylesheet" href="css/subs.css">
+  <link rel="stylesheet" href="css/ui6.css">
   <style id="dyn"></style>
 </head>
 <body>
@@ -46,8 +47,30 @@
     </div>
   </div>
 
-  <div class="app studio v43">
-    <!-- Kenar çubuğu -->
+  <div class="app studio v43" id="u6">
+    <!-- v6: üst çubuk + ana dizin + kategori şeridi / liste / seçili öğe + durum -->
+      <header class="bar top">
+        <button class="u6logo" id="u6logo" aria-label="FLUX"><span class="icon-slot mini"></span><span class="logo-slot"></span></button>
+        
+        <nav class="u6top" id="topnav" role="tablist"><i id="tnInk"></i><button role="tab" data-top="start" data-go="start"></button><button role="tab" data-top="home" data-go="home"></button><button role="tab" data-top="tools" data-go="tools"></button><button role="tab" data-top="fav" data-go="fav"></button></nav>
+        <label class="search"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4 4"/></svg><input id="q" type="text" autocomplete="off" spellcheck="false"><kbd>/</kbd></label>
+        <div class="tools">
+          <div class="appchip" id="appChip"><span class="u6hid"><i id="appAbbr"></i><span id="hostBadge" class="host"></span></span><button type="button" class="u6sw" data-sw="AEFT">Ae</button><button type="button" class="u6sw" data-sw="PPRO">Pr</button></div>
+          <button class="icon bell" id="bellBtn" aria-label="Notifications"><svg viewBox="0 0 20 20"><path d="M5 13.5V9a5 5 0 0 1 10 0v4.5l1.5 2h-13Z"/><path d="M8.3 17.5a1.9 1.9 0 0 0 3.4 0"/></svg><i class="bdot" id="bellDot" hidden></i></button>
+
+          <button class="icon" id="setBtn" aria-label="Settings">
+            <svg viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span id="setLb"></span>
+          </button>
+          <button class="icon" id="fbBtn" aria-label="Feedback">
+            <svg viewBox="0 0 20 20"><path d="M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 2.8V14.5H4A1.5 1.5 0 0 1 2.5 13V6A1.5 1.5 0 0 1 4 4.5Z"/><path d="M6.5 8.5h7M6.5 11h4.5"/></svg>
+          </button>
+          <div class="pill lang" id="langBtn" role="button" tabindex="0" aria-label="Language"><i></i><span data-l="tr">TR</span><span data-l="en">EN</span></div>
+          <button class="icon theme" id="themeBtn" aria-label="Theme">
+            <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="M10 3.5a6.5 6.5 0 0 1 0 13Z" style="fill:currentColor"/></svg>
+          </button>
+        </div>
+      </header>
+    <section class="u6home" id="u6home"><nav class="u6idx" id="u6idx"></nav><div class="u6mat" id="u6mat"><canvas id="u6rotor"></canvas><div class="u6cap"><h2 id="u6capT"></h2><p id="u6capD"></p></div></div></section>
     <aside class="side">
       <a class="brand" title="FLUX"><span class="icon-slot mini"></span><span class="logo-slot"></span></a>
       <div class="sgrp apps"><h6 data-t="sgApp"></h6>
@@ -75,9 +98,10 @@
         <div class="nv" role="tab" tabindex="0" data-tab="bg"><svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="m2.5 13 4-4 3.5 3.5 2.5-2.5 5 4.5"/><circle cx="13" cy="7.5" r="1.4"/></svg><span></span><em class="cnt"></em></div>
         <div class="nv" role="tab" tabindex="0" data-tab="look"><svg viewBox="0 0 20 20"><path d="m3.5 16.5 9-9"/><path d="m11 6 3 3"/><path d="M15 2.5v3M13.5 4h3M16.5 10v2.4M15.3 11.2h2.4M7.5 2.5v2M6.5 3.5h2"/></svg><span></span><em class="cnt"></em></div>
         <div class="nv" role="tab" tabindex="0" data-tab="sfx"><svg viewBox="0 0 20 20"><path d="M3 8v4h3l4.5 3.5v-11L6 8z"/><path d="M13.5 7.2a4 4 0 0 1 0 5.6M15.8 5a7 7 0 0 1 0 10"/></svg><span></span><em class="cnt"></em></div>
+        <div class="nv" role="tab" tabindex="0" data-tab="tools"><svg viewBox="0 0 20 20"><path d="M12.6 3.6a4.2 4.2 0 0 0-5 5.4L3 13.6 6.4 17l4.6-4.6a4.2 4.2 0 0 0 5.4-5l-2.6 2.6-2.5-.7-.7-2.5Z"/></svg><span></span><em class="cnt"></em></div>
       </nav>
       <div class="side-foot">
-        <div class="libcard" id="libCard"><div class="lc-top"><svg viewBox="0 0 20 20"><ellipse cx="10" cy="5" rx="6.5" ry="2.5"/><path d="M3.5 5v10c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5V5M3.5 10c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5"/></svg><b id="lcTitle"></b></div><p id="lcSub"></p><i class="lc-bar"><i id="lcFill"></i></i></div>
+        <div hidden><b id="lcTitle"></b><small id="lcSub"></small><i id="lcFill"></i></div>
         <button class="updbtn" id="updBtn" hidden><svg viewBox="0 0 20 20"><path d="M10 3v9M6 8.5l4 4 4-4M4 16h12"/></svg><span></span></button>
         
       </div>
@@ -85,44 +109,13 @@
 
     <!-- Çalışma alanı -->
     <section class="work">
-      <header class="bar top">
-        <a class="nbrand" title="FLUX"><span class="icon-slot mini"></span><span class="logo-slot"></span></a>
-        <nav class="topnav" id="topnav" role="tablist"><button data-top="home"></button><button data-top="lib"></button><button data-top="tools"></button><button data-top="fav"></button><i class="tn-ink" id="tnInk"></i></nav>
-        <label class="search"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4 4"/></svg><input id="q" type="text" autocomplete="off" spellcheck="false"><kbd>/</kbd></label>
-        <div class="tools">
-          <button class="icon bell" id="bellBtn" aria-label="Notifications"><svg viewBox="0 0 20 20"><path d="M5 13.5V9a5 5 0 0 1 10 0v4.5l1.5 2h-13Z"/><path d="M8.3 17.5a1.9 1.9 0 0 0 3.4 0"/></svg><i class="bdot" id="bellDot" hidden></i></button>
-          <button class="custbtn" id="custBtn"><svg viewBox="0 0 20 20"><path d="M4 5h7M15 5h1M4 10h2M10 10h6M4 15h9M17 15h-1"/><circle cx="13" cy="5" r="1.8"/><circle cx="8" cy="10" r="1.8"/><circle cx="15" cy="15" r="1.8"/></svg><span id="custLbl"></span></button>
-          <button class="icon" id="setBtn" aria-label="Settings">
-            <svg viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-          </button>
-          <button class="icon" id="fbBtn" aria-label="Feedback">
-            <svg viewBox="0 0 20 20"><path d="M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 2.8V14.5H4A1.5 1.5 0 0 1 2.5 13V6A1.5 1.5 0 0 1 4 4.5Z"/><path d="M6.5 8.5h7M6.5 11h4.5"/></svg>
-          </button>
-          <div class="pill lang" id="langBtn" role="button" tabindex="0" aria-label="Language"><i></i><span data-l="tr">TR</span><span data-l="en">EN</span></div>
-          <button class="icon theme" id="themeBtn" aria-label="Theme">
-            <svg class="sun" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.5v1.8M10 15.7v1.8M2.5 10h1.8M15.7 10h1.8M4.7 4.7l1.3 1.3M14 14l1.3 1.3M4.7 15.3 6 14M14 6l1.3-1.3"/></svg>
-            <svg class="moon" viewBox="0 0 20 20"><path d="M16.2 12.4A6.6 6.6 0 0 1 7.6 3.8a6.6 6.6 0 1 0 8.6 8.6Z"/></svg>
-          </button>
-        </div>
-        <div class="subbar">
-        <div class="appchip" id="appChip" title=""><i class="ab" id="appAbbr"></i><span id="hostBadge" class="host"></span><i class="cdot"></i></div>
-        <button class="icon sbcust" id="custBtn2" aria-label="Customize"><svg viewBox="0 0 20 20"><path d="M4 5h7M15 5h1M4 10h2M10 10h6M4 15h9M17 15h-1"/><circle cx="13" cy="5" r="1.8"/><circle cx="8" cy="10" r="1.8"/><circle cx="15" cy="15" r="1.8"/></svg></button>
-      </div>
-      </header>
-      <div class="pagehead" id="pageHead"><button class="icon back" data-go="home" aria-label="Back"><svg viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></svg></button><div class="ttl"><h1 id="paneTitle"></h1><p id="paneSub"></p></div></div>
+      <div class="u6halo" id="u6halo" aria-hidden="true"></div>
+      <div class="pagehead" id="pageHead"><button class="icon back" data-go="home" aria-label="Back"><svg viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></svg></button><canvas class="u6emb" id="u6emb"></canvas><div class="ttl"><h1 id="paneTitle"></h1><p id="paneSub"></p></div><small class="u6cnt" id="u6cnt"></small><button class="custbtn" id="custBtn"><svg viewBox="0 0 20 20"><path d="M4 5h7M15 5h1M4 10h2M10 10h6M4 15h9M17 15h-1"/><circle cx="13" cy="5" r="1.8"/><circle cx="8" cy="10" r="1.8"/><circle cx="15" cy="15" r="1.8"/></svg><span id="custLbl"></span></button></div>
+      <div class="u6tabs" id="u6tabs" role="tablist"></div>
 
       <main id="main">
-        <section class="pane" data-pane="home">
-          <div class="hero" id="hero"></div>
-          <div id="homeTools" hidden></div>
-          <div class="tiles" id="tiles"></div>
-          <div class="hsec"><h3 class="hh" data-t="hFeat"></h3><button class="more" data-go="lib"><span data-t="seeAll"></span><svg viewBox="0 0 20 20"><path d="M4 10h11M11 6l4 4-4 4"/></svg></button></div>
-          <div class="chips" id="featChips"></div>
-          <div data-list="feat"></div>
-        </section>
+        <section class="pane" data-pane="home"></section>
         <section class="pane" data-pane="lib">
-          <div class="tiles big" id="libTiles"></div>
-          <div class="chips" id="libChips"></div>
           <div data-list="all"></div>
         </section>
         <section class="pane" data-pane="tools">
@@ -291,17 +284,30 @@
           <div data-list="sfx"></div>
         </section>
         <section class="pane" data-pane="maps"></section>
+        <section class="pane u6st" data-pane="start">
+          <div class="st-hero" id="stHero"><canvas id="stRot"></canvas><canvas id="stCv"></canvas><button type="button" class="st-nm" id="stNm"><b></b><span></span><svg viewBox="0 0 20 20"><path d="M6 14 14 6M7.5 6H14v6.5"/></svg></button><div class="st-dots" id="stDots"></div></div>
+          <div class="st-sec" id="stRec"><h3 class="st-h"></h3><div data-list="rec"></div></div>
+          <div id="homeTools"></div>
+          <div class="st-sec"><h3 class="st-h" id="stNew"></h3><div data-list="feat"></div></div>
+        </section>
         <p class="empty" id="empty" hidden></p>
       </main>
 
+    </section>
+    <aside class="u6insp" id="u6insp">
+      <button class="icon u6close" id="u6close" aria-label="Close"><svg viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+      <div class="u6scr" id="u6scr"><canvas id="u6big"></canvas><div class="u6dom" id="u6dom"></div></div>
+      <div class="u6play" id="u6play"><button id="u6pp" aria-label="Play"></button><div class="u6rule" id="u6rule"><canvas id="u6rulec"></canvas></div><span class="u6tc" id="u6tc"></span></div>
+      <div class="u6opts" id="u6opts"><div class="u6nm"><h2 id="u6nm"></h2><button class="custbtn" id="u6edit" hidden><svg viewBox="0 0 20 20"><path d="M12.5 4.5 15.5 7.5 7.5 15.5 4 16l.5-3.500z"/></svg><span></span></button></div><div id="u6vars"></div><div id="u6sets"></div><div class="u6dh" id="u6dh" hidden><b></b><button type="button" id="u6rst" hidden></button></div><div id="u6det" hidden></div><div id="u6hint"></div></div>
       <div class="cta" id="cta" aria-live="polite">
         <div class="cta-i"><i class="cta-ic" id="ctaIc"></i><div><small id="ctaK"></small><b id="ctaN"></b></div></div>
         <button class="btn lime" id="ctaBtn"><span id="ctaL"></span><svg viewBox="0 0 20 20"><path d="M6 14 14 6M7.5 6H14v6.5"/></svg></button>
       </div>
-      <footer class="status" id="status" aria-live="polite"><i class="dot"></i><span id="statusText"></span><span class="ver" id="ver"></span></footer>
-    </section>
+    </aside>
+      <footer class="status" id="status" aria-live="polite"><i class="dot"></i><span id="statusText"></span><div class="u6trk" id="u6trk"></div><span class="ver" id="ver"></span></footer>
   </div>
 
+  <div class="u6tip" id="u6tip"></div><canvas class="u6wipe" id="u6wipe"></canvas>
   <div class="cpop" id="cpop" hidden></div>
   <div class="bellpop" id="bellPop" hidden><div class="bp-h"><b id="bpTitle"></b><button class="link" id="bpClear"></button></div><div class="bp-l" id="bpList"></div></div>
   <aside class="drawer" id="cust" hidden aria-labelledby="custTitle">
@@ -346,6 +352,7 @@
     </div>
   </div>
 
+  <script src="js/hostsw.js"></script>
   <script src="js/config.js"></script>
   <script src="js/logo.js"></script>
   <script src="js/i18n.js"></script>
@@ -374,8 +381,12 @@
   <script src="js/prv-fx.js"></script>
   <script src="js/mgtlib.js"></script>
   <script src="js/prmgt.js"></script>
+  <script src="js/aecx.js"></script>
   <script src="js/prcust.js"></script>
+  <script src="js/ui6-mat.js"></script>
+  <script src="js/pick6.js"></script>
   <script src="js/main.js"></script>
+  <script src="js/ui6.js"></script>
   <script src="js/asr.js"></script>
   <script src="js/subs.js"></script>
   <script src="js/fonts.js"></script>

@@ -7,26 +7,28 @@
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
   // ---------------- Durum ----------------
-  const DEF = { lang: "tr", theme: "light", tab: "home", textPace: "soft", mode: "in", camMode: "in", camSfx: "on", camPace: "soft", transPace: "medium",
+  const DEF = { lang: "tr", theme: "dark", tab: "start", textPace: "soft", mode: "in", camMode: "in", camSfx: "on", camPace: "soft", transPace: "medium",
     locColor: "mint", locSize: "m", locLabel: "", locSub: "", locAcc: "", locBox: "#111212", locInk: "#F4F7EC", vars: {},
     bgA: "#ACDB3C", bgB: "#3F5A12", bgC: "#0B0D0D", lookPace: "medium", uiScale: "m", txtBoxed: "off", txtBox: "#111212", txtAcc: "#ACDB3C", tpl: "", transSfx: "on",
     shA: "#ACDB3C", shB: "#FFFFFF", shW: "mid", shPace: "medium", shLabel: "", shPack: "pre", favs: [],
     txtPack: "pre", ctA: "#ACDB3C", ctInk: "#FFFFFF", ctTo: "", ctDur: "2", ctLabel: "", fxCol: "auto", fxA: "#7FD8FF", fxB: "#FFFFFF", fxSize: "m", fxPace: "medium",
     elSize: "m", elFlip: "off", elLoop: "off", ovAmt: "mid", ovBlend: "auto", ovFps: "12", dvColor: "night", dvPace: "med", dvSize: "m", clickMode: "sel", seen: [], prTextMode: "clip" };
-  const TABS = ["home", "lib", "tools", "fav", "text", "band", "subs", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "bg", "look", "sfx", "maps"];
+  const TABS = ["start", "home", "lib", "tools", "fav", "text", "band", "subs", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "bg", "look", "sfx", "maps"];
   const PR0 = (() => { try { return JSON.parse(cep.getHostEnvironment()).appName === "PPRO"; } catch (e) { return false; } })(); // v5.5 prcust: Cihazlar yalnız AE
   const MODS = ["text", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "bg", "look", "sfx"].filter((m) => ((m !== "overlay" && m !== "device") || (window.MORAJ && window.MORAJ[m])) && !(m === "device" && PR0));
   const SFX = window.MORAJ_SFX || [];
   let S = Object.assign({}, DEF);
   try { Object.assign(S, JSON.parse(localStorage.getItem("moraj.v3") || "{}")); } catch (e) { }
-  if (TABS.indexOf(S.tab) < 0) S.tab = "home";
-  if (S.tab === "device" && PR0) S.tab = "home";
-  if (S.tab === "subs" && !PR0) S.tab = "home"; // v5.11: Otomatik altyazı yalnız Premiere
-  if (S.tab === "maps" && /PPRO/.test((() => { try { return JSON.parse(cep.getHostEnvironment()).appName; } catch (e) { return ""; } })())) S.tab = "home"; // Haritalar yalnız AE
+  if (TABS.indexOf(S.tab) < 0) S.tab = "start";
+  if (S.tab === "device" && PR0) S.tab = "start";
+  if (S.tab === "subs" && !PR0) S.tab = "start"; // v5.11: Otomatik altyazı yalnız Premiere
+  if (S.tab === "maps" && /PPRO/.test((() => { try { return JSON.parse(cep.getHostEnvironment()).appName; } catch (e) { return ""; } })())) S.tab = "start"; // Haritalar yalnız AE
   // v4.1: stüdyo yerleşimi Keşfet ile açılır
-  if (!S.flux41) { S.tab = "home"; S.flux41 = 1; }
+  if (!S.flux41) { S.tab = "start"; S.flux41 = 1; }
   // v4.3: açık tema varsayılan; Ana Sayfa ile açılır (koyu tema Ayarlar'dan)
-  if (!S.flux43) { S.theme = "light"; S.tab = "home"; S.flux43 = 1; }
+  if (!S.flux43) { S.theme = "light"; S.tab = "start"; S.flux43 = 1; }
+  // v6: yeni arayüz bir kez koyu tema ve ana dizinle açılır; tema üst çubuktan değişir
+  if (!S.flux60) { S.theme = "dark"; S.tab = "start"; S.flux60 = 1; }
   if (!Array.isArray(S.favs)) S.favs = [];
   if (!Array.isArray(S.seen)) S.seen = [];
   // v4.0 FLUX: eski Moraj varsayılan renklerini yeni kimliğe taşı (kullanıcının kendi seçtikleri kalır)
@@ -53,6 +55,9 @@
   try { host = cep ? JSON.parse(cep.getHostEnvironment()).appName : null; } catch (e) { host = null; }
   const isPR = host === "PPRO";
 
+  // v6 arayüz kabuğu (js/ui6.js) olayları: yüklü değilse sessiz
+  const ui = (k, a, b) => { if (window.FluxUI) { try { window.FluxUI.on(k, a, b); } catch (e) { if (window.console) console.error(e); } } };
+
   // ---------------- Adobe köprüsü ----------------
   const evalScript = (src) => new Promise((res) => { if (!cep) return res("ERR|NOHOST|"); cep.evalScript(src, res); });
   let modsOK = false;
@@ -60,7 +65,7 @@
   // hata mesajı + satır + dosya yolu geri gelir. Yol JSON ile kaçışlanır (Windows ters bölü, tırnak).
   const loadSrc = (p) => `(function () { try { var f = new File(${JSON.stringify(p)}); if (f.exists === false) { return "0|dosya yok: " + f.fsName; } $.evalFile(${JSON.stringify(p)}); return "1"; } catch (e) { return "0|" + e + (e.line ? " (satır " + e.line + ")" : ""); } })()`;
   async function ensureHost() {
-    if (!cep) return;
+    if (!cep || (window.FluxSwitch && window.FluxSwitch.guest)) return;
     // v5.0.1: AE'nin betik motoru panel kapanınca sıfırlanmaz. Güncellemeden sonra AE yeniden başlatılmadıysa bellekte ESKİ
     // Moraj (eski sürüm, yeni işlevler yok) kalır. Sürüm panelinkiyle aynı değilse host.jsx ve modüller yeniden yüklenir.
     const want = String((window.MORAJ_CONFIG && window.MORAJ_CONFIG.version) || "");
@@ -85,6 +90,7 @@
     payload: (c, i) => payload(c, i), prMode: (c) => (c === "text" ? S.prTextMode : S.prOutMode), // prmgt: js/prmgt.js
     pcOpts: (c, I2) => pcOpts(c, I2), status: (m, k) => status(m, k), isPR: () => isPR,
     // v5.18 Premiere testi (js/selftest.js): karta tıklamakla aynı yol; sonuç = ham yanıt + görünen metin
+    pcxOn: (c, i) => pcxOn(c, i), state: () => S, save: () => save(), go: (tab) => goTab(tab), picked: () => PICK, pick: (c) => pick(c), find: (c, i) => find(c, i), // js/ui6.js
     list: (cat) => $$('[data-list="' + cat + '"] .card').map((c) => c.dataset.id).filter((x, i, a) => x && a.indexOf(x) === i),
     prefs: () => ({ text: S.prTextMode, out: S.prOutMode, trans: S.prTransMode, fmt: S.prClipFmt }),
     tpl: (v) => { const o = S.tpl; S.tpl = v; return o; },
@@ -189,11 +195,12 @@
         if (v.y != null) tf.push(`translateY(${(v.y * 1.1).toFixed(3)}em)`);
         if (v.x != null) tf.push(`translateX(${(v.x * 1.1).toFixed(3)}em)`);
         if (v.rot != null) tf.push(`rotate(${v.rot.toFixed(2)}deg)`);
+        if (v.skew != null) tf.push(`skewX(${(-v.skew).toFixed(2)}deg)`);
         tf.push(`scale(${sc.toFixed(4)})`);
         if (v.blur != null) f.push(`blur(${(v.blur * 0.075).toFixed(2)}px)`);
         if (v.tint != null) f.push(`brightness(${(1 - v.tint / 100).toFixed(3)})`);
         if (v.flash != null && v.flash > 0.01) f.push(`brightness(${(1 + v.flash * 1.6).toFixed(3)})`, `drop-shadow(0 0 ${(v.flash * 10).toFixed(1)}px rgba(255,255,255,${(v.flash * 0.9).toFixed(2)}))`);
-        k += `${(u * 100).toFixed(2)}%{transform:${tf.join(" ")};opacity:${op.toFixed(3)};filter:${f.length ? f.join(" ") : "none"}}`;
+        k += `${(u * 100).toFixed(2)}%{transform:${tf.join(" ")};opacity:${op.toFixed(3)};filter:${f.length ? f.join(" ") : "none"}${v.trk != null ? `;letter-spacing:${(v.trk / 1000).toFixed(3)}em` : ""}}`;
         if (v.sweep != null) ks += `${(u * 100).toFixed(2)}%{background-position:${(((1.5 - v.sweep) / 2) * 100).toFixed(2)}% 0}`;
       }
       css.push(`@keyframes cine-${key}{${k}}`);
@@ -323,6 +330,7 @@
     r.setProperty("--fxs", { s: .72, m: 1, l: 1.22 }[S.fxSize] || 1);
     document.body.classList.toggle("fxown", S.fxCol === "own");
     document.body.dataset.dvc = S.dvColor; document.body.dataset.dvp = S.dvPace;
+    ui("vars");
   }
 
   // ---------------- Kartlar ----------------
@@ -401,7 +409,7 @@
     const desc = p.vars ? `<div class="vars">${p.vars.map((x) => `<button data-var="${x}" class="${x === v ? "on" : ""}">${t.vars[x]}</button>`).join("")}</div>` : "", hay = [p.tr, p.en].join(" ").toLocaleLowerCase("tr");
     const pcd = pcOK(cat, p.id); // v4.9: Premiere'de hazır klip kartları zaman çizelgesine sürüklenir
     return `<div class="card" data-q="${hay}" role="button" tabindex="0"${pcd ? ` draggable="true" title="${t.pcDrag}"` : cat === "text" || cat === "loc" ? ` draggable="true" title="${cat === "loc" ? t.dragLoc : t.dragHint}"` : ""} data-cat="${cat}" data-id="${p.id}"${v ? ` data-var="${v}"` : ""} style="--loop:${loopMs(cat, p)};--dur:${dur}ms;--n:${cardN++}">
-      ${pv}<i class="pvi">${MI[cat] || ""}</i><div class="meta"><i class="mi">${MI[cat] || ""}</i><div class="nm"><b>${main}</b>${sub ? `<small>${sub}</small>` : ""}</div>${tags.join("")}<button class="fav${isFav(cat, p.id) ? " on" : ""}" aria-label="${isFav(cat, p.id) ? t.favDel : t.favAdd}" title="${isFav(cat, p.id) ? t.favDel : t.favAdd}"><svg viewBox="0 0 20 20"><path d="M10 16.6s-6.4-3.8-6.4-8.4A3.4 3.4 0 0 1 10 6.3a3.4 3.4 0 0 1 6.4 1.9c0 4.6-6.4 8.4-6.4 8.4Z"/></svg></button></div>${desc}
+      <div class="pvw">${pv}<button class="qa" tabindex="-1" aria-label="${isPR ? t.ctaPR : t.ctaAE}" title="${isPR ? t.ctaPR : t.ctaAE}"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg></button></div><i class="pvi">${MI[cat] || ""}</i><div class="meta"><i class="mi">${MI[cat] || ""}</i><div class="nm"><b>${main}</b>${sub ? `<small>${sub}</small>` : ""}</div>${tags.join("")}<button class="fav${isFav(cat, p.id) ? " on" : ""}" aria-label="${isFav(cat, p.id) ? t.favDel : t.favAdd}" title="${isFav(cat, p.id) ? t.favDel : t.favAdd}"><svg viewBox="0 0 20 20"><path d="M10 16.6s-6.4-3.8-6.4-8.4A3.4 3.4 0 0 1 10 6.3a3.4 3.4 0 0 1 6.4 1.9c0 4.6-6.4 8.4-6.4 8.4Z"/></svg></button></div>${desc}
       <span class="ok"><svg viewBox="0 0 20 20"><path d="m5 10.5 3 3 7-7"/></svg></span></div>`;
   }
   // Kamera: Giriş / Çıkış / Giriş+Çıkış seçimine göre önizleme
@@ -559,7 +567,7 @@
   function renderLists() {
     const t = T(); cardN = 0;
     const by = (list, sec) => list.filter((p) => p.sec === sec);
-    $("[data-list=text]").innerHTML = (cardN = 0, "") + section(t.secs.typo, by(K.text, "typo").map((p) => card("text", p)).join("")) + section(t.secs.cine, by(K.text, "cine").map((p) => card("text", p)).join("")) +
+    $("[data-list=text]").innerHTML = (cardN = 0, "") + section(t.secs.typo, by(K.text, "typo").map((p) => card("text", p)).join("")) + section(t.secs.blade, by(K.text, "blade").map((p) => card("text", p)).join("")) + section(t.secs.cine, by(K.text, "cine").map((p) => card("text", p)).join("")) +
       section(t.secs.block, by(K.text, "block").map((p) => card("text", p)).join("")) +
       section(t.secs.char, by(K.text, "char").map((p) => card("text", p)).join(""));
     if (K.band && $("[data-list=band]")) { cardN = 0; $("[data-list=band]").innerHTML = section(t.secs.band, (K.band || []).map((p) => card("band", p)).join("")); } // v5.5 Reklam bandı
@@ -581,7 +589,9 @@
     cardN = 0; $("[data-list=shape]").innerHTML = ["arrow", "mark", "ui", "burst"].map((s) => section(t.secs["sh_" + s], by(K.shape, s).map((p) => card("shape", p)).join(""))).join("");
     // Favoriler + öne çıkanlar + genel arama (Keşfet'te yazınca tüm kütüphane)
     cardN = 0; $("[data-list=fav]").innerHTML = S.favs.length ? section("", S.favs.map((f) => { const q = f.split(":"), it = find(q[0], q[1]); return it ? card(q[0], it) : ""; }).join("")) : `<p class="fempty">${t.favEmpty}</p>`;
-    cardN = 0; $("[data-list=feat]").innerHTML = section("", FEAT.map((f) => { const it = find(f[0], f[1]); return it ? card(f[0], it) : ""; }).join(""));
+    if (!Array.isArray(S.rec)) S.rec = [];
+    if ($("[data-list=rec]")) { const R = S.rec.map((f) => { const q = f.split(":"), it = find(q[0], q[1]); return it ? card(q[0], it) : ""; }).join(""); $("[data-list=rec]").innerHTML = R ? section("", R) : ""; }
+    if ($("[data-list=feat]")) $("[data-list=feat]").innerHTML = section("", FEAT.map((f) => { const it = find(f[0], f[1]); return it ? card(f[0], it) : ""; }).join(""));
     cardN = 0; $("[data-list=all]").innerHTML = MODS.map((m) => `<div class="msec" data-m="${m}">` + section(t.tabs[m], LIB[m]().map((p) => card(m, p)).join("")) + `</div>`).join("");
     const total = MODS.reduce((a, m) => a + LIB[m]().length, 0);
     const counts = { text: K.text.length, camera: K.camera.length, trans: K.trans.length, loc: K.loc.filter((p) => (isPR ? !window.PRLOC || window.PRLOC.ok(p) : !p.prOnly)).length, shape: K.shape.length, counter: K.counter.length, fx: K.fx.length, el: (K.el || []).length, overlay: (K.overlay || []).length, device: (K.device || []).length, bg: K.bg.length, look: K.look.length, sfx: SFX.length, maps: "", home: "", lib: "", tools: "", fav: S.favs.length || "" };
@@ -604,7 +614,8 @@
       c.addEventListener("click", (e) => {
         const fb = e.target.closest(".fav");
         if (fb) { e.stopPropagation(); toggleFav(c.dataset.cat, c.dataset.id); return; }
-        if (pcxOn(c.dataset.cat, c.dataset.id) && !e.target.closest(".vars")) { window.FluxPrCust.open(c.dataset.cat, c.dataset.id, c); return; } // v5.5 prcust: Premiere'de Özelleştir çekmecesi
+        if (e.target.closest(".qa")) { e.stopPropagation(); pick(c, e); splash(c, e, true); apply(c); return; } // v6: köşedeki artı
+        if (pcxOn(c.dataset.cat, c.dataset.id) && !e.target.closest(".vars")) { pick(c, e); window.FluxPrCust.open(c.dataset.cat, c.dataset.id, c); return; } // v5.5 prcust: Premiere'de Özelleştir çekmecesi
         if (S.clickMode === "now") { splash(c, e, true); apply(c); } else pick(c, e);
       });
       c.addEventListener("dblclick", (e) => { if (e.target.closest(".fav, .vars")) return; if (S.clickMode !== "now" || pcxOn(c.dataset.cat, c.dataset.id)) { /* v5.5 prcust: PR çift tık = son ayarlarla ekle */ splash(c, e, true); apply(c); } });
@@ -622,13 +633,14 @@
       if (PICK && PICK.cat === c.dataset.cat && PICK.id === c.dataset.id) c.classList.add("picked");
     });
     if (window.FluxMGT) window.FluxMGT.mark(); // prmgt: "Şablon" rozeti
+    ui("lists");
   }
 
 
   // ---------------- Kütüphane (tüm modüller) ----------------
   const LIB = { text: () => K.text, camera: () => K.camera, trans: () => K.trans, loc: () => K.loc, shape: () => K.shape, counter: () => K.counter, fx: () => K.fx, el: () => K.el || [], overlay: () => K.overlay || [], device: () => (isPR ? [] : K.device || []), bg: () => K.bg, look: () => K.look, sfx: () => SFX };
   const find = (cat, id) => (LIB[cat] ? LIB[cat]().find((x) => x.id === id) : null);
-  const FEAT = [["el", "el_fireball"], ["overlay", "ov_dust"], ["el", "el_ring"], ["overlay", "ov_grain"], ["el", "el_puff"], ["fx", "fx_fire"], ["counter", "ct_label"], ["shape", "sh_circle"], ["fx", "fx_lightning"], ["shape", "sh_cursor"], ["counter", "ct_rating"], ["text", (K.text.find((x) => x.cine) || K.text[0]).id], ["shape", "sh_subscribe"], ["loc", (K.loc[0] || {}).id], ["shape", "sh_burst"], ["bg", "bg_aurora"], ["trans", (K.trans.find((x) => x.wipe) || K.trans[0]).id]];
+  const FEAT = K.text.filter((x) => x.sec === "blade").map((x) => ["text", x.id]).concat([["el", "el_fireball"], ["overlay", "ov_dust"], ["counter", "ct_label"], ["shape", "sh_subscribe"]]); // v6 Ana Sayfa
   // Kart üstü küçük kategori ikonları (Lucide çizgi stili)
   const nvIcon = (tab) => { const n = document.querySelector(`.nv[data-tab="${tab}"] svg`); return n ? n.outerHTML : ""; };
   const MI = {};
@@ -653,9 +665,7 @@
   // ---------------- Seç + Ekle: kart seçilir, alttaki çubuktan eklenir ----------------
   let PICK = null;
   function pick(c, e) {
-    const was = PICK && PICK.cat === c.dataset.cat && PICK.id === c.dataset.id;
     $$(".card.picked").forEach((x) => x.classList.remove("picked"));
-    if (was) { PICK = null; renderCTA(); return; }
     PICK = { cat: c.dataset.cat, id: c.dataset.id };
     $$(`.card[data-cat="${PICK.cat}"][data-id="${PICK.id}"]`).forEach((x) => x.classList.add("picked"));
     renderCTA(c);
@@ -665,21 +675,12 @@
     document.body.classList.toggle("selmode", S.clickMode !== "now");
     document.body.classList.toggle("tabsubs", S.tab === "subs"); // v5.11: altyazıda seçim çubuğu gereksiz
     bar.classList.toggle("on", !!it);
-    $("#ctaL").textContent = isPR ? t.ctaPR : t.ctaAE;
+    $("#ctaL").textContent = it && PICK.cat === "camera" ? t.ctaSel : isPR ? t.ctaPR : t.ctaAE;
     $("#ctaBtn").disabled = !it;
     $("#ctaK").textContent = it ? t.tabs[PICK.cat] : t.ctaPick;
     $("#ctaN").textContent = it ? (S.lang === "tr" ? it.tr : it.en) : t.ctaNone;
     $("#ctaIc").innerHTML = it ? (MI[PICK.cat] || "") : "";
-    // Seçilen kart çubuğa doğru küçülen bir "hayalet" bırakır: nereden geldiği okunur
-    if (from && it && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const r = from.getBoundingClientRect(), z = parseFloat(document.body.style.zoom) || 1, br = $("#ctaIc").getBoundingClientRect();
-      const g = document.createElement("i"); g.className = "pickghost";
-      Object.assign(g.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
-      document.body.appendChild(g);
-      requestAnimationFrame(() => { g.style.transform = `translate(${(br.left - r.left) / 1}px, ${(br.top - r.top) / 1}px) scale(${Math.max(.08, br.width / r.width)}, ${Math.max(.08, br.height / r.height)})`; g.style.opacity = "0"; });
-      setTimeout(() => drop(g), 520); void z;
-      $("#ctaIc").classList.remove("land"); void $("#ctaIc").offsetWidth; $("#ctaIc").classList.add("land");
-    }
+    ui("pick", !!from);
   }
   $("#ctaBtn").addEventListener("click", () => {
     if (!PICK) return;
@@ -689,18 +690,17 @@
   });
 
   // ---------------- Üst gezinme (Ana Sayfa / Varlıklar / Araçlar / Favoriler) ----------------
-  const topOf = (tab) => (tab === "home" || tab === "tools" || tab === "fav") ? tab : tab === "subs" ? "tools" : "lib";
+  const topOf = (tab) => (tab === "start" || tab === "tools" || tab === "fav") ? tab : tab === "subs" ? "tools" : "home"; // "home" = dizin (Varlıklar)
   function moveTopInk() {
     const on = $(`#topnav [data-top="${topOf(S.tab)}"]`), ink = $("#tnInk"); if (!on || !ink) return;
     $$("#topnav button").forEach((b) => { b.classList.toggle("on", b === on); b.setAttribute("aria-selected", b === on); });
     ink.style.left = on.offsetLeft + "px"; ink.style.width = on.offsetWidth + "px";
   }
-  $("#topnav").addEventListener("click", (e) => { const b = e.target.closest("[data-top]"); if (b) goTab(b.dataset.top); });
   $$(".app-r").forEach((r) => { r.classList.toggle("on", r.dataset.app === host); });
 
   // ---------------- Bildirimler (zil) ----------------
   function news() {
-    const t = T(), L = [["v43", t.news43], ["el", t.newsEl]];
+    const t = T(), L = [["v6", t.news43], ["el", t.newsEl]];
     if (K.overlay) L.push(["ov", t.newsOv]);
     if (window.FLUX_UPD && window.FLUX_UPD.version) L.unshift(["upd" + window.FLUX_UPD.version, t.newsUpd(window.FLUX_UPD.version), "update"]);
     return L;
@@ -764,6 +764,7 @@
   const FEATG = [["all", null], ["text", ["text"]], ["fx", ["fx", "el"]], ["shape", ["shape", "counter"]], ["overlay", ["overlay", "look", "bg"]], ["sfx", ["sfx"]]];
   function renderHome() {
     const t = T();
+    if (!$("#hero")) { renderTools(t); return; } // v6: vitrin yerine ana dizin (js/ui6.js)
     renderHero();
     const first = MODS.indexOf("el") >= 0 ? "el" : MODS[0];
     const order = [first].concat(MODS.filter((m) => m !== first));
@@ -771,6 +772,9 @@
     $("#libTiles").innerHTML = MODS.map((m) => tileHTML(m, false)).join("");
     $("#featChips").innerHTML = FEATG.filter((g) => !g[1] || g[1].some((m) => MODS.indexOf(m) >= 0)).map((g) => `<button class="chip${featCat === g[0] ? " on" : ""}" data-fc="${g[0]}">${g[0] === "all" ? t.all : t.tabs[g[0]]}</button>`).join("");
     $("#libChips").innerHTML = [["all"]].concat(MODS.map((m) => [m])).map((g) => `<button class="chip${libCat === g[0] ? " on" : ""}" data-lc="${g[0]}">${g[0] === "all" ? t.all : t.tabs[g[0]]}</button>`).join("");
+    renderTools(t);
+  }
+  function renderTools(t) {
     const T2 = t.toolT, AE_ONLY = ["track", "organize", "deepdup", "expr", "keys", "maps"], PR_ONLY = ["subs"], ic = {
       subs: '<svg viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="M5.5 10h4M12 10h2.5M5.5 13h2M10 13h4.5"/></svg>',
       cust: '<svg viewBox="0 0 20 20"><path d="M4 5h7M15 5h1M4 10h2M10 10h6M4 15h9M17 15h-1"/><circle cx="13" cy="5" r="1.8"/><circle cx="8" cy="10" r="1.8"/><circle cx="15" cy="15" r="1.8"/></svg>',
@@ -782,12 +786,14 @@
       keys: '<svg viewBox="0 0 20 20"><path d="M3 15.5c4.5 0 5-11 14-11"/><path d="m5.5 13 2 2-2 2-2-2zM14.5 2.5l2 2-2 2-2-2z"/></svg>',
       maps: '<svg viewBox="0 0 20 20"><path d="m2.5 5 5-2 5 2 5-2v12l-5 2-5-2-5 2z"/><path d="M7.5 3v12M12.5 5v12"/></svg>',
       fonts: '<svg viewBox="0 0 20 20"><path d="M3 16 7.5 4h1L13 16M4.8 11.5h6.4M13.5 16v-5.2a2.3 2.3 0 0 1 4.5 0V16M13.5 13.2h4.5"/></svg>',
+      pal: '<svg viewBox="0 0 20 20"><path d="M10 2.8a7.2 7.2 0 1 0 0 14.4c1.300 0 1.700-.8 1.300-1.800-.5-1.200.3-2.200 1.600-2.200H15a2.300 2.300 0 0 0 2.300-2.400C17.200 6.200 14 2.800 10 2.800Z"/><circle cx="6.600" cy="10" r=".9"/><circle cx="8.400" cy="6.500" r=".9"/><circle cx="12.300" cy="6.700" r=".9"/></svg>',
       update: '<svg viewBox="0 0 20 20"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.2h-3.2"/></svg>',
       settings: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.2v2.2M10 15.6v2.2M2.2 10h2.2M15.6 10h2.2M4.5 4.5l1.6 1.6M13.9 13.9l1.6 1.6M4.5 15.5l1.6-1.6M13.9 6.1l1.6-1.6"/><circle cx="10" cy="10" r="5.4"/></svg>',
       feedback: '<svg viewBox="0 0 20 20"><path d="M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 2.8V14.5H4A1.5 1.5 0 0 1 2.5 13V6A1.5 1.5 0 0 1 4 4.5Z"/></svg>' };
     $("#toolGrid").innerHTML = Object.keys(ic).filter((k) => (isPR ? AE_ONLY : PR_ONLY).indexOf(k) < 0).map((k) => `<button class="tool" data-tool="${k}"><i class="ti">${ic[k]}</i><div><b>${T2[k][0]}</b><small>${T2[k][1]}</small></div><svg class="chev" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></button>`).join("");
     if (window.FluxHomeTools) window.FluxHomeTools.render(t); // v4.6: ana sayfa Araçlar vitrini (js/home-tools.js)
-    featFilter(); libFilter();
+    if ($("#hero")) featFilter();
+    libFilter();
   }
   function featFilter() {
     const g = (FEATG.find((x) => x[0] === featCat) || FEATG[0])[1];
@@ -814,6 +820,7 @@
     else if (k === "newText") { tl.dataset.cat = "text"; tl.dataset.id = (K.text.find((x) => x.cine) || K.text[0]).id; apply(tl, { create: true }); }
     else if (k === "update") { const b = $("#updCheck"); openSet(); if (b) b.click(); }
     else if (k === "settings") openSet();
+    else if (k === "pal") { tl.dataset.k = "pal.cur"; openPop(tl); }
     else if (k === "fonts") { if (window.FluxFonts) window.FluxFonts.open(); }
     else if (k === "organize" || k === "deepdup") { if (window.FluxOrganize) window.FluxOrganize.open(k); }
     else if (k === "expr") { if (window.FluxExpr) window.FluxExpr.open(); }
@@ -1023,7 +1030,7 @@
   // v5.5 prcust: Premiere'de öğenin son Özelleştir ayarları (P.cx) her yola (tık, Ekle, sürükle-bırak) eklenir
   function payload(cat, id) {
     const P = payload0(cat, id);
-    if (isPR && window.FluxPrCust && P && typeof P === "object") window.FluxPrCust.attach(cat, id, P);
+    if (window.FluxPrCust && (isPR || window.FluxAeCx) && P && typeof P === "object") window.FluxPrCust.attach(cat, id, P); // v6: After Effects de
     return P;
   }
   function payload0(cat, id) {
@@ -1117,9 +1124,13 @@
       res = await window.FluxBand.aeClip(id, payload(cat, id), (u) => status(t.pcProg(Math.round(u * 100)), "busy"));
     } else if (!isPR && cat === "fx" && window.FluxFxClip && await fxNoMod()) {
       // v5.2: fx.jsx AE'ye yüklenemediyse Elementler yine eklenir: panelde çizilen şeffaf video klip (js/prv-fx.js)
-      res = await window.FluxFxClip.run(id, payload(cat, id), (u) => status(t.pcProg(Math.round(u * 100)), "busy"));
+      res = await window.FluxFxClip.run(id, window.FluxAeCx ? window.FluxAeCx.view(payload(cat, id)) : payload(cat, id), (u) => status(t.pcProg(Math.round(u * 100)), "busy"));
       if (/^OK\|/.test(res)) { const q = res.split("|"); q[2] = (q[2] ? q[2] + "," : "") + "FX_CLIP"; res = q.join("|"); }
-    } else res = String(await evalScript(`Moraj.run(${JSON.stringify(Object.assign(payload(cat, id), extra || {}))})`) || "");
+    } else {
+      const P0 = payload(cat, id), ax = !isPR && P0 && P0.cx ? window.FluxAeCx : null; // v6: eklemeden önce özelleştir (js/aecx.js)
+      res = String(await evalScript(`Moraj.run(${JSON.stringify(Object.assign(ax ? ax.merge(Object.assign({}, P0)) : P0, extra || {}))})`) || "");
+      if (ax && /^OK\|/.test(res)) { const miss = await ax.post(P0, evalScript); if (miss.length) mgtNote = (T().pcx || {}).cxMiss || ""; }
+    }
     c.classList.remove("busy"); lastRes = String(res) + (mgtNote ? "|NOT:" + mgtNote : "");
     const parts = res.split("|");
     if (parts[0] === "OK") {
@@ -1127,6 +1138,8 @@
       if (mgtNote) w.unshift(mgtNote);
       status([t.done(+parts[1])].concat(w).join("  ·  "), w.length ? "warn" : "ok");
       c.classList.add("done"); setTimeout(() => c.classList.remove("done"), 1100);
+      S.rec = [cat + ":" + id].concat((S.rec || []).filter((x) => x !== cat + ":" + id)).slice(0, 6); save(); // v6 Ana Sayfa: son kullanılanlar
+      ui("added", cat, id);
     } else if (parts[1] === "NOHOST") {
       status(t.noHost, "warn");
     } else {
@@ -1241,7 +1254,7 @@
   }
 
   // ---------------- Tema ----------------
-  function applyTheme() { document.documentElement.dataset.theme = S.theme; }
+  function applyTheme() { document.documentElement.dataset.theme = S.theme; ui("theme"); }
   $("#themeBtn").addEventListener("click", () => { S.theme = S.theme === "dark" ? "light" : "dark"; save(); applyTheme(); applySettings(); renderChrome(); });
 
   // ---------------- Sekme mürekkebi (akışkan gösterge) ----------------
@@ -1256,7 +1269,7 @@
   // ---------------- Ayarlar: arayüz boyutu + tema (renk tek: FLUX lime) ----------------
   const SCALES = { s: 0.85, m: 1, l: 1.15, xl: 1.3 };
   function applySettings() {
-    document.body.style.zoom = SCALES[S.uiScale] || 1;
+    document.body.style.zoom = SCALES[S.uiScale] || 1; ui("size");
     requestAnimationFrame(() => moveInk(false));
   }
   function renderSet() {
@@ -1285,7 +1298,7 @@
     else if (b.dataset.cf) S.prClipFmt = b.dataset.cf === "png" ? "png" : "mov";
     else if (b.dataset.cm) { S.clickMode = b.dataset.cm; if (S.clickMode === "now") { PICK = null; $$(".card.picked").forEach((x) => x.classList.remove("picked")); } renderCTA(); }
     else if (b.id === "setFb") { closeSet(); openFb(); return; }
-    else if (b.id === "setReset") { S.uiScale = "m"; S.theme = "light"; S.clickMode = "sel"; applyTheme(); renderChrome(); renderCTA(); }
+    else if (b.id === "setReset") { S.uiScale = "m"; S.theme = "dark"; S.clickMode = "sel"; applyTheme(); renderChrome(); renderCTA(); }
     else return;
     save(); applySettings(); renderSet();
   });
@@ -1336,9 +1349,9 @@
     renderChrome();
     $$(".nv").forEach((b) => { $("span", b).textContent = t.tabs[b.dataset.tab]; b.title = t.tabs[b.dataset.tab]; b.classList.toggle("on", b.dataset.tab === S.tab); b.setAttribute("aria-selected", b.dataset.tab === S.tab); });
     $("#paneTitle").textContent = t.tabs[S.tab]; $("#paneSub").textContent = t.tabSub[S.tab];
-    $("#pageHead").hidden = S.tab === "home"; $("#navSec").textContent = t.navSec;
+    $("#pageHead").hidden = S.tab === "home" || S.tab === "start"; $("#navSec").textContent = t.navSec;
     $$("#topnav [data-top]").forEach((b) => { b.textContent = t.tabs[b.dataset.top]; });
-    $$(".nv").forEach((b) => { if (MODS.indexOf(b.dataset.tab) < 0 && b.dataset.tab !== "home" && b.dataset.tab !== "fav" && b.dataset.tab !== "maps") b.hidden = true; });
+    $$(".nv").forEach((b) => { if (MODS.indexOf(b.dataset.tab) < 0 && b.dataset.tab !== "home" && b.dataset.tab !== "fav" && b.dataset.tab !== "maps" && b.dataset.tab !== "tools") b.hidden = true; });
     $$('.nv[data-tab="maps"]').forEach((b) => { b.hidden = isPR; }); // Haritalar yalnız AE
     $$(".app-r em").forEach((x) => { x.textContent = x.parentNode.classList.contains("on") ? t.appOn : t.appOff; });
     $("#shLabel").placeholder = t.btnPh; $("#shLabel").value = S.shLabel || "";
@@ -1367,9 +1380,9 @@
     status(host ? t.ready : t.noHost, host ? "" : "warn");
     requestAnimationFrame(() => moveInk(false));
     if (window.FluxMaps) window.FluxMaps.render(t); // Haritalar (js/maps.js)
+    ui("render");
   }
   document.addEventListener("keydown", (e) => { const el = e.target; if ((e.key === "Enter" || e.key === " ") && el && el.matches && el.matches(".nv, #langBtn")) { e.preventDefault(); el.click(); } });
-  $("#custBtn2").addEventListener("click", () => $("#custBtn").click());
   $("#langBtn").addEventListener("click", () => { S.lang = S.lang === "tr" ? "en" : "tr"; save(); render(false); });
   $$(".nv").forEach((b) => b.addEventListener("click", () => {
     if (S.tab === b.dataset.tab) return;
@@ -1388,49 +1401,53 @@
   }));
   let lblT = 0;
   // Renk seçici (vurgu / kutu / yazı): hazır palet + hex + sistem seçicisi
-  const PAL = ["#35D6C8", "#B9A9E8", "#F4F2FF", "#FFFFFF", "#0E1030", "#292D70", "#4B51C4", "#FF5D7A", "#FF8A3D", "#FFC83D", "#7CE36B", "#3DA5FF", "#111111", "#E6E0D2"];
   let popK = null;
   // Haritalar "Özel" renkleri aynı seçiciyi kullanır: anahtar "map.<renk>" -> window.FluxMaps.getCol / setCol
   const isMapK = (k) => /^map\./.test(k || "") && !!window.FluxMaps;
   const isCustK = (k) => /^cust\./.test(k || "") && !!window.FluxCust; // cust2: Özelleştir renkleri
   const isPcK = (k) => /^pc\./.test(k || "") && !!window.FluxPrCust; // v5.5 prcust: Premiere Özelleştir çekmecesi
-  const colGet = (k) => String((isPcK(k) ? window.FluxPrCust.getCol(k) : isCustK(k) ? window.FluxCust.getCol(k) : isMapK(k) ? window.FluxMaps.getCol(k.slice(4)) : S[k]) || "#000000");
+  const colGet = (k) => String((isPcK(k) ? window.FluxPrCust.getCol(k) : isCustK(k) ? window.FluxCust.getCol(k) : isMapK(k) ? window.FluxMaps.getCol(k.slice(4)) : k === "pal.cur" ? S.palCur || "#ACDB3C" : S[k]) || "#000000");
   function openPop(btn) {
-    const pop = $("#cpop"); popK = btn.dataset.k;
-    const cur = colGet(popK);
-    pop.innerHTML = `<div class="pal">${PAL.map((c) => `<button data-c="${c}" style="background:${c}" class="${cur.toUpperCase() === c ? "on" : ""}" title="${c}"></button>`).join("")}</div>
-      <div class="hexrow"><span>${T().hex}</span><input id="hexIn" maxlength="7" spellcheck="false" value="${cur}"><label class="sys" title="${T().custom}"><input type="color" id="sysIn" value="${cur}"><i></i></label></div>`;
-    const r = btn.getBoundingClientRect();
-    pop.style.left = Math.min(window.innerWidth - 196, r.left) + "px"; pop.style.top = (r.bottom + 6) + "px"; pop.hidden = false;
-    // alta sığmıyorsa düğmenin üstüne aç (ör. Haritalar'daki özel renkler panelin altında)
-    if (r.bottom + 6 + pop.offsetHeight > window.innerHeight && r.top - 6 - pop.offsetHeight >= 0) pop.style.top = (r.top - 6 - pop.offsetHeight) + "px";
+    const pop = $("#cpop"); if (!pop.hidden) popClose(); popK = btn.dataset.k;
+    const cur = colGet(popK), z = parseFloat(document.body.style.zoom) || 1, VW = window.innerWidth / z, VH = window.innerHeight / z;
+    pop.innerHTML = window.FluxPick.html(cur, S, popK);
+    const r0 = btn.getBoundingClientRect(), r = { left: r0.left / z, top: r0.top / z, bottom: r0.bottom / z }; pop.hidden = false;
+    const W = pop.offsetWidth, Hh = pop.offsetHeight; let y = r.bottom + 6; if (y + Hh > VH - 6) y = r.top - 6 - Hh >= 6 ? r.top - 6 - Hh : Math.max(6, VH - Hh - 6); // altta yer yoksa üste, orada da yoksa sığdığı yere
+    pop.style.left = Math.max(6, Math.min(VW - W - 6, r.left)) + "px"; pop.style.top = y + "px";
+    window.FluxPick.open(cur, { S, save, set: setCol, all: palAll });
   }
+  function popClose() { const p = $("#cpop"); if (p.hidden) return; p.hidden = true; window.FluxPick.used(colGet(popK).toUpperCase()); }
+  // v6 "Renk paletim": seçilen renk bütün kategorilerin vurgu rengi olur
+  function palAll(c) { ["txtAcc", "locAcc", "shA", "ctA", "bgA"].forEach((k) => { S[k] = c; }); S.palCur = c; save(); applyVars(); renderLists(); popClose(); status((T().pick6 || {}).done || "", "ok"); }
   const setCol = (c) => {
     if (!/^#[0-9a-fA-F]{6}$/.test(c)) return;
     if (isPcK(popK)) { window.FluxPrCust.setCol(popK, c.toUpperCase()); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === colGet(popK))); return; }
     if (isCustK(popK)) { window.FluxCust.setCol(popK, c.toUpperCase()); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === colGet(popK))); return; }
     if (isMapK(popK)) { window.FluxMaps.setCol(popK.slice(4), c.toUpperCase()); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === colGet(popK))); return; }
+    if (popK === "pal.cur") { S.palCur = c.toUpperCase(); save(); return; }
     S[popK] = c.toUpperCase(); save(); applyVars(); $$('.card[data-cat="loc"]').forEach(refreshLoc); if (window.fx2dRecolor && S.fxCol === "own" && (popK === "fxA" || popK === "fxB")) window.fx2dRecolor(S.fxA, S.fxB); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === S[popK])); };
   document.addEventListener("click", (e) => {
-    const b = e.target.closest(".cpick"); if (b) { e.stopPropagation(); if (!$("#cpop").hidden && popK === b.dataset.k) $("#cpop").hidden = true; else openPop(b); return; }
-    const sw = e.target.closest("#cpop .pal button"); if (sw) { setCol(sw.dataset.c); $("#hexIn").value = colGet(popK); return; }
-    if (!e.target.closest("#cpop")) $("#cpop").hidden = true;
+    const b = e.target.closest(".cpick"); if (b) { e.stopPropagation(); if (!$("#cpop").hidden && popK === b.dataset.k) popClose(); else openPop(b); return; }
+    const sw = e.target.closest("#cpop .pal button"); if (sw) { setCol(sw.dataset.c); window.FluxPick.sync(sw.dataset.c); return; }
+    if (e.target.isConnected && !e.target.closest("#cpop") && !e.target.closest("[data-tool=pal]")) popClose();
   });
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-pals] button"); if (!b) return;
     const c = K.palettes.find((x) => x.id === b.dataset.pal).c; S.bgA = c[0]; S.bgB = c[1]; S.bgC = c[2]; save(); applyVars(); b.classList.add("pop");
   });
   document.addEventListener("input", (e) => {
-    if (e.target.id === "hexIn") { let v = e.target.value.trim(); if (v[0] !== "#") v = "#" + v; setCol(v); }
-    if (e.target.id === "sysIn") { setCol(e.target.value); $("#hexIn").value = colGet(popK); }
+    if (e.target.id === "hexIn") { let v = e.target.value.trim(); if (v[0] !== "#") v = "#" + v; setCol(v); if (/^#[0-9a-f]{6}$/i.test(v)) window.FluxPick.sync(v.toUpperCase(), "hex"); }
   });
   // Arama: kartları süz, boş bölümleri gizle
+  let backTab = "";
   function filter() {
     const q = ($("#q").value || "").trim().toLocaleLowerCase("tr");
-    if (q && (S.tab === "home" || S.tab === "fav" || S.tab === "tools")) { S.tab = "lib"; libCat = "all"; render(false); }
+    if (!q && S.tab === "lib" && backTab) { const b = backTab; backTab = ""; goTab(b); return; } // v6: arama silinince gelinen yere dön
+    if (q && S.tab !== "lib") backTab = S.tab;
+    if (q && S.tab !== "lib") { S.tab = "lib"; libCat = "all"; render(false); }
     document.body.classList.toggle("gsearch", !!q && S.tab === "lib");
     if (q && S.tab === "lib") $$("[data-list=all] .msec").forEach((m) => { m.hidden = false; });
-    const pane = S.tab === "home" ? $("[data-list=feat]") : $(`.pane[data-pane="${S.tab}"]`); if (!pane) return;
+    const pane = S.tab === "home" || S.tab === "start" ? $("[data-list=feat]") : $(`.pane[data-pane="${S.tab}"]`); if (!pane) return;
     let any = false;
     $$(".grid", pane).forEach((g) => {
       let n = 0;
@@ -1440,7 +1457,8 @@
     });
     $("#empty").hidden = any || S.tab === "tools" || S.tab === "maps" || S.tab === "subs";
     document.body.classList.toggle("searching", !!q);
-    if (!q) { if (S.tab === "lib") libFilter(); if (S.tab === "home") featFilter(); }
+    if (!q && S.tab === "lib") libFilter();
+    ui("filter");
   }
   $("#q").addEventListener("input", filter);
   $("#q").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.target.value = ""; filter(); e.target.blur(); } });
@@ -1465,7 +1483,7 @@
     if (TABS.indexOf("band") < 0) TABS.push("band");
     if (MODS.indexOf("band") < 0) MODS.splice(MODS.indexOf("text") + 1, 0, "band");
     if (PC_CATS.indexOf("band") < 0) PC_CATS.push("band");
-    try { if (JSON.parse(localStorage.getItem("moraj.v3") || "{}").tab === "band" && S.tab === "home" && S.flux43) S.tab = "band"; } catch (e) { }
+    try { if (JSON.parse(localStorage.getItem("moraj.v3") || "{}").tab === "band" && S.tab === "start" && S.flux43) S.tab = "band"; } catch (e) { }
   }
 
   // ---------------- Başlat ----------------
@@ -1478,7 +1496,7 @@
   const sp = $("#splash");
   const hideSplash = () => { if (!sp || sp.classList.contains("out")) return; sp.classList.add("out"); setTimeout(() => drop(sp), 750); moveInk(false); };
   if (sp) {
-    const fast = /[?&]nosplash/.test(location.search) || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const fast = (window.FluxSwitch && window.FluxSwitch.fast) || /[?&]nosplash/.test(location.search) || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
     setTimeout(hideSplash, fast ? 0 : 2900);
     sp.addEventListener("click", hideSplash);
   }

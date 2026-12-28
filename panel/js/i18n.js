@@ -23,7 +23,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     colors: "Renkler", palettes: "Hazır paletler", c1: "Renk 1", c2: "Renk 2", c3: "Zemin", prAE: "Arka Plan ve Stil şimdilik yalnızca After Effects'te çalışır.", camSound: "Ses", sfxOn: "Açık", sfxOff: "Kapalı", licTag: "Lisanslı", sndTag: "Sesiyle birlikte gelir", anim: "Animasyon", modeIn: "Giriş", modeOut: "Çıkış", modeBoth: "Giriş + Çıkış",
     power: "Güç",
     secs: {
-      cine: "Sinematik başlıklar", char: "Harf harf", block: "Bütün yazı", wipe: "Wipe geçişleri", tmove: "Whip, zoom ve spin geçişleri", dyn: "Dinamik motion blur geçişleri",
+      blade: "Yeni: Bıçak serisi", cine: "Sinematik başlıklar", char: "Harf harf", block: "Bütün yazı", wipe: "Wipe geçişleri", tmove: "Whip, zoom ve spin geçişleri", dyn: "Dinamik motion blur geçişleri",
       move: "Kamera hareketi", spin: "360° dönüş · hızlı başlar, yavaşlar", edge: "Giriş / Çıkış zoom",
       point: "Konum işaretleri", text3d: "3D yazı ve kutular", line: "Alanlar ve sınırlar", road: "Çizgi animasyonları (yol, rota)", blur: "Dinamik motion blur",
       b_soft: "Yumuşak ve ışıklı", b_toon: "Çizgi film ve grafik", b_digi: "Dijital ve retro", l_retro: "Retro ve dijital", l_art: "Sanatsal", s_camera: "Kamera ve klik", s_type: "Daktilo ve klavye", s_cartoon: "Çizgi film", s_flow: "Akışkan ve parıltı", s_trans: "Geçiş ve vurgu"
@@ -155,7 +155,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     power: "Power",
     secs: {
       b_soft: "Soft and glowing", b_toon: "Cartoon and graphic", b_digi: "Digital and retro", l_retro: "Retro and digital", l_art: "Artistic",
-      cine: "Cinematic titles", char: "Per character", block: "Whole text", wipe: "Wipe transitions", tmove: "Whip, zoom and spin transitions", dyn: "Dynamic motion blur transitions",
+      blade: "New: Blade series", cine: "Cinematic titles", char: "Per character", block: "Whole text", wipe: "Wipe transitions", tmove: "Whip, zoom and spin transitions", dyn: "Dynamic motion blur transitions",
       move: "Camera moves", spin: "360° spin · fast start, slow finish", edge: "In / out zoom",
       text3d: "3D text and boxes", blur: "Dynamic motion blur",
       s_camera: "Camera and clicks", s_type: "Typewriter and keyboard", s_cartoon: "Cartoon", s_flow: "Flowing and sparkle", s_trans: "Transitions and hits",
@@ -404,7 +404,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
       ovAmt: "Yoğunluk", amtLow: "Hafif", amtMid: "Orta", amtHigh: "Güçlü", ovBlend: "Karışım", blAuto: "Otomatik", blScreen: "Ekran", blOverlay: "Bindirme", blMultiply: "Çarp", ovFps: "Titreme", f8: "8 fps", f12: "12 fps", f24: "24 fps",
       ctaAE: "Kompozisyona Ekle", ctaPR: "Sekansa Ekle", ctaNone: "Bir öğe seç", ctaPick: "Seçili",
       notif: "Bildirimler", notifClear: "Tümünü okundu say", notifEmpty: "Yeni bildirim yok.",
-      news43: ["FLUX 4.3: yeni açık tema ve yerleşim", "Koyu temaya Ayarlar'dan geçebilirsin."],
+      news43: ["FLUX 6: yeni arayüz", "Sağda büyük önizleme var. Temayı üstteki yarım daireden değiştir."],
       newsEl: ["15 yeni Çizgi Efekt", "Ateş, yıldırım, duman, buhar ve su efektleri. Premiere Pro'da da çalışır."],
       newsOv: ["Kaplamalar geldi", "Toz, film greni, grunge, VHS ve ışık sızıntısı kaplamaları."],
       newsUpd: (v) => ["Güncelleme var: v" + v, "Ayarlar'dan tek tıkla güncelleyebilirsin."],
@@ -435,7 +435,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
       ovAmt: "Amount", amtLow: "Light", amtMid: "Medium", amtHigh: "Strong", ovBlend: "Blend", blAuto: "Auto", blScreen: "Screen", blOverlay: "Overlay", blMultiply: "Multiply", ovFps: "Jitter", f8: "8 fps", f12: "12 fps", f24: "24 fps",
       ctaAE: "Insert to Composition", ctaPR: "Insert to Sequence", ctaNone: "Pick an item", ctaPick: "Selected",
       notif: "Notifications", notifClear: "Mark all as read", notifEmpty: "No new notifications.",
-      news43: ["FLUX 4.3: new light theme and layout", "Switch to the dark theme in Settings."],
+      news43: ["FLUX 6: new interface", "Large preview on the right. Change the theme with the half circle at the top."],
       newsEl: ["15 new Cartoon FX", "Fire, lightning, smoke, steam and water effects. Also works in Premiere Pro."],
       newsOv: ["Overlays are here", "Dust, film grain, grunge, VHS and light leak overlays."],
       newsUpd: (v) => ["Update available: v" + v, "Update with one click in Settings."],
@@ -2124,4 +2124,30 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     err: { x: "Unexpected error:", ASR_PLAT: "Automatic subtitles don't run on this operating system.", ASR_NET: "Download failed. Check your connection and try again, it resumes where it stopped.", ASR_SUM: "The downloaded file was damaged. Try again.", ASR_DISK: "The disk is full. Free about 2 GB and try again.", ASR_IO: "Couldn't write the file.", ASR_BZ: "Couldn't unpack the download. Try again.", ASR_TAR: "Couldn't unpack the download. Try again.", ASR_WAV: "Couldn't read the audio file.", ASR_RUN: "Speech recognition didn't run.", ASR_NEED: "Finish the setup first.", ASR_EMPTY: "The audio is empty.", ASR_NOSPEECH: "No speech found. Check that the audio track is on.",
       SB_SEQ: "These captions belong to another sequence. Open that sequence or transcribe again.", SB_EPR: "Premiere's WAV export preset wasn't found. Export the audio as WAV, then open it with “Choose audio file”.", SB_EXP: "Premiere couldn't export the audio. You can export it as WAV yourself and open it with “Choose audio file”.", SB_NOAUD: "This sequence has no audio clips.", SB_NOIO: "The sequence has no in and out points. Mark them with I and O, or choose “Whole sequence”.", SB_BIG: "The file is too large. Export the audio as WAV and choose that.", SB_DEC: "Couldn't read the audio in this file. Try a WAV.", SB_TRACK: "There's no empty video track for the captions. Add a video track on top and try again.", SB_NOLINE: "There are no lines to add.", SB_FX: "The entrance couldn't be added to some lines, they appear without it", SB_TRIM: "Some lines couldn't be trimmed", SB_SOFT: "Text size couldn't be set in the template, text may look slightly soft", SB_LOST: "Some lines did not stay on the track. Press add again", SB_MOTION: "Some lines couldn't be positioned", SB_WRITE: "Text or color couldn't be applied to some lines" }
   };
+})();
+// v6 arayüz kabuğu (js/ui6.js)
+(function () {
+  const I = window.I18N;
+  I.tr.ctaSel = "Seçili klibe uygula"; I.en.ctaSel = "Apply to selected clip";
+  I.tr.u6 = { studio: "Stüdyo", fx: (n) => `${n} efekt`, res: (n) => `${n} sonuç`, play: "Oynat", pause: "Duraklat", again: "Yeniden aç", kind: "Görünüm", edit: "Düzenle", cust: "Zaman çizelgesinde seçili FLUX öğesini özelleştir",
+    cap: { text: "Başlıklar, harf harf girişler ve tipografi setleri.", band: "Ekranın altından akan hazır metinler.", camera: "Yakınlaş, kay, sars. Kendi klibine uygulanır.", trans: "Whip, zoom, spin ve wipe geçişleri.", loc: "Konum pinleri, etiketler ve ölçüler.", maps: "Rota çiz, ülke vurgula, haritada gez.", shape: "Oklar, çerçeveler ve arayüz düğmeleri.", counter: "Sayı, fiyat, puan ve geri sayım.", fx: "Elektrik, ateş, duman ve patlama.", el: "Hazır çizgi film efektleri.", overlay: "Film greni, toz, ışık ve VHS.", device: "Telefon, tablet ve laptop maketleri.", bg: "Renkleri değişen hareketli zeminler.", look: "VHS, glitch, piksel ve el çizimi.", sfx: "Deklanşör, daktilo ve geçiş sesleri.", tools: "Özelleştirici, düzenleyici ve panel araçları." } };
+  I.en.u6 = { studio: "Studio", fx: (n) => `${n} effects`, res: (n) => `${n} results`, play: "Play", pause: "Pause", again: "Open again", kind: "Look", edit: "Edit", cust: "Customize the FLUX item selected in the timeline",
+    cap: { text: "Titles, per-letter entrances and type sets.", band: "Ready-made text running along the bottom.", camera: "Push in, slide, shake. Applied to your clip.", trans: "Whip, zoom, spin and wipe transitions.", loc: "Location pins, callouts and measures.", maps: "Draw routes, highlight countries, fly over.", shape: "Arrows, frames and interface buttons.", counter: "Numbers, prices, ratings and countdowns.", fx: "Electricity, fire, smoke and explosions.", el: "Ready-made cartoon effects.", overlay: "Film grain, dust, light and VHS.", device: "Phone, tablet and laptop mock-ups.", bg: "Animated backgrounds in your colors.", look: "VHS, glitch, pixel and hand-drawn.", sfx: "Shutter, typewriter and transition sounds.", tools: "Customizer, organizer and panel tools." } };
+})();
+
+// v6 Ana Sayfa, sekmeler, After Effects / Premiere geçişi, renk paleti, bölmede özelleştirme
+(function () {
+  const I = window.I18N;
+  Object.assign(I.tr.tabs, { start: "Ana Sayfa", home: "Varlıklar", lib: "Arama" }); Object.assign(I.en.tabs, { start: "Home", home: "Assets", lib: "Search" });
+  Object.assign(I.tr.u6, { set: "Ayarlar", rec: "Son kullandıkların", neu: "Yeni ve öne çıkan", det: "Ayrıntılı özelleştirme", rst: "Sıfırla", series: "Bıçak serisi", open: "Bu efekti aç",
+    sw: (n) => `${n} görünümüne geç`, swOn: (n) => `${n} (panel burada açık)`, guest: (n) => `${n} görünümü. Eklemek için ${n} içindeki FLUX panelini kullan.`, launch: (n) => `${n} aç`, launchNo: (n) => `${n} buradan açılamadı. Elle açıp FLUX panelini orada kullan.` });
+  Object.assign(I.en.u6, { set: "Settings", rec: "Recently used", neu: "New and featured", det: "Detailed settings", rst: "Reset", series: "Blade series", open: "Open this effect",
+    sw: (n) => `Switch to the ${n} view`, swOn: (n) => `${n} (panel is running here)`, guest: (n) => `${n} view. To add items, use the FLUX panel inside ${n}.`, launch: (n) => `Open ${n}`, launchNo: (n) => `Couldn't open ${n} from here. Open it yourself and use the FLUX panel there.` });
+  I.tr.errors.GUEST = (n) => I.tr.u6.guest(n); I.en.errors.GUEST = (n) => I.en.u6.guest(n);
+  I.tr.pick6 = { mine: "Paletim", add: "Bu rengi ekle", none: "Sık kullandığın renkleri buraya ekle.", ready: "Hazır renkler", rec: "Son kullanılan", all: "Her yerde vurgu rengi yap", allN: "Yazı, konum, şekil, sayaç ve arka plan bu renkle başlar.", done: "Vurgu rengi her yerde değişti." };
+  I.en.pick6 = { mine: "My palette", add: "Add this color", none: "Add the colors you use often here.", ready: "Ready colors", rec: "Recently used", all: "Use as accent everywhere", allN: "Text, location, shapes, counters and backgrounds start with this color.", done: "Accent color changed everywhere." };
+  I.tr.toolT.pal = ["Renk paletim", "Kendi renklerini kaydet, tek tıkla her efektte kullan"]; I.en.toolT.pal = ["My palette", "Save your own colors and use them in every effect"];
+  if (I.tr.homeTools.d) { I.tr.homeTools.d.pal = "İstediğin rengi seç, paletine ekle, tek tıkla her yerde vurgu yap."; I.en.homeTools.d.pal = "Pick any color, add it to your palette, make it the accent everywhere."; }
+  I.tr.pcx.cxMiss = "Bazı ayarlar katmana yazılamadı; Özelleştir ile değiştirebilirsin."; I.en.pcx.cxMiss = "Some settings couldn't be written to the layer; change them with Customize.";
+  I.tr.pcx.eye = "Özelleştir"; I.en.pcx.eye = "Customize";
 })();

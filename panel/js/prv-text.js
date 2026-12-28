@@ -317,6 +317,7 @@
           else if (tr.k === "tint") S.tint = v; else if (tr.k === "sweep") S.sweep = v; else if (tr.k === "flash") S.flash = v;
           else if (tr.k === "tscale") S.tsc = v; else if (tr.k === "topacity") S.top = v;
           else if (tr.k === "y") S.dy = v * h; else if (tr.k === "x") S.dx = v * h; else if (tr.k === "rot") S.rot = v;
+          else if (tr.k === "trk") S.trk = v; else if (tr.k === "skew") S.skew = v;
         }
         S.dy *= S.sc; S.dx *= S.sc; // hh = r.height * ölçek (AE ile aynı)
         if (S.tsc !== 1 || S.top !== 1) { const ts = S.tsc, to = S.top; S.mid = true; S.ch = () => ({ op: to, sc: ts, dy: 0, rot: 0, blur: 0, skew: 0 }); }

@@ -336,7 +336,7 @@ var Moraj = (function () {
         return { T: T, tracks: [{ p: AE.fxp(L, slider, "ADBE Slider Control-0001", /slider|kaydırıcı/i), h: 0, s: 100, lin: true }] };
     };
 
-    AE.TEXT_ONLY = ["fade_up", "blur_in", "pop", "typewriter", "word_slide", "rise_line", "tracking", "random", "drop_in", "spin_in", "mask_reveal", "glitch", "cine_title", "echo_zoom"];
+    AE.TEXT_ONLY = ["fade_up", "blur_in", "pop", "typewriter", "word_slide", "rise_line", "tracking", "random", "drop_in", "spin_in", "mask_reveal", "glitch", "cine_title", "echo_zoom", "bl_slash", "bl_gather", "bl_unfold", "bl_dive", "bl_glint"];
 
     // Zaman penceresi: oynatma imleci katmanın içindeyse orada başlar
     AE.startAt = function (comp, L) {
@@ -903,6 +903,12 @@ var Moraj = (function () {
             } else if (key === "rot") {
                 var rz = AE.tf(L, "ADBE Rotate Z"), br = rz.valueAtTime(w.i0, false);
                 o = { p: rz, m: function (v) { return br + v; } };
+            } else if (key === "trk" || key === "skew") {
+                // v6: harf aralığı / harf eğimi kendi yazı animatöründe
+                if (!isText) { throw new Fail("NOT_TEXT"); }
+                var am = key === "trk" ? "ADBE Text Tracking Amount" : "ADBE Text Skew";
+                var ax = AE.newAnim(L, nm + (key === "trk" ? " Aralık" : " Eğim"), [[am, 0]]);
+                o = { p: AE.aprop(L, ax, am), m: function (v) { return v; } };
             } else if (key === "flash") {
                 fx = AE.addFx(L, "ADBE Tint", "FLUX Flash");
                 try { AE.fxp(L, fx, "ADBE Tint-0001", /black|siyah/i).setValue([1, 1, 1, 1]); } catch (e6) { }
@@ -3225,7 +3231,7 @@ var Moraj = (function () {
     AE.shape = function (comp, P, warns) {
         var id = String(P.id || "").replace(/^sh_/, "");
         if (!AE.SH[id]) { throw new Fail("UNKNOWN", P.id); }
-        var k = Math.min(comp.width, comp.height) / 1080, /* v5.4: dikey kompta taşmasın */ t0 = comp.time, p = Number(P.pace), w = Number(P.width), i;
+        var k = Math.min(comp.width, comp.height) / 1080 * clamp(Number(P.size) || 1, 0.1, 6), /* v5.4: dikey kompta taşmasın; v6: boyut */ t0 = comp.time, p = Number(P.pace), w = Number(P.width), i;
         p = p > 0 ? clamp(p, 0.3, 3) : 1;
         w = w > 0 ? clamp(w, 0.5, 200) : 10;
         var tb = AE.shTarget(comp, t0);
@@ -4501,10 +4507,20 @@ var Moraj = (function () {
     };
     AE.TITLE_PX = 55;
     AE.titleSize = function (comp) { return Math.max(8, Math.round(AE.TITLE_PX * Math.min(comp.width, comp.height) / 1080)); };
-    AE.newTitle = function (comp, P) {
+    AE.newTitle = function (comp, P, warns) {
         var str = String(P.tpl || "").replace(/^\s+|\s+$/g, "") || "FLUX", H = comp.height;
         // cust2: varsayılan boyut eskisinin ~%60'ı (1080p: 55 px); kısa kenara göre ölçeklenir (dikey kompta da makul). js/prv-text.js ile aynı.
         var X = AE.newText(comp, str, AE.titleSize(comp), [1, 1, 1], "FLUX · " + str, "head", 900);
+        // v6: eklemeden önce özelleştir (js/aecx.js): yazı tipi, boyut (1080 birimi), renk, harf / satır aralığı
+        if (P.tx) {
+            var xp = X.property("ADBE Text Properties").property("ADBE Text Document"), q = P.tx, xd = xp.value, kk = Math.min(comp.width, comp.height) / 1080;
+            if (Number(q.size) > 0) { AE.CU.setTD(xd, "fs", Number(q.size) * kk); }
+            if (q.trk !== undefined) { AE.CU.setTD(xd, "tr", q.trk); }
+            if (q.col) { AE.CU.setTD(xd, "fc", q.col); }
+            if (Number(q.lh) > 0) { AE.CU.setTD(xd, "ld", xd.fontSize * Number(q.lh) / 100); }
+            xp.setValue(xd);
+            if (q.font) { AE.CU.writeText(X, "font", q.font, 0, warns || []); }
+        }
         AE.centerAnchor(X);
         AE.tf(X, "ADBE Position").setValue([comp.width / 2, H / 2]);
         var t = comp.time, d = Math.max(comp.frameDuration * 10, Math.min(5, comp.duration - t));
@@ -4726,7 +4742,7 @@ var Moraj = (function () {
                 if (packed.length) { tl = []; }
                 else if (P.create || !tl.length) {
                     if (list.length && !tl.length && !P.create) { warns.push("TEXT_CREATED_NONTEXT"); } else { warns.push("TEXT_CREATED"); }
-                    tl = [AE.newTitle(comp, P)];
+                    tl = [AE.newTitle(comp, P, warns)];
                 } else if (tl.length < list.length) { warns.push("SKIPPED_NON_TEXT"); }
                 // Daha önce paketlenmiş FLUX yazısı seçiliyse: efekt prekompun içindeki yazıya yeniden uygulanır
                 if (packed.length) {
@@ -7394,7 +7410,7 @@ var Moraj = (function () {
     AE.MOD = {};
     AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
     // prmgt: modüllerin host'a bağlandığı noktalar (mogrt.jsx: HOOK.mgt, HOOK.prCust)
-    var HOOK = {}, VERSION = "5.18.0";
+    var HOOK = {}, VERSION = "6.0.0";
     function ext(name, make) {
         AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic, PR: PR, app: APP, jstr: jstr, uniq: uniq, hook: HOOK, version: VERSION });
         return true;

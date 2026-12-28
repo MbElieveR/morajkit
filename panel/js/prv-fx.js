@@ -62,6 +62,7 @@
       }
     };
   }
+  root.PRV_FXDEF = DEF; // v6: js/aecx.js varsayılan renkler
   (root.PRV_R = root.PRV_R || {}).fx = function (id, P) {
     try { if (!lib() || !DEF[id]) return null; return make(id, P || {}); } catch (e) { return null; }
   };

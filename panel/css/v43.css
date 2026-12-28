@@ -277,57 +277,6 @@ body.selmode .cta:not(.on) { opacity: .75; }
 .drawer { background: var(--pg); border-left: 1px solid var(--ln); }
 
 /* ---------- Dar panel (Premiere/AE panel yerleşimi) ---------- */
-@media (max-width: 760px) {
-  .v43 .side { display: none !important; }
-  .v43 .bar.top { padding: 12px 14px 10px; min-height: 0; border-bottom: 0; }
-  .v43 .nbrand { display: flex; align-items: center; order: 1; height: 34px; margin-right: auto; }
-  .v43 .nbrand .logo { height: 20px; }
-  .v43 .nbrand .icon-slot { display: none !important; }
-  .v43 .bar.top .tools { order: 2; flex-direction: row !important; }
-  .v43 .custbtn { display: none; }
-  .v43 .subbar { order: 3; display: flex; align-items: center; width: 100%; margin-top: 12px; }
-  .v43 .subbar .appchip { height: 38px; margin: 0 auto 0 0; padding: 0 12px 0 6px; border-radius: 12px; background: var(--cd); border: 1px solid var(--ln); box-shadow: none; }
-  .v43 .subbar .appchip::after { content: ""; width: 7px; height: 7px; margin-left: 10px; border-right: 1.6px solid var(--mut); border-bottom: 1.6px solid var(--mut); transform: translateY(-2px) rotate(45deg); }
-  .v43 .subbar .icon { width: 38px; height: 38px; border-radius: 50%; border: 0; background: transparent; color: var(--tx); }
-  .v43 .bar.top .search { order: 4; flex: 1 1 100%; margin: 12px 0 0; height: 42px; border-radius: 21px; }
-  .v43 .bar.top .search:focus-within { flex-basis: 100%; }
-  .topnav { order: 5; flex: 1 1 100%; margin: 12px 0 0; padding: 4px; border-radius: 22px; background: var(--cd); border: 1px solid var(--ln); align-self: auto; }
-  .topnav button { flex: 1; z-index: 1; height: 34px; padding: 0 6px; font-size: 12.5px; border-radius: 17px; }
-  .topnav button.on { color: #0B0C0C; }
-  .tn-ink { bottom: 4px; top: 4px; height: auto; border-radius: 17px; }
-  .tn-ink::after { display: none; }
-  .v43 .pagehead { padding: 8px 14px 0; }
-  .v43 .pagehead .back { display: grid; place-items: center; width: 34px; height: 34px; margin-right: 8px; border-radius: 50%; border: 0; background: var(--cd); color: var(--tx); }
-  .v43 .pagehead .ttl h1 { font-size: 18px; }
-  .v43 main { padding: 0 14px; }
-  .v43 .hero { display: none; }
-  .tiles { display: block; margin: 0; border-radius: 16px; border: 1px solid var(--ln); background: var(--cd); overflow: hidden; }
-  .tiles .tile { display: none; }
-  .tiles .row { display: flex; align-items: center; width: 100%; height: 48px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--ln); background: none; color: var(--tx); font: inherit; text-align: left; cursor: pointer; transition: background .15s, padding .2s var(--e43); }
-  .tiles .row:last-child { border-bottom: 0; }
-  .tiles .row:hover { background: var(--hov); padding-left: 18px; }
-  .tiles .row svg:first-child { width: 20px; height: 20px; margin-right: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
-  .tiles .row b { flex: 1; font-size: 13px; font-weight: 600; }
-  .tiles .row small { margin-right: 8px; font-size: 11px; color: var(--mut); }
-  .tiles .row .chev { width: 16px; height: 16px; fill: none; stroke: var(--tx2); stroke-width: 1.8; }
-  .tiles.big { display: grid; grid-template-columns: repeat(2, 1fr); border: 0; background: none; gap: 8px; }
-  .tiles.big .tile { display: flex; min-height: 84px; padding: 12px; }
-  .tiles.big .tile svg { width: 22px; height: 22px; }
-  .tiles.big .tile b { margin-top: 8px; font-size: 12.5px; }
-  .v43 .hsec { margin: 20px 0 10px; }
-  .v43 .hh { font-size: 17px; }
-  #featChips { display: none; }
-  .v43 [data-list=feat] .grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .v43 [data-list=feat] .card { padding: 4px; }
-  .v43 [data-list=feat] .card .meta .nm, .v43 [data-list=feat] .card .tag, .v43 [data-list=feat] .card .vars { display: none; }
-  .v43 [data-list=feat] .card .meta { padding: 0; height: 0; }
-  .v43 .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
-  body.selmode .cta { margin: 0 14px 10px; padding: 0; border: 0; box-shadow: none; background: none; }
-  .cta-i { display: none; }
-  .cta .btn.lime { flex: 1; justify-content: center; height: 48px; border-radius: 14px; font-size: 14px; }
-  .v43 .status { padding: 0 14px; }
-  .toolgrid { grid-template-columns: 1fr; }
-}
 @media (max-width: 420px) { .v43 [data-list=feat] .grid { grid-template-columns: repeat(2, 1fr); } }
 
 @media (prefers-reduced-motion: reduce) {

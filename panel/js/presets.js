@@ -29,6 +29,41 @@ window.MORAJ = {
   // T = süre (tempo tablosundan), k = özellik, i = giriş [oran, değer], o = çıkış, ob = Giriş+Çıkış'ta çıkış, e = yumuşatma
   // değerler: scale = çarpan, opacity = 0..1, blur = px (1080p), tint = 0..100 karanlık, sweep = yazı genişliği oranı
   cine: {
+    // v6 "Bıçak" yazıları: trk = harf aralığı (1/1000 em), skew = harf eğimi (derece); önizleme, After Effects ve hazır klip aynı veriyi okur
+    slash: { T: (p) => p.ld * 1.05, mblur: true, tracks: [
+      { k: "x",       e: "glide", i: [[0, -2.4], [0.72, 0.1], [1, 0]],   o: [[0, 0], [0.2, -0.12], [1, 2.6]], eo: "accel" },
+      { k: "skew",    e: "easy",  i: [[0, 34], [0.6, -9], [1, 0]],       o: [[0, 0], [0.25, -8], [1, 34]] },
+      { k: "opacity", e: "easy",  i: [[0, 0], [0.22, 1]],                o: [[0, 1], [0.7, 1], [1, 0]] } ] },
+    snap: { T: (p) => p.ld * 0.85, mblur: true, tracks: [
+      { k: "scale",   e: "kinStrong", i: [[0, 1.75], [0.5, 0.94], [1, 1]], o: [[0, 1], [0.35, 1.08], [1, 0.2]], eo: "accel" },
+      { k: "rot",     e: "kin",   i: [[0, -11], [0.5, 2.5], [1, 0]],     o: [[0, 0], [0.35, -2.5], [1, 11]], eo: "accel" },
+      { k: "opacity", e: "easy",  i: [[0, 0], [0.18, 1]],                o: [[0, 1], [0.65, 1], [1, 0]] } ] },
+    gather: { T: (p) => p.title * 1.05, tracks: [
+      { k: "trk",     e: "glide", i: [[0, 1400], [1, 0]],                o: [[0, 0], [1, 1400]], eo: "accel" },
+      { k: "blur",    e: "easy",  i: [[0, 18], [0.7, 0]],                o: [[0, 0], [0.4, 0], [1, 18]] },
+      { k: "opacity", e: "easy",  i: [[0, 0], [0.5, 1]],                 o: [[0, 1], [0.45, 1], [1, 0]] } ] },
+    unfold: { T: (p) => p.ld * 1.25, tracks: [
+      { k: "trk",     e: "kin",   i: [[0, -520], [0.62, 90], [1, 0]],    o: [[0, 0], [0.3, 70], [1, -520]], eo: "accel" },
+      { k: "scale",   e: "glide", i: [[0, 0.78], [1, 1]],                o: [[0, 1], [1, 0.78]], eo: "accel" },
+      { k: "opacity", e: "easy",  i: [[0, 0], [0.3, 1]],                 o: [[0, 1], [0.7, 1], [1, 0]] } ] },
+    swing: { T: (p) => p.title * 1.15, mblur: true, tracks: [
+      { k: "y",       e: "glide", i: [[0, -1.5], [0.45, 0]],             o: [[0, 0], [0.3, 0.12], [1, -1.6]], eo: "accel" },
+      { k: "rot",     e: "easy",  i: [[0, -16], [0.34, 8], [0.62, -3.5], [0.82, 1.4], [1, 0]], o: [[0, 0], [0.3, 3], [1, -14]] },
+      { k: "opacity", e: "easy",  i: [[0, 0], [0.22, 1]],                o: [[0, 1], [0.6, 1], [1, 0]] } ] },
+    pulse: { T: (p) => p.ld * 1.5, tracks: [
+      { k: "flash",   e: "easy",  i: [[0, 1], [0.3, 0], [0.46, 0.75], [0.8, 0]], o: [[0, 0], [0.3, 0.85], [0.6, 0], [1, 1]] },
+      { k: "scale",   e: "kin",   i: [[0, 1.12], [0.3, 1], [0.46, 1.045], [1, 1]], o: [[0, 1], [0.3, 1.045], [0.6, 1], [1, 1.12]] },
+      { k: "opacity", e: "easy",  i: [[0, 0], [0.14, 1]],                o: [[0, 1], [0.8, 1], [1, 0]] } ] },
+    dive: { T: (p) => p.title * 1.0, tracks: [
+      { k: "scale",   e: "glide", i: [[0, 3.6], [1, 1]],                 o: [[0, 1], [1, 3.4]], eo: "accel" },
+      { k: "trk",     e: "glide", i: [[0, 420], [1, 0]],                 o: [[0, 0], [1, 420]], eo: "accel" },
+      { k: "blur",    e: "easy",  i: [[0, 34], [0.65, 0]],               o: [[0, 0], [0.35, 0], [1, 34]] },
+      { k: "opacity", e: "easy",  i: [[0, 0], [0.4, 1]],                 o: [[0, 1], [0.6, 1], [1, 0]] } ] },
+    glint: { T: (p) => p.title * 1.1, tracks: [
+      { k: "skew",    e: "glide", i: [[0, 24], [0.55, 0]],               o: [[0, 0], [0.45, 0], [1, 24]], eo: "accel" },
+      { k: "x",       e: "glide", i: [[0, -0.9], [0.55, 0]],             o: [[0, 0], [0.45, 0], [1, 0.9]], eo: "accel" },
+      { k: "opacity", e: "easy",  i: [[0, 0], [0.3, 1]],                 o: [[0, 1], [0.7, 1], [1, 0]] },
+      { k: "sweep",   e: "easy",  i: [[0.35, -0.3], [1, 1.3]],           o: [[0, -0.3], [0.6, 1.3]] } ] },
     approach: { T: (p) => p.title * 1.6, mblur: false, tracks: [
       { k: "scale",   e: "glide", i: [[0, 0.72], [1, 1]],            o: [[0, 1], [1, 1.6]], eo: "accel" },
       { k: "opacity", e: "easy",  i: [[0, 0], [0.4, 1]],             o: [[0, 1], [0.55, 1], [1, 0]] },
@@ -106,6 +141,14 @@ window.MORAJ = {
     { sec: "char", id: "typewriter",  tr: "Daktilo",         en: "Typewriter",     pv: "type" },
     { sec: "char", id: "word_slide",  tr: "Kelime Kelime",   en: "Word by Word",   pv: "word", text: "Yeni Sezon" },
     { sec: "char", id: "rise_line",   tr: "Satır Satır",     en: "Line by Line",   pv: "line", text: "Yeni|Sezon" },
+    { sec: "blade", id: "bl_slash", tr: "Bıçak", en: "Slash", cine: "slash", isNew: true, textOnly: true },
+    { sec: "blade", id: "bl_snap", tr: "Şaklama", en: "Snap", cine: "snap", isNew: true },
+    { sec: "blade", id: "bl_gather", tr: "Toplanma", en: "Gather", cine: "gather", isNew: true, textOnly: true },
+    { sec: "blade", id: "bl_unfold", tr: "Açılma", en: "Unfold", cine: "unfold", isNew: true, textOnly: true },
+    { sec: "blade", id: "bl_swing", tr: "Sarkaç", en: "Pendulum", cine: "swing", isNew: true },
+    { sec: "blade", id: "bl_pulse", tr: "Işık Nabzı", en: "Light Pulse", cine: "pulse", isNew: true },
+    { sec: "blade", id: "bl_dive", tr: "Derine Dalış", en: "Deep Dive", cine: "dive", isNew: true, textOnly: true },
+    { sec: "blade", id: "bl_glint", tr: "Parlak Kesik", en: "Glint Cut", cine: "glint", isNew: true, textOnly: true },
     { sec: "cine", id: "approach",    tr: "Kameraya Yaklaşan", en: "Toward Camera",  cine: "approach", isNew: true },
     { sec: "cine", id: "grow",        tr: "Büyüyerek Gel",   en: "Grow",           cine: "grow", isNew: true },
     { sec: "cine", id: "shadow_reveal", tr: "Gölgeden Doğan", en: "From the Shadows", cine: "shadow", isNew: true },
