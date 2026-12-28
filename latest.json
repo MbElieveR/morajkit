@@ -1,8 +1,8 @@
 {
-  "version": "5.17.0",
-  "ref": "cd1ccba44555cf23b6311692752c9844be9a8bc7",
+  "version": "5.18.0",
+  "ref": "9696aa062bd2021e590d4ff558125b3552d89193",
   "notes": {
-    "tr": "Otomatik Altyazı artık Araçlar'da. Ses, Premiere'in dışa aktarımı yerine doğrudan kaynak dosyadan okunuyor; böylece kaydın yarısı eksik kalmıyor. Yeni giriş efekti: yazılar istersen yükselerek gelir, istersen efektsiz.",
-    "en": "Auto Subtitles now lives in Tools. Audio is read straight from the source file instead of Premiere's export, so recordings are no longer cut short. New entrance option: lines can rise in, or appear without an effect."
+    "tr": "Premiere: yazılar artık normal boyda ve net geliyor, büyütmek için şablondaki Ölçek ayarını kullan. İki satırlı yazılar ve tipografi setleri kesilmiyor. Wipe geçişleri baştan yazıldı: Premiere'in hazır geçişleri yerine kesmenin üstüne FLUX klibi konuyor. Ayarlar'a Premiere testi eklendi.",
+    "en": "Premiere: text now arrives at a normal, sharp size; use the template's Scale setting to enlarge it. Two-line text and typography sets are no longer cropped. Wipes were rebuilt: a FLUX clip goes over the cut instead of Premiere's stock transitions. Settings has a new Premiere test."
   }
 }
