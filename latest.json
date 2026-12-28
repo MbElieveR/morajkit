@@ -1,8 +1,8 @@
 {
-  "version": "5.18.0",
-  "ref": "9696aa062bd2021e590d4ff558125b3552d89193",
+  "version": "6.0.0",
+  "ref": "7da555d141892e15a86758a03f7dcd71f21abec0",
   "notes": {
-    "tr": "Premiere: yazılar artık normal boyda ve net geliyor, büyütmek için şablondaki Ölçek ayarını kullan. İki satırlı yazılar ve tipografi setleri kesilmiyor. Wipe geçişleri baştan yazıldı: Premiere'in hazır geçişleri yerine kesmenin üstüne FLUX klibi konuyor. Ayarlar'a Premiere testi eklendi.",
-    "en": "Premiere: text now arrives at a normal, sharp size; use the template's Scale setting to enlarge it. Two-line text and typography sets are no longer cropped. Wipes were rebuilt: a FLUX clip goes over the cut instead of Premiere's stock transitions. Settings has a new Premiere test."
+    "tr": "Yepyeni arayüz: Ana Sayfa, Varlıklar, Araçlar ve Favoriler sekmeleri, büyük canlı önizleme, koyu ve açık tema. After Effects'te öğenin bütün ayarlarını eklemeden önce panelde değiştir. Kendi renk paletini oluştur. Ae / Pr düğmesiyle iki kütüphaneye de bak. 8 yeni yazı efekti: Bıçak serisi.",
+    "en": "All-new interface: Home, Assets, Tools and Favorites tabs, a large live preview, dark and light themes. In After Effects, change every setting of an item in the panel before adding it. Build your own color palette. Use the Ae / Pr switch to browse both libraries. 8 new text effects: the Blade series."
   }
 }
