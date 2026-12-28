@@ -73,8 +73,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
       NO_CUT: "İmleç bir kesmenin yakınında değil ve altında klip yok. İmleci iki klibin birleştiği yere (±0,3 sn) ya da bir klibin üstüne getir.",
       SFX_MISSING: "Ses dosyası bulunamadı. FLUX'u yeniden kurmayı dene:",
       SFX_IMPORT: "Ses projeye eklenemedi.",
-      PR_NEED_QE: "Bu geçiş için gereken efekt Premiere'de otomatik eklenemedi.",
-      PR_WIPE_FAIL: "Geçiş eklenemedi. Bu kesmede zaten bir geçiş varsa önce onu silip tekrar dene.",
+      PR_WIPE_FAIL: "Wipe klibi kesmenin üstüne konamadı. Üstte boş bir video izi açıp yeniden dene.",
       LOCKED: "Katman kilitli, önce kilidi aç:",
       AUTO_NULL: "Seçili null yoktu: ekranın ortasına \"FLUX Konum Noktası\" null'u açıldı. Taşıyarak yerini değiştirebilirsin.",
       LINE_DRAWN: "Çizdiğin yol kullanıldı. Pen ile çizdiğin shape katmanı kılavuz olarak gizlendi.",
@@ -114,8 +113,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
       SKIPPED_NON_TEXT: "Yazı olmayan katmanlar atlandı.",
       PR_CINE_SIMPLE: "Premiere'de bu efektin sade hali uygulandı (ölçek, opaklık, blur).",
       WIPE_FREEZE: "Video yetmediği için klibin ilk/son karesi geçiş boyunca donduruldu.",
-      PR_WIPE_SINGLE: "Klipte yeterli fazla görüntü yok; geçiş tek taraflı eklendi.",
-      PR_WIPE_EDIT: "Premiere geçişi eklendi; yönü ve kenar yumuşaklığını Effect Controls'ten ayarlayabilirsin.",
+      WIPE_COVER: "Premiere kare veremedi: renkli FLUX wipe'ı kondu",
       PR_REMAP_OK: "Hız keyframe'leri Time Remapping > Speed'e eklendi (deneysel). Effect Controls'ten ayarlayabilirsin.",
       TRACK_STARTED: "Takip başladı. Analiz bitince zemindeki noktaları seçip sağ tık → Create Solid and Camera, sonra Zemin Oluştur.",
       TRACK_PRECOMP: "Video FLUX Takip ön kompozisyonuna alındı ve açıldı. 3D öğeleri bu kompozisyonun içine ekle.",
@@ -208,8 +206,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
       NO_CUT: "The playhead isn't near a cut and no clip is under it. Park it where two clips meet (±0.3 s) or over a clip.",
       SFX_MISSING: "Sound file not found. Try reinstalling FLUX:",
       SFX_IMPORT: "The sound couldn't be added to the project.",
-      PR_NEED_QE: "Premiere couldn't add the effect this transition needs.",
-      PR_WIPE_FAIL: "Couldn't add the transition. If this cut already has one, delete it and try again.",
+      PR_WIPE_FAIL: "The wipe clip couldn't be placed over the cut. Add an empty video track above and try again.",
       LOCKED: "The layer is locked, unlock it first:",
       AUTO_NULL: "No null was selected: a \"FLUX Konum Noktası\" null was created at screen center. Move it to reposition.",
       LINE_DRAWN: "Your drawn path was used. The Pen shape layer was hidden as a guide.",
@@ -249,8 +246,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
       SKIPPED_NON_TEXT: "Non-text layers were skipped.",
       PR_CINE_SIMPLE: "A simplified version was applied in Premiere (scale, opacity, blur).",
       WIPE_FREEZE: "Footage was too short, so the first/last frame is held during the wipe.",
-      PR_WIPE_SINGLE: "Not enough handle media; the transition was added single-sided.",
-      PR_WIPE_EDIT: "Premiere transition added; adjust direction and edge softness in Effect Controls.",
+      WIPE_COVER: "Premiere couldn't export frames: the colour FLUX wipe was placed",
       PR_REMAP_OK: "Speed keyframes added to Time Remapping > Speed (experimental). Adjust them in Effect Controls.",
       TRACK_STARTED: "Tracking started. When it finishes, select ground points and right-click → Create Solid and Camera, then Create Ground.",
       TRACK_PRECOMP: "The video was moved into the FLUX Takip precomp and opened. Add 3D items inside this comp.",
@@ -2065,8 +2061,8 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
   const I = window.I18N; if (!I || !I.tr || !I.en) return;
   Object.assign(I.tr, { prTransMode: "Yöntem", prTrAdj: "Ayar katmanı", prTrClips: "Kliplere yaz" });
   Object.assign(I.en, { prTransMode: "Method", prTrAdj: "Adjustment layer", prTrClips: "Write into clips" });
-  I.tr.hint.transPR = "Yan yana duran <b>iki klibi seç</b> ya da <b>oynatma imlecini</b> kesmenin üstüne getir, sonra geçişe tıkla. Geçiş, kesmeye ortalanmış kısa bir <b>ayar katmanı</b> olarak üstteki boş ize konur; kliplerine dokunulmaz. Aynı kesmede yeniden tıklarsan yenisi eskisinin yerine geçer. İkiden çok klip seçiliyse aradaki her kesmeye uygulanır. Ayar katmanını FLUX kendisi ekler, bir şey oluşturman gerekmez. Wipe'lar Premiere'in kendi geçişleridir.";
-  I.en.hint.transPR = "<b>Select the two clips</b> that meet, or park the <b>playhead</b> on the cut, then click a transition. It is placed as a short <b>adjustment layer</b> centered on the cut, on a free track above; your clips aren't changed. Click again at the same cut to replace it. With more than two clips selected, every cut between them gets it. FLUX adds the adjustment layer itself, you don't need to create one. Wipes are Premiere's own transitions.";
+  I.tr.hint.transPR = "Yan yana duran <b>iki klibi seç</b> ya da <b>oynatma imlecini</b> kesmenin üstüne getir, sonra geçişe tıkla. Geçiş, kesmeye ortalanmış kısa bir <b>ayar katmanı</b> olarak üstteki boş ize konur; kliplerine dokunulmaz. Aynı kesmede yeniden tıklarsan yenisi eskisinin yerine geçer. İkiden çok klip seçiliyse aradaki her kesmeye uygulanır. Ayar katmanını FLUX kendisi ekler, bir şey oluşturman gerekmez. Wipe'ları FLUX çizer: kesmenin üstüne kısa bir <b>klip</b> konur. Klipleri sonradan değiştirirsen wipe'a yeniden tıkla.";
+  I.en.hint.transPR = "<b>Select the two clips</b> that meet, or park the <b>playhead</b> on the cut, then click a transition. It is placed as a short <b>adjustment layer</b> centered on the cut, on a free track above; your clips aren't changed. Click again at the same cut to replace it. With more than two clips selected, every cut between them gets it. FLUX adds the adjustment layer itself, you don't need to create one. FLUX draws the wipes: a short <b>clip</b> goes over the cut. If you change the clips later, click the wipe again.";
   Object.assign(I.tr.errors, {
     PRT_NOCUT: "Burada bir kesme bulunamadı. Yan yana duran iki klibi seç (ya da imleci kesmenin üstüne getir), sonra geçişe tıkla.",
     PRT_NOTADJ: "Seçili klipler yan yana değil. Kesmede birleşen iki klibi seç, sonra geçişe tıkla.",

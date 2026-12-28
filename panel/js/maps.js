@@ -328,6 +328,13 @@
     ctx.fillStyle = m.sty.ink; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(s, x, cy + sz * 0.04);
     ctx.globalAlpha = 1;
   }
+  // toplam mesafe etiketi: rotanın ortası; orada bir yerin adını örtüyorsa rota üzerinde boş olan en yakın nokta
+  function distAt(m) {
+    if (m.dm) return m.dm;
+    const f = m.f, Q = m.rs.fr.map((fr) => FM.along(m.route, fr)), hit = (p) => Q.some((q) => Math.abs(p[0] - q[0]) < 240 * f && p[1] - 64 * f > q[1] - 95 * f && p[1] - 64 * f < q[1] + 50 * f);
+    const T = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82].map((u) => FM.along(m.route, u));
+    return (m.dm = T.find((p) => !hit(p)) || T[0]);
+  }
   function drawFlat(ctx, m, alpha) {
     const s = m.sty;
     ctx.globalAlpha = alpha;
@@ -401,7 +408,7 @@
           ctx.closePath(); ctx.fillStyle = s.route; ctx.fill(); ctx.lineWidth = 1.5 * f; ctx.strokeStyle = s.box; ctx.stroke(); ctx.restore();
         }
         if (OPT(m).dist !== false && t >= 0.4) {
-          const mid = FM.along(m.route, 0.5), km = FM.kmAt(m.rs.fr, m.rs.km, u), L = m.L || lang();
+          const mid = distAt(m), km = FM.kmAt(m.rs.fr, m.rs.km, u), L = m.L || lang();
           drawLabel(ctx, m, FM.fmtDist(km, OPT(m).unit === "mi" ? "mi" : "km", L), Math.min(Math.max(mid[0], W * 0.12), W * 0.88), Math.min(Math.max(mid[1] - 64 * f, H * 0.1), H * 0.9), 0.4, t, 0, 40, true);
         }
       }
@@ -579,8 +586,18 @@
     } else if (id === "route") {
       const P = ms.pins.map((p) => [p.x, p.y]), L0 = [0];
       for (let i = 1; i < n; i++) L0.push(L0[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
-      ms.fr = L0.map((v) => (L0[n - 1] ? v / L0[n - 1] : 0));
       ms.legs = []; for (let i = 1; i < n; i++) ms.legs.push(FM.hav([+U[i - 1].lon, +U[i - 1].lat], [+U[i].lon, +U[i].lat]) * 1000);
+      // st.way (FLUX Motion eklentisi): bacak başına yol geometrisi { p: [[lat, lon], ...], m: metre } -> çizgi yolu izler, mesafe yol mesafesi
+      if (st.way && st.way.length === n - 1) {
+        const toM = (q) => FM.ll2m(q[0], q[1], ms.box.lat, ms.box.lon), g0 = toM([+U[0].lat, +U[0].lon]), a0 = ms.pins[0], W1 = [P[0]]; ms.wi = [0];
+        st.way.forEach((w, i) => {
+          w.p.forEach((q) => { const g = toM(q); W1.push([a0.x + (g[0] - g0[0]) * ms.k, a0.y + (g[1] - g0[1]) * ms.k]); });
+          W1.push(P[i + 1]); ms.wi.push(W1.length - 1); L0[i + 1] = L0[i]; ms.legs[i] = w.m;
+          for (let j = W1.length - w.p.length - 1; j < W1.length; j++) L0[i + 1] += Math.hypot(W1[j][0] - W1[j - 1][0], W1[j][1] - W1[j - 1][1]);
+        });
+        ms.way = W1;
+      }
+      ms.fr = L0.map((v) => (L0[n - 1] ? v / L0[n - 1] : 0));
       ms.legT = ms.legs.map((d, i) => (tOn ? X.legTimes(U[i], U[i + 1], d) : [])); // v5.4 bacak süreleri (modlar varış pininden)
       ms.R0 = 1.15;
       ms.T = ms.fr.map((fr, i) => (i ? ms.R0 + A * einv(fr) - 0.3 : ms.R0 - 0.55));
@@ -680,18 +697,41 @@
     FS.attr(ctx, m, t, W, H);
   }
   // Rota: kesik çizgili güzergâh belirir, dolu çizgi + ilerleyen nokta çizer, her bacağın ortasında sayan mesafe
+  // yolu izleyen rotada haplar: bacağın ortasına en yakın boş yer (pin, pin adı, diğer haplar ve çizginin kendisi örtülmez).
+  // Son kadraja göre bir kez seçilir; sonra yalnız bağlı olduğu yol noktasıyla kayar (kareler arasında yer değiştirmez).
+  function wayPills(m, E) {
+    if (m.wp) return m.wp;
+    const f = m.f, W = m.W, H = m.H, PS = FM.PINS, g = 8 * f, z = (q) => [W / 2 + (q[0] - m.VW / 2) * 1.06, H / 2 + (q[1] - m.VH / 2) * 1.06], S0 = m.way.map(z), box = [], dots = [];
+    m.pins.forEach((p) => { const q = z([p.x, p.y]); box.push([q[0] - (PS.r + 4) * f, q[1] - (PS.h + PS.r + 4) * f, q[0] + (PS.r + 4) * f, q[1] + 6 * f]); if (p.lb) box.push([q[0] + p.lb.x - p.lb.w / 2 - g, q[1] + p.lb.y - p.lb.h / 2 - g, q[0] + p.lb.x + p.lb.w / 2 + g, q[1] + p.lb.y + p.lb.h / 2 + g]); });
+    for (let u = 0; u <= 1; u += 0.004) dots.push(FM.along(S0, u));
+    const hit = (r, q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1];
+    m.wp = m.legs.map((d, i) => {
+      const leg = m.way.slice(m.wi[i], m.wi[i + 1] + 1), e = E(i);
+      for (const free of [true, false]) for (const uu of [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82]) {
+        const a = FM.along(leg, uu), c = z(a);
+        for (const k of [1, 1.6, 2.4, 3.4]) for (const n of [[0, -1], [0, 1], [1, 0], [-1, 0]]) {
+          const o = [n[0] * (e[0] + 14 * f * k), n[1] * (e[1] + 14 * f * k)], x = c[0] + o[0], y = c[1] + o[1], r = [x - e[0], y - e[1], x + e[0], y + e[1]];
+          if (r[0] < 20 * f || r[2] > W - 20 * f || r[1] < 20 * f || r[3] > H - 40 * f || box.some((q) => hit(r, q))) continue;
+          if (free && dots.some((q) => q[0] > r[0] - g && q[0] < r[2] + g && q[1] > r[1] - g && q[1] < r[3] + g)) continue;
+          box.push(r); return { a, o };
+        }
+      }
+      return { a: FM.along(leg, 0.5), o: [0, 0] };
+    });
+    return m.wp;
+  }
   function drawSRoute(ctx, m, t) {
     const FS = root.FluxStreet, W = m.W, H = m.H, f = m.f, p = m.pal, len = m.P.len, A = m.A, C = [m.VW / 2, m.VH / 2, 1 + 0.06 * FM.E(t / len)];
     m.lastC = C;
-    const scr = FS.base(ctx, m, t, C, W, H, { labels: labelsOn(m) }), P = m.pins.map((q) => scr(q.x, q.y)), u = FM.E((t - m.R0) / A);
+    const scr = FS.base(ctx, m, t, C, W, H, { labels: labelsOn(m) }), P = m.pins.map((q) => scr(q.x, q.y)), u = FM.E((t - m.R0) / A), PL = m.way ? m.way.map((q) => scr(q[0], q[1])) : P, lw = m.way ? 1.35 : 1;
     ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
     const a0 = FM.O((t - m.R0 + 0.5) / 0.45);
-    if (a0 > 0) { ctx.globalAlpha = a0; line(ctx, P); ctx.setLineDash([2 * f, 13 * f]); ctx.lineWidth = 5 * f; ctx.strokeStyle = rgba(p.mw, 0.75); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
-    if (u > 0) { const q = partial(P, u); line(ctx, q); ctx.lineWidth = 13 * f; ctx.strokeStyle = rgba(p.box, 0.8); ctx.stroke(); line(ctx, q); ctx.lineWidth = 7 * f; ctx.strokeStyle = p.mw; ctx.stroke(); }
+    if (a0 > 0) { ctx.globalAlpha = a0; line(ctx, PL); ctx.setLineDash([2 * f, 13 * f]); ctx.lineWidth = 5 * f; ctx.strokeStyle = rgba(p.mw, 0.75); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+    if (u > 0) { const q = partial(PL, u); line(ctx, q); ctx.lineWidth = 13 * f * lw; ctx.strokeStyle = rgba(p.box, 0.8); ctx.stroke(); line(ctx, q); ctx.lineWidth = 7 * f * lw; ctx.strokeStyle = p.mw; ctx.stroke(); }
     ctx.restore();
     if (OPT(m).dist !== false || (m.legT || []).some((x) => x.length)) {
       // v5.4: haplar (mesafe + süre) birbirini örtmesin: her bacakta ortadan başlayıp çizgi boyunca kayar (son metne göre; kareden bağımsız)
-      const PS = FM.PINS, placed = P.map((q) => [q[0] - (PS.r + 4) * f, q[1] - (PS.h + PS.r + 4) * f, q[0] + (PS.r + 4) * f, q[1] + 4 * f]), pos = m.legs.map((d, i) => {
+      const PS = FM.PINS, placed = P.map((q) => [q[0] - (PS.r + 4) * f, q[1] - (PS.h + PS.r + 4) * f, q[0] + (PS.r + 4) * f, q[1] + 4 * f]), estI = (i) => pillEst(m, OPT(m).dist !== false ? FM.fmtM(m.legs[i], unitOf(m), m.L || lang()) : "", (m.legT || [])[i]), pos = m.way ? wayPills(m, estI).map((q) => { const c = scr(q.a[0], q.a[1]); return [c[0] + q.o[0], c[1] + q.o[1]]; }) : m.legs.map((d, i) => {
         const a = P[i], b = P[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], dl = Math.hypot(dx, dy) || 1, e = pillEst(m, OPT(m).dist !== false ? FM.fmtM(d, unitOf(m), m.L || lang()) : "", (m.legT || [])[i]);
         let nx = -dy / dl, ny = dx / dl; if (ny > 0) { nx = -nx; ny = -ny; }
         let best = null;
@@ -709,7 +749,7 @@
       }
     }
     if (u > 0 && u < 1) {
-      const a = FM.along(P, u), k = Math.min(1, u / 0.03, (1 - u) / 0.03);
+      const a = FM.along(PL, u), k = Math.min(1, u / 0.03, (1 - u) / 0.03);
       ctx.save(); ctx.globalAlpha = k;
       ctx.beginPath(); ctx.arc(a[0], a[1], 26 * f, 0, Math.PI * 2); ctx.fillStyle = rgba(p.mw, 0.22); ctx.fill();
       ctx.beginPath(); ctx.arc(a[0], a[1], 13 * f, 0, Math.PI * 2); ctx.fillStyle = p.box; ctx.fill();
@@ -752,9 +792,9 @@
     if (m.wat.length) fillP(m.wat, p.water);
     if (m.bld.length) { ctx.globalAlpha = fade(ST.bld[0], ST.bld[1]); fillP(m.bld, p.bldg); }
     ctx.globalAlpha = 1;
-    for (const rc of FM.ROADS) { const L = m.roads[rc]; if (!L || !L.length) continue; const u = E((t - ST.road[rc]) / (m.Ab * ST.roadD)); if (u <= 0) continue; strokeL(u >= 1 ? L : L.map((q) => partial(q, u)).filter((q) => q.length > 1), m.rw[rc], p[rc]); }
+    for (const rc of FM.ROADS) { const L = m.roads[rc]; if (!L || !L.length) continue; const u = E((t - ST.road[rc]) / (m.Ab * ST.roadD)); if (u <= 0) continue; strokeL(u >= 1 ? L : L.map((q) => partial(q, u)).filter((q) => q.length > 1), m.rw[rc], (m.rc || p)[rc]); }
     const ur = E((t - ST.rail) / (m.Ab * ST.railD));
-    if (ur > 0) for (const g of m.rail) strokeL(ur >= 1 ? g.p : g.p.map((q) => partial(q, ur)).filter((q) => q.length > 1), (g.k === "tram" ? 3 : 4.2) * f * (m.z || 1), g.col || p[g.k] || p.train);
+    if (ur > 0) for (const g of m.rail) strokeL(ur >= 1 ? g.p : g.p.map((q) => partial(q, ur)).filter((q) => q.length > 1), (g.k === "tram" ? 3 : 4.2) * f * (m.z || 1), m.rc ? m.rc.rail : g.col || p[g.k] || p.train);
     // güzergâh (pinler arası)
     if (m.fp.length > 1) {
       const x = (t - FM.FLY_IN) / (A + FM.FLY_HOLD), i = Math.floor(x), fr = m.fp.map((q, j) => j / (m.fp.length - 1));

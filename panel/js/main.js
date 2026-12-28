@@ -83,7 +83,12 @@
   // İfade Kütüphanesi / Akıllı Keyframe (js/expr.js, js/keys.js) aynı köprüyü kullanır
   window.FluxHost = { cep: !!cep, evalScript: (s) => evalScript(s), ensureHost: () => ensureHost(), loadSrc: (p) => loadSrc(p), extPath: () => extPath(), resetMods: () => { modsOK = false; },
     payload: (c, i) => payload(c, i), prMode: (c) => (c === "text" ? S.prTextMode : S.prOutMode), // prmgt: js/prmgt.js
-    pcOpts: (c, I2) => pcOpts(c, I2), status: (m, k) => status(m, k), isPR: () => isPR }; // v5.5 prcust: js/prcust.js
+    pcOpts: (c, I2) => pcOpts(c, I2), status: (m, k) => status(m, k), isPR: () => isPR,
+    // v5.18 Premiere testi (js/selftest.js): karta tıklamakla aynı yol; sonuç = ham yanıt + görünen metin
+    list: (cat) => $$('[data-list="' + cat + '"] .card').map((c) => c.dataset.id).filter((x, i, a) => x && a.indexOf(x) === i),
+    prefs: () => ({ text: S.prTextMode, out: S.prOutMode, trans: S.prTransMode, fmt: S.prClipFmt }),
+    tpl: (v) => { const o = S.tpl; S.tpl = v; return o; },
+    apply: async (cat, id) => { const c = document.createElement("div"); c.dataset.cat = cat; c.dataset.id = id; lastRes = ""; await apply(c); return { res: lastRes, msg: $("#statusText").textContent }; } }; // v5.5 prcust: js/prcust.js
   function extPath() {
     if (!cep) return "";
     let p = decodeURIComponent(cep.getSystemPath("extension") || "").replace(/^file:\/{2,3}/, "");
@@ -1038,8 +1043,8 @@
     if (cat === "trans") {
       const p = K.trans.find((x) => x.id === id) || {}, P = Object.assign({ cat, id, power: { soft: 1, medium: 2, strong: 3 }[S.transPace] || 2 }, K.transPace[S.transPace]);
       const f = p.snd && S.transSfx === "on" ? SFX.find((x) => x.id === p.snd) : null;
-      if (isPR && !p.wipe) { // ayar katmanı yolu: klip adı, paketteki ayar katmanı projesi, yenilenen geçişin eski sesini bulmak için ses listesi
-        P.via = S.prTransMode; P.nm = S.lang === "tr" ? p.tr : p.en; P.adjProj = extPath() + "/assets/flux-adj.prproj"; P.adjTpl = extPath() + "/assets/flux-adj.xml";
+      if (isPR) { // ayar katmanı yolu: klip adı, paketteki ayar katmanı projesi, yenilenen geçişin eski sesini bulmak için ses listesi
+        P.via = p.wipe ? "clip" : S.prTransMode; P.nm = S.lang === "tr" ? p.tr : p.en; P.adjProj = extPath() + "/assets/flux-adj.prproj"; P.adjTpl = extPath() + "/assets/flux-adj.xml";
         P.sfxs = [...new Set(K.trans.map((x) => x.snd).filter(Boolean))].map((k) => SFX.find((x) => x.id === k)).filter(Boolean).map((x) => [extPath() + "/sfx/" + x.file, x.pt || 0]);
       }
       if (f) P.sfx = { file: extPath() + "/sfx/" + f.file, pk: f.pt || 0, dur: f.dur, name: S.lang === "tr" ? f.tr : f.en };
@@ -1074,6 +1079,7 @@
     return P;
   }
   function status(msg, kind) { $("#statusText").textContent = msg; $("#status").className = "status " + (kind || ""); }
+  let lastRes = "";
   async function apply(c, extra) {
     const t = T(), cat = c.dataset.cat, id = c.dataset.id;
     if (c.classList.contains("busy")) return;
@@ -1090,6 +1096,10 @@
       if (m.res) res = m.res; else if (m.note) mgtNote = m.note;
     }
     if (res !== undefined) { /* şablon eklendi ya da hata */ }
+    else if (isPR && cat === "trans" && window.FluxWipe && window.FluxWipe.IDS.indexOf(id) >= 0) {
+      // v5.18 Premiere wipe: kesmenin iki karesi host'tan gelir, klip panelde çizilir (js/prv-wipe.js)
+      res = await window.FluxWipe.run(id, payload(cat, id), evalScript, (u) => status(t.pcProg(Math.round(u * 100)), "busy"));
+    }
     else if (isPR && pcOK(cat, id)) {
       // v4.9 Premiere hazır klip: kareler panelde çizilir, şeffaf MOV / PNG dizisi olarak yazılır, host içe aktarır
       const P0 = payload(cat, id), I2 = await pcSeq(true);
@@ -1110,7 +1120,7 @@
       res = await window.FluxFxClip.run(id, payload(cat, id), (u) => status(t.pcProg(Math.round(u * 100)), "busy"));
       if (/^OK\|/.test(res)) { const q = res.split("|"); q[2] = (q[2] ? q[2] + "," : "") + "FX_CLIP"; res = q.join("|"); }
     } else res = String(await evalScript(`Moraj.run(${JSON.stringify(Object.assign(payload(cat, id), extra || {}))})`) || "");
-    c.classList.remove("busy");
+    c.classList.remove("busy"); lastRes = String(res) + (mgtNote ? "|NOT:" + mgtNote : "");
     const parts = res.split("|");
     if (parts[0] === "OK") {
       const w = (parts[2] || "").split(",").filter(Boolean).map((x) => t.warns[x] || (window.FluxMGT && window.FluxMGT.warnText ? window.FluxMGT.warnText(x) : x)); // v5.6: "KOD:sayı"

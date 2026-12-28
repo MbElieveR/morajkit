@@ -242,6 +242,8 @@
     const p = plan(v, SS.lay), d = FM.ll2m(v.lat, v.lon, c.box.lat, c.box.lon);
     return Math.abs(d[0]) + v.hx <= c.box.hx * 1.001 && Math.abs(d[1]) + v.hy <= c.box.hy * 1.001 && p.res === c.res && p.sets.join() === c.sets.join() && v.hx >= c.box.hx * 0.4;
   }
+  const cur0 = () => cur;
+  const quietPal = (S) => ({ mw: FM.mix(S.land, S.ink, 0.42), pr: FM.mix(S.land, S.ink, 0.34), se: FM.mix(S.land, S.ink, 0.25), re: FM.mix(S.land, S.ink, 0.15), rail: FM.mix(S.land, "#4FA3CF", 0.55) });
   let want = 0, loadAsp = 0;
   // asp: klip için komp oranı (veri o kadrajı da kapsasın); yalnız bu yüklemede geçerli
   async function load(force, asp) {
@@ -354,7 +356,7 @@
   // Altlık (zemin, su, park, yollar, raylı hatlar, duraklar, yazılar): C = [kadraj merkezi x, y (model px), yakınlık]; W x H çıkış.
   // Sokak / Yer sahnesi ve sokak ölçeğindeki diğer sahneler (js/maps.js) bunu kullanır. o: { labels, alpha, noLab }
   function base(ctx, m, t, C, W, H, o) {
-    o = o || {};
+    o = o || {}; if (m.ready) t += 60;
     const p = m.pal, A = m.A, f = m.f, ST = FM.ST, E = FM.E, O = FM.O, z0 = m.z || 1, z = C[2], rz = Math.sqrt(z), al = o.alpha === undefined ? 1 : o.alpha;
     const b0 = ctx.getTransform(), scr = (x, y) => [W / 2 + (x - C[0]) * z, H / 2 + (y - C[1]) * z];
     const fade = (T0, D) => O((t - T0) / D) * al;
@@ -371,10 +373,10 @@
     for (const rc of FM.ROADS) {
       const L = m.roads[rc]; if (!L || !L.length) continue;
       const u = E((t - ST.road[rc]) / (A * ST.roadD)); if (u <= 0) continue;
-      pth(ctx, trimmed(L, u), false); ctx.lineWidth = m.rw[rc] / rz; ctx.strokeStyle = p[rc]; ctx.stroke();
+      pth(ctx, trimmed(L, u), false); ctx.lineWidth = m.rw[rc] / rz; ctx.strokeStyle = (m.rc || p)[rc]; ctx.stroke();
     }
     const ur = E((t - ST.rail) / (A * ST.railD));
-    if (ur > 0) for (const g of m.rail) { pth(ctx, trimmed(g.p, ur), false); ctx.lineWidth = (g.k === "tram" ? 3 : 4.2) * f * z0 / rz; ctx.strokeStyle = g.col || p[g.k] || p.train; ctx.stroke(); }
+    if (ur > 0) for (const g of m.rail) { pth(ctx, trimmed(g.p, ur), false); ctx.lineWidth = (g.k === "tram" ? 3 : 4.2) * f * z0 / rz; ctx.strokeStyle = m.rc ? m.rc.rail : g.col || p[g.k] || p.train; ctx.stroke(); }
     if (m.stp.length && t > ST.stops) { ctx.globalAlpha = fade(ST.stops, 0.5); ctx.beginPath(); for (const s of m.stp) { ctx.moveTo(s[0] + 2.5 * f, s[1]); ctx.arc(s[0], s[1], 2.5 * f, 0, Math.PI * 2); } ctx.fillStyle = p.se; ctx.fill(); ctx.globalAlpha = 1; }
     ctx.setTransform(b0); ctx.globalAlpha = 1;
     // altlık yazıları (ana yol / semt adları): konumu haritayla, boyutu sabit (AE: ölçek / kamera)
@@ -396,6 +398,7 @@
   }
   // atıf (sabit köşe; ODbL)
   function attr(ctx, m, t, W, H, a) {
+    if (m.ready) t += 60;
     const f = m.f;
     ctx.globalAlpha = FM.O((t - FM.ST.attr) / 0.5) * 0.7 * (a === undefined ? 1 : a); ctx.font = `500 ${Math.round(15 * f)}px Hakimi, system-ui, sans-serif`; ctx.textAlign = "right"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = m.pal.ink;
     ctx.fillText((m.L || lang()) === "en" ? "© OpenStreetMap contributors" : "© OpenStreetMap katkıda bulunanlar", W - 22 * f, H - 20 * f); ctx.globalAlpha = 1;
@@ -416,15 +419,24 @@
   // ---------------- Sokak ölçeğindeki sahneler (Dünya Yakınlaşma, Konum Pini, Rota, Kamera Uçuşu) ----------------
   // Model genişletilmiş sanal tuvalde kurulur (W·e x H·e, aynı px/m): merkezdeki W x H son kadrajdır; e (1.25–2) uzaklaşma ve eğik kamera payı.
   // locs: [{ n, kind, lat, lon }], R: tek pin çevresindeki yarıçap (m). Veri kadrajı kapsamıyorsa null (sahne ülke ölçeğinde çizilir).
+  // st.fit: kadraja girecek ek noktalar [[lat, lon]] (yol geometrisi), st.pad: kadraj payı
+  function sceneView(locs, R, asp, st) {
+    const v = FM.pinView(st && st.fit ? locs.concat(st.fit.map((q) => ({ lat: q[0], lon: q[1] }))) : locs, R || 1000, asp), p = (st && +st.pad) || 1;
+    if (p !== 1) { v.hx = Math.round(v.hx * p); v.hy = Math.round(v.hy * p); }
+    return v;
+  }
+  // İsteğe bağlı alanlar (panel kullanmaz, FLUX Motion eklentisi verir): st.osm (kendi verisi), st.k (yazı / pin / çizgi katsayısı),
+  // st.quiet (yollar zemin tonunda, rota öne çıkar), st.ready (altlık baştan çizilmiş gelir)
   function sceneModel(st, W, H, L, sty, locs, R) {
+    const cur = st.osm || cur0();
     if (!cur || !locs || !locs.length) return null;
-    const v0 = FM.pinView(locs, R || 1000, W / H), r0 = Math.min(v0.hx, v0.hy), e = extOf(r0);
+    const v0 = sceneView(locs, R, W / H, st), r0 = Math.min(v0.hx, v0.hy), e = extOf(r0);
     const d = FM.ll2m(v0.lat, v0.lon, cur.box.lat, cur.box.lon);
-    if (Math.abs(d[0]) + v0.hx > cur.box.hx * 1.001 || Math.abs(d[1]) + v0.hy > cur.box.hy * 1.001) return null;
-    const f = Math.min(W, H) / 1080, WE = W * e, HE = H * e;
+    if (!st.osm) if (Math.abs(d[0]) + v0.hx > cur.box.hx * 1.001 || Math.abs(d[1]) + v0.hy > cur.box.hy * 1.001) return null;
+    const f = Math.min(W, H) / 1080 * (+st.k || 1), WE = W * e, HE = H * e;
     const pins = locs.map((p) => { const q = FM.ll2m(p.lat, p.lon, cur.box.lat, cur.box.lon); return { n: p.n, kind: p.kind, x: Math.round(q[0] * 10) / 10, y: Math.round(q[1] * 10) / 10 }; });
-    const m = FM.street(cur.U, WE, HE, { lay: SS.lay, labels: st.labels !== false, view: { x: d[0], y: d[1], hx: v0.hx * e, hy: v0.hy * e }, pins, names: ["mw", "pr"], f, zr: r0, zoom: (e * 1.08 - 1) * 100 });
-    return Object.assign(m, { VW: WE, VH: HE, W, H, e, f, sty, pal: FM.streetPal(sty), ll: locs.map((p) => ({ lat: +p.lat, lon: +p.lon })), vw: { x: d[0], y: d[1], hx: v0.hx, hy: v0.hy }, v0 });
+    const m = FM.street(cur.U, WE, HE, { lay: SS.lay, labels: st.labels !== false, view: { x: d[0], y: d[1], hx: v0.hx * e, hy: v0.hy * e }, pins, names: ["mw", "pr"], f, max: st.max, zr: r0, zoom: (e * 1.08 - 1) * 100 });
+    return Object.assign(m, { VW: WE, VH: HE, W, H, e, f, sty, box: cur.box, ready: !!st.ready, rc: st.quiet ? quietPal(sty) : null, pal: FM.streetPal(sty), ll: locs.map((p) => ({ lat: +p.lat, lon: +p.lon })), vw: { x: d[0], y: d[1], hx: v0.hx, hy: v0.hy }, v0 });
   }
   // eldeki veri bu yerleri kapsıyor mu (sahne, verilen oranda)
   function sceneCovers(locs, R, asp) {
@@ -665,7 +677,7 @@
     return p;
   }
   root.FluxStreet = { http, ui, model, draw, payload, load, clickAt, geocode, reverse, overpass, ovpCheck, fromPhoton, fromNominatim, plan, view, covers, addPin, select,
-    base, attr, pinAt: drawPinAt, pinPath, sceneModel, sceneCovers, extOf, nearby, nbQuery, nbRank, NB, kIcon, typeName, statusOf, busy: () => busy,
+    base, attr, pinAt: drawPinAt, pinPath, sceneModel, sceneView, sceneCovers, extOf, nearby, nbQuery, nbRank, NB, kIcon, typeName, statusOf, busy: () => busy,
     photonDown: () => Date.now() < photonDown, setPhotonDown: () => { photonDown = Date.now() + 5 * 60000; },
     state: () => SS, data: () => cur, hasData: () => !!(cur && SS.pins.length && covers(cur, view())), _set: (O) => { cur = O; }, _photonUp: () => { photonDown = 0; } };
 })(typeof window !== "undefined" ? window : this);

@@ -19,3 +19,9 @@
 .diag .dg-reg code { font-size: 10.5px; color: var(--tx2); }
 .diag .row { gap: 8px; }
 .diag h2 { color: var(--tx); }
+/* v5.18 Premiere testi (js/selftest.js) */
+.pt-cats { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 4px 0 12px; font-size: 12px; color: var(--tx); }
+.pt-cats label { display: inline-flex; align-items: center; gap: 6px; }
+.pt-cats label[hidden] { display: none; }
+.pt-bar { height: 4px; border-radius: 4px; background: var(--ln); overflow: hidden; margin: 0 0 10px; }
+.pt-bar i { display: block; height: 100%; width: 0; background: #ACDB3C; }

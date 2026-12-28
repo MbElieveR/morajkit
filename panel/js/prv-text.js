@@ -119,13 +119,13 @@
     st = st || {};
     const k = Math.min(o.W, o.H) / 1080, fam = o.font || '"Hakimi", "Segoe UI", sans-serif';
     const F = st.fv ? CX.font(st.fv, fam, 900) : { w: 900, fam, it: false };
-    const size = st.size > 0 ? st.size : 55, tk = st.trk === undefined ? 10 : st.trk, lhp = st.lh > 0 ? st.lh : 120;
+    const size = st.size > 0 ? st.size : 110, tk = st.trk === undefined ? 10 : st.trk, lhp = st.lh > 0 ? st.lh : 120;
     let ready = "";
     try { ready = document.fonts ? document.fonts.status + document.fonts.size : ""; } catch (e) { ready = ""; }
     const key = [txt, o.W, o.H, fam, ready, F.w, F.fam, F.it, size, tk, lhp].join("\u0001");
     if (layout.c && layout.c.key === key) return layout.c.L;
     const m = measureCtx(), lines = txt.split("\n");
-    let fs = size * k; // cust2: eski 91.8'in ~%60'ı (AE ile aynı)
+    let fs = size * k; // v5.18: Premiere varsayılanı 110 (55 küçük kalıyordu; şablonlarla aynı ekran boyu)
     const fontAt = (s) => CX.css(F, s);
     m.font = fontAt(fs);
     let maxW = 0;
@@ -138,13 +138,12 @@
       const cs = Array.from(ln), base = li * lh, L = { cs: [], adv: 0, base, n: cs.length };
       let pre = "", prevSp = true;
       cs.forEach((c, ci) => {
-        const x0 = m.measureText(pre).width; pre += c;
-        const x1 = m.measureText(pre).width, sp = /\s/.test(c);
+        pre += c; const x1 = m.measureText(pre).width, cw = m.measureText(c).width, x0 = x1 - cw, sp = /\s/.test(c);
         if (!sp && prevSp && ci > 0) word++;
         if (!sp && prevSp && ci === 0 && li > 0) word++;
         prevSp = sp;
         const mm = m.measureText(c);
-        const ch = { c, sp, x: x0, w: x1 - x0, ci, line: li, idx: idx++, word, base, asc: mm.actualBoundingBoxAscent || 0, dsc: mm.actualBoundingBoxDescent || 0,
+        const ch = { c, sp, x: x0, w: cw, ci, line: li, idx: idx++, word, base, asc: mm.actualBoundingBoxAscent || 0, dsc: mm.actualBoundingBoxDescent || 0,
           il: mm.actualBoundingBoxLeft || 0, ir: mm.actualBoundingBoxRight || (x1 - x0) };
         L.cs.push(ch); out.chars.push(ch);
       });
@@ -218,7 +217,7 @@
     const mode = CX.mode(P, P.mode);
     const txt = String(CX.get(P, "txt", P.tpl == null ? "" : P.tpl)).replace(/\r\n?/g, "\n").replace(/^\s+|\s+$/g, "") || "Başlık Yazısı";
     // v5.5 prcust: yazı tipi / boyut / renk / harf + satır aralığı (P.cx; yoksa AE ile aynı varsayılanlar)
-    const ST = { fv: String(CX.get(P, "font", "") || ""), size: CX.num(P, "size", 55, 4, 600), trk: CX.num(P, "trk", 10, -300, 3000), lh: CX.num(P, "lh", 120, 40, 400) };
+    const ST = { fv: String(CX.get(P, "font", "") || ""), size: CX.num(P, "size", 110, 4, 600), trk: CX.num(P, "trk", 10, -300, 3000), lh: CX.num(P, "lh", 120, 40, 400) };
     const inkCol = CX.col(P, "col", "#FFFFFF");
     const nChars = Math.max(1, Array.from(txt).length);
     const ease = pc.strong ? "kinStrong" : "kin", chC = pc.strong ? CH.strong : CH.soft;
@@ -528,7 +527,7 @@
     return [
       Object.assign({ k: "txt", t: "text", multi: true, tr: "Metin", en: "Text", def: String(P.tpl == null ? "" : P.tpl) }, T),
       Object.assign({ k: "font", t: "font", tr: "Yazı tipi", en: "Font", def: "ZTHakimi-Black" }, T),
-      Object.assign({ k: "size", t: "num", tr: "Boyut", en: "Size", def: 55, min: 8, max: 400, step: 1, unit: "px" }, T),
+      Object.assign({ k: "size", t: "num", tr: "Boyut", en: "Size", def: 110, min: 8, max: 400, step: 1, unit: "px" }, T),
       Object.assign({ k: "col", t: "color", tr: "Renk", en: "Color", def: "#FFFFFF" }, T),
       Object.assign({ k: "trk", t: "num", tr: "Harf aralığı", en: "Tracking", def: 10, min: -200, max: 1500, step: 5 }, T),
       Object.assign({ k: "lh", t: "num", tr: "Satır aralığı", en: "Leading", def: 120, min: 60, max: 260, step: 5, unit: "%" }, T),

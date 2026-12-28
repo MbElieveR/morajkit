@@ -5477,7 +5477,7 @@ var Moraj = (function () {
     PR.trMade = {};     // ad yazılamayan sürümler için: bu oturumda eklenen geçiş kliplerinin nodeId'leri
     PR.isTrans = function (it) {
         try { if (PR.trMade[it.nodeId]) { return true; } } catch (e) { }
-        try { return String(it.name).indexOf(PR.trNAME) === 0 && PR.isAdj(it); } catch (e2) { return false; }
+        try { return PR.isWipe(it) || (String(it.name).indexOf(PR.trNAME) === 0 && PR.isAdj(it)); } catch (e2) { return false; }
     };
     // İki klip -> kesme ya da null. Aynı iz: arka arkaya (küçük boşluk olabilir). Farklı iz: uç uca ya da üst üste binen;
     // üst üste binmede görünen kesme üstteki klibin başı / sonudur.
@@ -5496,7 +5496,7 @@ var Moraj = (function () {
     };
     PR.trClips = function (tr) {
         var r = [], i;
-        for (i = 0; i < tr.clips.numItems; i++) { try { if (!PR.isAdj(tr.clips[i])) { r.push(tr.clips[i]); } } catch (e) { } }
+        for (i = 0; i < tr.clips.numItems; i++) { try { if (!PR.isAdj(tr.clips[i]) && !PR.isTrans(tr.clips[i])) { r.push(tr.clips[i]); } } catch (e) { } }
         r.sort(function (a, b) { return a.start.seconds - b.start.seconds; });
         return r;
     };
@@ -5941,69 +5941,90 @@ var Moraj = (function () {
     // AE influence adları -> Premiere örnekleme eğrileri
     PR.EASE = { easy: "easy", kin: "kin", kinStrong: "kinStrong", decel: "decel", accel: "accel", linear: "linear", glide: "glide", spin: "spin", hold: "linear" };
 
-    // ---- Premiere wipe: gerçek Premiere geçişleri (QE) ----
-    // Adaylar sırayla denenir: [ad ya da matchName, matchName mi]. Premiere 26+ eski silmeleri "(Legacy)" diye adlandırdı, yenilerini ekledi;
-    // getVideoTransitionList 26'da boş dönebiliyor. Eklendiği izin geçiş sayısından doğrulanır (PR.wipeAt).
-    PR.WIPE_NAMES = {
-        wipe_left: ["ADBE Wipe", "Wipe (Legacy)", "Wipe", "Linear Wipe", "Silme", "Sil", "Doğrusal Silme"],
-        wipe_right: ["ADBE Wipe", "Wipe (Legacy)", "Wipe", "Linear Wipe", "Silme", "Sil", "Doğrusal Silme"],
-        clock_wipe: ["ADBE Clock Wipe", "Clock Wipe (Legacy)", "Clock Wipe", "Saat Silme", "Saat Yönünde Silme"],
-        blinds: ["ADBE Venetian Blinds Transition", "Venetian Blinds (Legacy)", "Venetian Blinds", "Jaluzi", "Venedik Panjuru", "Panjur"],
-        fluid_wipe: ["ADBE Gradient Wipe Transition", "Gradient Wipe (Legacy)", "Gradient Wipe", "Degrade Silme", "Gradyan Silme", "Soft Wipe"],
-        grunge_wipe: ["ADBE Paint Splatter", "Paint Splatter (Legacy)", "Paint Splatter", "Boya Sıçraması", "ADBE Random Wipe", "Random Wipe (Legacy)", "Random Wipe", "Rastgele Silme"]
-    };
-    PR.WIPE_RE = { wipe_left: /^(linear )?(wipe|sil(me)?)( \(.*\))?$/i, wipe_right: /^(linear )?(wipe|sil(me)?)( \(.*\))?$/i, clock_wipe: /clock|saat/i, blinds: /venetian|jaluzi|panjur/i,
-        fluid_wipe: /gradient|degrade|gradyan|soft wipe/i, grunge_wipe: /splatter|sıçra|random wipe|rastgele/i };
-    PR.findTransitions = function (id) {
-        var L = PR.WIPE_NAMES[id], r = [], i, x, list;
-        for (i = 0; i < L.length; i++) {
-            x = null;
-            try { x = L[i].indexOf("ADBE ") === 0 ? qe.project.getVideoTransitionByName(L[i], true) : qe.project.getVideoTransitionByName(L[i]); } catch (e) { x = null; }
-            if (x) { r.push(x); }
+    // ---- Premiere wipe (v5.18): FLUX'un kendi çizdiği wipe klibi (ayar katmanı mantığı) ----
+    // Premiere'in hazır geçişleri kullanılmaz. Kesmenin üstündeki boş ize, kesmeye ortalanmış kısa bir klip konur; kliplere dokunulmaz.
+    // 1) PR.wipePrep: kesmeleri bulur, her kesme için A'nın son ve B'nin ilk karesini PNG olarak dışa aktarır (kareler panele gider).
+    // 2) Panel (js/prv-wipe.js) klibi çizer: kesmeden önce B'nin karesi açılan bölgede (altta A oynar), kesmeden sonra A'nın karesi
+    //    henüz silinmemiş bölgede (altta B oynar). Kesme anında iki yarı aynı görüntüdür, sıçrama olmaz; kliplerde fazla görüntü gerekmez.
+    // 3) PR.wipe: klipleri içe aktarıp yerlerine koyar, aynı kesmedeki eski FLUX geçişini kaldırır, sesi ekler.
+    // GERÇEK PREMIERE'DE DOĞRULANACAK: QE exportFramePNG(CTI.timecode, yol). Kare gelmezse panel renkli FLUX wipe'ı çizer.
+    PR.isWipe = function (it) { return /\/FLUX Klipler\/(?:[^\/]+\/)?FLUX_trans_[^\/]*\.(mov|png)$/i.test(PR.mediaPath(it)); };
+    PR.shot = function (seq, qs, t, path) {
+        var tm = new Time(), L = [path, path + ".png"], i, k, f;
+        tm.seconds = t; seq.setPlayerPosition(tm.ticks);
+        qs.exportFramePNG(qs.CTI.timecode, path);
+        for (k = 0; k < 20; k++) {
+            for (i = 0; i < 2; i++) { f = new File(L[i]); if (f.exists && f.length > 0) { return String(f.fsName).replace(/\\/g, "/"); } }
+            $.sleep(100);
         }
-        try {
-            list = qe.project.getVideoTransitionList();
-            var n = list.numItems !== undefined ? list.numItems : list.length;
-            for (i = 0; i < n; i++) {
-                var nm = (list[i] && list[i].name) || String(list[i]);
-                if (PR.WIPE_RE[id].test(nm)) { x = qe.project.getVideoTransitionByName(nm); if (x) { r.push(x); } }
-            }
-        } catch (e2) { }
+        return "";
+    };
+    // Klibin gireceği izin üstündekiler (yazı, logo) kareye girmesin: geçici kapatılır, sonra geri açılır
+    PR.muteFrom = function (seq, k) {
+        var r = [], i, tr;
+        for (i = Math.max(0, k); i < seq.videoTracks.numTracks; i++) { tr = seq.videoTracks[i]; try { if (!tr.isMuted()) { tr.setMute(1); r.push(tr); } } catch (e) { } }
         return r;
     };
-    // İzdeki geçiş sayısı; okunamıyorsa -1
-    PR.trCount = function (seq, clip) {
-        try { var n = Number(PR.trackOf(seq, clip).transitions.numItems); return isNaN(n) ? -1 : n; } catch (e) { return -1; }
+    PR.trSpan = function (cut, half, fps, warns) {
+        var fd = 1 / fps, h = Math.max(3, Math.round(half * fps)), lim = Math.floor(Math.min(cut.t - cut.A.start.seconds, cut.B.end.seconds - cut.t) * fps + 0.01);
+        if (h > lim) { h = Math.max(2, lim); warns.push("PRT_SHORT"); }
+        if (cut.t - h * fd < 0) { h = Math.floor(cut.t * fps + 0.01); if (h < 2) { throw new Fail("PRT_PLACE"); } }
+        return h;
     };
-    PR.tc = function (sec, fps, sep) {
-        var f = Math.round(sec * fps), r = Math.round(fps), ff = f % r, s = Math.floor(f / r);
-        var p2 = function (n) { return (n < 10 ? "0" : "") + n; };
-        return "00" + sep + "00" + sep + p2(s) + sep + p2(ff);
-    };
-    PR.wipe = function (seq, clips, id, P, fps, warns) {
-        var L = PR.cuts(seq, clips, fps, warns), T = [], i, n = 0;
-        try { app.enableQE(); T = PR.findTransitions(id); } catch (e) { T = []; }
-        if (!T.length) { throw new Fail("PR_NEED_QE"); }
+    PR.wipePrep = function (seq, clips, P, fps, warns) {
+        var L = PR.cuts(seq, clips, fps, warns), dir = PR.clipDir(), ph = PR.ph(seq), qs = null, out = [], i, k, mt = null, c, h, A = "", B = "", old, top, pa, pb, stamp = String(new Date().getTime()), err = "";
+        if (P.shots !== false) { try { app.enableQE(); qs = qe.project.getActiveSequence(); } catch (e) { qs = null; err = String(e); } }
         for (i = 0; i < L.length; i++) {
-            try { PR.wipeAt(seq, L[i], T, P, fps, warns); n++; } catch (e1) { if (!n) { throw e1; } warns.push("PRT_PARTIAL"); break; }
-        }
-        if (id === "fluid_wipe" || id === "grunge_wipe" || id === "wipe_left") { warns.push("PR_WIPE_EDIT"); }
-        return n;
-    };
-    // Sıra: önce kesmeye ortalanmış (iki yanlı), hiçbiri olmazsa tek yanlı. addTransition hata vermeden boş dönebildiği için sayı okunur
-    PR.wipeAt = function (seq, cut, T, P, fps, warns) {
-        var sides = [[cut.B, true], [cut.A, false]], seps = [":", ";"], one, i, k, s, it, c0, c1;
-        for (one = 0; one < 2; one++) { for (k = 0; k < T.length; k++) { for (i = 0; i < 2; i++) {
-            it = PR.qeItem(seq, sides[i][0]);
-            if (!it) { continue; }
-            for (s = 0; s < 2; s++) {
-                c0 = PR.trCount(seq, sides[i][0]);
-                try { it.addTransition(T[k], sides[i][1], PR.tc(P.dur, fps, seps[s]), PR.tc(0, fps, seps[s]), one ? (sides[i][1] ? 0 : 1) : 0.5, !!one, true); } catch (e) { continue; }
-                c1 = PR.trCount(seq, sides[i][0]);
-                if (c0 < 0 || c1 < 0 || c1 > c0) { if (one) { warns.push("PR_WIPE_SINGLE"); } return; }
+            c = L[i]; h = PR.trSpan(c, P.dur / 2, fps, warns); A = ""; B = "";
+            pa = c.gap ? PR.fr(c.A.end.seconds, fps) : c.t; pb = c.gap ? PR.fr(c.B.start.seconds, fps) : c.t;
+            if (qs) {
+                top = PR.trackIdx(seq, c.top) + 1;
+                old = PR.trOld(seq, c.t, fps);
+                for (k = 0; k < old.length; k++) { top = Math.min(top, Math.max(PR.trackIdx(seq, c.top) + 1, PR.trackIdx(seq, old[k]))); }
+                while (!old.length && top < seq.videoTracks.numTracks && !PR.trackFree(seq.videoTracks[top], c.t - h / fps, 2 * h / fps)) { top++; }
+                try {
+                    mt = PR.muteFrom(seq, top);
+                    A = PR.shot(seq, qs, pa - 0.9 / fps, dir.fsName + "/flux_kare_" + stamp + "_" + i + "a.png");
+                    if (A) { B = PR.shot(seq, qs, pb + 0.1 / fps, dir.fsName + "/flux_kare_" + stamp + "_" + i + "b.png"); }
+                } catch (eS) { err = String(eS); B = ""; }
+                finally {
+                    for (k = 0; mt && k < mt.length; k++) { try { mt[k].setMute(0); } catch (eU) { } }
+                    mt = null;
+                    if (ph >= 0) { try { var t0 = new Time(); t0.seconds = ph; seq.setPlayerPosition(t0.ticks); } catch (eP) { } }
+                }
+                if (!A || !B) { qs = null; }
             }
-        } } }
-        throw new Fail("PR_WIPE_FAIL");
+            out.push('{"t":' + c.t + ',"h":' + h + ',"top":' + jstr(String(c.top.nodeId)) + ',"ga":' + (pa - c.t) + ',"gb":' + (pb - c.t) + ',"a":' + jstr(A) + ',"b":' + jstr(B) + '}');
+        }
+        return '{"w":' + Number(seq.frameSizeHorizontal) + ',"h":' + Number(seq.frameSizeVertical) + ',"fps":' + fps + ',"dir":' + jstr(String(dir.fsName).replace(/\\/g, "/")) + ',"err":' + jstr(err) + ',"warns":' + jstr(warns.join(",")) + ',"cuts":[' + out.join(",") + ']}';
+    };
+    PR.byNode = function (seq, id) {
+        var i, k, V;
+        for (i = 0; i < seq.videoTracks.numTracks; i++) { V = seq.videoTracks[i]; for (k = 0; k < V.clips.numItems; k++) { if (String(V.clips[k].nodeId) === id) { return V.clips[k]; } } }
+        return null;
+    };
+    PR.wipeOne = function (seq, w, id, P, fps, warns) {
+        var f = new File(w.path), top = PR.byNode(seq, w.top), pi, old, i, it = null, fd = 1 / fps, d = 2 * w.h * fd, t0 = w.t - w.h * fd;
+        if (!f.exists) { throw new Fail("CLIP_MISSING", w.path); }
+        if (!top) { throw new Fail("PRT_NOCUT"); }
+        pi = PR.importClip(f, false, fps);
+        if (!pi) { throw new Fail("CLIP_IMPORT"); }
+        old = PR.trOld(seq, w.t, fps);
+        for (i = 0; i < old.length; i++) { if (!PR.trRemove(seq, old[i])) { throw new Fail("PRT_LOCKED"); } }
+        try { it = PR.trPut(seq, pi, top, t0, d, fps); } catch (e) { throw (e instanceof Fail && e.code === "FX3_NOTRACK") ? e : new Fail("PR_WIPE_FAIL"); }
+        if (Math.abs(it.start.seconds - t0) > 0.6 * fd || Math.abs(it.end.seconds - (t0 + d)) > 0.6 * fd) { PR.trRemove(seq, it); throw new Fail("PR_WIPE_FAIL"); }
+        PR.trMade[it.nodeId] = 1;
+        try { it.name = PR.trNAME + (P.nm || id); } catch (eN) { }
+        if (old.length) { PR.trOldSfx(seq, w.t, P, fps); warns.push("PRT_REPLACED"); }
+        PR.transSfx(seq, P, w.t, warns);
+    };
+    PR.wipe = function (seq, id, P, fps, warns) {
+        var L = P.wclips || [], i, n = 0;
+        if (!L.length) { throw new Fail("PR_WIPE_FAIL"); }
+        for (i = 0; i < L.length; i++) {
+            try { PR.wipeOne(seq, L[i], id, P, fps, warns); n++; } catch (e) { if (!n) { throw e; } warns.push("PRT_PARTIAL"); break; }
+        }
+        return n;
     };
 
     // ---- Premiere Time Remapping (deneysel): Speed parametresine keyframe ----
@@ -6764,6 +6785,83 @@ var Moraj = (function () {
         for (i = 0; i < made.length; i++) { PR.fx3Tune(seq, made[i], P, warns, false); }
         return made.length || 1;
     };
+    // ---- v5.18 Premiere testi (js/selftest.js): öğeler ayrı bir test sekansında tek tek denenir, kareleri dışa aktarılır ----
+    // Yalnız burada oluşturulan "FLUX Test" sekansı değiştirilir / kaldırılır; kullanıcının sekanslarına dokunulmaz.
+    PR.TEST = { seq: null, prev: null, pa: null, pb: null, d: 3 };
+    PR.testOn = function () {
+        var s = app.project.activeSequence, T = PR.TEST;
+        if (!T.seq || !s || String(s.sequenceID) !== String(T.seq.sequenceID)) { throw new Fail("TEST_SEQ"); }
+        return s;
+    };
+    PR.testLay = function (seq) {
+        var T = PR.TEST, i, k, V, A;
+        for (i = 0; i < seq.videoTracks.numTracks; i++) { V = seq.videoTracks[i]; for (k = V.clips.numItems - 1; k >= 0; k--) { PR.trRemove(seq, V.clips[k]); } }
+        for (i = 0; i < seq.audioTracks.numTracks; i++) { A = seq.audioTracks[i]; for (k = A.clips.numItems - 1; k >= 0; k--) { try { A.clips[k].remove(false, false); } catch (e) { } } }
+        seq.videoTracks[0].overwriteClip(T.pa, 0);
+        seq.videoTracks[0].overwriteClip(T.pb, T.d);
+    };
+    PR.testSel = function (seq, mode) {
+        var V = seq.videoTracks[0], i, L = [], S;
+        for (i = 0; i < V.clips.numItems; i++) { L.push(V.clips[i]); }
+        L.sort(function (a, b) { return a.start.seconds - b.start.seconds; });
+        try { S = seq.getSelection() || []; for (i = 0; i < S.length; i++) { S[i].setSelected(false, false); } } catch (e) { }
+        for (i = 0; i < L.length; i++) { try { L[i].setSelected(mode === "cut" || (mode === "clip" && i === 0), true); } catch (e2) { } }
+        var t = new Time(); t.seconds = mode === "cut" ? PR.TEST.d : 0; seq.setPlayerPosition(t.ticks);
+    };
+    PR.testItems = function (seq) {
+        var r = [], i, k, q, c, V, s, n;
+        for (i = 0; i < seq.videoTracks.numTracks; i++) {
+            V = seq.videoTracks[i];
+            for (k = 0; k < V.clips.numItems; k++) {
+                c = V.clips[k]; s = ""; n = [];
+                try { s = String(PR.param(PR.motion(c), PR.N_SCALE, 1).getValue()); } catch (e) { s = ""; }
+                try { for (q = 0; q < c.components.numItems; q++) { n.push(String(c.components[q].displayName)); } } catch (e2) { }
+                r.push('{"tr":' + i + ',"name":' + jstr(String(c.name)) + ',"s":' + c.start.seconds + ',"e":' + c.end.seconds + ',"scale":' + jstr(s) + ',"file":' + jstr(PR.mediaPath(c).split("/").pop()) + ',"fx":' + jstr(n.join(", ")) + '}');
+            }
+        }
+        return "[" + r.join(",") + "]";
+    };
+    PR.test = function (P) {
+        var T = PR.TEST, seq, i, p, r = [], f, ok, qs;
+        if (P.op === "dir") {
+            f = new Folder(String(PR.clipDir().fsName).replace(/\\/g, "/").replace(/\/[^\/]+$/, "") + "/FLUX Test"); if (!f.exists) { f.create(); }
+            return jstr(String(f.fsName).replace(/\\/g, "/"));
+        }
+        if (P.op === "open") { new Folder(P.dir).execute(); return "1"; }
+        if (P.op === "begin") {
+            T.prev = app.project.activeSequence || null; T.d = Number(P.d) || 3; T.seq = null;
+            T.pa = PR.importClip(new File(P.a), false, P.fps); T.pb = PR.importClip(new File(P.b), false, P.fps);
+            if (!T.pa || !T.pb) { throw new Fail("CLIP_IMPORT"); }
+            f = app.project.createNewSequenceFromClips("FLUX Test", [T.pa, T.pb], PR.bin(PR.CLIP_BIN));
+            if (!f || !f.sequenceID) { f = app.project.activeSequence; }
+            if (!f || String(f.name) !== "FLUX Test" || (T.prev && String(f.sequenceID) === String(T.prev.sequenceID))) { throw new Fail("TEST_SEQ"); }
+            T.seq = f;
+            try { app.project.openSequence(f.sequenceID); } catch (e) { }
+            try { app.project.activeSequence = f; } catch (e2) { }
+            seq = PR.testOn();
+            return '{"w":' + Number(seq.frameSizeHorizontal) + ',"h":' + Number(seq.frameSizeVertical) + ',"fps":' + PR.fps(seq) + ',"tracks":' + seq.videoTracks.numTracks + ',"ver":' + jstr(String(app.version)) + '}';
+        }
+        if (P.op === "end") {
+            ok = 0;
+            if (T.seq) { try { app.project.deleteSequence(T.seq); ok = 1; } catch (e3) { } }
+            if (T.prev) { try { app.project.openSequence(T.prev.sequenceID); } catch (e4) { } try { app.project.activeSequence = T.prev; } catch (e5) { } }
+            T.seq = null; T.prev = null;
+            return String(ok);
+        }
+        seq = PR.testOn();
+        if (P.op === "reset") { PR.testLay(seq); PR.testSel(seq, P.sel || ""); return PR.testItems(seq); }
+        if (P.op === "items") { return PR.testItems(seq); }
+        if (P.op === "shots") {
+            app.enableQE(); qs = qe.project.getActiveSequence();
+            for (i = 0; i < P.t.length; i++) {
+                try { p = PR.shot(seq, qs, P.t[i] + 0.1 / PR.fps(seq), P.base + "_" + i + ".png"); } catch (e6) { p = "!" + String(e6); }
+                r.push(jstr(p));
+            }
+            return "[" + r.join(",") + "]";
+        }
+        throw new Fail("UNKNOWN", P.op);
+    };
+
     PR.run = function (P) {
         var seq = app.project.activeSequence;
         if (!seq) { throw new Fail("NO_SEQ"); }
@@ -6791,7 +6889,7 @@ var Moraj = (function () {
         }
         if (!clips.length && P.cat !== "trans") { throw new Fail("NO_CLIP"); }
         var fps = PR.fps(seq), warns = [], n = 0, sfxDone = false;
-        if (P.cat === "trans" && inArr(AE.WIPES, P.id)) { return { n: PR.wipe(seq, clips, P.id, P, fps, warns), warns: warns }; }
+        if (P.cat === "trans" && inArr(AE.WIPES, P.id)) { return { n: PR.wipe(seq, P.id, P, fps, warns), warns: warns }; }
         if (P.cat === "trans") { return { n: PR.transition(seq, clips, P.id, P, fps, warns), warns: warns }; }
         for (i = 0; i < clips.length; i++) {
             if (P.cat === "text" && P.boxed) { warns.push("PR_BOX"); }
@@ -7296,7 +7394,7 @@ var Moraj = (function () {
     AE.MOD = {};
     AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
     // prmgt: modüllerin host'a bağlandığı noktalar (mogrt.jsx: HOOK.mgt, HOOK.prCust)
-    var HOOK = {}, VERSION = "5.17.0";
+    var HOOK = {}, VERSION = "5.18.0";
     function ext(name, make) {
         AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic, PR: PR, app: APP, jstr: jstr, uniq: uniq, hook: HOOK, version: VERSION });
         return true;
@@ -7332,5 +7430,28 @@ var Moraj = (function () {
             return "ERR|EX|" + String(e);
         }
     }
-    return { run: run, cust: cust, ext: ext, info: info, mgt: mgt, ping: function () { return APP; }, has: function (nm) { return AE.MOD[nm] ? "1" : "0"; }, mods: function () { var k, r = []; for (k in AE.MOD) { if (AE.MOD.hasOwnProperty(k)) { r.push(k); } } return r.join(","); }, feats: "mapclip,fxclip,mogrt", version: VERSION };
+    // v5.18: Premiere wipe hazırlığı (kesmeler + dondurulmuş kareler)
+    function wipePrep(P) {
+        try {
+            if (APP !== "premierepro") { return "ERR|PR_ONLY|"; }
+            var seq = app.project.activeSequence, sel = [], clips = [], i;
+            if (!seq) { throw new Fail("NO_SEQ"); }
+            try { sel = seq.getSelection() || []; } catch (eS) { sel = []; }
+            for (i = 0; i < sel.length; i++) { try { if (sel[i] && sel[i].mediaType === "Video" && sel[i].start && sel[i].end) { clips.push(sel[i]); } } catch (eV) { } }
+            return "OK|" + PR.wipePrep(seq, clips, P || {}, PR.fps(seq), []);
+        } catch (e) {
+            if (e instanceof Fail) { return "ERR|" + e.code + "|" + e.detail; }
+            return "ERR|EX|" + String(e) + (e && e.line ? " @" + e.line : "");
+        }
+    }
+    function test(P) {
+        try {
+            if (APP !== "premierepro") { return "ERR|PR_ONLY|"; }
+            return "OK|" + PR.test(P);
+        } catch (e) {
+            if (e instanceof Fail) { return "ERR|" + e.code + "|" + e.detail; }
+            return "ERR|EX|" + String(e) + (e && e.line ? " @" + e.line : "");
+        }
+    }
+    return { run: run, wipePrep: wipePrep, test: test, cust: cust, ext: ext, info: info, mgt: mgt, ping: function () { return APP; }, has: function (nm) { return AE.MOD[nm] ? "1" : "0"; }, mods: function () { var k, r = []; for (k in AE.MOD) { if (AE.MOD.hasOwnProperty(k)) { r.push(k); } } return r.join(","); }, feats: "mapclip,fxclip,mogrt", version: VERSION };
 })();

@@ -833,12 +833,12 @@ var FMAP = (function () {
     function num2(v, d) { v = Number(v); return isFinite(v) ? v : d; }
     function str(v, n) { return String(v === undefined || v === null ? "" : v).slice(0, n || 80); }
     // yukten (AE dogrulamasi dahil) deponun cozulmesi; sinirlar: kotu / buyuk yuk AE'yi kilitlemesin
-    M.osmUnpack = function (o) {
+    M.osmUnpack = function (o, lim) { // lim: yol siniri (FLUX Motion eklentisi; AE yok)
         var O = { c: [0, 0], hx: 1000, hy: 1000, roads: { re: [], se: [], pr: [], mw: [] }, rn: [], rail: [], st: [], poi: [], pl: [], adm: [], wat: [], riv: [], prk: [], bld: [], stp: [] }, i, k, a;
         if (!o || typeof o !== "object") { return O; }
         O.c = [num2(o.c && o.c[0], 0), num2(o.c && o.c[1], 0)];
         O.hx = clamp(num2(o.hx, 1000), 50, 20000); O.hy = clamp(num2(o.hy, 1000), 50, 20000);
-        for (i = 0; i < M.ROADS.length; i++) { k = M.ROADS[i]; O.roads[k] = decL(o.roads && o.roads[k], 6000); }
+        for (i = 0; i < M.ROADS.length; i++) { k = M.ROADS[i]; O.roads[k] = decL(o.roads && o.roads[k], lim || 6000); }
         for (i = 0; o.rn && i < o.rn.length && i < 400; i++) { a = o.rn[i]; if (a && typeof a[2] === "string") { O.rn.push({ n: str(a[0], 60), c: M.idx(M.ROADS, a[1]) >= 0 ? a[1] : "se", p: M.dec(a[2], OSC) }); } }
         for (i = 0; o.rail && i < o.rail.length && i < 40; i++) { a = o.rail[i]; if (a && KIND_P[a[0]]) { O.rail.push({ k: a[0], col: M.hex(a[1]), n: str(a[2], 40), p: decL(a[3], 2000) }); } }
         for (i = 0; o.st && i < o.st.length && i < 400; i++) { a = o.st[i]; if (a && KIND_P[a[1]]) { O.st.push({ n: str(a[0], 60), k: a[1], x: num2(a[2], 0), y: num2(a[3], 0), x2: a[4] ? 1 : 0 }); } }

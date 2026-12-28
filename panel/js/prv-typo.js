@@ -162,7 +162,7 @@
   const famOf = (it, base) => (it.fv ? CX.font(it.fv, base, it.w).fam : (it.fam ? `"${it.fam}", ` : "") + base);
   const fontOf = (it, fs, base) => (it.fv ? CX.css(CX.font(it.fv, base, it.w), fs) : `${it.w} ${fs.toFixed(2)}px ${famOf(it, base)}`);
   function layout(S, o) {
-    const k = Math.min(o.W, o.H) / 1080, base = o.font || '"Hakimi", "Segoe UI", system-ui, sans-serif';
+    const k = Math.min(o.W, o.H) / 1080 * 1.6, base = o.font || '"Hakimi", "Segoe UI", system-ui, sans-serif';
     let ready = "";
     try { ready = root.document && document.fonts ? document.fonts.status + document.fonts.size : ""; } catch (e) { ready = ""; }
     const key = JSON.stringify([S, o.W, o.H, base, ready]);
@@ -174,7 +174,7 @@
       m.font = font;
       const cs = Array.from(it.x || ""), xs = [];
       let pre = "", word = 0, prevSp = true; const wd = [];
-      cs.forEach((c) => { xs.push(m.measureText(pre).width); pre += c; const sp = /\s/.test(c); if (!sp && prevSp && xs.length > 1) word++; prevSp = sp; wd.push(sp ? -1 : word + 1); });
+      cs.forEach((c) => { pre += c; xs.push(m.measureText(pre).width - m.measureText(c).width); const sp = /\s/.test(c); if (!sp && prevSp && xs.length > 1) word++; prevSp = sp; wd.push(sp ? -1 : word + 1); });
       // v5.5 prcust: harfin ait olduğu kelime (vurgulu kelime eşleşmesi için, noktalama hariç, küçük harf)
       const words = String(it.x || "").split(/\s+/).filter(Boolean).map((w) => w.replace(PUNCT, "").toLocaleLowerCase("tr"));
       const adv = m.measureText(pre).width, trk = it.trk / 1000 * fs, w = adv + Math.max(0, cs.length - 1) * trk;
@@ -198,7 +198,7 @@
   // ---------------- Çizim ----------------
   function drawSet(g, S, t, o, mode, zoom) {
     const L = layout(S, o), k = L.k, T = o.dur;
-    let fit = Math.min(1, C.FIT * o.W / L.mw);
+    let fit = Math.min(1, C.FIT * o.W / (L.mw + (S.bar ? (S.bar.gap + S.bar.th) * k * 2 : 0)), 0.9 * o.H / Math.max(1, L.tot)); // v5.18: 1.6 kat (şablonlarla aynı)
     if (zoom) fit = Math.min(zoom, C.FIT * o.W / (L.mw + (S.bar ? (S.bar.gap + S.bar.th) * k * 2 : 0)), 0.84 * o.H / Math.max(1, L.tot));
     g.save();
     g.translate(o.W / 2, o.H / 2);

@@ -359,7 +359,7 @@
       let x = -W / 2, pre = "";
       ch.forEach((cc, i) => {
         const a = kf(c.ti, [[i * 0.04, 0], [i * 0.04 + 0.3, 1]], "easy");
-        const xx = -W / 2 + g.measureText(pre).width; pre += cc; x = xx;
+        pre += cc; const xx = -W / 2 + g.measureText(pre).width - g.measureText(cc).width; x = xx;
         if (a <= 0.001) return;
         g.save(); g.globalAlpha *= a; const dy = (1 - EOC(a)) * 4;
         if (st === "outline") { g.lineWidth = 0.8; g.strokeStyle = rgba(K.acc); g.strokeText(cc, x, y + dy); }

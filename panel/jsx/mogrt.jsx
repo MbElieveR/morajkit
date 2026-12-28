@@ -204,13 +204,15 @@ Moraj.ext("mogrt", function (AE, H) {
     // Yerleştirilecek dosya: geçerli kullanıcı dosyası -> geçerli paketli dosya -> (ikisi de yoksa) kullanıcı yolu
     // v5.9.6 mgtfont: .json font yaması düzeyi (fe; 2 = font bayrakları + sıra + büyük harf kapalı); okunamazsa -1
     MG.feOf = function (path) { var m = path ? MG.manRead(path) : null; return m ? (Number(m.fe) || 0) : -1; };
+    // v5.18: paketli kopya kullanıcı önbelleğindekinden yeniyse (fe: 3 = 4K tuval, sürgü sınırları, otomatik sığdırma) o kullanılır
+    MG.newer = function (key) { var l = MG.feOf(MG.libPath(key, ".json")); return l >= 2 && l > MG.feOf(MG.path(key, ".json")); };
     MG.find = function (key) {
         var u = MG.path(key), su = MG.stat(u), lp, sl;
         if (MG.valid(su)) {
             // v5.9.6 mgtfont: önbellek kopyası yamanmamış (fe < 2: font seçici yok, ters sıra) ve paketli kütüphanedeki kopya
             //   yamalıysa kütüphane seçilir (panel önbelleği yamayabildiyse fe = 2 olur ve önbellek kullanılır)
             lp = MG.libPath(key);
-            if (lp && MG.feOf(MG.path(key, ".json")) < 2 && MG.feOf(MG.libPath(key, ".json")) >= 2) {
+            if (lp && MG.newer(key)) {
                 sl = MG.stat(lp);
                 if (MG.valid(sl)) { return { path: lp, st: sl, lib: true, ust: su, fe: true }; }
             }
@@ -321,7 +323,7 @@ Moraj.ext("mogrt", function (AE, H) {
     // Özellik listesi: kullanıcı önbelleği, yoksa paketli kütüphane (v5.6)
     MG.man = function (key) {
         if (MG.manCache[key]) { return MG.manCache[key]; }
-        var o = MG.manRead(MG.path(key, ".json"));
+        var o = MG.newer(key) ? null : MG.manRead(MG.path(key, ".json"));
         if (!o) { o = MG.manRead(MG.libPath(key, ".json")); }
         if (o) { MG.manCache[key] = o; }
         return o;
@@ -1830,6 +1832,11 @@ Moraj.ext("mogrt", function (AE, H) {
         if (!(sw > 0) || !(sh > 0) || !(W > 0) || !(Hh > 0)) { return null; }
         var isText = M.tq || (String(M.cat || "") === "text" && M.free);
         if (!isText) { return null; }
+        // v5.18: 3840 tuval + ana ölçekte vk katı: tuval kadrajı kaplar, yazının boyu "Ölçek" ile verilir (Hareket > Ölçek 2 kata kadar net)
+        if (Number(f.vk) > 0) {
+            k = Math.min(sw, sh * 16 / 9) / W;
+            return { k: Math.round(k * 10000) / 10000, p: null, z: Math.round(clamp(50 * (Math.min(sw, sh) / MG.TQ.REF) / k, 10, 1000) * 10) / 10 };
+        }
         F = Number(f.F) || (M.typo ? MG.TQ.F_TYPO : MG.TQ.F_TEXT);
         b = isArr(f.b) && f.b.length === 4 ? f.b : null;
         tw = Number(f.tw) || (b ? b[2] - b[0] : W); th = Number(f.th) || (b ? b[3] - b[1] : Hh);
@@ -1854,6 +1861,7 @@ Moraj.ext("mogrt", function (AE, H) {
                 try { sp = PR.param(m, PR.N_SCALE, 1); if (sp) { sp.setValue(Math.round(PM.k * 1000) / 10, true); } } catch (eS0) { }
             }
             try { pp = PR.param(m, PR.N_POS, 0); if (pp) { pp.setValue(PM.p || [0.5, 0.5], true); } } catch (eP0) { }
+            if (PM.z && Math.abs(PM.z - 100) > 0.5) { MG.applyCx(ti, [{ n: "Ölçek", a: "n", v: PM.z, key: "" }], warns); }
             return;
         }
         if (M.span === "w") { k = sw / W; if (Hh * k > sh) { k = sh / Hh; } }

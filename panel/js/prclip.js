@@ -19,7 +19,7 @@
  */
 (function (root) {
   "use strict";
-  const CATS = ["text", "shape", "counter", "loc", "maps", "fx", "bg", "overlay", "look"]; // v5.5 prfx3: "bg" / "overlay" hazır klip (js/prv-bg.js, js/prv-ovl.js), "look" yalnız önizleme (previewOnly) // "fx": AE Elementler video klibi (js/prv-fx.js; fx.jsx yüklenemezse) // "maps": After Effects harita klibi (js/prv-maps.js, host AE.clipImport)
+  const CATS = ["text", "shape", "counter", "loc", "maps", "fx", "bg", "overlay", "look", "trans"]; // v5.5 prfx3: "bg" / "overlay" hazır klip (js/prv-bg.js, js/prv-ovl.js), "look" yalnız önizleme (previewOnly) // "fx": AE Elementler video klibi (js/prv-fx.js; fx.jsx yüklenemezse) // "maps": After Effects harita klibi (js/prv-maps.js, host AE.clipImport)
   const VER = 1; // önbellek anahtarına girer: çıktı biçimi değişirse eski dosyalar yeniden üretilir
 
   // ------------------------------------------------------------------ Node fs (CEP / Node)
@@ -46,6 +46,7 @@
       remove: (p) => { try { fs.unlinkSync(p); } catch (e) { } },
       // Yalnız kendi oluşturduğumuz .part klasörünü siler (içindeki FLUX_*.png dosyaları)
       rmdir: (p) => { try { fs.readdirSync(p).forEach((f) => { if (/^FLUX_.*\.png$/i.test(f)) fs.unlinkSync(p + "/" + f); }); fs.rmdirSync(p); } catch (e) { } },
+      bytes: (p) => { try { return new Uint8Array(fs.readFileSync(p)); } catch (e) { return null; } }, // v5.18 wipe kareleri
       writeFile: (p, u8) => { fs.writeFileSync(p, buf(u8)); return true; },
       read: (p) => { try { return fs.readFileSync(p, "utf8"); } catch (e) { return null; } } // v5.5 prcust: klip yan dosyası (.json)
     };
