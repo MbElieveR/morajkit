@@ -1,8 +1,8 @@
 {
-  "version": "6.1.4",
-  "ref": "3850e7d23fbd148f9cc7154f4054d2d0d879bb3d",
+  "version": "6.2.0",
+  "ref": "50bd6ca1634d464182b87a5c84e1e616b5fafb85",
   "notes": {
-    "tr": "Premiere: Özelleştir'de Kutu'yu açınca yazı artık sekansa kutulu gelir, kutu ve çizgi rengiyle birlikte. Sekanstaki kutulu yazı da panelden düzenlenebilir.",
-    "en": "Premiere: turning on Box in Customize now adds the text with its box, including box and line colours. Boxed text already in the sequence can be edited from the panel too."
+    "tr": "Yeni Karosel sekmesi (After Effects): etkinlik fotoğraf ve videoların kart kart, sırayla gelir. 8 tarz; dikey, yatay, portre ve kare kart; hız, bekleme, gecikme ve geçiş ayarları.",
+    "en": "New Carousel tab (After Effects): your event photos and videos come up card by card. 8 styles; vertical, landscape, portrait and square cards; speed, hold, delay and transition settings."
   }
 }
