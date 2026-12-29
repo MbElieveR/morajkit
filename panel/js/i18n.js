@@ -2189,3 +2189,12 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     top: { crFmt: "Card", crPort: "Vertical", crLand: "Landscape", crFour: "Portrait", crSq: "Square", crPace: "Speed", crBg: "Background", crBgNo: "None", crBgBlur: "Blurred" },
     warns: { CR_MOVED: "Selected photos and videos moved into the carousel", CR_EMPTY: "No media selected: empty cards added, put your pictures into the Kart comps in the FLUX folder", CR_LOCKED: "Locked layers were skipped", CR_MAX: "Up to 40 media are used, the rest were left out", CR_MUTE: "Video sound was turned off", CR_LONG: "Not enough time for every card: raise Speed, shorten Hold or make the comp longer", CR_LOOP: "Couldn't loop one of the videos", CR_MASK: "Couldn't round the card corners" } });
 })();
+
+// v6.3 Font birleşimleri + tipografik arka planlar
+(function () {
+  const I = window.I18N; if (!I || !I.tr || !I.en) return;
+  Object.assign(I.tr.secs, { combo: "Font birleşimleri", tbg: "Tipografik arka planlar" });
+  Object.assign(I.en.secs, { combo: "Font pairings", tbg: "Typographic backgrounds" });
+  Object.assign(I.tr.warns, { TY_FONT2: "Bu setin fontu kurulu değil, benzeri kullanıldı: Araçlar → Fontlar'dan Tipografi fontlarını kur, After Effects'i yeniden aç ve seti tekrar ekle", TB_PACKED: "Tipografik arka plan eklendi: yazı, renk, hız ve açı Özelleştir'de. Başlığını üstüne koy", TB_PATH: "Yazı halkaya oturtulamadı" });
+  Object.assign(I.en.warns, { TY_FONT2: "This set's font isn't installed, a similar one was used: install the Typography fonts in Tools → Fonts, reopen After Effects and add the set again", TB_PACKED: "Typographic background added: text, color, speed and angle are in Customize. Put your title on top", TB_PATH: "Couldn't place the text on the ring" });
+})();

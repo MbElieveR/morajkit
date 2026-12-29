@@ -54,6 +54,7 @@
   let host = null;
   try { host = cep ? JSON.parse(cep.getHostEnvironment()).appName : null; } catch (e) { host = null; }
   const isPR = host === "PPRO";
+  if (isPR && K.text.some((p) => p.aeOnly)) K.text = K.text.filter((p) => !p.aeOnly); // v6.3: font birleşimleri + tipografik arka planlar yalnız AE
 
   // v6 arayüz kabuğu (js/ui6.js) olayları: yüklü değilse sessiz
   const ui = (k, a, b) => { if (window.FluxUI) { try { window.FluxUI.on(k, a, b); } catch (e) { if (window.console) console.error(e); } } };
@@ -580,7 +581,7 @@
   function renderLists() {
     const t = T(); cardN = 0;
     const by = (list, sec) => list.filter((p) => p.sec === sec);
-    put("[data-list=text]", (cardN = 0, "") + section(t.secs.typo, by(K.text, "typo").map((p) => card("text", p)).join("")) + section(t.secs.blade, by(K.text, "blade").map((p) => card("text", p)).join("")) + section(t.secs.cine, by(K.text, "cine").map((p) => card("text", p)).join("")) +
+    put("[data-list=text]", (cardN = 0, "") + section(t.secs.typo, by(K.text, "typo").map((p) => card("text", p)).join("")) + ["combo", "tbg"].map((q) => { const L = by(K.text, q); return L.length ? section(t.secs[q], L.map((p) => card("text", p)).join("")) : ""; }).join("") + section(t.secs.blade, by(K.text, "blade").map((p) => card("text", p)).join("")) + section(t.secs.cine, by(K.text, "cine").map((p) => card("text", p)).join("")) +
       section(t.secs.block, by(K.text, "block").map((p) => card("text", p)).join("")) +
       section(t.secs.char, by(K.text, "char").map((p) => card("text", p)).join("")));
     if (K.band && $("[data-list=band]")) { cardN = 0; put("[data-list=band]", section(t.secs.band, (K.band || []).map((p) => card("band", p)).join(""))); } // v5.5 Reklam bandı

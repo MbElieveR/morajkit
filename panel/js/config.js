@@ -4,7 +4,7 @@
  */
 window.MORAJ_CONFIG = {
   name: "FLUX",
-  version: "6.2.0",
+  version: "6.3.0",
   feedbackEmail: "",
   updateRepos: ["MbElieveR/flux", "MbElieveR/morajkit"],
   updateRepo: "MbElieveR/morajkit"

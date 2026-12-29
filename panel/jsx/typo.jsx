@@ -33,29 +33,43 @@ Moraj.ext("typo", function (AE, H) {
         return s;
     }
     // ---- Yerleşim ifadesi: tüm öğelerin dikey yığını, en geniş satır (ölçüm anında) ----
+    // Ölçü (em): satır üstü, satır altı, maske üstü, maske altı (v6.3: font başına it.mx)
+    function met(it, i) { return it.mx ? num(it.mx[i], 0) : [C.ASC, C.DSC, C.MT, C.MB][i]; }
+    // rw 1 olan öğe öncekiyle aynı satırda durur (js/prv-typo.js layout ile aynı yığın)
     function layExpr(B) {
-        var i, N = [], KD = [], F = [], G = [];
+        var i, N = [], KD = [], F = [], G = [], U = [], D = [], R = [], Q = [], it;
         for (i = 0; i < B.items.length; i++) {
-            N.push(AE.q(B.items[i].L.name)); KD.push(B.items[i].k === "t" ? "1" : "0");
-            F.push(n(B.items[i].k === "t" ? B.items[i].fs * B.k : B.items[i].th * B.k)); G.push(n(num(B.items[i].g, 0) * B.k));
+            it = B.items[i];
+            N.push(AE.q(it.L.name)); KD.push(it.k === "t" ? "1" : "0");
+            F.push(n(it.k === "t" ? it.fs * B.k : it.th * B.k)); G.push(n(num(it.g, 0) * B.k));
+            U.push(n(it.k === "t" ? met(it, 0) : 0.5)); D.push(n(it.k === "t" ? met(it, 1) : 0.5)); R.push(it.rw ? "1" : "0"); Q.push(n(num(it.rg, 0) * B.k));
         }
-        return "var N = [" + N.join(", ") + "], KD = [" + KD.join(", ") + "], F = [" + F.join(", ") + "], G = [" + G.join(", ") + "];\n" +
+        return "var N = [" + N.join(", ") + "], KD = [" + KD.join(", ") + "], F = [" + F.join(", ") + "], G = [" + G.join(", ") + "], UP = [" + U.join(", ") + "], DN = [" + D.join(", ") + "], RW = [" + R.join(", ") + "], RG = [" + Q.join(", ") + "];\n" +
             "function fz(i) { if (!KD[i]) { return F[i]; } try { var s = thisComp.layer(N[i]).text.sourceText.style.fontSize; return s > 0 ? s : F[i]; } catch (e) { return F[i]; } }\n" +
-            "function up(i) { return KD[i] ? fz(i) * " + C.ASC + " : F[i] / 2; }\n" +
-            "function dn(i) { return KD[i] ? fz(i) * " + C.DSC + " : F[i] / 2; }\n" +
-            "var Y = [], y = up(0); Y.push(y);\n" +
-            "for (var j = 1; j < N.length; j++) { y += dn(j - 1) + G[j - 1] + up(j); Y.push(y); }\n" +
-            "var tot = y + dn(N.length - 1);\n" +
-            "function mw() { var m = 1, r; for (var j = 0; j < N.length; j++) { if (!KD[j]) { continue; } try { r = thisComp.layer(N[j]).sourceRectAtTime(thisComp.layer(N[j]).inPoint + " + n(B.hold) + ", false); if (r.width > m) { m = r.width; } } catch (e) { } } return m; }\n";
+            "function up(i) { return fz(i) * UP[i]; }\n" +
+            "function dn(i) { return fz(i) * DN[i]; }\n" +
+            "function rs(i) { while (i > 0 && RW[i]) { i--; } return i; }\n" +
+            "function re(i) { while (i + 1 < N.length && RW[i + 1]) { i++; } return i; }\n" +
+            "var Y = [], y = 0, pd = 0, pg = 0, j = 0, e, k, a, b;\n" +
+            "while (j < N.length) { e = re(j); a = 0; b = 0; for (k = j; k <= e; k++) { a = Math.max(a, up(k)); b = Math.max(b, dn(k)); } y += (j > 0 ? pd + pg : 0) + a; for (k = j; k <= e; k++) { Y.push(y); } pd = b; pg = G[e]; j = e + 1; }\n" +
+            "var tot = y + pd;\n" +
+            "function wd(j) { if (!KD[j]) { return 0; } try { return Math.max(0, thisComp.layer(N[j]).sourceRectAtTime(thisComp.layer(N[j]).inPoint + " + n(B.hold) + ", false).width); } catch (e) { return 0; } }\n" +
+            "function rw(i) { var w = 0, a = rs(i), b = re(i), j; for (j = a; j <= b; j++) { w += wd(j) + (j < b ? RG[j] : 0); } return w; }\n" +
+            "function pre(i) { var w = 0, j; for (j = rs(i); j < i; j++) { w += wd(j) + RG[j]; } return w; }\n" +
+            "function mw() { var m = 1, j; for (j = 0; j < N.length; j++) { if (KD[j] && !RW[j]) { m = Math.max(m, rw(j)); } } return m; }\n";
     }
-    function xExpr(B) { return B.S.al === "l" ? "-mw() / 2" : "0"; }
+    function xExpr(B, i) {
+        var it = i === undefined ? {} : B.items[i], dx = it.dx ? " + " + n(it.dx * B.k) : "", row = it.rw || (i !== undefined && i + 1 < B.items.length && B.items[i + 1].rw);
+        if (B.S.al === "l") { return "-mw() / 2" + (row ? " + pre(" + i + ")" : "") + dx; }
+        return (row ? "-rw(" + i + ") / 2 + pre(" + i + ") + wd(" + i + ") / 2" : "0") + dx;
+    }
     function fzSelf(fs) { return "var fs = " + n(fs) + "; try { var q = text.sourceText.style.fontSize; if (q > 0) { fs = q; } } catch (e) { }\n"; }
     var KON = function (B) { return "thisComp.layer(" + AE.q(B.K.name) + ")"; };
 
     // ---- Font: setin PostScript adı (ZTHakimi-Thin …), yoksa en yakın Hakimi ağırlığı, yoksa sistem fontu ----
-    function cands(ps, w) { var L = [], i, c = AE.fontCands("body", w); if (ps) { L.push(String(ps)); } for (i = 0; i < c.length; i++) { if (c[i] !== ps) { L.push(c[i]); } } return L; }
-    function setFont(p, td, ps, w) {
-        var L = cands(ps, w), i, ok, nm = null, back;
+    function cands(ps, w, alt) { var L = [], i, c = AE.fontCands("body", w); if (ps) { L.push(String(ps)); } if (alt) { L.push(String(alt)); } for (i = 0; i < c.length; i++) { if (c[i] !== ps) { L.push(c[i]); } } return L; }
+    function setFont(p, td, ps, w, alt) {
+        var L = cands(ps, w, alt), i, ok, nm = null, back;
         for (i = 0; i < L.length; i++) {
             if (AE._fok[L[i]] === true) { nm = L[i]; break; }
             if (AE._fok[L[i]] === false) { continue; }
@@ -99,8 +113,10 @@ Moraj.ext("typo", function (AE, H) {
         try { td.tracking = num(it.trk, 0); } catch (e3) { }
         try { td.justification = B.S.al === "l" ? ParagraphJustification.LEFT_JUSTIFY : ParagraphJustification.CENTER_JUSTIFY; } catch (e4) { }
         if (AE.noCaps) { AE.noCaps(td); } else { try { td.allCaps = false; } catch (e5) { } }
-        var f = setFont(p, td, it.ps, num(it.w, 700));
-        if (it.ps && f !== it.ps) { B.fontMiss = true; }
+        if (it.st > 0) { try { td.applyFill = false; td.applyStroke = true; td.strokeColor = AE.rgb(it.c, [1, 1, 1]); td.strokeWidth = it.st * B.k; } catch (e6) { } }
+        var f = setFont(p, td, it.ps, num(it.w, 700), it.alt);
+        if (it.ps && f !== it.ps && !(it.alt && f === it.alt)) { if (/^ZTHakimi/.test(it.ps)) { B.fontMiss = true; } else { B.fontMiss2 = true; } }
+        if (it.rt) { try { AE.tf(X, "ADBE Rotate Z").setValue(it.rt); } catch (e7) { } }
         return X;
     }
     function ruleLayer(B, it, idx) {
@@ -143,11 +159,13 @@ Moraj.ext("typo", function (AE, H) {
         for (i = 0; i < B.items.length; i++) {
             it = B.items[i]; X = it.L; base = phase(S, num(it.dl, 0), num(it.du, 0.9), i, mode);
             AE.tf(X, "ADBE Anchor Point").setValue([0, 0]);
-            AE.tf(X, "ADBE Position").expression = lay + "[" + xExpr(B) + ", Y[" + i + "] - tot / 2]";
+            AE.tf(X, "ADBE Position").expression = lay + "[" + xExpr(B, i) + ", Y[" + i + "] - tot / 2]";
             var op = "var op = pin * pout;\n";
             if (it.a === "rise") { op = "var op = cl(pin * 4) * cl(pout * 4);\n"; }
             if (it.a === "chars") { op = "var op = pout;\n"; }
             if (it.a === "wipe") { op = "var op = 1;\n"; }
+            if (it.a === "write") { op = "var op = pout;\n"; }
+            if (it.a === "pop") { op = "var op = cl(pin * 3) * pout;\n"; AE.tf(X, "ADBE Scale").expression = base + "var s = 100 * (1 + 0.45 * (1 - pin));\n[s, s]"; }
             AE.tf(X, "ADBE Opacity").expression = base + op + "100 * " + n(num(it.o, 1)) + " * op";
             if (it.k === "r") {
                 AE.tf(X, "ADBE Scale").expression = base + "[100 * pin * pout, 100]";
@@ -163,7 +181,7 @@ Moraj.ext("typo", function (AE, H) {
             if (it.a === "rise") { dy = C.RISE + " * (1 - pin) - " + C.RISE + " * (1 - pout)"; }
             else if (it.a === "fade") { dy = C.FADE + " * (1 - pin) - " + C.FADE + " * (1 - pout)"; }
             else if (it.a === "chars") { dy = "-" + C.UP_O + " * (1 - pout)"; }
-            else if (it.a !== "track") { dy = C.UP_I + " * (1 - pin) - " + C.UP_O + " * (1 - pout)"; }
+            else if (it.a !== "track" && it.a !== "write" && it.a !== "pop") { dy = C.UP_I + " * (1 - pin) - " + C.UP_O + " * (1 - pout)"; }
             if (dy !== "0") {
                 ki = AE.newAnim(X, "FLUX Hareket", [["ADBE Text Position 3D", [0, 0, 0]]]);
                 AE.aprop(X, ki, "ADBE Text Position 3D").expression = base + fzSelf(it.fs * B.k) + "[0, (" + dy + ") * fs, 0]";
@@ -183,8 +201,19 @@ Moraj.ext("typo", function (AE, H) {
                     var M = X.property("ADBE Mask Parade").addProperty("ADBE Mask Atom");
                     try { M.name = "FLUX Maske"; } catch (eN) { }
                     M.property("ADBE Mask Shape").expression = fzSelf(it.fs * B.k) + "var w = Math.max(thisComp.width, thisComp.height) * 4;\n" +
-                        "createPath([[-w, -fs * " + C.MT + "], [w, -fs * " + C.MT + "], [w, fs * " + C.MB + "], [-w, fs * " + C.MB + "]], [], [], true)";
+                        "createPath([[-w, -fs * " + met(it, 2) + "], [w, -fs * " + met(it, 2) + "], [w, fs * " + met(it, 3) + "], [-w, fs * " + met(it, 3) + "]], [], [], true)";
                 } catch (eM) { B.warns.push("TY_MASK"); }
+            }
+            if (it.a === "write" && mode !== "out") {
+                // Yazma: yumuşak kenarlı maske soldan sağa açılır (js/prv-typo.js whole ile aynı ölçüler)
+                try {
+                    var Mw = X.property("ADBE Mask Parade").addProperty("ADBE Mask Atom");
+                    try { Mw.name = "FLUX Yazma"; } catch (eN2) { }
+                    var ff = Mw.property("ADBE Mask Feather"); if (ff) { ff.setValue([0.5 * it.fs * B.k, 0]); }
+                    Mw.property("ADBE Mask Shape").expression = base + fzSelf(it.fs * B.k) + "var u = cl((t - " + n(num(it.dl, 0) * S.sp) + ") / " + n(Math.max(0.01, num(it.du, 0.9) * S.sp)) + "), p = u * u * (3 - 2 * u);\n" +
+                        "var r = sourceRectAtTime(inPoint + " + n(B.hold) + ", false), l = r.left - 0.6 * fs, w = r.width + 1.2 * fs, x = l + (w + 0.5 * fs) * p - 0.25 * fs;\n" +
+                        "var a = l - 0.5 * fs;\nx = Math.max(a, x);\ncreatePath([[a, -1.6 * fs], [x, -1.6 * fs], [x, fs], [a, fs]], [], [], true)";
+                } catch (eW) { B.warns.push("TY_MASK"); }
             }
             if (it.ac > 0) {
                 // Vurgulu kelime: kelime sırası Kontrol'deki "Vurgu Kelime", rengi "Vurgu Rengi"
@@ -225,8 +254,167 @@ Moraj.ext("typo", function (AE, H) {
         } catch (e) { }
         return nm;
     }
+    // ==================================================================
+    //  v6.3 Tipografik arka planlar (js/prv-typobg.js ile aynı formüller): prekompoz içinde
+    //  Kontrol null'ı + Zemin + "Metin" (kaynak yazı, gizli) + ölçü katmanları + yazı katmanları
+    // ==================================================================
+    var TG = { SEP: "   ", RSEP: "  \u2022  ", PL: 1.2, LX: 1.35, VX: 1.2, STG: 0.37, FI: 0.5, FS: 0.05, HP: 6, HW: 0.35 };
+    function tgeo(S, W, H) {
+        var k = Math.min(W, H) / 1080, fs = S.fs * k * S.sz / 100, cap = fs * S.cp, hyp = Math.sqrt(W * W + H * H), g = { k: k, fs: fs, cap: cap, L: hyp * TG.LX }, a;
+        if (S.k === "rows" || S.k === "wall") {
+            a = Math.max(Math.abs(S.ang), 12) * Math.PI / 180;
+            g.pitch = cap * S.lh * TG.PL;
+            g.n = Math.max(1, Math.min(26, Math.ceil((Math.abs(W * Math.sin(a)) + Math.abs(H * Math.cos(a))) * TG.VX / g.pitch)));
+        }
+        if (S.k === "wave") { g.n = S.n || 7; g.gap = Math.min(W, H) * 0.014; }
+        if (S.k === "ring") { g.r0 = fs * 1.9; g.dr = fs * 1.35; g.n = Math.max(2, Math.min(9, Math.ceil((hyp / 2 - g.r0) / g.dr) + 1)); }
+        return g;
+    }
+    function tbg(comp, S, P, warns) {
+        var W = comp.width, H = comp.height, i, below = null;
+        for (i = 1; i <= comp.numLayers; i++) { if (comp.layer(i).selected) { below = comp.layer(i); } }
+        var pc = app.project.items.addComp(uniqItemName("FLUX Yazı Zemini · " + (S.name || P.id)), W, H, comp.pixelAspect || 1, comp.duration, comp.frameRate || 30);
+        try { pc.comment = "FLUX:tb=" + P.id; } catch (e0) { }
+        var fo = AE.fluxFolder(); if (fo) { try { pc.parentFolder = fo; } catch (e1) { } }
+        var Q = tgeo(S, W, H), miss = false, KN = "Kontrol", CT = "thisComp.layer(\"Kontrol\")", MT = "thisComp.layer(\"Metin\")";
+        function sl(nm) { return CT + ".effect(" + AE.q(nm) + ")(1)"; }
+        // Zemin
+        var Z = pc.layers.addSolid(AE.rgb(S.bg, [0.06, 0.07, 0.07]), "Zemin", W, H, 1);
+        function txt(name, str, expr) {
+            var X = pc.layers.addText(str || " "); X.name = name;
+            var p = X.property("ADBE Text Properties").property("ADBE Text Document"), td = p.value;
+            td.fontSize = Math.max(1, Math.min(1290, Q.fs));
+            try { td.applyFill = true; td.fillColor = AE.rgb(S.c1, [1, 1, 1]); } catch (a1) { }
+            try { td.applyStroke = false; } catch (a2) { }
+            try { td.tracking = 0; } catch (a3) { }
+            try { td.justification = ParagraphJustification.LEFT_JUSTIFY; } catch (a4) { }
+            if (AE.noCaps) { AE.noCaps(td); }
+            var f = setFont(p, td, S.ps, num(S.w, 700), S.alt);
+            if (S.ps && f !== S.ps && !(S.alt && f === S.alt)) { miss = true; }
+            if (expr) { X.property("ADBE Text Properties").property("ADBE Text Document").expression = expr; }
+            return X;
+        }
+        var made = [], src = txt("Metin", S.tx), sep = S.k === "ring" ? TG.RSEP : TG.SEP, U = "var u = \"\" + " + MT + ".text.sourceText + " + AE.q(sep) + ";\n", M1 = null, M2 = null;
+        made.push(src);
+        var UN = "function ww(q) { return thisComp.layer(q).sourceRectAtTime(0, false).width; }\nvar un = Math.max(1, ww(\"Ölçü 2\") - ww(\"Ölçü 1\"));\nfunction md(a, b) { return ((a % b) + b) % b; }\nfunction cl(x) { return x > 0 ? (x < 1 ? x : 1) : 0; }\n";
+        if (S.k === "rows" || S.k === "wall" || S.k === "ring") {
+            M1 = txt("Ölçü 1", S.tx + sep + "H", U + "u + \"H\""); M2 = txt("Ölçü 2", S.tx + sep + S.tx + sep + "H", U + "u + u + \"H\"");
+            made.push(M1); made.push(M2);
+        }
+        function paint(X, colName, stroke) {
+            var ki;
+            if (stroke) {
+                var p = X.property("ADBE Text Properties").property("ADBE Text Document"), td = p.value;
+                try { td.applyFill = false; td.applyStroke = true; td.strokeColor = AE.rgb(S.c1, [1, 1, 1]); td.strokeWidth = stroke; p.setValue(td); } catch (b1) { }
+                ki = AE.newAnim(X, "FLUX Renk", [["ADBE Text Stroke Color", AE.c4(AE.rgb(S.c1, [1, 1, 1]))]]);
+                AE.aprop(X, ki, "ADBE Text Stroke Color").expression = sl(colName);
+            } else {
+                ki = AE.newAnim(X, "FLUX Renk", [["ADBE Text Fill Color", AE.c4(AE.rgb(S.c1, [1, 1, 1]))]]);
+                AE.aprop(X, ki, "ADBE Text Fill Color").expression = sl(colName);
+            }
+        }
+        function fade(X, i, extra) {
+            AE.tf(X, "ADBE Opacity").expression = "function cl(x) { return x > 0 ? (x < 1 ? x : 1) : 0; }\n" + (extra || "var e = 1;\n") + sl("Yazı Opaklığı") + " * cl((time - " + n(i * TG.FS) + ") / " + TG.FI + ") * e";
+        }
+        // Kontrol en sonda eklenir ama ifadeler adıyla bağlanır: önce kur
+        var KL = pc.layers.addNull(); KL.name = KN;
+        try { KL.label = 9; } catch (e2) { }
+        AE.tf(KL, "ADBE Anchor Point").setValue([0, 0]); AE.tf(KL, "ADBE Position").setValue([W / 2, H / 2]);
+        function ccol(nm, hex) { var c = AE.addFx(KL, "ADBE Color Control", nm); try { AE.fxp(KL, c, "ADBE Color Control-0001", /colou?r|renk/i).setValue(AE.c4(AE.rgb(hex, [1, 1, 1]))); } catch (c1) { } }
+        ccol("Yazı Rengi", S.c1); if (S.k !== "rows") { ccol("Vurgu Rengi", S.c2); } ccol("Zemin Rengi", S.bg);
+        AE.slider(KL, "Zemin Opaklığı", S.bgo); AE.slider(KL, "Yazı Opaklığı", S.op); AE.slider(KL, "Hız", S.spd);
+        if (S.k !== "wave") { AE.slider(KL, "Boyut", 100); }
+        if (S.k !== "wave" && S.k !== "ring") { AE.slider(KL, "Açı", S.ang); }
+        // Zemin rengi
+        try { var fl = AE.addFx(Z, "ADBE Fill", "FLUX Zemin"); AE.fxp(Z, fl, "ADBE Fill-0002", /colou?r|renk/i).expression = sl("Zemin Rengi"); } catch (e3) { }
+        AE.tf(Z, "ADBE Opacity").expression = sl("Zemin Opaklığı");
+        var X, j, body, q;
+        if (S.k !== "wave") { AE.tf(KL, "ADBE Scale").expression = "var b = effect(\"Boyut\")(1);\n[b, b]"; }
+        if (S.k === "rows" || S.k === "wall") {
+            AE.tf(KL, "ADBE Rotate Z").expression = "effect(\"Açı\")(1)";
+            body = U + UN + "var s = \"\", c = Math.min(60, Math.ceil(" + n(Q.L) + " / un) + 2);\nfor (var j = 0; j < c; j++) { s += u; }\ns";
+            for (q = 0; q < (S.k === "wall" ? 2 : 1); q++) {
+                for (i = 0; i < Q.n; i++) {
+                    X = txt((q ? "Dolu " : "Satır ") + (i + 1), S.tx, body);
+                    paint(X, q ? "Vurgu Rengi" : "Yazı Rengi", S.k === "wall" && !q ? S.st * Q.k : 0);
+                    AE.tf(X, "ADBE Anchor Point").setValue([0, 0]);
+                    AE.tf(X, "ADBE Position").expression = UN + "[" + n(-Q.L / 2) + " - md(" + (i % 2 ? "-1" : "1") + " * " + sl("Hız") + " * " + n(Q.k) + " * time + " + n(i * TG.STG) + " * un, un), " + n((i - (Q.n - 1) / 2) * Q.pitch + Q.cap / 2) + "]";
+                    fade(X, i, q ? "var q = (time / " + TG.HP + " + " + n(i * 0.618) + ") % 1, e = q < " + TG.HW + " ? Math.pow(Math.max(0, Math.sin(Math.PI * q / " + TG.HW + ")), 0.6) : 0;\n" : "");
+                    made.push(X);
+                }
+            }
+        } else if (S.k === "giant") {
+            for (i = 3; i >= 0; i--) {
+                X = txt(i ? "Yankı " + i : "Harf", S.tx.charAt(0), "var s = (\"\" + " + MT + ".text.sourceText).replace(/^\\s+/, \"\").charAt(0);\ns === \"i\" ? \"İ\" : (s === \"ı\" ? \"I\" : (s ? s.toUpperCase() : \"A\"))");
+                // kontur kalınlığı ölçekle büyür: önizlemedeki piksel kalınlığa getir (harf yüksekliği ~ büyük harf)
+                paint(X, i ? "Vurgu Rengi" : "Yazı Rengi", i ? Math.max(0.1, S.st * Q.k / (1.15 * Math.max(H, W * 0.62) / Math.max(1, Math.min(1290, Q.fs) * S.cp))) : 0);
+                AE.tf(X, "ADBE Anchor Point").expression = "var r = sourceRectAtTime(0, false);\n[r.left + r.width / 2, r.top + r.height / 2]";
+                body = "var a = 2 * Math.PI * (time - " + n(i * 0.6) + ") * " + sl("Hız") + " / 1400;\n";
+                AE.tf(X, "ADBE Position").expression = body + "[Math.sin(a) * " + n(W * 0.06) + " + " + n(i * W * 0.035) + ", Math.cos(a * 0.8) * " + n(H * 0.05) + " - " + n(i * H * 0.025) + "]";
+                AE.tf(X, "ADBE Rotate Z").expression = body + sl("Açı") + " + 5 * Math.sin(a)";
+                AE.tf(X, "ADBE Scale").expression = "var h = Math.max(1, sourceRectAtTime(0, false).height), s = " + n(115 * Math.max(H, W * 0.62) * S.sz / 100) + " / h;\n[s, s]";
+                fade(X, i * 3);
+                made.push(X);
+            }
+        } else if (S.k === "wave") {
+            var WE = "var T = 500 / Math.max(1, " + sl("Hız") + "), tt = " + sl("Hız") + " > 0 ? time : 0, sum = 0, w = [], y = " + n(-H / 2 + Q.gap) + ", av = " + n(H - Q.gap * (Q.n + 1)) + ", j;\n" +
+                "for (j = 0; j < " + Q.n + "; j++) { w.push(0.22 + Math.pow((1 + Math.sin(2 * Math.PI * (tt / T - j / " + Q.n + "))) / 2, 2.2) * 1.9); sum += w[j]; }\n";
+            for (i = 0; i < Q.n; i++) {
+                X = txt("Satır " + (i + 1), S.tx, "\"\" + " + MT + ".text.sourceText");
+                paint(X, i === Math.floor(Q.n / 2) ? "Vurgu Rengi" : "Yazı Rengi", 0);
+                AE.tf(X, "ADBE Anchor Point").expression = "var r = sourceRectAtTime(0, false);\n[r.left, r.top]";
+                AE.tf(X, "ADBE Position").expression = WE + "for (j = 0; j < " + i + "; j++) { y += av * w[j] / sum + " + n(Q.gap) + "; }\n[" + n(-W / 2 + Q.gap) + ", y]";
+                AE.tf(X, "ADBE Scale").expression = WE + "var r = sourceRectAtTime(0, false);\n[100 * " + n(W - 2 * Q.gap) + " / Math.max(1, r.width), 100 * av * w[" + i + "] / sum / Math.max(1, r.height)]";
+                fade(X, i);
+                made.push(X);
+            }
+        } else if (S.k === "ring") {
+            for (j = 0; j < Q.n; j++) {
+                var r = Q.r0 + j * Q.dr, Cc = 2 * Math.PI * r, RE = U + UN + "var C = " + n(Cc) + ", R = Math.max(1, Math.round(C / un));\n";
+                X = txt("Halka " + (j + 1), S.tx, RE + "var s = \"\";\nfor (var j = 0; j < R; j++) { s += u; }\ns");
+                paint(X, j % 3 === 1 ? "Vurgu Rengi" : "Yazı Rengi", 0);
+                try {
+                    var Mk = X.property("ADBE Mask Parade").addProperty("ADBE Mask Atom"), sh = new Shape(), c4 = r * 0.5522848;
+                    sh.vertices = [[0, -r], [r, 0], [0, r], [-r, 0]]; sh.inTangents = [[-c4, 0], [0, -c4], [c4, 0], [0, c4]]; sh.outTangents = [[c4, 0], [0, c4], [-c4, 0], [0, -c4]]; sh.closed = true;
+                    Mk.property("ADBE Mask Shape").setValue(sh);
+                    try { Mk.name = "FLUX Halka"; Mk.maskMode = MaskMode.NONE; } catch (m1) { }
+                    var po = X.property("ADBE Text Properties").property("ADBE Text Path Options"); (po.property("ADBE Text Path") || po.property(1)).setValue(1);
+                } catch (m2) { if (warns.join(",").indexOf("TB_PATH") < 0) { warns.push("TB_PATH"); } }
+                var ki = AE.newAnim(X, "FLUX Halka Aralığı", [["ADBE Text Tracking Amount", 0]]);
+                AE.aprop(X, ki, "ADBE Text Tracking Amount").expression = RE + "1000 * (C / R - un) / (u.length * " + n(Math.min(1290, Q.fs)) + ")";
+                AE.tf(X, "ADBE Anchor Point").setValue([0, 0]);
+                AE.tf(X, "ADBE Position").setValue([0, 0]);
+                AE.tf(X, "ADBE Rotate Z").expression = sl("Hız") + " * " + n((j % 2 ? -1 : 1) * (1 - j * 0.07)) + " * time";
+                fade(X, j * 2, UN + "var e = " + n(Cc) + " < un * 0.85 ? 0 : 1;\n");
+                made.push(X);
+            }
+        }
+        for (i = 0; i < made.length; i++) {
+            X = made[i];
+            if (X === src || X === M1 || X === M2) { try { X.enabled = false; } catch (f1) { } }
+            else {
+                // Konum null'ın yerel uzayında: bağla ve ifadesizleri sıfırla
+                X.parent = KL;
+                if (S.k === "ring") { try { AE.tf(X, "ADBE Position").setValue([0, 0]); AE.tf(X, "ADBE Scale").setValue([100, 100]); } catch (f2) { } }
+            }
+            try { X.inPoint = 0; X.outPoint = pc.duration; X.label = 9; } catch (f3) { }
+        }
+        try { KL.inPoint = 0; KL.outPoint = pc.duration; KL.moveToBeginning(); } catch (f4) { }
+        try { src.moveAfter(KL); } catch (f5) { }
+        if (miss) { warns.push("TY_FONT2"); }
+        var PL = comp.layers.add(pc); PL.startTime = 0;
+        try { PL.inPoint = 0; PL.outPoint = comp.duration; } catch (e5) { }
+        try { PL.label = 9; } catch (e6) { }
+        // Seçili katman varsa altına, yoksa en üste
+        try { if (below) { PL.moveAfter(below); } else { PL.moveToBeginning(); } } catch (e7) { }
+        for (i = 1; i <= comp.numLayers; i++) { try { comp.layer(i).selected = false; } catch (e8) { } }
+        try { PL.selected = true; } catch (e9) { }
+        warns.push("TB_PACKED");
+        return 1;
+    }
     return function (comp, P, warns) {
         var S = P.typo;
+        if (S && S.tbg) { return tbg(comp, S, P, warns); }
         if (!S || !S.items || !S.items.length) { throw new Fail("UNKNOWN", P.id); }
         S.sp = clamp(num(S.sp, 1), 0.3, 3);
         var mode = (P.mode === "out" || P.mode === "both") ? P.mode : "in";
@@ -247,8 +435,10 @@ Moraj.ext("typo", function (AE, H) {
         var made = [];
         // Alttan üste: önce çubuk / satırlar, en üstte Kontrol
         if (S.bar) { B.bar = barLayer(B); made.push(B.bar); }
-        for (i = S.items.length - 1; i >= 0; i--) {
-            it = S.items[i];
+        var ord = [], zz;
+        for (zz = 0; zz < 2; zz++) { for (i = S.items.length - 1; i >= 0; i--) { if ((S.items[i].z ? 1 : 0) === zz) { ord.push(i); } } }
+        for (var oi = 0; oi < ord.length; oi++) {
+            i = ord[oi]; it = S.items[i];
             it.L = it.k === "r" ? ruleLayer(B, it, i) : textLayer(B, it, i);
             made.push(it.L);
         }
@@ -263,6 +453,7 @@ Moraj.ext("typo", function (AE, H) {
         }
         wire(B);
         if (B.fontMiss) { warns.push("TY_FONT"); }
+        if (B.fontMiss2) { warns.push("TY_FONT2"); }
         var out = [];
         if (pack) {
             // Essential Graphics (Premiere MOGRT): satır metinleri + kontroller

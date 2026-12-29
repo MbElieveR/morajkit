@@ -316,7 +316,7 @@
       used[r.folder + "/" + s] = 1; r.stem = s; rows.push(r);
     };
     for (const p of K.text || []) {
-      if (!p || !p.id) continue;
+      if (!p || !p.id || p.aeOnly) continue; // v6.3: yalnız AE
       const nm = p.tr || p.en || p.id;
       if (p.typo) { push({ cat: "text", id: p.id, folder: "Yazilar/Tipografi Setleri", nm, typo: true }); continue; }
       push({ cat: "text", id: p.id, folder: "Yazilar/Kutusuz", nm });

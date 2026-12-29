@@ -14,7 +14,9 @@
   // web: panelin webfont ağırlıkları (dosya yokken örnek satırlar bunlardan çizilir)
   const FAMILIES = [
     { id: "menda", name: "Menda", role: "head", css: "Menda", match: /^lic_menda[-_ ]/i, web: [500, 600, 700, 800, 900] },
-    { id: "hakimi", name: "ZT Hakimi", role: "body", css: "Hakimi", match: /^lic_zt ?hakimi[-_ ]/i, web: [300, 400, 500, 600, 700, 800] }
+    { id: "hakimi", name: "ZT Hakimi", role: "body", css: "Hakimi", match: /^lic_zt ?hakimi[-_ ]/i, web: [300, 400, 500, 600, 700, 800] },
+    // v6.3: font birleşimlerinin açık lisanslı (OFL) fontları; ayrı aileler, tek kartta
+    { id: "ofl", name: "Tipografi fontları", role: "combo", css: "Hakimi", match: /^ofl_/i, web: [], mixed: true }
   ];
   const FONT_RE = /\.(ttf|otf)$/i;
   // Stil adı -> ağırlık (uzun adlar önce: "ExtraBold" "Bold"dan önce yakalansın)
@@ -29,7 +31,7 @@
 
   // "lic_ZTHakimi-ExtraBoldItalic.ttf" -> { weight: 800, italic: true, style: "Extra Bold Italic" }
   function parseStyle(file) {
-    const base = String(file).replace(FONT_RE, "").replace(/^lic_/i, "");
+    const base = String(file).replace(FONT_RE, "").replace(/^(?:lic|ofl)_/i, "");
     let s = (base.split(/[-_]/).slice(1).join("") || "regular").toLowerCase().replace(/\s+/g, "");
     let italic = false;
     if (/italic|oblique/.test(s)) { italic = true; s = s.replace(/italic|oblique/g, ""); }
@@ -75,15 +77,15 @@
     const userDir = () => isWin ? join(env.localAppData || join(env.home, "AppData", "Local"), "Microsoft", "Windows", "Fonts")
       : isMac ? join(env.home, "Library", "Fonts") : "";
     const sysDirs = () => isWin ? [join(env.winDir || "C:\\Windows", "Fonts")] : isMac ? ["/Library/Fonts", "/System/Library/Fonts"] : [];
-    const destName = (file) => String(file).replace(/^lic_/i, "");
+    const destName = (file) => String(file).replace(/^(?:lic|ofl)_/i, "");
     const destPath = (file) => join(userDir(), destName(file));
 
     // fonts/desktop klasöründeki dosyalar, ailelere göre
     function scan(srcDir) {
       let files = [];
-      try { files = fs.readdirSync(srcDir).filter((f) => FONT_RE.test(f) && /^lic_/i.test(f)); } catch (e) { files = []; }
+      try { files = fs.readdirSync(srcDir).filter((f) => FONT_RE.test(f) && /^(?:lic|ofl)_/i.test(f)); } catch (e) { files = []; }
       return FAMILIES.map((F) => {
-        const fl = files.filter((f) => F.match.test(f)).map((f) => Object.assign({ file: f, src: join(srcDir, f), dest: destPath(f), installed: isInstalled(f) }, parseStyle(f)))
+        const fl = files.filter((f) => F.match.test(f)).map((f) => Object.assign({ file: f, src: join(srcDir, f), dest: destPath(f), installed: isInstalled(f) }, parseStyle(f), F.mixed ? { style: destName(f).replace(FONT_RE, "").replace(/-Regular$/, "").replace("-", " ").replace(/([a-z])([A-Z])/g, "$1 $2") } : {}))
           .sort((a, b) => (a.weight - b.weight) || a.style.replace(/\s*Italic$/, "").localeCompare(b.style.replace(/\s*Italic$/, "")) || (a.italic - b.italic));
         return { id: F.id, name: F.name, role: F.role, css: F.css, web: F.web, files: fl, has: fl.length > 0, installed: fl.length > 0 && fl.every((x) => x.installed) };
       });
@@ -179,7 +181,7 @@
     faces[file] = fam;
     return fam;
   }
-  const ROLE_T = (r, L) => r === "head" ? L.roleHead : L.roleBody;
+  const ROLE_T = (r, L) => r === "head" ? L.roleHead : r === "combo" ? (lang() === "en" ? "Font pairings" : "Font birleşimleri") : L.roleBody;
   let busy = "", msg = {};
 
   function rowsHTML(F, L) {

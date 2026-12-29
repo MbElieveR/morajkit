@@ -67,6 +67,7 @@
     const c = P.cx, cat = P.cat, id = P.id; let Q = Object.assign({}, P);
     if (cat === "text" && P.typo && window.FluxTypo) {
       Q.typo = window.FluxTypo.applyCx(P.typo, P); if (c.mode) Q.mode = c.mode;
+      if (Q.typo.tbg) { if (Q.typo.fv) { Q.typo.ps = psOf(Q.typo.fv); } delete Q.cx; return Q; } // v6.3
       Q.typo.items.forEach((it) => { if (it.fv) it.ps = psOf(it.fv); });
       if (has(P, "spd")) Q.typo.sp = (+Q.typo.sp || 1) * 100 / c.spd;
     } else if (cat === "text") {
@@ -91,7 +92,7 @@
   const low = (s) => String(s || "").toLocaleLowerCase("tr").replace(/\s+/g, " ").trim();
   // -> [{ k, find(f, g), v }]; find: read2 alanı eşleşiyor mu
   function want(P) {
-    if (!P || !P.cx || P.cat === "carousel") return []; const c = P.cx, cat = P.cat, out = [];
+    if (!P || !P.cx || P.cat === "carousel" || (P.typo && P.typo.tbg)) return []; const c = P.cx, cat = P.cat, out = [];
     const E = (k, nm, v) => { if (has(P, k)) out.push({ k, v: v === undefined ? c[k] : v, find: (f) => /^E:/.test(f.id) && low(f.r) === low(nm) }); };
     const T = (k, a, n, v, all) => { if (has(P, k)) out.push({ k, all, v: v === undefined ? c[k] : v, find: (f, g) => new RegExp("^T:\\d+:" + a + (n ? ":" + n : "(:\\d+)?") + "$").test(f.id) && g.ty === "text" }); };
     const V = (k, layer, a, v) => { if (has(P, k)) out.push({ k, v: v === undefined ? c[k] : v, find: (f, g) => /^V:/.test(f.id) && f.id.slice(-2) === ":" + a && low(g.n).indexOf(layer) >= 0 }); };

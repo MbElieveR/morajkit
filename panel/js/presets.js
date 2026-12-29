@@ -512,6 +512,79 @@ window.MORAJ.carousel = [
   const L = K.text || (K.text = []);
   K.typo.sets.forEach((s) => { if (!L.some((p) => p.id === s.id)) L.push({ sec: "typo", id: s.id, tr: s.tr, en: s.en, typo: true, isNew: true }); });
 })();
+/* ==== v6.3 Font birleşimleri (combo) + tipografik arka planlar (tbg), yalnız After Effects ====
+ * combo: tipografi setiyle aynı tanım (js/prv-typo.js + jsx/typo.jsx), ek alanlar:
+ *   rw 1 önceki öğeyle aynı satır, rg yanındaki boşluk (px) · dx yatay kayma (px) · rt dönüş (derece) · z 1 üstte durur · st kontur kalınlığı (px, içi boş)
+ *   a "write" soldan yazılarak gelir · "pop" büyükten oturur · g eksi olabilir (üst üste binme)
+ * W ek: 4. alan ölçü [satır üstü, satır altı, maske üstü, maske altı] (em), 5. alan yedek [PS adı, web ailesi]
+ *   Bakery Megals kullanıcının kendi fontudur: dosyası pakette YOK; kurulu değilse Instrument Serif'e düşer.
+ * tbg: k rows | wall | giant | wave | ring; renkler c1 yazı, c2 vurgu, bg zemin; fs px (1080 kısa kenar); ang derece; spd px/sn (ring: derece/sn) */
+(function () {
+  const K = window.MORAJ; if (!K || !K.typo || K.typo.combo) return;
+  Object.assign(K.typo.W, {
+    Anton: [400, "Anton-Regular", "FX Anton", [0.9, 0.1, 1.14, 0.36]], Gloock: [400, "Gloock-Regular", "FX Gloock", [0.78, 0.22, 1.04, 0.32]],
+    Serif: [400, "InstrumentSerif-Regular", "FX Instrument", [0.76, 0.2, 1.02, 0.32]], SerifIt: [400, "InstrumentSerif-Italic", "FX Instrument Italic", [0.76, 0.2, 1.02, 0.32]],
+    Kaushan: [400, "KaushanScript-Regular", "FX Kaushan", [0.76, 0.34, 1.1, 0.5]], Sacramento: [400, "Sacramento-Regular", "FX Sacramento", [0.76, 0.4, 1.1, 0.62]],
+    Brush: [400, "ComforterBrush-Regular", "FX Comforter", [0.8, 0.34, 1.1, 0.52]], Vibes: [400, "GreatVibes-Regular", "FX Great Vibes", [0.76, 0.34, 1.1, 0.5]],
+    Bakery: [400, "BakeryMegals", "Bakery Megals", [0.76, 0.2, 1.0, 0.34], ["InstrumentSerif-Regular", "FX Instrument"]],
+    BakeryIt: [400, "BakeryMegals-Italic", "Bakery Megals", [0.76, 0.2, 1.0, 0.34], ["InstrumentSerif-Italic", "FX Instrument Italic"], 1]
+  });
+  // panelin yüklediği açık lisanslı dosyalar (fonts/desktop/ofl_*.ttf): web ailesi -> dosya
+  K.typo.files = { "FX Anton": "ofl_Anton-Regular", "FX Gloock": "ofl_Gloock-Regular", "FX Instrument": "ofl_InstrumentSerif-Regular", "FX Instrument Italic": "ofl_InstrumentSerif-Italic",
+    "FX Kaushan": "ofl_KaushanScript-Regular", "FX Sacramento": "ofl_Sacramento-Regular", "FX Comforter": "ofl_ComforterBrush-Regular", "FX Great Vibes": "ofl_GreatVibes-Regular" };
+  const t = (n, tr, en, w, fs, trk, a, dl, du, g, x) => Object.assign({ k: "t", n, tr, en, w, fs, trk, a, dl, du, g }, x || {});
+  K.typo.combo = [
+    { id: "cb_event", tr: "Büyük Gün", en: "Big Day", al: "c", D: 5, items: [
+      t("Başlık 1", "BÜYÜK GÜN", "BIG DAY", "Anton", 210, -5, "rise", 0, 0.9, -48, { h: 1 }),
+      t("El Yazısı", "başlıyor", "starts now", "Kaushan", 134, 0, "write", 0.55, 0.9, 0, { c: "acc", rt: -7, dx: 120, z: 1 })] },
+    { id: "cb_brush", tr: "Fırça İmza", en: "Brush Stroke", al: "c", D: 5, items: [
+      t("El Yazısı", "Daima", "Always", "Brush", 200, 0, "write", 0.45, 0.9, -46, { c: "acc", rt: -5, dx: -170, z: 1 }),
+      t("Başlık 1", "BİR ADIM", "ONE STEP", "ExtraBlack", 150, -35, "rise", 0, 0.9, -8, { h: 1 }),
+      t("Başlık 2", "ÖNDE", "AHEAD", "ExtraBlack", 150, -35, "rise", 0.12, 0.9, 0, { h: 1 })] },
+    { id: "cb_mag", tr: "Dergi", en: "Magazine", al: "c", D: 5, items: [
+      t("Başlık 1", "Yeni", "New", "Black", 132, -45, "rise", 0, 0.9, 0, { h: 1, rg: 26 }),
+      t("Başlık 2", "sezon", "season", "SerifIt", 156, -10, "rise", 0.14, 0.9, -4, { h: 1, rw: 1 }),
+      t("Başlık 3", "yeni", "new", "SerifIt", 156, -10, "rise", 0.26, 0.9, 0, { c: "acc", rg: 26 }),
+      t("Başlık 4", "Sen", "You", "Black", 132, -45, "rise", 0.38, 0.9, 0, { rw: 1 })] },
+    { id: "cb_invite", tr: "Davet", en: "Invitation", al: "c", D: 6, items: [
+      t("Üst Satır", "BU ÖZEL GECEDE", "ON THIS SPECIAL NIGHT", "Serif", 34, 320, "track", 0, 1.3, 34),
+      t("Başlık 1", "Davetlisiniz", "You are invited", "Vibes", 196, 0, "write", 0.35, 1.5, 22, { h: 1, c: "acc" }),
+      t("Açıklama", "GÜN  •  SAAT  •  MEKÂN", "DAY  •  TIME  •  PLACE", "Serif", 34, 220, "fade", 1.2, 1.0, 0)] },
+    { id: "cb_lux", tr: "Lüks Serif", en: "Luxury Serif", al: "c", D: 5.5, items: [
+      t("Başlık 1", "Zamansız", "Timeless", "Gloock", 178, -20, "chars", 0, 0.9, -50, { h: 1 }),
+      t("El Yazısı", "bir yaşam", "living", "Sacramento", 142, 0, "write", 0.7, 1.1, 0, { c: "acc", dx: 170, rt: -4, z: 1 })] },
+    { id: "cb_poster", tr: "Afiş", en: "Poster", al: "c", D: 5, items: [
+      t("Üst Satır", "yalnız bu gece", "tonight only", "SerifIt", 62, 0, "up", 0.35, 0.8, 8, { c: "acc" }),
+      t("Başlık 1", "SAHNE", "THE STAGE", "Anton", 220, 0, "pop", 0, 0.6, 42, { h: 1 }),
+      t("Başlık 2", "SENİN", "IS YOURS", "Anton", 220, 0, "pop", 0.16, 0.6, 0, { h: 1, st: 3.5 })] },
+    { id: "cb_quote", tr: "Dev Serif", en: "Giant Serif", al: "l", D: 5.5, items: [
+      t("Başlık 1", "Az,", "Less", "Serif", 250, -30, "rise", 0, 1.0, -14, { h: 1 }),
+      t("Başlık 2", "çoktur.", "is more.", "SerifIt", 250, -30, "rise", 0.15, 1.0, 26, { h: 1, c: "acc" }),
+      t("Açıklama", "SADE TASARIMIN GÜCÜ", "THE POWER OF SIMPLICITY", "Medium", 26, 340, "track", 0.6, 1.2, 0, { o: 0.85 })] },
+    { id: "cb_bakery", tr: "Vitrin", en: "Showcase", al: "c", D: 5.5, items: [
+      t("Üst Satır", "SINIRLI SAYIDA", "LIMITED EDITION", "Medium", 26, 420, "track", 0.3, 1.2, 22, { c: "acc" }),
+      t("Başlık 1", "Yeni", "New", "Bakery", 150, -10, "rise", 0, 1.0, 0, { h: 1, rg: 34 }),
+      t("Başlık 2", "Koleksiyon", "Collection", "BakeryIt", 150, -10, "rise", 0.16, 1.0, 0, { h: 1, rw: 1 })] },
+    { id: "cb_cover", tr: "Kapak", en: "Cover", al: "l", D: 5.5, items: [
+      t("Başlık 1", "Şehrin", "The city's", "BakeryIt", 210, -15, "rise", 0, 1.0, 16, { h: 1 }),
+      t("Başlık 2", "YENİ YÜZÜ", "NEW FACE", "Black", 118, -30, "rise", 0.18, 0.9, 24, { h: 1 }),
+      { k: "r", n: "Çizgi", len: 150, th: 5, c: "acc", a: "wipe", dl: 0.6, du: 0.9, g: 0 }] },
+    { id: "cb_sign", tr: "İmzalı Başlık", en: "Signed Title", al: "c", D: 5.5, items: [
+      t("Başlık 1", "Birlikte", "Built", "Bold", 128, -35, "rise", 0, 0.9, -14, { h: 1 }),
+      t("Başlık 2", "üretiyoruz", "together", "Bold", 128, -35, "rise", 0.12, 0.9, 2, { h: 1 }),
+      t("El Yazısı", "sevgiyle", "with love", "Sacramento", 120, 0, "write", 0.7, 1.0, 0, { c: "acc", dx: 150, rt: -6 })] }
+  ];
+  K.typo.bgs = [
+    { id: "tb_rows", k: "rows", tr: "Kayan Satırlar", en: "Running Rows", tx: "HAREKET", te: "MOTION", w: "Anton", fs: 170, lh: 1.02, c1: "#F56F49", c2: "#F56F49", bg: "#E4502A", ang: -8, spd: 90 },
+    { id: "tb_wall", k: "wall", tr: "Kontur Duvarı", en: "Outline Wall", tx: "ŞEHİR", te: "CITY", w: "Anton", fs: 210, lh: 1.02, st: 2.5, c1: "#4A5552", c2: "#ACDB3C", bg: "#0F1212", ang: 0, spd: 36 },
+    { id: "tb_giant", k: "giant", tr: "Dev Harf", en: "Giant Letter", tx: "&", te: "&", w: "Gloock", fs: 1500, lh: 1, st: 3, c1: "#3549F5", c2: "#7C89FF", bg: "#2334DC", ang: -8, spd: 100 },
+    { id: "tb_wave", k: "wave", tr: "Esneyen Dalga", en: "Stretch Wave", tx: "DALGA", te: "WAVES", w: "Anton", fs: 200, lh: 1, n: 7, c1: "#F1EDE2", c2: "#ACDB3C", bg: "#101212", ang: 0, spd: 100 },
+    { id: "tb_ring", k: "ring", tr: "Dönen Halkalar", en: "Spinning Rings", tx: "birlikte daha güçlü", te: "stronger together", w: "SerifIt", fs: 92, lh: 1, n: 5, c1: "#C9BCA4", c2: "#D8472B", bg: "#EDE6D8", ang: 0, spd: 8 }
+  ];
+  const L = K.text;
+  K.typo.combo.forEach((s) => L.push({ sec: "combo", id: s.id, tr: s.tr, en: s.en, typo: true, aeOnly: true, isNew: true }));
+  K.typo.bgs.forEach((s) => L.push({ sec: "tbg", id: s.id, tr: s.tr, en: s.en, typo: true, tbg: true, aeOnly: true, isNew: true }));
+})();
 // ---- prmgt: Premiere düzenlenebilir şablonları (js/prmgt.js) ----
 // "Premiere şablonlarını hazırla" yazı / şekil / sayaç öğelerinin hepsini dolaşır; başka bir türün (ör. yeni tipografi
 // setleri ayrı bir kategoriyse) öğelerinin de şablonu üretilsin isteniyorsa tür adı buraya eklenir (AE.MOD[tür] gerekir).

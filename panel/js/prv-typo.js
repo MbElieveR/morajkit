@@ -69,8 +69,9 @@
   const hex = (v, d) => { const m = HEX.exec(String(v || "").trim()); return m ? "#" + m[1].toUpperCase() : d; };
 
   // ---------------- Tanım -> çözülmüş set (payload P.typo) ----------------
-  const setOf = (id) => ((K().typo || {}).sets || []).find((s) => s.id === id) || null;
-  const isTypo = (id) => !!setOf(id);
+  const setOf = (id) => { const T = K().typo || {}; return (T.sets || []).concat(T.combo || []).find((s) => s.id === id) || null; };
+  const TB = () => root.FluxTbg, isTbg = (id) => !!(TB() && TB().is(id)); // v6.3 tipografik arka planlar (js/prv-typobg.js)
+  const isTypo = (id) => !!setOf(id) || isTbg(id);
   // Şablon yazısı (Yazı sekmesindeki alan) başlık satırlarına: "|" satır böler; tek parça uzunsa iki dengeli satıra bölünür
   function tplLines(tpl, nH) {
     let parts = String(tpl || "").split("|").map((x) => x.trim()).filter(Boolean);
@@ -106,6 +107,8 @@
         if (r.k === "t") {
           const w = W[it.w] || W.Bold || [700, "ZTHakimi-Bold"];
           Object.assign(r, { x: it._x !== undefined ? it._x : (en ? it.en : it.tr), wn: it.w, w: w[0], ps: w[1], fam: w[2] || "", fs: +it.fs, trk: +(it.trk || 0), ac: +(it.ac || 0) });
+          ["rw", "rg", "dx", "rt", "z", "st"].forEach((q) => { if (it[q]) r[q] = +it[q]; }); // v6.3 font birleşimleri
+          if (w[3]) r.mx = w[3]; if (w[4]) { r.alt = w[4][0]; r.fam2 = w[4][1]; } if (w[5]) r.itl = 1;
         } else Object.assign(r, { len: +(it.len || 0), full: +(it.full || 0), th: +(it.th || 2) });
         return r;
       }),
@@ -125,6 +128,8 @@
     const pout = mode === "in" ? 1 : 1 - ei((t - (T - outLen(S) + idx * C.OST * S.sp)) / (C.ODU * S.sp));
     return [pin, pout];
   }
+  const ss = (u) => { u = cl(u); return u * u * (3 - 2 * u); };
+  const M = (it, i) => (it.mx ? it.mx[i] : [C.ASC, C.DSC, C.MT, C.MB][i]);
   // Öğe durumu: dy (fs oranı, + aşağı), op (0..1), trk (ek harf aralığı, 1/1000 em), sx (çizgi ölçeği)
   function state(S, idx, t, T, mode) {
     const it = S.items[idx], q = phase(S, it.dl, it.du, idx, t, T, mode), pin = q[0], pout = q[1];
@@ -134,6 +139,8 @@
       case "track": r.trk = C.TRK_I * (1 - pin) + C.TRK_O * (1 - pout); r.op = pin * pout; break;
       case "fade": r.dy = C.FADE * (1 - pin) - C.FADE * (1 - pout); r.op = pin * pout; break;
       case "chars": r.dy = -C.UP_O * (1 - pout); r.op = pout; break; // giriş harf harf (charIn)
+      case "write": r.pin = mode === "out" ? 1 : ss((t - it.dl * S.sp) / (it.du * S.sp)); r.op = pout; break; // soldan yazılma
+      case "pop": r.sc = 1 + 0.45 * (1 - pin); r.op = cl(pin * 3) * pout; break;
       case "wipe": r.sx = pin * pout; r.op = 1; break;
       default: r.dy = C.UP_I * (1 - pin) - C.UP_O * (1 - pout); r.op = pin * pout;
     }
@@ -159,8 +166,8 @@
     MC = c.getContext("2d");
     return MC;
   }
-  const famOf = (it, base) => (it.fv ? CX.font(it.fv, base, it.w).fam : (it.fam ? `"${it.fam}", ` : "") + base);
-  const fontOf = (it, fs, base) => (it.fv ? CX.css(CX.font(it.fv, base, it.w), fs) : `${it.w} ${fs.toFixed(2)}px ${famOf(it, base)}`);
+  const famOf = (it, base) => (it.fv ? CX.font(it.fv, base, it.w).fam : (it.fam ? `"${it.fam}", ` : "") + (it.fam2 ? `"${it.fam2}", ` : "") + base);
+  const fontOf = (it, fs, base) => (it.fv ? CX.css(CX.font(it.fv, base, it.w), fs) : `${it.itl ? "italic " : ""}${it.w} ${fs.toFixed(2)}px ${famOf(it, base)}`);
   function layout(S, o) {
     const k = Math.min(o.W, o.H) / 1080 * 1.6, base = o.font || '"Hakimi", "Segoe UI", system-ui, sans-serif';
     let ready = "";
@@ -178,13 +185,20 @@
       // v5.5 prcust: harfin ait olduğu kelime (vurgulu kelime eşleşmesi için, noktalama hariç, küçük harf)
       const words = String(it.x || "").split(/\s+/).filter(Boolean).map((w) => w.replace(PUNCT, "").toLocaleLowerCase("tr"));
       const adv = m.measureText(pre).width, trk = it.trk / 1000 * fs, w = adv + Math.max(0, cs.length - 1) * trk;
-      L.items.push({ font, fs, cs, xs, wd, adv, w, up: fs * C.ASC, dn: fs * C.DSC, words });
-      L.mw = Math.max(L.mw, w);
+      L.items.push({ font, fs, cs, xs, wd, adv, w, up: fs * M(it, 0), dn: fs * M(it, 1), words });
     });
-    // Dikey yığın (ortalanmış)
-    let y = L.items.length ? L.items[0].up : 0;
-    L.items.forEach((q, i) => { if (i) y += L.items[i - 1].dn + S.items[i - 1].g * k + q.up; q.y = y; });
-    const tot = L.items.length ? y + L.items[L.items.length - 1].dn : 0;
+    // Satırlar: rw 1 olan öğe öncekiyle aynı satırda (v6.3). Dikey yığın ortalanır.
+    const n = S.items.length; let y = 0, pd = 0, pg = 0, j = 0;
+    while (j < n) {
+      let e = j, U = 0, D = 0, w = 0; while (e + 1 < n && S.items[e + 1].rw) e++;
+      for (let q = j; q <= e; q++) { U = Math.max(U, L.items[q].up); D = Math.max(D, L.items[q].dn); w += (L.items[q].w || 0) + (q < e ? (S.items[q].rg || 0) * k : 0); }
+      y += (j ? pd + pg : 0) + U;
+      let x = -w / 2;
+      for (let q = j; q <= e; q++) { const I = L.items[q]; I.y = y; I.xl = x - (-w / 2); I.xc = x + (I.w || 0) / 2; x += (I.w || 0) + (S.items[q].rg || 0) * k; }
+      if (S.items[j].k === "t") L.mw = Math.max(L.mw, w);
+      pd = D; pg = S.items[e].g * k; j = e + 1;
+    }
+    const tot = n ? y + pd : 0;
     L.items.forEach((q) => { q.y -= tot / 2; });
     L.tot = tot;
     L.mw = Math.max(L.mw, 1);
@@ -196,6 +210,27 @@
   }
 
   // ---------------- Çizim ----------------
+  // Tek parça yazı (bitişik el yazısı / kontur). "write": yumuşak kenarlı maske soldan sağa açılır (AE: FLUX Yazma maskesi)
+  let WC = null;
+  function whole(g, it, q, st, x0, by, k) {
+    const paint1 = (c, x, y) => {
+      c.font = q.font; c.textBaseline = "alphabetic"; c.textAlign = "left";
+      try { c.letterSpacing = (it.trk / 1000 * q.fs).toFixed(2) + "px"; } catch (e) { }
+      if (it.st) { c.strokeStyle = it.c; c.lineWidth = it.st * k; c.lineJoin = "round"; c.strokeText(it.x, x, y); } else { c.fillStyle = it.c; c.fillText(it.x, x, y); }
+      try { c.letterSpacing = "0px"; } catch (e) { }
+    };
+    g.globalAlpha = Math.min(1, st.op);
+    if (it.a !== "write" || st.pin >= 0.999) { paint1(g, x0, by); g.globalAlpha = 1; return; }
+    if (st.pin <= 0.001) { g.globalAlpha = 1; return; }
+    const pad = 0.6 * q.fs, w = q.w + 2 * pad, h = 2.6 * q.fs, m = g.getTransform ? g.getTransform() : null, z = m ? Math.min(2, Math.max(0.2, Math.sqrt(m.a * m.a + m.b * m.b))) : 1;
+    WC = WC || document.createElement("canvas"); WC.width = Math.max(2, Math.ceil(w * z)); WC.height = Math.max(2, Math.ceil(h * z));
+    const c = WC.getContext("2d"); c.setTransform(z, 0, 0, z, 0, 0); c.clearRect(0, 0, w, h);
+    paint1(c, pad, 1.6 * q.fs);
+    const f = 0.5 * q.fs, X = (w + f) * st.pin, gr = c.createLinearGradient(X - f, 0, X, 0);
+    gr.addColorStop(0, "#000"); gr.addColorStop(1, "rgba(0,0,0,0)");
+    c.globalCompositeOperation = "destination-in"; c.fillStyle = gr; c.fillRect(0, 0, w, h); c.globalCompositeOperation = "source-over";
+    g.drawImage(WC, x0 - pad, by - 1.6 * q.fs, w, h); g.globalAlpha = 1;
+  }
   function drawSet(g, S, t, o, mode, zoom) {
     const L = layout(S, o), k = L.k, T = o.dur;
     let fit = Math.min(1, C.FIT * o.W / (L.mw + (S.bar ? (S.bar.gap + S.bar.th) * k * 2 : 0)), 0.9 * o.H / Math.max(1, L.tot)); // v5.18: 1.6 kat (şablonlarla aynı)
@@ -207,8 +242,8 @@
       const s = barState(S, t, T, mode), b = S.bar, x = L.xl - (b.gap + b.th) * k;
       if (s > 0.001) { g.fillStyle = b.c; g.fillRect(x, -L.tot / 2, b.th * k, L.tot * s); }
     }
-    S.items.forEach((it, i) => {
-      const q = L.items[i], st = state(S, i, t, T, mode);
+    S.items.map((it, i) => i).sort((a, b) => ((S.items[a].z || 0) - (S.items[b].z || 0)) || a - b).forEach((i) => {
+      const it = S.items[i], q = L.items[i], st = state(S, i, t, T, mode);
       if (it.k === "r") {
         if (st.sx <= 0.001 || st.op <= 0.001) return;
         const w = q.len * st.sx, h = it.th * k, x = S.al === "l" ? L.xl : -w / 2;
@@ -217,9 +252,11 @@
       }
       if (st.op <= 0.001 || !q.cs.length) return;
       const ext = st.trk / 1000 * q.fs, trk = it.trk / 1000 * q.fs + ext, w = q.adv + Math.max(0, q.cs.length - 1) * trk;
-      const x0 = S.al === "l" ? L.xl : -w / 2, by = q.y + st.dy * q.fs;
+      const dx = (it.dx || 0) * k, x0 = (S.al === "l" ? L.xl + q.xl : q.xc - w / 2) + dx, by = q.y + st.dy * q.fs;
       g.save();
-      if (it.a === "rise") { g.beginPath(); g.rect(-o.W * 4, q.y - C.MT * q.fs, o.W * 8, (C.MT + C.MB) * q.fs); g.clip(); }
+      if (it.rt || st.sc) { const ax = (S.al === "l" ? L.xl + q.xl : q.xc) + dx; g.translate(ax, q.y); if (it.rt) g.rotate(it.rt * Math.PI / 180); if (st.sc) g.scale(st.sc, st.sc); g.translate(-ax, -q.y); }
+      if (it.a === "rise") { g.beginPath(); g.rect(-o.W * 4, q.y - M(it, 2) * q.fs, o.W * 8, (M(it, 2) + M(it, 3)) * q.fs); g.clip(); }
+      if (it.a === "write" || it.st) { whole(g, it, q, st, x0, by, k); g.restore(); return; }
       g.font = q.font; g.textBaseline = "alphabetic"; g.textAlign = "left";
       q.cs.forEach((c, ci) => {
         if (/\s/.test(c)) return;
@@ -248,8 +285,10 @@
     if (fontsP) return fontsP;
     if (!root.document || !document.fonts || typeof FontFace === "undefined") return (fontsP = Promise.resolve(0));
     base = base || fontBase;
-    fontsP = Promise.all(LIC.map((f) => new FontFace(f[0], `url("${base}${f[2]}.woff2") format("woff2")`, { weight: f[1] }).load()
-      .then((ff) => { document.fonts.add(ff); return 1; }).catch(() => 0)))
+    const F = (K().typo || {}).files || {};
+    const oflP = Promise.all(Object.keys(F).map((fam) => new FontFace(fam, `url("${base}desktop/${F[fam]}.ttf")`, { weight: "1 1000" }).load().then((ff) => { document.fonts.add(ff); }).catch(() => 0)));
+    fontsP = oflP.then(() => Promise.all(LIC.map((f) => new FontFace(f[0], `url("${base}${f[2]}.woff2") format("woff2")`, { weight: f[1] }).load()
+      .then((ff) => { document.fonts.add(ff); return 1; }).catch(() => 0))))
       .then((r) => { layout.c = null; return r.reduce((a, b) => a + b, 0); });
     return fontsP;
   }
@@ -264,6 +303,7 @@
   // kalınlığı; vurgu rengi + kelimesi; hizalama). AE payload'ı (P.typo) değişmez: yalnız Premiere klibi / önizleme.
   const normW = (w) => String(w || "").replace(PUNCT, "").toLocaleLowerCase("tr");
   function applyCx(S0, P) {
+    if (S0 && S0.tbg) return TB().applyCx(S0, P);
     if (!P || !P.cx || typeof P.cx !== "object") return S0;
     const S = JSON.parse(JSON.stringify(S0)), acc = CX.col(P, "acc", S.acc);
     S.items.forEach((it, i) => {
@@ -271,7 +311,7 @@
       if (it.k === "t") {
         it.x = String(CX.get(P, "t" + i, it.x));
         const fv = String(CX.get(P, "f" + i, "") || "");
-        if (fv && fv !== it.ps) { it.fv = fv; it.w = CX.font(fv, "", it.w).w; }
+        if (fv && fv !== it.ps) { it.fv = fv; delete it.alt; delete it.mx; delete it.itl; it.w = CX.font(fv, "", it.w).w; }
         it.fs = CX.num(P, "s" + i, it.fs, 4, 900); it.trk = CX.num(P, "k" + i, it.trk, -300, 3000);
         it.c = CX.col(P, "c" + i, it.c);
         it.o = CX.num(P, "o" + i, Math.round(it.o * 100), 0, 100) / 100;
@@ -288,6 +328,7 @@
   }
   function def(id, P) {
     P = P || {};
+    if (isTbg(id)) return TB().def(id, P);
     const S0 = P.typo && P.typo.items ? P.typo : resolve(id, { lang: P.lang });
     if (!S0) return null;
     const S = applyCx(S0, P), mode = CX.mode(P, P.mode);
@@ -295,9 +336,10 @@
   }
   // Satır / grup adlarının İngilizcesi (presets.js n alanı Türkçe katman adı)
   const NEN = { "Üst Satır": "Top line", "Başlık 1": "Title 1", "Başlık 2": "Title 2", "Etiket": "Label", "Açıklama": "Description", "Sayı": "Number", "Birim": "Unit",
-    "Alt Satır": "Bottom line", "Çizgi": "Line", "Çizgi Üst": "Top rule", "Çizgi Alt": "Bottom rule" };
+    "Alt Satır": "Bottom line", "Çizgi": "Line", "El Yazısı": "Script", "Başlık 3": "Title 3", "Başlık 4": "Title 4", "Çizgi Üst": "Top rule", "Çizgi Alt": "Bottom rule" };
   function params(id, P) {
     P = P || {};
+    if (isTbg(id)) return TB().params(id, P);
     const S = P.typo && P.typo.items ? P.typo : resolve(id, { lang: P.lang });
     if (!S) return null;
     const out = [], W = (K().typo || {}).W || {};
@@ -337,9 +379,10 @@
 
   // ---------------- Panel kartı ----------------
   const PV = { W: 640, H: 360 };
-  const pvDur = (S) => inEnd(S) + 1.1 + outLen(S);
+  const pvDur = (S) => S.tbg ? 8 : inEnd(S) + 1.1 + outLen(S);
   function pvSpec(id) {
     const st = (() => { try { return JSON.parse(localStorage.getItem("moraj.v3") || "{}"); } catch (e) { return {}; } })();
+    if (isTbg(id)) return TB().resolve(id, { lang: st.lang || "tr" });
     return resolve(id, { lang: st.lang || "tr", acc: st.txtAcc, tpl: "", pace: { ld: 0.95 } });
   }
   function paint(cv, S, t, dur) {
@@ -351,13 +394,14 @@
     const g = cv.getContext("2d");
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
     const fam = (() => { try { return getComputedStyle(document.documentElement).getPropertyValue("--fp").trim(); } catch (e) { return ""; } })();
+    if (S.tbg) { TB().draw(g, S, t, { W: cv.width, H: cv.height, font: fam || undefined, zoom: 1.25 }); return; }
     drawSet(g, S, t, { W: cv.width, H: cv.height, fps: 30, dur, font: fam || undefined }, "both", 1.7);
   }
   const live = new WeakMap();
   function still(pv) {
     const cv = pv.querySelector("canvas"), S = pvSpec(pv.dataset.ty);
     if (!cv || !S) return;
-    paint(cv, S, inEnd(S) + 0.3, pvDur(S));
+    paint(cv, S, S.tbg ? 3 : inEnd(S) + 0.3, pvDur(S));
   }
   // main.js renderLists sonu: kartlar artık yeniden kurulmaz; görünen durağan kart ölçüsü / rengi değiştiyse tazelenir
   function refresh() {
@@ -401,6 +445,7 @@
   // main.js payload(): AE + Premiere aynı çözülmüş tanımı alır
   function payload(id, S0) {
     S0 = S0 || {};
+    if (isTbg(id)) return TB().resolve(id, { lang: S0.lang, tpl: S0.tpl });
     return resolve(id, { lang: S0.lang, tpl: S0.tpl, acc: S0.txtAcc, ink: "#FFFFFF", pace: S0.pace });
   }
 
