@@ -1,8 +1,8 @@
 {
-  "version": "6.1.0",
-  "ref": "aea6f1330a0b90e6d05134b3b2561c3cffa1f292",
+  "version": "6.1.1",
+  "ref": "d66d043bda52c7c31ba2b47f75e1c60f85463818",
   "notes": {
-    "tr": "Yeni açılış animasyonu: FLUX logosu kategorilerin görünümüne tek tek bürünür, sonra içinden panele girilir. Ana Sayfa'nın üstünde artık kategorileri tanıtan sayfalar var. Yeni yazı efektlerinin adı Dinamik Başlıklar oldu.",
-    "en": "New opening animation: the FLUX logo takes on the look of each category, then you enter the panel through it. The top of the Home page now introduces the categories. The new text effects are now called Dynamic Titles."
+    "tr": "Yeni açılış animasyonu: FLUX logosu kategorilerin görünümüne tek tek bürünür, sonra içinden panele girilir. Ana Sayfa'nın üstünde artık kategorileri tanıtan sayfalar var. Yeni yazı efektlerinin adı Dinamik Başlıklar oldu. Soldaki seçili kategori fare altında da okunur.",
+    "en": "New opening animation: the FLUX logo takes on the look of each category, then you enter the panel through it. The top of the Home page now introduces the categories. The new text effects are now called Dynamic Titles. The selected category stays readable under the mouse."
   }
 }
