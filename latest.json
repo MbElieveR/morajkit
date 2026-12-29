@@ -1,8 +1,8 @@
 {
-  "version": "6.2.0",
-  "ref": "50bd6ca1634d464182b87a5c84e1e616b5fafb85",
+  "version": "6.3.0",
+  "ref": "d71bcb054624a26b7b09ac2ae1125f3ad636d0f0",
   "notes": {
-    "tr": "Yeni Karosel sekmesi (After Effects): etkinlik fotoğraf ve videoların kart kart, sırayla gelir. 8 tarz; dikey, yatay, portre ve kare kart; hız, bekleme, gecikme ve geçiş ayarları.",
-    "en": "New Carousel tab (After Effects): your event photos and videos come up card by card. 8 styles; vertical, landscape, portrait and square cards; speed, hold, delay and transition settings."
+    "tr": "Yazı sekmesinde 10 font birleşimi (kalın + el yazısı, serif + el yazısı, kalın + ince italik) ve 5 hareketli tipografik arka plan (After Effects). Yeni fontlar: Araçlar → Fontlar → Tipografi fontları.",
+    "en": "Text tab: 10 font pairings (bold + script, serif + script, bold + thin italic) and 5 moving typographic backgrounds (After Effects). New fonts: Tools → Fonts → Typography fonts."
   }
 }
