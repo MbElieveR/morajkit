@@ -323,7 +323,7 @@
     document.body.classList.toggle("boxed", S.txtBoxed === "on");
     r.setProperty("--g1", S.bgA); r.setProperty("--g2", S.bgB); r.setProperty("--g3", S.bgC);
     $$("[data-pals] button").forEach((b) => { const c = K.palettes.find((x) => x.id === b.dataset.pal).c; b.classList.toggle("on", c[0] === S.bgA && c[1] === S.bgB && c[2] === S.bgC); });
-    $$(".cpick:not([data-k^='map.']):not([data-k^='cust.']):not([data-k^='pc.'])").forEach((b) => { $("i", b).style.background = S[b.dataset.k]; });
+    $$(".cpick:not([data-k^='map.']):not([data-k^='cust.']):not([data-k^='pc.']):not([data-k^='old.'])").forEach((b) => { $("i", b).style.background = S[b.dataset.k]; });
     r.setProperty("--sa", S.shA); r.setProperty("--sb", S.shB);
     r.setProperty("--sw", { thin: 2, mid: 3, bold: 4.6 }[S.shW] || 3); r.setProperty("--shp", K.shapePace[S.shPace] || 1);
     r.setProperty("--cta", S.ctA); r.setProperty("--cti", S.ctInk); r.setProperty("--fxp", K.shapePace[S.fxPace] || 1);
@@ -989,7 +989,7 @@
     if (!F.length) { body.innerHTML = `<p class="dhelp">${t.custEmpty}</p>`; return; }
     const grp = (k, title, f) => { const L = F.map((x, i) => [x, i]).filter((z) => z[0].k === k || (k === "s" && z[0].k === "b")); return L.length ? `<h4>${title}</h4>` + L.map((z) => f(z[0], z[1])).join("") : ""; };
     body.innerHTML = grp("t", t.custTexts, (x, i) => `<label class="cf"><span>${esc(x.n)}</span><textarea data-ci="${i}" rows="${Math.min(4, String(x.v).split("\n").length)}">${esc(x.v)}</textarea></label>`) +
-      grp("c", t.custColors, (x, i) => `<label class="cf row"><span>${esc(x.n)}</span><input type="color" data-ci="${i}" value="${x.v}"><code>${x.v.toUpperCase()}</code></label>`) +
+      grp("c", t.custColors, (x, i) => `<label class="cf row"><span>${esc(x.n)}</span><button class="cpick cu-cp" type="button" data-k="old.${i}"><i style="background:${x.v}"></i><span></span></button><code>${x.v.toUpperCase()}</code></label>`) +
       grp("s", t.custValues, (x, i) => x.k === "b" ? `<label class="cf row"><span>${esc(x.n)}</span><input type="checkbox" data-ci="${i}" ${x.v ? "checked" : ""}></label>` : `<label class="cf row"><span>${esc(x.n)}</span><input class="inp num" type="number" step="any" data-ci="${i}" value="${x.v}"></label>`);
   }
   function custPush(el) {
@@ -1370,7 +1370,7 @@
     $("#locLabel").placeholder = t.lblTextPh; $("#locSub").placeholder = t.lblSubPh;
     $("#locLabel").value = S.locLabel; $("#locSub").value = S.locSub;
     $("#tplText").placeholder = t.tplPh; $("#tplText").value = S.tpl || "";
-    $$(".cpick:not([data-k^='map.']):not([data-k^='cust.']):not([data-k^='pc.'])").forEach((b) => { $("span", b).textContent = t[b.dataset.lbl]; b.title = t.custom; });
+    $$(".cpick:not([data-k^='map.']):not([data-k^='cust.']):not([data-k^='pc.']):not([data-k^='old.'])").forEach((b) => { $("span", b).textContent = t[b.dataset.lbl]; b.title = t.custom; });
     $("#steps").innerHTML = t.steps.map((s, i) => `<li><em>${i + 1}</em><div><b>${s[0]}</b><p>${s[1]}</p>${i === 0 ? `<button class="btn primary track" id="trackBtn" data-cat="track" data-id="track_camera"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="1.6"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3"/></svg>${t.trackBtn}</button>` : i === 1 ? `<button class="btn track gnd" id="groundBtn" data-cat="loc" data-id="ground"><svg viewBox="0 0 20 20"><path d="M2 14.5 8 11l10 3.5-6 3.5z"/><path d="M8 11V3.5M8 3.5l3 1.6-3 1.6"/></svg>${t.groundBtn}</button>` : ""}</div></li>`).join("");
     $$(".pane").forEach((p) => { p.classList.toggle("on", p.dataset.pane === S.tab); p.classList.toggle("stagger", !!stagger); });
     $$("[data-t]").forEach((el) => { el.textContent = t[el.dataset.t]; });
@@ -1415,7 +1415,8 @@
   const isMapK = (k) => /^map\./.test(k || "") && !!window.FluxMaps;
   const isCustK = (k) => /^cust\./.test(k || "") && !!window.FluxCust; // cust2: Özelleştir renkleri
   const isPcK = (k) => /^pc\./.test(k || "") && !!window.FluxPrCust; // v5.5 prcust: Premiere Özelleştir çekmecesi
-  const colGet = (k) => String((isPcK(k) ? window.FluxPrCust.getCol(k) : isCustK(k) ? window.FluxCust.getCol(k) : isMapK(k) ? window.FluxMaps.getCol(k.slice(4)) : k === "pal.cur" ? S.palCur || "#ACDB3C" : S[k]) || "#000000");
+  const isOldK = (k) => /^old\./.test(k || ''), oldF = (k) => (custData && custData.f[+k.slice(4)]) || {}; // eski düz Özelleştir listesi
+  const colGet = (k) => String((isOldK(k) ? oldF(k).v : isPcK(k) ? window.FluxPrCust.getCol(k) : isCustK(k) ? window.FluxCust.getCol(k) : isMapK(k) ? window.FluxMaps.getCol(k.slice(4)) : k === "pal.cur" ? S.palCur || "#ACDB3C" : S[k]) || "#000000");
   function openPop(btn) {
     const pop = $("#cpop"); if (!pop.hidden) popClose(); popK = btn.dataset.k;
     const cur = colGet(popK), z = parseFloat(document.body.style.zoom) || 1, VW = window.innerWidth / z, VH = window.innerHeight / z;
@@ -1431,6 +1432,7 @@
   let locT = 0;
   const setCol = (c) => {
     if (!/^#[0-9a-fA-F]{6}$/.test(c)) return;
+    if (isOldK(popK)) { const b = $(`.cpick[data-k="${popK}"]`); if (b) { $("i", b).style.background = c; b.parentNode.querySelector("code").textContent = c.toUpperCase(); custPush({ dataset: { ci: popK.slice(4) }, value: c, parentNode: b.parentNode }); } return; }
     if (isPcK(popK)) { window.FluxPrCust.setCol(popK, c.toUpperCase()); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === colGet(popK))); return; }
     if (isCustK(popK)) { window.FluxCust.setCol(popK, c.toUpperCase()); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === colGet(popK))); return; }
     if (isMapK(popK)) { window.FluxMaps.setCol(popK.slice(4), c.toUpperCase()); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === colGet(popK))); return; }
