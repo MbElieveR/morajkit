@@ -130,7 +130,7 @@
   $("#ctaBtn").addEventListener("click", (e) => { if (!SWT.guest) return; e.stopImmediatePropagation(); SWT.launch(SWT.app).then((x) => { if (x !== "1") H.status(T().u6.launchNo(SWT.name(SWT.app)), "warn"); }); }, true);
 
   // ---------------- Kategori şeridi: seçim bıçağı uzayarak kayar, ikonlar fareye göre büyür ----------------
-  let inkY = null; const nav = $("#nav"), ink = document.createElement("i"), gl = document.createElement("i"); ink.className = "u6ink"; gl.className = "u6gl"; nav.insertBefore(gl, nav.firstChild); nav.insertBefore(ink, nav.firstChild);
+  let inkY = null; const nav = $("#nav"), ink = document.createElement("i"), gl = document.createElement("i"); ink.className = "u6ink"; gl.className = "u6gl"; nav.insertBefore(ink, nav.firstChild); nav.insertBefore(gl, nav.firstChild); // yeşil şerit gri vurgunun üstünde
   const railTab = () => (S.tab === "subs" ? "tools" : S.tab);
   function moveInk(anim) {
     const b = $('.nv[data-tab="' + railTab() + '"]'); $$(".nv", nav).forEach((n) => n.classList.toggle("rail", n === b));

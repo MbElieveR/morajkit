@@ -50,5 +50,5 @@ window.FluxIntro = (function () {
       var g = c.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); if (t >= HOLD) box.style.background = "none"; draw(g, w, h, t, light); requestAnimationFrame(fr);
     })();
   }
-  return { play: play, draw: draw, HOLD: HOLD, END: END };
+  return { play: play, draw: draw, line: line, HOLD: HOLD, END: END };
 })();
