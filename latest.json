@@ -1,8 +1,8 @@
 {
-  "version": "6.1.1",
-  "ref": "d66d043bda52c7c31ba2b47f75e1c60f85463818",
+  "version": "6.1.2",
+  "ref": "3ee5d54d5408e26d15366f4daf9e06b40c5203e2",
   "notes": {
-    "tr": "Yeni açılış animasyonu: FLUX logosu kategorilerin görünümüne tek tek bürünür, sonra içinden panele girilir. Ana Sayfa'nın üstünde artık kategorileri tanıtan sayfalar var. Yeni yazı efektlerinin adı Dinamik Başlıklar oldu. Soldaki seçili kategori fare altında da okunur.",
-    "en": "New opening animation: the FLUX logo takes on the look of each category, then you enter the panel through it. The top of the Home page now introduces the categories. The new text effects are now called Dynamic Titles. The selected category stays readable under the mouse."
+    "tr": "Panel daha akıcı: kategori geçişleri hızlandı, Mac Retina ekranda önizlemeler hafifledi, yavaş bilgisayarda panel kendini ayarlar. Renk seçici düzeldi: ton çubuğu siyah, beyaz ve gri renkte de çalışır, sürüklerken pencere kapanmaz.",
+    "en": "Smoother panel: faster category switching, lighter previews on Mac Retina displays, and the panel adapts to slower computers. Colour picker fixed: the hue bar now works from black, white and grey, and dragging no longer closes the window."
   }
 }
