@@ -1,8 +1,8 @@
 {
-  "version": "6.0.0",
-  "ref": "7da555d141892e15a86758a03f7dcd71f21abec0",
+  "version": "6.1.0",
+  "ref": "aea6f1330a0b90e6d05134b3b2561c3cffa1f292",
   "notes": {
-    "tr": "Yepyeni arayüz: Ana Sayfa, Varlıklar, Araçlar ve Favoriler sekmeleri, büyük canlı önizleme, koyu ve açık tema. After Effects'te öğenin bütün ayarlarını eklemeden önce panelde değiştir. Kendi renk paletini oluştur. Ae / Pr düğmesiyle iki kütüphaneye de bak. 8 yeni yazı efekti: Bıçak serisi.",
-    "en": "All-new interface: Home, Assets, Tools and Favorites tabs, a large live preview, dark and light themes. In After Effects, change every setting of an item in the panel before adding it. Build your own color palette. Use the Ae / Pr switch to browse both libraries. 8 new text effects: the Blade series."
+    "tr": "Yeni açılış animasyonu: FLUX logosu kategorilerin görünümüne tek tek bürünür, sonra içinden panele girilir. Ana Sayfa'nın üstünde artık kategorileri tanıtan sayfalar var. Yeni yazı efektlerinin adı Dinamik Başlıklar oldu.",
+    "en": "New opening animation: the FLUX logo takes on the look of each category, then you enter the panel through it. The top of the Home page now introduces the categories. The new text effects are now called Dynamic Titles."
   }
 }
