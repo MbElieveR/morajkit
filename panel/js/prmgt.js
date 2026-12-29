@@ -36,7 +36,7 @@
   const items = (cat) => (K()[cat] || []).filter((p) => p && p.id && (!p.noMgt || rigOK(p)) && (cat !== "loc" || !!(st && st.info && Array.isArray(st.info.loc) && st.info.loc.indexOf(p.id) >= 0)));
   // v5.9 mgtpack2: W / H yoksa boyuttan bağımsız anahtar <tür>_<kimlik>; eski boyutlu anahtar yalnız geriye uyum
   const key = (cat, id, W, Hh) => (String(cat) + "_" + String(id) + (+W > 0 && +Hh > 0 ? "_" + Math.round(W) + "x" + Math.round(Hh) : "")).replace(/[^A-Za-z0-9_\-]/g, "_");
-  const MODS = ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps", "typo", "band"];
+  const MODS = ["counter", "fx", "overlay", "device", "carousel", "organize", "expr", "keys", "maps", "typo", "band"];
   const PK = "flux.mgt";
   const pref = Object.assign({ miss: "clip" }, (() => { try { return JSON.parse(localStorage.getItem(PK) || "{}"); } catch (e) { return {}; } })());
   // v5.5 prcust: şablon yoksa varsayılan Hazır klip (iç içe sekans güvenilir değildi); eski kayıt bir kez taşınır, sonra kullanıcı seçimi kalır

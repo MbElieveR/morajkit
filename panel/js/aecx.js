@@ -17,7 +17,7 @@
   const NAME = { "hız (kare/sn)": "hız", "rec yazısı": "rec", "zaman kodu": "zaman kodu" };
   // After Effects'te karşılığı olmayanlar
   const HIDE = {
-    text: ["_"], shape: ["mode", "rip"], counter: ["mode", "spd"], bg: ["spd", "gren", "fill", "tc"], overlay: ["blend", "how", "fill"], band: ["dur", "snap"]
+    text: ["_"], shape: ["mode", "rip"], counter: ["mode", "spd"], bg: ["spd", "gren", "fill", "tc"], overlay: ["blend", "how", "fill"], band: ["dur", "snap"], carousel: ["_"]
   };
   const LOCSUB = (id) => { const p = ((window.MORAJ || {}).loc || []).find((x) => x.id === id); return p ? p.sec : ""; };
 
@@ -83,6 +83,7 @@
     } else if (cat === "bg") { ["c1", "c2", "c3"].forEach((k) => { if (c[k]) Q[k] = c[k]; }); }
     else if (cat === "loc") { Q = view(P); if (has(P, "size")) Q.size = (+P.size || 1) * c.size / 100; }
     else if (cat === "fx") Q = view(P);
+    else if (cat === "carousel") Q.car = Object.assign({}, P.car, c);
     delete Q.cx; return Q;
   }
 
@@ -90,7 +91,7 @@
   const low = (s) => String(s || "").toLocaleLowerCase("tr").replace(/\s+/g, " ").trim();
   // -> [{ k, find(f, g), v }]; find: read2 alanı eşleşiyor mu
   function want(P) {
-    if (!P || !P.cx) return []; const c = P.cx, cat = P.cat, out = [];
+    if (!P || !P.cx || P.cat === "carousel") return []; const c = P.cx, cat = P.cat, out = [];
     const E = (k, nm, v) => { if (has(P, k)) out.push({ k, v: v === undefined ? c[k] : v, find: (f) => /^E:/.test(f.id) && low(f.r) === low(nm) }); };
     const T = (k, a, n, v, all) => { if (has(P, k)) out.push({ k, all, v: v === undefined ? c[k] : v, find: (f, g) => new RegExp("^T:\\d+:" + a + (n ? ":" + n : "(:\\d+)?") + "$").test(f.id) && g.ty === "text" }); };
     const V = (k, layer, a, v) => { if (has(P, k)) out.push({ k, v: v === undefined ? c[k] : v, find: (f, g) => /^V:/.test(f.id) && f.id.slice(-2) === ":" + a && low(g.n).indexOf(layer) >= 0 }); };

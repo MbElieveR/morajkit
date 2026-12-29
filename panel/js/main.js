@@ -12,15 +12,15 @@
     bgA: "#ACDB3C", bgB: "#3F5A12", bgC: "#0B0D0D", lookPace: "medium", uiScale: "m", txtBoxed: "off", txtBox: "#111212", txtAcc: "#ACDB3C", tpl: "", transSfx: "on",
     shA: "#ACDB3C", shB: "#FFFFFF", shW: "mid", shPace: "medium", shLabel: "", shPack: "pre", favs: [],
     txtPack: "pre", ctA: "#ACDB3C", ctInk: "#FFFFFF", ctTo: "", ctDur: "2", ctLabel: "", fxCol: "auto", fxA: "#7FD8FF", fxB: "#FFFFFF", fxSize: "m", fxPace: "medium",
-    elSize: "m", elFlip: "off", elLoop: "off", ovAmt: "mid", ovBlend: "auto", ovFps: "12", dvColor: "night", dvPace: "med", dvSize: "m", clickMode: "sel", seen: [], prTextMode: "clip" };
-  const TABS = ["start", "home", "lib", "tools", "fav", "text", "band", "subs", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "bg", "look", "sfx", "maps"];
+    elSize: "m", elFlip: "off", elLoop: "off", ovAmt: "mid", ovBlend: "auto", ovFps: "12", dvColor: "night", dvPace: "med", dvSize: "m", crFmt: "four", crPace: "med", crBg: "none", clickMode: "sel", seen: [], prTextMode: "clip" };
+  const TABS = ["start", "home", "lib", "tools", "fav", "text", "band", "subs", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "carousel", "bg", "look", "sfx", "maps"];
   const PR0 = (() => { try { return JSON.parse(cep.getHostEnvironment()).appName === "PPRO"; } catch (e) { return false; } })(); // v5.5 prcust: Cihazlar yalnız AE
-  const MODS = ["text", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "bg", "look", "sfx"].filter((m) => ((m !== "overlay" && m !== "device") || (window.MORAJ && window.MORAJ[m])) && !(m === "device" && PR0));
+  const MODS = ["text", "camera", "trans", "loc", "shape", "counter", "fx", "el", "overlay", "device", "carousel", "bg", "look", "sfx"].filter((m) => ((m !== "overlay" && m !== "device" && m !== "carousel") || (window.MORAJ && window.MORAJ[m])) && !((m === "device" || m === "carousel") && PR0));
   const SFX = window.MORAJ_SFX || [];
   let S = Object.assign({}, DEF);
   try { Object.assign(S, JSON.parse(localStorage.getItem("moraj.v3") || "{}")); } catch (e) { }
   if (TABS.indexOf(S.tab) < 0) S.tab = "start";
-  if (S.tab === "device" && PR0) S.tab = "start";
+  if ((S.tab === "device" || S.tab === "carousel") && PR0) S.tab = "start";
   if (S.tab === "subs" && !PR0) S.tab = "start"; // v5.11: Otomatik altyazı yalnız Premiere
   if (S.tab === "maps" && /PPRO/.test((() => { try { return JSON.parse(cep.getHostEnvironment()).appName; } catch (e) { return ""; } })())) S.tab = "start"; // Haritalar yalnız AE
   // v4.1: stüdyo yerleşimi Keşfet ile açılır
@@ -78,7 +78,7 @@
     if (modsOK) return;
     // Yüklenemeyen modül sessizce yutulmaz: hata FluxHost.modErr'e yazılır, bir sonraki çağrıda yeniden denenir
     const err = {};
-    for (const m of ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps", "typo", "mogrt", "band"]) {
+    for (const m of ["counter", "fx", "overlay", "device", "carousel", "organize", "expr", "keys", "maps", "typo", "mogrt", "band"]) {
       const r = String(await evalScript(loadSrc(extPath() + "/jsx/" + m + ".jsx")) || "");
       if (r !== "1") err[m] = r.replace(/^0\|/, "");
     }
@@ -279,6 +279,7 @@
     dvColor: [["night", "dvNight"], ["silver", "dvSilver"], ["white", "dvWhite"]],
     dvPace: [["slow", "dvSlow"], ["med", "dvMed"], ["fast", "dvFast"]],
     dvSize: [["s", "sizeS"], ["m", "sizeM"], ["l", "sizeL"]],
+    crFmt: [["port", "crPort"], ["land", "crLand"], ["four", "crFour"], ["sq", "crSq"]], crPace: [["slow", "dvSlow"], ["med", "dvMed"], ["fast", "dvFast"]], crBg: [["none", "crBgNo"], ["blur", "crBgBlur"]],
     prLocIn: [["none", "plNone"], ["fade", "plFade"], ["rise", "plRise"], ["pop", "plPop"]], prLocDur: [["3", "d3"], ["5", "d5"], ["8", "d8"]],
     prLocOut: [["on", "plOutOn"], ["off", "plOutOff"]], prLocSize: [["s", "sizeS"], ["m", "sizeM"], ["l", "sizeL"]],
     prClipDur: [["auto", "pcAuto"], ["3", "d3"], ["5", "d5"], ["8", "d8"], ["10", "d10"]], // v4.9
@@ -373,6 +374,7 @@
     if (cat === "fx") return Math.round(2300 * (K.shapePace[S.fxPace] || 1)) + 400;
     if (cat === "band") return 999999; // v5.5 Reklam bandı: kart sürekli kayar (js/prv-band.js)
     if (cat === "device") return 3400;
+    if (cat === "carousel") return 999999; // kart kanvasta akar (js/prv-carousel.js)
     return 2600;
   }
   function card(cat, p) {
@@ -394,6 +396,7 @@
     if (cat === "fx") pv = fxPV(p);
     if (cat === "el") pv = elPV(p);
     if (cat === "band") pv = window.FluxBand ? window.FluxBand.pvHTML(p) : `<div class="pv band"></div>`; // v5.5 Reklam bandı
+    if (cat === "carousel") pv = window.FluxCarousel ? window.FluxCarousel.pvHTML(p) : `<div class="pv"></div>`;
     if (cat === "device") pv = window.dvPV ? window.dvPV(p) : `<div class="pv dvc"></div>`;
     if (cat === "overlay") pv = (window.ovInner ? `<div class="pv ovl" data-id="${p.id}">${window.ovInner(p.id)}</div>` : `<div class="pv ovl gen"></div>`);
     const tags = [];
@@ -595,6 +598,7 @@
     cardN = 0; put("[data-list=fx]", ["energy", "fire", "air"].map((s) => section(t.secs["fx_" + s], by(K.fx, s).map((p) => card("fx", p)).join(""))).join(""));
     cardN = 0; put("[data-list=el]", ["fire", "energy", "smoke", "fun"].map((s) => section(t.secs["el_" + s], by(K.el || [], s).map((p) => card("el", p)).join(""))).join(""));
     if (K.overlay) { cardN = 0; put("[data-list=overlay]", ["film", "frame", "light", "grunge", "digital"].map((s) => section(t.secs["ov_" + s] || s, by(K.overlay, s).map((p) => card("overlay", p)).join(""))).join("")); }
+    if (K.carousel && !isPR) { cardN = 0; put("[data-list=carousel]", ["one", "many"].map((s) => section(t.secs["cr_" + s] || s, by(K.carousel, s).map((p) => card("carousel", p)).join(""))).join("")); }
     if (K.device && !isPR) { cardN = 0; put("[data-list=device]", ["phone", "tablet", "laptop", "combo"].map((s) => section(t.secs["dv_" + s] || s, by(K.device, s).map((p) => card("device", p)).join(""))).join("")); }
     cardN = 0; put("[data-list=shape]", ["arrow", "mark", "ui", "burst"].map((s) => section(t.secs["sh_" + s], by(K.shape, s).map((p) => card("shape", p)).join(""))).join(""));
     // Favoriler + öne çıkanlar + genel arama (Keşfet'te yazınca tüm kütüphane)
@@ -605,7 +609,7 @@
     // Genel arama listesi bütün kartların ikinci kopyasıdır: yalnız arama sayfası açılınca kurulur
     if (S.tab === "lib") { cardN = 0; put("[data-list=all]", MODS.map((m) => `<div class="msec" data-m="${m}">` + section(t.tabs[m], LIB[m]().map((p) => card(m, p)).join("")) + `</div>`).join("")); }
     const total = MODS.reduce((a, m) => a + LIB[m]().length, 0);
-    const counts = { text: K.text.length, camera: K.camera.length, trans: K.trans.length, loc: K.loc.filter((p) => (isPR ? !window.PRLOC || window.PRLOC.ok(p) : !p.prOnly)).length, shape: K.shape.length, counter: K.counter.length, fx: K.fx.length, el: (K.el || []).length, overlay: (K.overlay || []).length, device: (K.device || []).length, bg: K.bg.length, look: K.look.length, sfx: SFX.length, maps: "", home: "", lib: "", tools: "", fav: S.favs.length || "" };
+    const counts = { text: K.text.length, camera: K.camera.length, trans: K.trans.length, loc: K.loc.filter((p) => (isPR ? !window.PRLOC || window.PRLOC.ok(p) : !p.prOnly)).length, shape: K.shape.length, counter: K.counter.length, fx: K.fx.length, el: (K.el || []).length, overlay: (K.overlay || []).length, device: (K.device || []).length, carousel: (K.carousel || []).length, bg: K.bg.length, look: K.look.length, sfx: SFX.length, maps: "", home: "", lib: "", tools: "", fav: S.favs.length || "" };
     counts.band = (K.band || []).length; // v5.5
     counts.subs = ""; // v5.11
     $("#lcTitle").textContent = t.lcTitle; $("#lcSub").textContent = t.lcSub(total, MODS.length);
@@ -651,7 +655,7 @@
 
 
   // ---------------- Kütüphane (tüm modüller) ----------------
-  const LIB = { text: () => K.text, camera: () => K.camera, trans: () => K.trans, loc: () => K.loc, shape: () => K.shape, counter: () => K.counter, fx: () => K.fx, el: () => K.el || [], overlay: () => K.overlay || [], device: () => (isPR ? [] : K.device || []), bg: () => K.bg, look: () => K.look, sfx: () => SFX };
+  const LIB = { text: () => K.text, camera: () => K.camera, trans: () => K.trans, loc: () => K.loc, shape: () => K.shape, counter: () => K.counter, fx: () => K.fx, el: () => K.el || [], overlay: () => K.overlay || [], device: () => (isPR ? [] : K.device || []), carousel: () => (isPR ? [] : K.carousel || []), bg: () => K.bg, look: () => K.look, sfx: () => SFX };
   const find = (cat, id) => (LIB[cat] ? LIB[cat]().find((x) => x.id === id) : null);
   const FEAT = K.text.filter((x) => x.sec === "blade").map((x) => ["text", x.id]).concat([["el", "el_fireball"], ["overlay", "ov_dust"], ["counter", "ct_label"], ["shape", "sh_subscribe"]]); // v6 Ana Sayfa
   // Kart üstü küçük kategori ikonları (Lucide çizgi stili)
@@ -1086,6 +1090,7 @@
       return { cat, id, file: extPath() + "/el/" + p.file, dur: p.dur, full: !!p.full, name: S.lang === "tr" ? p.tr : p.en, size: S.elSize, flip: S.elFlip === "on", loop: S.elLoop === "on" };
     }
     if (cat === "overlay") return { cat, id, amt: S.ovAmt, blend: S.ovBlend, fps: +S.ovFps || 12, bm: ((K.overlay || []).find((x) => x.id === id) || {}).bm }; // bm: Premiere karışım modu varsayılanı (v5.5 prfx3)
+    if (cat === "carousel") { const D = window.FluxCarousel ? window.FluxCarousel.base(id, { fmt: S.crFmt, pace: S.crPace, bg: S.crBg }) : {}; return { cat, id, car: D, lang: S.lang }; }
     if (cat === "device") { const p = (K.device || []).find((x) => x.id === id) || {}; return { cat, id, color: S.dvColor, pace: S.dvPace, size: S.dvSize, orient: p.vars ? (S.vars[id] || p.def) : "port", lang: S.lang }; }
     if (cat === "sfx") {
       const f = SFX.find((x) => x.id === id) || {};

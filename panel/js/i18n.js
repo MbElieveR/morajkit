@@ -2174,3 +2174,18 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
     { k: "counter", eye: "Counters", t: "Numbers That Move", d: "Price, rating, percent, area, stopwatch and countdown. You set the start, the end and the color.", cta: "Go to counters", pr: true }
   ];
 })();
+
+// v6.2 Karosel (jsx/carousel.jsx, js/prv-carousel.js)
+(function () {
+  const I = window.I18N, put = (L, o) => { ["tabs", "tabSub", "tileSub", "secs", "hint", "warns"].forEach((k) => { L[k] = Object.assign(L[k] || {}, o[k]); }); Object.assign(L, o.top); if (L.u6 && L.u6.cap) L.u6.cap.carousel = o.cap; };
+  put(I.tr, { tabs: { carousel: "Karosel" }, tabSub: { carousel: "Etkinlik fotoğraf ve videoları kart kart, sırayla ekrana gelir. Dikey, yatay, portre ve kare" }, tileSub: { carousel: "karosel" },
+    cap: "Fotoğraf ve videolar sırayla gelir.", secs: { cr_one: "Sırayla öne gelen", cr_many: "Çok kart bir arada" },
+    hint: { carousel: "Zaman çizelgesinde <b>fotoğraf ve videolarını seç</b>, sonra karta tıkla. Proje panelinde dosyaları ya da <b>klasörü</b> seçmen de yeter. Seçim yoksa numaralı boş kartlar gelir. Hız, bekleme, geçiş ve görünüm için <b>Özelleştir</b>'i aç; ekledikten sonra da değişir." },
+    top: { crFmt: "Kart", crPort: "Dikey", crLand: "Yatay", crFour: "Portre", crSq: "Kare", crPace: "Hız", crBg: "Arka plan", crBgNo: "Yok", crBgBlur: "Bulanık" },
+    warns: { CR_MOVED: "Seçili fotoğraf ve videolar karosele taşındı", CR_EMPTY: "Medya seçili değildi: boş kartlar eklendi, FLUX klasöründeki Kart kompozisyonlarına kendi görselini koy", CR_LOCKED: "Kilitli katmanlar alınmadı", CR_MAX: "En fazla 40 medya alınır, kalanı eklenmedi", CR_MUTE: "Videoların sesi kapatıldı", CR_LONG: "Süre bütün kartlara yetmiyor: Hız'ı artır, Bekleme'yi kısalt ya da kompozisyonu uzat", CR_LOOP: "Bir videonun döngüsü kurulamadı", CR_MASK: "Kart köşeleri yuvarlanamadı" } });
+  put(I.en, { tabs: { carousel: "Carousel" }, tabSub: { carousel: "Event photos and videos come up card by card. Vertical, landscape, portrait and square" }, tileSub: { carousel: "carousels" },
+    cap: "Photos and videos, one after another.", secs: { cr_one: "One card at a time", cr_many: "Many cards together" },
+    hint: { carousel: "<b>Select your photos and videos</b> in the timeline, then click a card. Selecting files or a <b>folder</b> in the Project panel works too. With nothing selected you get numbered empty cards. Open <b>Customize</b> for speed, hold, transition and look; you can change them after adding as well." },
+    top: { crFmt: "Card", crPort: "Vertical", crLand: "Landscape", crFour: "Portrait", crSq: "Square", crPace: "Speed", crBg: "Background", crBgNo: "None", crBgBlur: "Blurred" },
+    warns: { CR_MOVED: "Selected photos and videos moved into the carousel", CR_EMPTY: "No media selected: empty cards added, put your pictures into the Kart comps in the FLUX folder", CR_LOCKED: "Locked layers were skipped", CR_MAX: "Up to 40 media are used, the rest were left out", CR_MUTE: "Video sound was turned off", CR_LONG: "Not enough time for every card: raise Speed, shorten Hold or make the comp longer", CR_LOOP: "Couldn't loop one of the videos", CR_MASK: "Couldn't round the card corners" } });
+})();

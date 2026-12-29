@@ -389,6 +389,19 @@ window.MORAJ.device = [
   { sec: "combo",  id: "dv_duo",          tr: "Laptop ve Telefon", en: "Laptop & Phone",   dev: "duo",     mo: "duo",    isNew: true }
 ];
 
+/* ---- v6.2: Karosel (After Effects): jsx/carousel.jsx, önizleme + varsayılanlar js/prv-carousel.js ----
+ * Seçili fotoğraf / videolar kart kart sırayla gelir. sec: one = tek kart öne çıkar, many = çok kart aynı anda. */
+window.MORAJ.carousel = [
+  { sec: "one",  id: "cr_ring",  tr: "Atlıkarınca",     en: "Merry-go-round", isNew: true },
+  { sec: "one",  id: "cr_strip", tr: "Yatay Şerit",     en: "Side Slide",     isNew: true },
+  { sec: "one",  id: "cr_vert",  tr: "Dikey Şerit",     en: "Vertical Slide", isNew: true },
+  { sec: "one",  id: "cr_stack", tr: "Deste",           en: "Card Stack",     isNew: true },
+  { sec: "one",  id: "cr_full",  tr: "Tam Ekran",       en: "Full Screen",    isNew: true },
+  { sec: "many", id: "cr_cover", tr: "Kapak Akışı",     en: "Cover Flow",     isNew: true },
+  { sec: "many", id: "cr_fan",   tr: "Yelpaze",         en: "Fan",            isNew: true },
+  { sec: "many", id: "cr_wall",  tr: "Fotoğraf Duvarı", en: "Photo Wall",     isNew: true }
+];
+
 /* ==== v4.6 Kaplamalar (ovl2): Kenar Yanığı artık ışık yanığı (Ekran, akış hızı), yeni ışık kaplamaları ==== */
 (function () {
   const O = window.MORAJ && window.MORAJ.overlay;

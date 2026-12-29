@@ -4688,7 +4688,7 @@ var Moraj = (function () {
         }
         return 1;
     };
-    AE.MODS = ["counter", "fx", "overlay", "device", "organize", "expr", "keys", "maps", "typo", "band"];
+    AE.MODS = ["counter", "fx", "overlay", "device", "carousel", "organize", "expr", "keys", "maps", "typo", "band"];
     AE.run = function (P) {
         // Harita klibi: modül dağıtımından ÖNCE (maps.jsx yüklenmemiş olsa da çalışır)
         if (P.cat === "mapclip") { var wc = []; return { n: AE.clipImport(P, wc), warns: wc }; }
@@ -6887,7 +6887,7 @@ var Moraj = (function () {
         if (P.cat === "bg" || P.cat === "overlay" || P.cat === "look" || (P.cat === "el" && P.cx)) { var wX = []; return { n: PR.fx3(seq, P, wX), warns: wX }; }
         // v4.9: panelin ürettiği hazır klip (P.clip): yazı / şekil / sayaç / konum
         if (P.clip && (P.cat === "text" || P.cat === "shape" || P.cat === "counter" || P.cat === "loc" || P.cat === "band")) { var wC = []; return { n: PR.clip(seq, P, wC), warns: wC }; }
-        if (P.cat === "counter" || P.cat === "fx" || P.cat === "overlay" || P.cat === "loc" || P.cat === "track" || P.cat === "bg" || P.cat === "look" || P.cat === "shape" || P.cat === "device") { throw new Fail("AE_ONLY"); }
+        if (P.cat === "counter" || P.cat === "fx" || P.cat === "overlay" || P.cat === "loc" || P.cat === "track" || P.cat === "bg" || P.cat === "look" || P.cat === "shape" || P.cat === "device" || P.cat === "carousel") { throw new Fail("AE_ONLY"); }
         if (P.cat === "sfx") { var w0 = []; return { n: PR.sfx(seq, P, w0), warns: w0 }; }
         if (P.cat === "el") { var w1 = []; return { n: PR.el(seq, P, w1), warns: w1 }; }
         var sel = [], clips = [], i;
@@ -7052,7 +7052,7 @@ var Moraj = (function () {
         return { kind: "", id: "" };
     };
     AE.CU.note = function (it) { try { return String(it.comment || ""); } catch (e) { return ""; } };
-    AE.CU.isItemComp = function (c) { return c && c instanceof CompItem && /^FLUX (Şekil|Sayaç|Yazı|Element|Efekt|Overlay|Kaplama|Cihaz|Bant)/.test(c.name); };
+    AE.CU.isItemComp = function (c) { return c && c instanceof CompItem && /^FLUX (Şekil|Sayaç|Yazı|Element|Efekt|Overlay|Kaplama|Cihaz|Bant|Karosel)/.test(c.name); };
     AE.CU.addAll = function (out, c) { for (var i = 1; i <= c.numLayers; i++) { out.ls.push(c.layer(i)); } };
     // Katmanın öğe içindeki rolü (etiketler panelde bununla seçilir)
     AE.CU.part = function (X) {
@@ -7410,7 +7410,7 @@ var Moraj = (function () {
     AE.MOD = {};
     AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
     // prmgt: modüllerin host'a bağlandığı noktalar (mogrt.jsx: HOOK.mgt, HOOK.prCust)
-    var HOOK = {}, VERSION = "6.1.4";
+    var HOOK = {}, VERSION = "6.2.0";
     function ext(name, make) {
         AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic, PR: PR, app: APP, jstr: jstr, uniq: uniq, hook: HOOK, version: VERSION });
         return true;

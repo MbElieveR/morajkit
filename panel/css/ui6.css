@@ -272,3 +272,7 @@ body.lite #u6 .card:not(:hover):not(.picked):not(.u6clone) .pv *, body.lite #u6 
 .cpop .cp-h input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 6px; height: 16px; } .cpop .cp-h:focus-within { outline: 2px solid var(--hot); outline-offset: 2px; }
 .cp-sv, .cp-h { user-select: none; -webkit-user-select: none; } #cpS, #cpV { margin-top: 6px; }
 .cp-sys { display: block; width: 100%; height: 28px; margin-top: 8px; border: 0; background: var(--s1); color: var(--tx); font: 600 11.5px var(--fb); cursor: pointer; } .cp-sys:hover { background: var(--ln2); }
+
+/* v6.2 Karosel kartı */
+.pv.crp { background: radial-gradient(120% 100% at 50% 0, #2b3230, #101413 75%); }
+.pv.crp canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }

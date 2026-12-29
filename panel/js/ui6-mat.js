@@ -91,6 +91,11 @@ window.FluxRotor = (function () {
       function dev(x, y, w, h, r) { g.save(); rr(g, x, y, w, h, r); g.fillStyle = c.bg; g.fill(); g.clip(); fillB(g, R, a, c.main); g.restore(); rr(g, x, y, w, h, r); g.strokeStyle = c.fg; g.lineWidth = 2.5; g.stroke(); }
       lineB(g, R, a, c.soft, 1.2); dev(-R * .95, -R * .62, R * 1.5, R * .98, 8); g.fillStyle = c.fg; g.fillRect(-R * 1.08, R * .4, R * 1.76, R * .05); dev(R * .38, -R * .28 + sin(t) * R * .03, R * .5, R * .98, 11);
     },
+    carousel: function (g, R, t, a, c) {
+      var n = 7, k = floor(t * .8), f = io(cl((t * .8 - k) * 1.6)), L = []; lineB(g, R, a, c.soft, 1.2);
+      for (var i = 0; i < n; i++) { var q = (i - k - f) / n * TAU; L.push([cos(q), sin(q), i]); }
+      L.sort(function (x, y) { return x[0] - y[0]; }).forEach(function (o) { var s = .62 + .38 * (o[0] + 1) / 2, w = R * .62 * s * max(.12, abs(o[0])), h = R * .98 * s; rr(g, o[1] * R * .8 - w / 2, -h / 2 - (1 - o[0]) * R * .13, w, h, 6); g.fillStyle = o[0] > .8 ? c.main : o[2] % 2 ? c.soft : c.deep; g.fill(); g.strokeStyle = c.fg; g.lineWidth = 1.6; g.stroke(); });
+    },
     bg: function (g, R, t, a, c) {
       g.save(); clipB(g, R, a); g.fillStyle = c.deep; g.fillRect(-R, -R, R * 2, R * 2); [c.main, c.soft, c.fg, c.main, c.deep].forEach(function (col, i) { g.fillStyle = col; g.beginPath(); g.moveTo(-R, R); for (var x = -20; x <= 20; x++) g.lineTo(x / 20 * R, -R * .75 + i * R * .36 + sin(x * .2 + t * .9 + i * 1.3) * R * .16); g.lineTo(R, R); g.fill(); }); g.restore();
     },
