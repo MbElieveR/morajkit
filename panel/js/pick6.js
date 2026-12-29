@@ -31,11 +31,27 @@
     document.querySelectorAll("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === c));
   }
   const push = (from) => { cancelAnimationFrame(raf); const c = hex(unhsv(q)); sync(c, from); raf = requestAnimationFrame(() => A.set(c)); };
-  let drag = "";
-  function move(e) { const r = $(drag === "sv" ? "#cpSV" : "#cpH").getBoundingClientRect(), x = cl((e.clientX - r.left) / r.width, 0, 1); if (drag === "sv") q = [q[0], x, 1 - cl((e.clientY - r.top) / r.height, 0, 1)]; else q = [Math.min(359.9, x * 360), q[1], q[2]]; push("sv"); }
-  document.addEventListener("pointerdown", (e) => { const s = e.target.closest && e.target.closest("#cpSV, #cpH"); if (!s) return; e.preventDefault(); drag = s.id === "cpSV" ? "sv" : "h"; move(e); });
-  document.addEventListener("pointermove", (e) => { if (drag) move(e); });
-  document.addEventListener("pointerup", () => { drag = ""; });
+  let drag = "", box = null, upAt = 0;
+  // Arayüz boyutu yakınlaştırması: eski Chromium kutu ölçüsünü yakınlaştırmasız, fareyi yakınlaştırmalı verir; ikisi aynı birime çevrilir
+  function rectOf(el) {
+    const r = el.getBoundingClientRect(), z = parseFloat(document.body.style.zoom) || 1, k = el.offsetWidth ? z / (r.width / el.offsetWidth) : 1, f = Math.abs(k - 1) < .02 ? 1 : k;
+    return { left: r.left * f, top: r.top * f, bottom: r.bottom * f, width: r.width * f, height: r.height * f };
+  }
+  function move(e) {
+    if (!box || !box.isConnected) { drag = ""; return; } const r = rectOf(box), x = cl((e.clientX - r.left) / r.width, 0, 1);
+    if (drag === "sv") q = [q[0], x, 1 - cl((e.clientY - r.top) / r.height, 0, 1)];
+    else q = [Math.min(359.9, x * 360), q[1] < .08 || q[2] < .12 ? 1 : q[1], q[2] < .12 ? 1 : q[2]]; // siyah / beyaz / gri: ton çubuğu canlı renge geçer, yoksa hiçbir şey değişmez
+    push("sv");
+  }
+  document.addEventListener("pointerdown", (e) => {
+    const s = e.target.closest && e.target.closest("#cpSV, #cpH"); if (!s || e.button) return; e.preventDefault(); drag = s.id === "cpSV" ? "sv" : "h"; box = s;
+    try { s.setPointerCapture(e.pointerId); } catch (x) { } move(e); // fare kutudan ya da panelden çıksa da sürükleme sürer
+  });
+  document.addEventListener("pointermove", (e) => { if (!drag) return; if (e.pointerType === "mouse" && !(e.buttons & 1)) { drag = ""; return; } move(e); });
+  const end = () => { if (drag) upAt = performance.now(); drag = ""; };
+  document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
+  // Sürükleme dışarıda bırakılınca gelen tık pencereyi kapatmasın
+  window.addEventListener("click", (e) => { if (upAt && performance.now() - upAt < 80 && !(e.target.closest && e.target.closest(".cpop button"))) e.stopPropagation(); upAt = 0; }, true);
   document.addEventListener("input", (e) => { if (!e.target.dataset || e.target.dataset.rgb === undefined || !e.target.closest("#cpop")) return; const c = hex(Array.from(document.querySelectorAll("#cpop [data-rgb]")).map((x) => +x.value || 0)); sync(c, "rgb"); A.set(c); });
   document.addEventListener("click", (e) => {
     const x = e.target.closest && e.target.closest("#cpop"); if (!x || !A) return; const S = A.S, c = $("#hexIn") ? $("#hexIn").value.toUpperCase() : "";
@@ -46,5 +62,5 @@
   }, true);
   // kapanınca: kullanılan renk "son kullanılanlar"a
   function used(c) { if (!A || !/^#[0-9A-F]{6}$/.test(c)) return; const S = A.S; if (PAL.indexOf(c) >= 0 || (S.pal || []).indexOf(c) >= 0) return; S.palRec = [c].concat((S.palRec || []).filter((v) => v !== c)).slice(0, 8); A.save(); }
-  window.FluxPick = { html, open, sync, used, PAL };
+  window.FluxPick = { rectOf, html, open, sync, used, PAL };
 })();

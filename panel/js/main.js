@@ -564,35 +564,46 @@
   const lbl = () => (S.locLabel || T().defLabel).slice(0, 18);
   function section(title, html) { return (title ? `<h3 class="sec"><span>${title}</span></h3>` : "") + `<div class="grid">${html}</div>`; }
   let cardN = 0;
+  // v6.1.2: içeriği değişmeyen liste yeniden kurulmaz. Sekme değişince 500 kart baştan çizilmez, panel takılmaz.
+  // Yalnız benzersiz olsun diye artan SVG kimlikleri (rw12, ovRay3) karşılaştırmaya girmez.
+  const LC = {};
+  // Kaydırınca görünmeyen kartların animasyonu durur (css/ui6.css .oov)
+  const VIS = window.IntersectionObserver ? new IntersectionObserver((L) => L.forEach((x) => x.target.classList.toggle("oov", !x.isIntersecting)), { rootMargin: "80px" }) : null;
+  function put(sel, html) {
+    const el = $(sel), key = html.replace(/((?:id="|#|url\(#)(?:rw|ov[A-Za-z]*))\d+/g, "$1");
+    if (!el || (LC[sel] === key && el.firstChild)) return;
+    LC[sel] = key; el.innerHTML = html;
+  }
   function renderLists() {
     const t = T(); cardN = 0;
     const by = (list, sec) => list.filter((p) => p.sec === sec);
-    $("[data-list=text]").innerHTML = (cardN = 0, "") + section(t.secs.typo, by(K.text, "typo").map((p) => card("text", p)).join("")) + section(t.secs.blade, by(K.text, "blade").map((p) => card("text", p)).join("")) + section(t.secs.cine, by(K.text, "cine").map((p) => card("text", p)).join("")) +
+    put("[data-list=text]", (cardN = 0, "") + section(t.secs.typo, by(K.text, "typo").map((p) => card("text", p)).join("")) + section(t.secs.blade, by(K.text, "blade").map((p) => card("text", p)).join("")) + section(t.secs.cine, by(K.text, "cine").map((p) => card("text", p)).join("")) +
       section(t.secs.block, by(K.text, "block").map((p) => card("text", p)).join("")) +
-      section(t.secs.char, by(K.text, "char").map((p) => card("text", p)).join(""));
-    if (K.band && $("[data-list=band]")) { cardN = 0; $("[data-list=band]").innerHTML = section(t.secs.band, (K.band || []).map((p) => card("band", p)).join("")); } // v5.5 Reklam bandı
-    cardN = 0; $("[data-list=camera]").innerHTML = ["move"].map((s) => section(t.secs[s], by(K.camera, s).map((p) => card("camera", p)).join(""))).join("");
-    cardN = 0; $("[data-list=trans]").innerHTML = section(t.secs.dyn, by(K.trans, "dyn").map((p) => card("trans", p)).join("")) + section(t.secs.wipe, by(K.trans, "wipe").map((p) => card("trans", p)).join("")) +
-      section(t.secs.tmove, by(K.trans, "move").map((p) => card("trans", p)).join(""));
+      section(t.secs.char, by(K.text, "char").map((p) => card("text", p)).join("")));
+    if (K.band && $("[data-list=band]")) { cardN = 0; put("[data-list=band]", section(t.secs.band, (K.band || []).map((p) => card("band", p)).join(""))); } // v5.5 Reklam bandı
+    cardN = 0; put("[data-list=camera]", ["move"].map((s) => section(t.secs[s], by(K.camera, s).map((p) => card("camera", p)).join(""))).join(""));
+    cardN = 0; put("[data-list=trans]", section(t.secs.dyn, by(K.trans, "dyn").map((p) => card("trans", p)).join("")) + section(t.secs.wipe, by(K.trans, "wipe").map((p) => card("trans", p)).join("")) +
+      section(t.secs.tmove, by(K.trans, "move").map((p) => card("trans", p)).join("")));
     const locOk = (p) => (isPR ? !!(window.PRLOC && window.PRLOC.ok(p)) : !p.prOnly); // v4.8: Premiere'de alan / yol yok, AE'de PR'ye özel öğe yok
-    cardN = 0; $("[data-list=loc]").innerHTML = ["point", "measure", "text3d", "road", "line"].map((s) => [s, by(K.loc, s).filter(locOk)]).filter((x) => x[1].length).map(([s, L]) => section(t.secs[s], L.map((p) => card("loc", p)).join(""))).join("");
-    cardN = 0; $("[data-list=bg]").innerHTML = ["soft", "toon", "digi"].map((s) => section(t.secs["b_" + s], by(K.bg, s).map((p) => card("bg", p)).join(""))).join("");
-    cardN = 0; $("[data-list=look]").innerHTML = ["retro", "art"].map((s) => section(t.secs["l_" + s], by(K.look, s).map((p) => card("look", p)).join(""))).join("");
+    cardN = 0; put("[data-list=loc]", ["point", "measure", "text3d", "road", "line"].map((s) => [s, by(K.loc, s).filter(locOk)]).filter((x) => x[1].length).map(([s, L]) => section(t.secs[s], L.map((p) => card("loc", p)).join(""))).join(""));
+    cardN = 0; put("[data-list=bg]", ["soft", "toon", "digi"].map((s) => section(t.secs["b_" + s], by(K.bg, s).map((p) => card("bg", p)).join(""))).join(""));
+    cardN = 0; put("[data-list=look]", ["retro", "art"].map((s) => section(t.secs["l_" + s], by(K.look, s).map((p) => card("look", p)).join(""))).join(""));
     $$("[data-pals]").forEach((el) => { el.innerHTML = K.palettes.map((q) => `<button data-pal="${q.id}" title="${S.lang === "tr" ? q.tr : q.en}">${q.c.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join(""); });
     applyVars();
-    cardN = 0; $("[data-list=sfx]").innerHTML = ["camera", "type", "cartoon", "flow", "trans"].map((s) => section(t.secs["s_" + s], by(SFX, s).map((p) => card("sfx", p)).join(""))).join("");
-    cardN = 0; $("[data-list=counter]").innerHTML = ["num", "measure", "time"].map((s) => section(t.secs["ct_" + s], by(K.counter, s).map((p) => card("counter", p)).join(""))).join("");
-    cardN = 0; $("[data-list=fx]").innerHTML = ["energy", "fire", "air"].map((s) => section(t.secs["fx_" + s], by(K.fx, s).map((p) => card("fx", p)).join(""))).join("");
-    cardN = 0; $("[data-list=el]").innerHTML = ["fire", "energy", "smoke", "fun"].map((s) => section(t.secs["el_" + s], by(K.el || [], s).map((p) => card("el", p)).join(""))).join("");
-    if (K.overlay) { cardN = 0; $("[data-list=overlay]").innerHTML = ["film", "frame", "light", "grunge", "digital"].map((s) => section(t.secs["ov_" + s] || s, by(K.overlay, s).map((p) => card("overlay", p)).join(""))).join(""); }
-    if (K.device && !isPR) { cardN = 0; $("[data-list=device]").innerHTML = ["phone", "tablet", "laptop", "combo"].map((s) => section(t.secs["dv_" + s] || s, by(K.device, s).map((p) => card("device", p)).join(""))).join(""); }
-    cardN = 0; $("[data-list=shape]").innerHTML = ["arrow", "mark", "ui", "burst"].map((s) => section(t.secs["sh_" + s], by(K.shape, s).map((p) => card("shape", p)).join(""))).join("");
+    cardN = 0; put("[data-list=sfx]", ["camera", "type", "cartoon", "flow", "trans"].map((s) => section(t.secs["s_" + s], by(SFX, s).map((p) => card("sfx", p)).join(""))).join(""));
+    cardN = 0; put("[data-list=counter]", ["num", "measure", "time"].map((s) => section(t.secs["ct_" + s], by(K.counter, s).map((p) => card("counter", p)).join(""))).join(""));
+    cardN = 0; put("[data-list=fx]", ["energy", "fire", "air"].map((s) => section(t.secs["fx_" + s], by(K.fx, s).map((p) => card("fx", p)).join(""))).join(""));
+    cardN = 0; put("[data-list=el]", ["fire", "energy", "smoke", "fun"].map((s) => section(t.secs["el_" + s], by(K.el || [], s).map((p) => card("el", p)).join(""))).join(""));
+    if (K.overlay) { cardN = 0; put("[data-list=overlay]", ["film", "frame", "light", "grunge", "digital"].map((s) => section(t.secs["ov_" + s] || s, by(K.overlay, s).map((p) => card("overlay", p)).join(""))).join("")); }
+    if (K.device && !isPR) { cardN = 0; put("[data-list=device]", ["phone", "tablet", "laptop", "combo"].map((s) => section(t.secs["dv_" + s] || s, by(K.device, s).map((p) => card("device", p)).join(""))).join("")); }
+    cardN = 0; put("[data-list=shape]", ["arrow", "mark", "ui", "burst"].map((s) => section(t.secs["sh_" + s], by(K.shape, s).map((p) => card("shape", p)).join(""))).join(""));
     // Favoriler + öne çıkanlar + genel arama (Keşfet'te yazınca tüm kütüphane)
-    cardN = 0; $("[data-list=fav]").innerHTML = S.favs.length ? section("", S.favs.map((f) => { const q = f.split(":"), it = find(q[0], q[1]); return it ? card(q[0], it) : ""; }).join("")) : `<p class="fempty">${t.favEmpty}</p>`;
+    cardN = 0; put("[data-list=fav]", S.favs.length ? section("", S.favs.map((f) => { const q = f.split(":"), it = find(q[0], q[1]); return it ? card(q[0], it) : ""; }).join("")) : `<p class="fempty">${t.favEmpty}</p>`);
     if (!Array.isArray(S.rec)) S.rec = [];
-    if ($("[data-list=rec]")) { const R = S.rec.map((f) => { const q = f.split(":"), it = find(q[0], q[1]); return it ? card(q[0], it) : ""; }).join(""); $("[data-list=rec]").innerHTML = R ? section("", R) : ""; }
-    if ($("[data-list=feat]")) $("[data-list=feat]").innerHTML = section("", FEAT.map((f) => { const it = find(f[0], f[1]); return it ? card(f[0], it) : ""; }).join(""));
-    cardN = 0; $("[data-list=all]").innerHTML = MODS.map((m) => `<div class="msec" data-m="${m}">` + section(t.tabs[m], LIB[m]().map((p) => card(m, p)).join("")) + `</div>`).join("");
+    if ($("[data-list=rec]")) { const R = S.rec.map((f) => { const q = f.split(":"), it = find(q[0], q[1]); return it ? card(q[0], it) : ""; }).join(""); put("[data-list=rec]", R ? section("", R) : ""); }
+    if ($("[data-list=feat]")) put("[data-list=feat]", section("", FEAT.map((f) => { const it = find(f[0], f[1]); return it ? card(f[0], it) : ""; }).join("")));
+    // Genel arama listesi bütün kartların ikinci kopyasıdır: yalnız arama sayfası açılınca kurulur
+    if (S.tab === "lib") { cardN = 0; put("[data-list=all]", MODS.map((m) => `<div class="msec" data-m="${m}">` + section(t.tabs[m], LIB[m]().map((p) => card(m, p)).join("")) + `</div>`).join("")); }
     const total = MODS.reduce((a, m) => a + LIB[m]().length, 0);
     const counts = { text: K.text.length, camera: K.camera.length, trans: K.trans.length, loc: K.loc.filter((p) => (isPR ? !window.PRLOC || window.PRLOC.ok(p) : !p.prOnly)).length, shape: K.shape.length, counter: K.counter.length, fx: K.fx.length, el: (K.el || []).length, overlay: (K.overlay || []).length, device: (K.device || []).length, bg: K.bg.length, look: K.look.length, sfx: SFX.length, maps: "", home: "", lib: "", tools: "", fav: S.favs.length || "" };
     counts.band = (K.band || []).length; // v5.5
@@ -603,6 +614,8 @@
     $$(".nv").forEach((n) => { $(".cnt", n).textContent = counts[n.dataset.tab]; });
     filter();
     $$(".card").forEach((c) => {
+      c.classList.toggle("picked", !!PICK && PICK.cat === c.dataset.cat && PICK.id === c.dataset.id);
+      if (c._on) return; if (VIS && !c.classList.contains("u6clone")) VIS.observe(c); c._on = 1; // olaylar yalnız yeni kurulan kartlara bağlanır
       c.addEventListener("mouseenter", (e) => { play(c, true); splash(c, e, false); });
       c.addEventListener("mouseleave", () => play(c, false));
       $$(".vars button", c).forEach((b) => {
@@ -610,7 +623,6 @@
         b.addEventListener("mouseenter", () => { const keep = S.vars[c.dataset.id]; S.vars[c.dataset.id] = b.dataset.var; refreshLoc(c); S.vars[c.dataset.id] = keep; });
         b.addEventListener("mouseleave", () => refreshLoc(c));
       });
-      c.addEventListener("mousemove", (e) => { const r = c.getBoundingClientRect(); c.style.setProperty("--mx", (e.clientX - r.left) + "px"); c.style.setProperty("--my", (e.clientY - r.top) + "px"); });
       c.addEventListener("click", (e) => {
         const fb = e.target.closest(".fav");
         if (fb) { e.stopPropagation(); toggleFav(c.dataset.cat, c.dataset.id); return; }
@@ -630,9 +642,10 @@
         });
       }
       c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); const r = c.getBoundingClientRect(); splash(c, { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }, true); apply(c); } });
-      if (PICK && PICK.cat === c.dataset.cat && PICK.id === c.dataset.id) c.classList.add("picked");
     });
     if (window.FluxMGT) window.FluxMGT.mark(); // prmgt: "Şablon" rozeti
+    if (window.FluxTypo && window.FluxTypo.refresh) window.FluxTypo.refresh();
+    if (window.FluxBand && window.FluxBand.kick) window.FluxBand.kick();
     ui("lists");
   }
 
@@ -1407,7 +1420,7 @@
     const pop = $("#cpop"); if (!pop.hidden) popClose(); popK = btn.dataset.k;
     const cur = colGet(popK), z = parseFloat(document.body.style.zoom) || 1, VW = window.innerWidth / z, VH = window.innerHeight / z;
     pop.innerHTML = window.FluxPick.html(cur, S, popK);
-    const r0 = btn.getBoundingClientRect(), r = { left: r0.left / z, top: r0.top / z, bottom: r0.bottom / z }; pop.hidden = false;
+    const r0 = window.FluxPick.rectOf(btn), r = { left: r0.left / z, top: r0.top / z, bottom: r0.bottom / z }; pop.hidden = false;
     const W = pop.offsetWidth, Hh = pop.offsetHeight; let y = r.bottom + 6; if (y + Hh > VH - 6) y = r.top - 6 - Hh >= 6 ? r.top - 6 - Hh : Math.max(6, VH - Hh - 6); // altta yer yoksa üste, orada da yoksa sığdığı yere
     pop.style.left = Math.max(6, Math.min(VW - W - 6, r.left)) + "px"; pop.style.top = y + "px";
     window.FluxPick.open(cur, { S, save, set: setCol, all: palAll });
@@ -1415,13 +1428,14 @@
   function popClose() { const p = $("#cpop"); if (p.hidden) return; p.hidden = true; window.FluxPick.used(colGet(popK).toUpperCase()); }
   // v6 "Renk paletim": seçilen renk bütün kategorilerin vurgu rengi olur
   function palAll(c) { ["txtAcc", "locAcc", "shA", "ctA", "bgA"].forEach((k) => { S[k] = c; }); S.palCur = c; save(); applyVars(); renderLists(); popClose(); status((T().pick6 || {}).done || "", "ok"); }
+  let locT = 0;
   const setCol = (c) => {
     if (!/^#[0-9a-fA-F]{6}$/.test(c)) return;
     if (isPcK(popK)) { window.FluxPrCust.setCol(popK, c.toUpperCase()); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === colGet(popK))); return; }
     if (isCustK(popK)) { window.FluxCust.setCol(popK, c.toUpperCase()); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === colGet(popK))); return; }
     if (isMapK(popK)) { window.FluxMaps.setCol(popK.slice(4), c.toUpperCase()); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === colGet(popK))); return; }
     if (popK === "pal.cur") { S.palCur = c.toUpperCase(); save(); return; }
-    S[popK] = c.toUpperCase(); save(); applyVars(); $$('.card[data-cat="loc"]').forEach(refreshLoc); if (window.fx2dRecolor && S.fxCol === "own" && (popK === "fxA" || popK === "fxB")) window.fx2dRecolor(S.fxA, S.fxB); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === S[popK])); };
+    S[popK] = c.toUpperCase(); save(); applyVars(); if (/^loc/.test(popK)) { clearTimeout(locT); locT = setTimeout(() => $$('.card[data-cat="loc"]').forEach(refreshLoc), 120); } if (window.fx2dRecolor && S.fxCol === "own" && (popK === "fxA" || popK === "fxB")) window.fx2dRecolor(S.fxA, S.fxB); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === S[popK])); };
   document.addEventListener("click", (e) => {
     const b = e.target.closest(".cpick"); if (b) { e.stopPropagation(); if (!$("#cpop").hidden && popK === b.dataset.k) popClose(); else openPop(b); return; }
     const sw = e.target.closest("#cpop .pal button"); if (sw) { setCol(sw.dataset.c); window.FluxPick.sync(sw.dataset.c); return; }

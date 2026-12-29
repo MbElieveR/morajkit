@@ -22,8 +22,20 @@
     c.toggle("w-nar", VW < 620); c.toggle("w-sm", VW >= 620 && VW < 760); c.toggle("w-lab", VW >= 880 && !low); c.toggle("w-xl", VW >= 1200);
     c.toggle("w-tn", VW < 980 && !(low && VW >= 760)); c.toggle("w-set", VW >= 640); c.toggle("w-tall", VH >= 700); c.toggle("w-low", low); c.toggle("w-lowwide", low && VW >= 760);
   }
-  function fit(c) {
-    const w = c.clientWidth, h = c.clientHeight, d = dprOf(), W = Math.round(w * d), Hh = Math.round(h * d);
+  // v6.1.2 akıcılık: hareketli çizimin yoğunluğu ve kare aralığı makineye uyar. Yazılar ve düğmeler hep tam keskin kalır;
+  // önizleme durdurulunca o kare tam çözünürlükte yeniden çizilir. Kademe 0 = tam, 1 ve 2 = yavaş makine.
+  const FL = { q: 0, gap: 17, n: 0, good: 0, ups: 0, hold: 0 }, DENS = [1.5, 1.1, .8], AREA = [1100000, 500000, 150000];
+  const live = () => Math.min(dprOf(), DENS[FL.q] * zoom());
+  const every = () => (FL.q || FL.gap > 20 ? 30 : 15);
+  function flow(now, gap) {
+    if (gap > 400 || now < FL.hold) return; // sekme değişimi / uyku: ölçüme girmez
+    FL.gap += (Math.min(gap, 120) - FL.gap) * .06; FL.n++;
+    if (FL.gap > 25 && FL.n > 45 && FL.q < 2) { FL.q++; FL.n = 0; FL.good = 0; FL.gap = 17; FL.hold = now + 900; body.classList.add("lite"); if (halo) halo.pause(); }
+    else if (FL.q && FL.gap < 18.5) { if (++FL.good > 1500 && FL.ups < 2) { FL.q--; FL.ups++; FL.good = 0; FL.n = 0; FL.hold = now + 900; body.classList.toggle("lite", FL.q > 0); } }
+    else FL.good = 0;
+  }
+  function fit(c, mv) {
+    const w = c.clientWidth, h = c.clientHeight, d = mv ? live() : dprOf(), W = Math.round(w * d), Hh = Math.round(h * d);
     if (c.width !== W || c.height !== Hh) { c.width = W; c.height = Hh; }
     const g = c.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); return { g, w, h };
   }
@@ -40,13 +52,13 @@
   const covered0 = () => !!(PC() && PC().busy && PC().busy()) || $("#main").scrollTop > 260;
   let raf = 0, last = 0, wake = performance.now(), autoAt = wake;
   const rot = { a: 0, v: .16, from: null, to: "text", k: 1, t: 0 };
-  function kick() { wake = performance.now(); if (halo && halo.playState === "paused") halo.play(); if (!raf && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+  function kick() { wake = performance.now(); if (halo && halo.playState === "paused" && !FL.q && S.tab !== "start") halo.play(); if (!raf && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(tick); } }
   function tick(now) {
-    raf = 0; const dt = Math.min(.05, (now - last) / 1000); last = now; let more = false;
+    raf = 0; const dt = Math.min(.05, (now - last) / 1000); flow(now, now - last); last = now; let more = false;
     if (S.tab === "start") { if (!covered0()) heroStep(dt); more = !still; }
     else if (S.tab === "home") {
       rot.t += dt; rot.v += ((rot.k < 1 ? 2.2 : .16) - rot.v) * Math.min(1, dt * 6); rot.a += rot.v * dt; rot.k = Math.min(1, rot.k + dt / .6);
-      drawRotor(); more = !still; if (!still && now - autoAt > 4200 && now - wake > 3500) step();
+      if (still || now - rot.at > every() || !rot.at) { rot.at = now; drawRotor(); } more = !still; if (!still && now - autoAt > 4200 && now - wake > 3500) step();
     } else {
       if (rot.k < 1) { rot.k = Math.min(1, rot.k + dt / .6); rot.t += dt; rot.a += dt; drawEmb(); more = true; }
       if (big.on && big.play && !drag) { if (!covered()) stepBig(dt); more = true; }
@@ -60,7 +72,7 @@
   // ---------------- Ana dizin ----------------
   const hub = () => { const m = $("#u6mat"), n = VW < 620; return n ? [m.clientWidth * .72, m.offsetTop + m.clientHeight * .52] : [m.offsetLeft + m.clientWidth * .52, m.offsetTop + m.clientHeight * .42]; };
   function drawRotor() {
-    const c = fit($("#u6rotor")); if (!c.w || !c.h) return;
+    const c = fit($("#u6rotor"), !still); if (!c.w || !c.h) return;
     const nar = VW < 620, r = nar ? c.h * .62 : Math.min(c.w * .5, c.h * .43), g = c.g;
     g.translate(nar ? c.w * .72 : c.w * .52, nar ? c.h * .52 : c.h * .42);
     g.strokeStyle = S.theme === "dark" ? "rgba(255,255,255,.3)" : "rgba(10,12,12,.2)"; g.lineWidth = 1; R.blades(g, r * 2.1, -rot.a * .35 + .3); g.stroke();
@@ -100,10 +112,10 @@
     c.classList.remove("in"); void c.offsetWidth; c.classList.add("in");
     $("#stDots").innerHTML = hero.L.map((y, j) => `<button type="button" data-hi6="${j}" class="${j === hero.i ? "on" : ""}" aria-label="${esc(y.t)}"></button>`).join("");
   }
-  function heroDraw() { const q = fit($("#stRot")); if (!q.w) return; const n = VW < 620; q.g.translate(q.w * (n ? .83 : .79), q.h * (n ? .2 : .5)); R.rotor(q.g, Math.min(q.h * .6, q.w * .27), hero.m, hero.a, pal(), hero.from, hero.to, hero.k); }
+  function heroDraw() { const q = fit($("#stRot"), !still); if (!q.w) return; const n = VW < 620; q.g.translate(q.w * (n ? .83 : .79), q.h * (n ? .2 : .5)); R.rotor(q.g, Math.min(q.h * .6, q.w * .27), hero.m, hero.a, pal(), hero.from, hero.to, hero.k); }
   function heroStep(dt) {
     hero.t += dt; hero.m += dt; hero.k = Math.min(1, hero.k + dt / .7); hero.v += ((hero.k < 1 ? 2.4 : .18) - hero.v) * Math.min(1, dt * 5); hero.a += hero.v * dt;
-    if (hero.t > 7.5 && !$("#stHero").matches(":hover")) heroSet(hero.i + 1); const n = performance.now(); if (n - (hero.at || 0) > 28) { hero.at = n; heroDraw(); }
+    if (hero.t > 7.5 && !$("#stHero").matches(":hover")) heroSet(hero.i + 1); const n = performance.now(); if (n - (hero.at || 0) > every()) { hero.at = n; heroDraw(); }
   }
   function openCard(cat, id) { H.go(cat); const c = card(cat, id); if (c) { H.pick(c); c.scrollIntoView({ block: "center" }); if (VW < 620) $("#u6insp").classList.add("open"); } }
   $("#stGo").addEventListener("click", () => { const x = hero.L[hero.i]; if (!x) return; if (x.id) openCard(x.k, x.id); else H.go(x.k); });
@@ -207,7 +219,7 @@
   function stopAudio() { if (au) { try { au.pause(); } catch (e) { } } au = null; }
   function setBig(keepT) {
     const p = H.picked(); domPlay(false); stopAudio(); dom.innerHTML = ""; big.on = !!p; big.kind = ""; big.def = null; if (!p) { fit(cv); return; }
-    big.cat = p.cat; big.id = p.id; if (!keepT) { big.t = 0; big.play = !still; }
+    big.cat = p.cat; big.id = p.id; if (!keepT) { big.t = big.cost = big.hv = 0; big.play = !still; }
     if (p.cat !== "trans" && PC() && PC().defOf) {
       try { big.P = H.payload(p.cat, p.id); if (!isPR && window.FluxAeCx) big.P = window.FluxAeCx.view(big.P); big.def = PC().supports(p.cat, p.id, big.P) ? PC().defOf(p.cat, p.id, big.P) : null; } catch (e) { big.def = null; }
       if (big.def) { big.kind = "clip"; big.L = Math.max(.4, Number(big.def.dur) || 3); if (p.cat === "band") big.L = Math.min(big.L, 12); zoomBox(); }
@@ -237,7 +249,7 @@
     if (big.kind === "sfx") { if (au) { big.t = au.currentTime; if (au.ended) { big.play = false; big.t = 0; stopAudio(); icon(); } } ruler(); return; }
     // Kare hızı makineye uyar: çizim ağırsa (geniş bulanıklık, doku) seyrelir, panel akıcı kalır
     big.t = (big.t + dt) % big.L; const now = performance.now(); big.slow = (big.slow || 17) * .85 + Math.min(200, now - (big.at || now)) * .15; big.at = now;
-    if (now - (big.dr || 0) < Math.max(OVER.indexOf(big.cat) >= 0 ? 40 : 28, big.slow > 24 ? big.slow * 2.5 : 0)) return; big.dr = now; drawBig();
+    if (now - (big.dr || 0) < Math.max(OVER.indexOf(big.cat) >= 0 ? 40 : every(), (big.cost || 0) * 2.2, big.slow > 24 ? big.slow * 2.5 : 0)) return; big.dr = now; drawBig();
   }
   // Küçük öğeler (ok, pin, sayaç) bölmede okunaklı görünsün: çizilen alan bulunur, önizleme ona yaklaşır
   const off = document.createElement("canvas"); off.width = 256; off.height = 144;
@@ -254,11 +266,12 @@
   }
   function drawBig() {
     if (big.kind === "clip" && big.def) {
-      const z = big.z || 1, w = cv.clientWidth, h = cv.clientHeight, d = dprOf() * z, W = Math.max(2, Math.round(w * d)), Hh = Math.max(2, Math.round(h * d)); cv.style.transform = z > 1 ? "translate(" + Math.round(w / 2 - big.cx * w * z) + "px," + Math.round(big.cy === 1 ? h * (1 - z) : h / 2 - big.cy * h * z) + "px) scale(" + z + ")" : ""; if (cv.width !== W || cv.height !== Hh) { cv.width = W; cv.height = Hh; }
+      const z = big.z || 1, w = cv.clientWidth, h = cv.clientHeight, full = dprOf() * z, d = big.play && !still ? Math.min(full, Math.sqrt(AREA[Math.max(FL.q, big.hv || 0)] / Math.max(1, w * h))) : full, t0 = performance.now(), W = Math.max(2, Math.round(w * d)), Hh = Math.max(2, Math.round(h * d)); cv.style.transform = z > 1 ? "translate(" + Math.round(w / 2 - big.cx * w * z) + "px," + Math.round(big.cy === 1 ? h * (1 - z) : h / 2 - big.cy * h * z) + "px) scale(" + z + ")" : ""; if (cv.width !== W || cv.height !== Hh) { cv.width = W; cv.height = Hh; }
       try {
         const F3 = window.PRFX3; if (OVER.indexOf(big.cat) >= 0 && F3 && F3.previewOver) F3.previewOver(cv, big.cat, big.id, big.P, big.t);
         else PC().frame(cv, big.def, big.P, big.t, { dur: big.L, fps: 30 });
       } catch (e) { }
+      big.cost = (big.cost || 0) * .8 + (performance.now() - t0) * .2; if (!big.hv && big.cost > 9) big.hv = 1; // geniş bulanıklıklı öğe: bu seçimde daha az nokta
     }
     ruler();
   }
@@ -274,12 +287,13 @@
     if (!big.on) return; big.play = !big.play;
     if (big.kind === "dom") domPlay(big.play);
     if (big.kind === "sfx") { if (big.play) { const f = H.find("sfx", big.id); stopAudio(); if (f) { au = new Audio("sfx/" + f.file); au.volume = .85; const q = au.play(); if (q && q.catch) q.catch(() => { }); } } else { stopAudio(); big.t = 0; } const pv = $(".pv", dom); if (pv) pv.classList.toggle("play", big.play); }
+    if (big.kind === "clip") drawBig(); // durdurulan kare tam keskin
     icon(); ruler(); kick();
   }
   $("#u6pp").addEventListener("click", toggle);
   let drag = false;
   function scrub(e) {
-    const r = $("#u6rule").getBoundingClientRect(); if (!big.on || !big.L || big.kind === "sfx") return;
+    const r = window.FluxPick.rectOf($("#u6rule")); if (!big.on || !big.L || big.kind === "sfx") return;
     big.t = Math.max(0, Math.min(.999, (e.clientX - r.left - 4) / (r.width - 10))) * big.L; if (big.kind === "dom") { domSeek(big.t); ruler(); } else drawBig();
   }
   $("#u6rule").addEventListener("mousedown", (e) => { if (big.kind === "sfx") return; drag = true; big.play = false; icon(); scrub(e); });
@@ -399,7 +413,7 @@
     else if (k === "added") added(a, b);
   }
   let rz = 0; window.addEventListener("resize", () => { tip.classList.remove("on"); clearTimeout(rz); rz = setTimeout(redraw, 60); });
-  window.FluxUI = { on, goHome, _big: big };
+  window.FluxUI = { on, goHome, _big: big, _flow: FL, _step: flow };
   measure(); on("render"); void css; void autoAt;
   if (document.fonts && document.fonts.load) Promise.all(['900 20px "Menda"', '800 20px "Menda"'].map((f) => document.fonts.load(f, "ğış"))).then(redraw, () => { });
 })();

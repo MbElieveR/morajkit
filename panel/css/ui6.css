@@ -259,3 +259,10 @@ body.atstart #u6 > .side, body.atstart #u6 > .u6insp { display: none !important;
 .st-copy.in > * { animation: stIn .5s var(--e6) both; } .st-copy.in > :nth-child(2) { animation-delay: .05s; } .st-copy.in > :nth-child(3) { animation-delay: .1s; } .st-copy.in > :nth-child(4) { animation-delay: .15s; } @keyframes stIn { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
 .w-nar #stRot { opacity: .5; } .w-nar .st-copy { z-index: 1; } #u6 .w-low .st-copy h2, .w-low #u6 .st-copy h2 { font-size: 28px; }
 #u6 .ht-art .a-aa { font-size: 30px; }
+
+/* ---------- v6.1.2 akıcılık ---------- */
+/* Zemini zaten dolu olan öğelerin arkasındaki bulanıklık görünmez ama ekran kartını yorar (Retina'da dört kat) */
+#u6 .qa, #u6 .pv .hero, #u6 .hero { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* Yavaş makine: yalnız üstüne gelinen ya da seçili kart oynar */
+body.lite #u6 .card:not(:hover):not(.picked):not(.u6clone) .pv *, body.lite #u6 .card:not(:hover):not(.picked):not(.u6clone) .pv *::before, body.lite #u6 .card:not(:hover):not(.picked):not(.u6clone) .pv *::after { animation-play-state: paused !important; }
+#u6 .card.oov .pv *, #u6 .card.oov .pv *::before, #u6 .card.oov .pv *::after { animation-play-state: paused !important; }

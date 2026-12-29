@@ -45,12 +45,13 @@
   }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["class"] });
   function tick() {
     if (document.hidden || reduce) return;
+    const on = document.querySelectorAll(".pv.fz.play"); if (!on.length && !live.size) return;
     const now = performance.now();
     let pace = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--fxp")) || 1;
     for (const el of Array.from(live)) {
       if (!el.isConnected || !el.classList.contains("play")) { live.delete(el); if (el.isConnected) { const g = el.querySelector(".fzg"); if (g) g.innerHTML = poster(el.dataset.fz); } }
     }
-    document.querySelectorAll(".pv.fz.play").forEach((el) => {
+    on.forEach((el) => {
       if (!start.has(el)) start.set(el, now);
       live.add(el);
       const ms = now - start.get(el), F = Math.floor(ms / 1000 * FPS), t = F / FPS / pace, id = el.dataset.fz;

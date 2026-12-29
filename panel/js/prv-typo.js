@@ -359,6 +359,16 @@
     if (!cv || !S) return;
     paint(cv, S, inEnd(S) + 0.3, pvDur(S));
   }
+  // main.js renderLists sonu: kartlar artık yeniden kurulmaz; görünen durağan kart ölçüsü / rengi değiştiyse tazelenir
+  function refresh() {
+    if (!root.document) return;
+    const st = (() => { try { return JSON.parse(localStorage.getItem("moraj.v3") || "{}"); } catch (e) { return {}; } })();
+    document.querySelectorAll(".pv.typo").forEach((pv) => {
+      const cv = pv.querySelector("canvas"); if (!cv || !pv.offsetParent || live.has(pv)) return;
+      const k = [cv.clientWidth, cv.clientHeight, root.devicePixelRatio, st.lang, st.txtAcc, fontsOK].join("|"); if (pv._k === k) return; pv._k = k; still(pv);
+    });
+  }
+  let fontsOK = 0;
   function start(pv) {
     stop(pv);
     const cv = pv.querySelector("canvas"), S = pvSpec(pv.dataset.ty);
@@ -386,7 +396,7 @@
     }));
     const go = () => { mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] }); scan(document.body); };
     if (document.body) go(); else document.addEventListener("DOMContentLoaded", go);
-    warm().then(() => { document.querySelectorAll(".pv.typo").forEach((pv) => { if (!live.has(pv)) still(pv); }); });
+    warm().then(() => { fontsOK = 1; document.querySelectorAll(".pv.typo").forEach((pv) => { if (!live.has(pv)) still(pv); }); });
   }
   // main.js payload(): AE + Premiere aynı çözülmüş tanımı alır
   function payload(id, S0) {
@@ -394,6 +404,6 @@
     return resolve(id, { lang: S0.lang, tpl: S0.tpl, acc: S0.txtAcc, ink: "#FFFFFF", pace: S0.pace });
   }
 
-  root.FluxTypo = { C, resolve, applyCx, params, isTypo, state, charIn, barState, inEnd, outLen, holdT, layout, drawSet, def, pvHTML, loopMs, payload, loadFonts, warm, still, PV };
+  root.FluxTypo = { C, resolve, applyCx, params, isTypo, state, charIn, barState, inEnd, outLen, holdT, layout, drawSet, def, pvHTML, loopMs, payload, loadFonts, warm, still, refresh, PV };
   if (root.document && !root.FLUX_TYPO_NOMOUNT) mount();
 })();

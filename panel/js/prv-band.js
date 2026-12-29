@@ -269,9 +269,10 @@
   let raf = 0, t0 = 0, last = 0;
   function loop(now) {
     raf = 0;
-    if (!root.document) return;
+    if (!root.document || document.hidden) return;
     const list = document.querySelectorAll(".pv.band");
     if (!list.length) return;
+    if (!Array.prototype.some.call(list, (pv) => pv.offsetParent)) return; // sekme kapalı: döngü durur, main.js kick ile yeniden başlar
     if (!t0) t0 = now;
     if (now - last > 30) {
       last = now;
@@ -332,6 +333,6 @@
     warm().then(kick);
   }
 
-  root.FluxBand = { C, PH, DEF0, spec, measure, period, loopDur, state, draw, def, payload, wantClip, aeClip, pvHTML, renderBar, warm, norm, st, stSet };
+  root.FluxBand = { C, PH, DEF0, spec, measure, period, loopDur, state, draw, def, payload, wantClip, aeClip, pvHTML, renderBar, warm, kick, norm, st, stSet };
   if (root.document && !root.FLUX_BAND_NOMOUNT) mount();
 })();
