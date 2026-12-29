@@ -128,5 +128,5 @@ window.FluxRotor = (function () {
     for (var i = 0; i <= 16; i++) { var u = i / 16, q = rev ? 1 - u : u, s = max(.5, mx * Math.pow(q, 2.4)), a = a0 + q * 1.5; K.push({ clipPath: "polygon(" + PTS.map(function (p) { p = rot(p, a); return (x + p[0] * s).toFixed(1) + "px " + (y + p[1] * s).toFixed(1) + "px"; }).join(",") + ")" }); }
     return K;
   }
-  return { MAT: MAT, rotor: rotor, blades: blades, iris: iris, out: out };
+  return { MAT: MAT, PTS: PTS, HUB: HUB, rotor: rotor, blades: blades, iris: iris, out: out };
 })();

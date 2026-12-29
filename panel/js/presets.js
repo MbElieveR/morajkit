@@ -29,7 +29,7 @@ window.MORAJ = {
   // T = süre (tempo tablosundan), k = özellik, i = giriş [oran, değer], o = çıkış, ob = Giriş+Çıkış'ta çıkış, e = yumuşatma
   // değerler: scale = çarpan, opacity = 0..1, blur = px (1080p), tint = 0..100 karanlık, sweep = yazı genişliği oranı
   cine: {
-    // v6 "Bıçak" yazıları: trk = harf aralığı (1/1000 em), skew = harf eğimi (derece); önizleme, After Effects ve hazır klip aynı veriyi okur
+    // v6 dinamik başlıklar: trk = harf aralığı (1/1000 em), skew = harf eğimi (derece); önizleme, After Effects ve hazır klip aynı veriyi okur
     slash: { T: (p) => p.ld * 1.05, mblur: true, tracks: [
       { k: "x",       e: "glide", i: [[0, -2.4], [0.72, 0.1], [1, 0]],   o: [[0, 0], [0.2, -0.12], [1, 2.6]], eo: "accel" },
       { k: "skew",    e: "easy",  i: [[0, 34], [0.6, -9], [1, 0]],       o: [[0, 0], [0.25, -8], [1, 34]] },
@@ -141,14 +141,14 @@ window.MORAJ = {
     { sec: "char", id: "typewriter",  tr: "Daktilo",         en: "Typewriter",     pv: "type" },
     { sec: "char", id: "word_slide",  tr: "Kelime Kelime",   en: "Word by Word",   pv: "word", text: "Yeni Sezon" },
     { sec: "char", id: "rise_line",   tr: "Satır Satır",     en: "Line by Line",   pv: "line", text: "Yeni|Sezon" },
-    { sec: "blade", id: "bl_slash", tr: "Bıçak", en: "Slash", cine: "slash", isNew: true, textOnly: true },
-    { sec: "blade", id: "bl_snap", tr: "Şaklama", en: "Snap", cine: "snap", isNew: true },
-    { sec: "blade", id: "bl_gather", tr: "Toplanma", en: "Gather", cine: "gather", isNew: true, textOnly: true },
-    { sec: "blade", id: "bl_unfold", tr: "Açılma", en: "Unfold", cine: "unfold", isNew: true, textOnly: true },
+    { sec: "blade", id: "bl_slash", tr: "Eğik Giriş", en: "Slant In", cine: "slash", isNew: true, textOnly: true },
+    { sec: "blade", id: "bl_snap", tr: "Sert Duruş", en: "Snap", cine: "snap", isNew: true },
+    { sec: "blade", id: "bl_gather", tr: "Harfler Toplanır", en: "Gather", cine: "gather", isNew: true, textOnly: true },
+    { sec: "blade", id: "bl_unfold", tr: "Harfler Açılır", en: "Unfold", cine: "unfold", isNew: true, textOnly: true },
     { sec: "blade", id: "bl_swing", tr: "Sarkaç", en: "Pendulum", cine: "swing", isNew: true },
     { sec: "blade", id: "bl_pulse", tr: "Işık Nabzı", en: "Light Pulse", cine: "pulse", isNew: true },
     { sec: "blade", id: "bl_dive", tr: "Derine Dalış", en: "Deep Dive", cine: "dive", isNew: true, textOnly: true },
-    { sec: "blade", id: "bl_glint", tr: "Parlak Kesik", en: "Glint Cut", cine: "glint", isNew: true, textOnly: true },
+    { sec: "blade", id: "bl_glint", tr: "Işıkla Parla", en: "Glint", cine: "glint", isNew: true, textOnly: true },
     { sec: "cine", id: "approach",    tr: "Kameraya Yaklaşan", en: "Toward Camera",  cine: "approach", isNew: true },
     { sec: "cine", id: "grow",        tr: "Büyüyerek Gel",   en: "Grow",           cine: "grow", isNew: true },
     { sec: "cine", id: "shadow_reveal", tr: "Gölgeden Doğan", en: "From the Shadows", cine: "shadow", isNew: true },

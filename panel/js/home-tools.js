@@ -21,7 +21,7 @@
     subs: '<svg viewBox="0 0 120 56" aria-hidden="true"><rect x="6" y="6" width="108" height="44" rx="6" class="a-bg"/><path d="M22 22v6M30 17v16M38 20v10M46 14v22M54 19v12M62 22v6M70 16v18M78 20v10M86 18v14M94 22v6" class="a-crv"/><rect x="32" y="39" width="56" height="5" rx="2.5" class="a-txt"/></svg>',
     cust: '<svg viewBox="0 0 120 56" aria-hidden="true"><path d="M12 14h96M12 28h96M12 42h96" class="a-ax"/><path d="M12 14h58M12 28h28M12 42h74" class="a-crv"/><path d="M66 8h8v12h-8zM36 22h8v12h-8zM82 36h8v12h-8z" class="a-dot"/></svg>',
     pal: '<svg viewBox="0 0 120 56" aria-hidden="true">' + ["#ACDB3C", "#35D6C8", "#3DA5FF", "#B9A9E8", "#FF5D7A", "#FFC83D"].map((c, i) => `<path d="M${6 + i * 19} 8h16l-6 40h-16z" fill="${c}" class="a-row" style="--d:${i * 0.06}s;fill:${c}"/>`).join("") + "</svg>",
-    fonts: '<svg viewBox="0 0 120 56" aria-hidden="true"><text x="14" y="44" class="a-aa">Aa</text><text x="70" y="26" class="a-f1">MENDA</text><text x="70" y="42" class="a-f2">Hakimi</text></svg>'
+    fonts: '<svg viewBox="0 0 120 56" aria-hidden="true"><text x="0" y="41" class="a-aa">Aa</text><text x="69" y="25" class="a-f1">MENDA</text><text x="69" y="41" class="a-f2">Hakimi</text></svg>'
   };
   function render(t) {
     const el = document.getElementById("homeTools");

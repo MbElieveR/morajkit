@@ -1247,10 +1247,6 @@
   }
   function renderLogo() {
     const h = logoSVG(), ic = iconSVG(); $$(".logo-slot").forEach((el) => { el.innerHTML = h; }); $$(".icon-slot").forEach((el) => { el.innerHTML = ic; });
-    // Açılış: büyük amblem (çizgi + dolgu) ve 3 katmanlı yazı (dijital açılma + kayma efekti)
-    const sm = $("#spMark"), sw = $("#spWord"); if (!LG) return;
-    if (sm) sm.innerHTML = `<svg viewBox="${LG.mark.vb}" aria-hidden="true"><g class="spin">${markStroke()}${markFill()}</g></svg>`;
-    if (sw) sw.innerHTML = ["w2", "w3", "w1"].map((k) => `<svg class="${k}" viewBox="${LG.word.vb}" aria-hidden="true"><path d="${LG.word.d}"/></svg>`).join("");
   }
 
   // ---------------- Tema ----------------
@@ -1494,10 +1490,9 @@
   $("#ver").textContent = "v" + (CFG.version || "");
   applyTheme(); applySettings(); renderLogo(); jField(); fillMI(); applyVars(); buildKeyframes(); render(true); ensureHost();
   const sp = $("#splash");
-  const hideSplash = () => { if (!sp || sp.classList.contains("out")) return; sp.classList.add("out"); setTimeout(() => drop(sp), 750); moveInk(false); };
+  const hideSplash = () => { if (sp) drop(sp); moveInk(false); };
   if (sp) {
     const fast = (window.FluxSwitch && window.FluxSwitch.fast) || /[?&]nosplash/.test(location.search) || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
-    setTimeout(hideSplash, fast ? 0 : 2900);
-    sp.addEventListener("click", hideSplash);
+    if (fast || !window.FluxIntro) setTimeout(hideSplash, 0); else window.FluxIntro.play(sp, hideSplash);
   }
 })();

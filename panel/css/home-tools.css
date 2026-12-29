@@ -37,7 +37,7 @@
 .ht-art .a-arr { fill: none; stroke: #DDE3D6; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .ht-art .a-tp { stroke: #ACDB3C; stroke-width: 1.4; stroke-linecap: round; }
 .ht-art .a-tgt { fill: none; stroke: #fff; stroke-width: 1.2; stroke-dasharray: 4 3; }
-.ht-art .a-aa { font: 900 34px var(--fh, sans-serif); fill: #ACDB3C; } .ht-art .a-f1 { font: 900 13px var(--fh, sans-serif); fill: #F2F4EE; letter-spacing: .08em; } .ht-art .a-f2 { font: 700 12px Georgia, serif; fill: #9AA294; }
+.ht-art .a-aa { font: 900 34px var(--fh, sans-serif); fill: #ACDB3C; } .ht-art .a-f1 { font: 900 13px var(--fh, sans-serif); fill: #F2F4EE; letter-spacing: .08em; } .ht-art .a-f2 { font: 500 11px var(--fb, sans-serif); fill: #9AA294; }
 /* Üstüne gelince küçük hareketler */
 .htool:hover .a-crv { animation: htDraw 1s var(--e43, ease) both; }
 .htool:hover .a-row { animation: htRow .5s var(--d) var(--e43, ease) both; }

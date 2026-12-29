@@ -91,24 +91,22 @@
   $("#u6logo").addEventListener("click", () => goHome());
   function goHome(to) { const q = $("#q"), k = to || "start"; if (q.value) { q.value = ""; S.tab = k; H.save(); q.dispatchEvent(new Event("input")); } H.go(k); }
 
-  // ---------------- Ana Sayfa: efektin adı, efektin kendisiyle yazılır (gerçek klip çizicisi) ----------------
-  const hero = { L: [], i: 0, t: 0, a: 0, v: .3, def: null, P: null, dur: 4 };
+  // ---------------- Ana Sayfa vitrini: tanıtım yazısı + o kategorinin amblemi ----------------
+  const hero = { L: [], i: 0, t: 0, m: 0, a: 0, v: .3, from: "", to: "text", k: 1 };
   function heroSet(i) {
-    if (!hero.L.length) hero.L = ((window.MORAJ || {}).text || []).filter((x) => x.sec === "blade"); if (!hero.L.length || !PC() || !PC().defOf) return;
-    hero.i = (i + hero.L.length) % hero.L.length; hero.t = 0; hero.v = 5; const it = hero.L[hero.i], nm = S.lang === "tr" ? it.tr : it.en, box = $("#stHero"), w = box.clientWidth || 700, h = box.clientHeight || 220, C = window.MORAJ.cine[it.cine], pace = window.MORAJ.textPace.medium;
-    const txt = nm.toLocaleUpperCase(S.lang === "tr" ? "tr" : "en"), px = Math.min(h * .4, w * (VW < 620 ? .86 : .66) / (txt.length * .66)); // yazı kutuya sığar
-    hero.P = { cat: "text", id: it.id, mode: "both", pace, tpl: txt, spec: { T: +C.T(pace).toFixed(3), tracks: C.tracks, echo: !!C.echo, mblur: !!C.mblur }, cx: { size: Math.round(px * 1080 / Math.min(w, h)), col: S.theme === "dark" ? "#F2F5EC" : "#0A0C0C", trk: -10 } };
-    try { hero.def = PC().defOf("text", it.id, hero.P); } catch (e) { hero.def = null; } hero.dur = hero.def ? Math.min(5, hero.def.dur) : 4;
-    $("#stNm b").textContent = nm; $("#stNm span").textContent = T().u6.series; $("#stNm").title = T().u6.open; $("#stDots").innerHTML = hero.L.map((x, j) => `<button type="button" data-hi6="${j}" class="${j === hero.i ? "on" : ""}" aria-label="${esc(S.lang === "tr" ? x.tr : x.en)}"></button>`).join("");
+    const t = T(); hero.L = (t.hero6 || []).filter((x) => !isPR || x.pr); if (!hero.L.length) return;
+    hero.i = (i + hero.L.length) % hero.L.length; hero.t = 0; const x = hero.L[hero.i], c = $("#stCopy"); if (hero.to !== x.k) { hero.from = hero.to; hero.to = x.k; hero.k = still ? 1 : 0; }
+    $("em", c).textContent = x.eye; $("h2", c).textContent = x.t; $("p", c).textContent = isPR && typeof x.pr === "string" ? x.pr : x.d; $("#stGo span").textContent = x.cta || t.u6.go; $("#stNews").textContent = t.heroNew;
+    c.classList.remove("in"); void c.offsetWidth; c.classList.add("in");
+    $("#stDots").innerHTML = hero.L.map((y, j) => `<button type="button" data-hi6="${j}" class="${j === hero.i ? "on" : ""}" aria-label="${esc(y.t)}"></button>`).join("");
   }
-  function heroDraw() {
-    const c = $("#stCv"), w = c.clientWidth, h = c.clientHeight, d = dprOf(); if (!w || !hero.def) return; if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
-    try { PC().frame(c, hero.def, hero.P, still ? hero.dur / 2 : Math.min(hero.t, hero.dur - .01), { dur: hero.dur, fps: 30 }); } catch (e) { }
-    const q = fit($("#stRot")); q.g.translate(q.w * (VW < 620 ? .82 : .84), q.h * .52); R.rotor(q.g, Math.min(q.h * .62, q.w * .3), hero.a, hero.a, pal(), null, "text", 1);
+  function heroDraw() { const q = fit($("#stRot")); if (!q.w) return; const n = VW < 620; q.g.translate(q.w * (n ? .83 : .79), q.h * (n ? .2 : .5)); R.rotor(q.g, Math.min(q.h * .6, q.w * .27), hero.m, hero.a, pal(), hero.from, hero.to, hero.k); }
+  function heroStep(dt) {
+    hero.t += dt; hero.m += dt; hero.k = Math.min(1, hero.k + dt / .7); hero.v += ((hero.k < 1 ? 2.4 : .18) - hero.v) * Math.min(1, dt * 5); hero.a += hero.v * dt;
+    if (hero.t > 7.5 && !$("#stHero").matches(":hover")) heroSet(hero.i + 1); const n = performance.now(); if (n - (hero.at || 0) > 28) { hero.at = n; heroDraw(); }
   }
-  function heroStep(dt) { hero.t += dt; hero.v += (.22 - hero.v) * Math.min(1, dt * 3.2); hero.a += hero.v * dt; if (hero.t > hero.dur + .25) heroSet(hero.i + 1); const n = performance.now(); if (n - (hero.at || 0) > 28) { hero.at = n; heroDraw(); } }
   function openCard(cat, id) { H.go(cat); const c = card(cat, id); if (c) { H.pick(c); c.scrollIntoView({ block: "center" }); if (VW < 620) $("#u6insp").classList.add("open"); } }
-  $("#stNm").addEventListener("click", () => { const it = hero.L[hero.i]; if (it) openCard("text", it.id); });
+  $("#stGo").addEventListener("click", () => { const x = hero.L[hero.i]; if (!x) return; if (x.id) openCard(x.k, x.id); else H.go(x.k); });
   $("#stDots").addEventListener("click", (e) => { const b = e.target.closest("[data-hi6]"); if (b) { heroSet(+b.dataset.hi6); if (still) heroDraw(); } });
   // Ana Sayfa kartı kendi kategorisinde açılır; artı düğmesi ve yıldız yerinde çalışır
   $('.pane[data-pane="start"]').addEventListener("click", (e) => { const c = e.target.closest(".card"); if (!c || e.target.closest(".qa, .fav")) return; e.stopPropagation(); e.preventDefault(); openCard(c.dataset.cat, c.dataset.id); }, true);

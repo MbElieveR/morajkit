@@ -38,14 +38,8 @@
     <i class="grain"></i>
   </div>
 
-  <!-- Açılış: büyük amblem çizgiyle dönerek çizilir, lime ile dolar, küçülüp yerine oturur; FLUX yazısı dijital olarak açılır -->
-  <div class="splash" id="splash" aria-hidden="true">
-    <div class="sp-stage">
-      <i class="sp-scan"></i>
-      <div class="sp-lock"><div class="sp-mark" id="spMark"></div><div class="sp-word" id="spWord"></div></div>
-      <div class="sp-tag" lang="en">FLEXIBLE · LAYERED · UTILITY · EXPERIENCE</div>
-    </div>
-  </div>
+  <!-- Açılış (js/intro6.js): tek çizgi → kategori amblemleri → doğal logo → içinden panele -->
+  <div class="splash" id="splash" aria-hidden="true"><canvas></canvas></div>
 
   <div class="app studio v43" id="u6">
     <!-- v6: üst çubuk + ana dizin + kategori şeridi / liste / seçili öğe + durum -->
@@ -285,7 +279,7 @@
         </section>
         <section class="pane" data-pane="maps"></section>
         <section class="pane u6st" data-pane="start">
-          <div class="st-hero" id="stHero"><canvas id="stRot"></canvas><canvas id="stCv"></canvas><button type="button" class="st-nm" id="stNm"><b></b><span></span><svg viewBox="0 0 20 20"><path d="M6 14 14 6M7.5 6H14v6.5"/></svg></button><div class="st-dots" id="stDots"></div></div>
+          <div class="st-hero" id="stHero"><canvas id="stRot"></canvas><div class="st-copy" id="stCopy"><em></em><h2></h2><p></p><div class="st-btns"><button type="button" class="st-go" id="stGo"><span></span><svg viewBox="0 0 20 20"><path d="M6 14 14 6M7.5 6H14v6.5"/></svg></button><button type="button" class="st-news" id="stNews" data-bell="1"></button></div></div><div class="st-dots" id="stDots"></div></div>
           <div class="st-sec" id="stRec"><h3 class="st-h"></h3><div data-list="rec"></div></div>
           <div id="homeTools"></div>
           <div class="st-sec"><h3 class="st-h" id="stNew"></h3><div data-list="feat"></div></div>
@@ -384,6 +378,7 @@
   <script src="js/aecx.js"></script>
   <script src="js/prcust.js"></script>
   <script src="js/ui6-mat.js"></script>
+  <script src="js/intro6.js"></script>
   <script src="js/pick6.js"></script>
   <script src="js/main.js"></script>
   <script src="js/ui6.js"></script>
