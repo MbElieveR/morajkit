@@ -255,6 +255,11 @@
         W.push({ n: q.p.n, a: q.a, v, key: user ? k : "" });
         n++;
       }
+      // v6.1.4 kutu: şablonun kutulu / kutusuz olması zaten bu ayarın karşılığıdır; kutu kapalıyken kutu renkleri eksik sayılmaz
+      if (user && !n && cat === "text" && !isTypo && /^(boxed|boxCol|acc)$/.test(k)) {
+        const hb = !!(o.man && o.man.boxed) || props.some((p) => p.p === "box"), on = has(eff, "boxed") ? eff.boxed === true || eff.boxed === "on" || eff.boxed === 1 : hb;
+        if (k === "boxed" ? on === hb : !on && !hb) { okk.push(k); continue; }
+      }
       if (user) (n ? okk : miss).push(k);
     }
     // v5.9.4 mgtq: yazılar yazıldığı gibi — Tümü Büyük Harf kapatılır (eski paketlerde açık geliyordu); cx sayılmaz

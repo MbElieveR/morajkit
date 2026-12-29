@@ -432,7 +432,8 @@
     const F = fieldsOf(m.cat, m.id, rawP(m.cat, m.id)) || [];
     let cx = null;
     try { cx = await cxFromClip(m, F); } catch (e) { cx = null; }
-    const ok = await open(m.cat, m.id, null, Object.assign({}, saved(m.cat, m.id), cx || {}), "mclip");
+    const bx = m.cat === "text" && F.some((f) => f.k === "boxed") ? { boxed: /_box(_\d+x\d+)?$/.test(m.key) } : {}; // klibin şablonu kutulu mu
+    const ok = await open(m.cat, m.id, null, Object.assign({}, saved(m.cat, m.id), cx || {}, bx), "mclip");
     st.msel = m; selBar();
     return ok;
   }
@@ -440,6 +441,8 @@
   function liveKick(k) {
     if (!sameM() || !k || st.from !== "mclip") return; // canlı: yalnız çekmece klipten açıldıysa ("Klibin ayarlarını yükle" / openMgt)
     st.dirty.add(k);
+    // Eklenmiş şablona sonradan kutu eklenemez / kaldırılamaz: söyle, yazmaya çalışma
+    if (k === "boxed") { const f = st.F.find((x) => x.k === "boxed"), want = !!(f && cur(f)), hb = /_box(_\d+x\d+)?$/.test(st.msel.key); if (want !== hb) { const u = U(); say(want ? u.boxOn : u.boxOff, "warn"); return; } }
     if (!st.live) return;
     clearTimeout(liveT);
     liveT = setTimeout(() => applyM(Array.from(st.dirty), true), 220);

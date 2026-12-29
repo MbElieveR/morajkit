@@ -2018,12 +2018,14 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
   Object.assign(I.tr.pcx, {
     mselSame: "Seçili şablon (MOGRT) klibi bu öğe", mselOther: "Seçili şablon (MOGRT) klibi başka bir öğe",
     updM: "Seçili şablon klibine uygula", updMT: "Bu ayarları seçili FLUX şablon klibinin Temel Grafikler özelliklerine yazar (yeniden üretmez)",
+    boxOn: "Kutulu yazı ayrı bir şablon: Sekansa Ekle'ye bas, kutulu hâli gelir. Eski klibi silebilirsin.", boxOff: "Kutusuz yazı ayrı bir şablon: Sekansa Ekle'ye bas, kutusuz hâli gelir. Eski klibi silebilirsin.",
     live: "Canlı", liveT: "Açıkken her değişiklik seçili şablon klibine hemen yazılır", mApplied: "Seçili şablon klibine uygulandı.",
     mFail: "Uygulanamayan alanlar", fromMgt: "Ayarlar seçili şablon klibinden okundu. Değişiklikler o klibe canlı uygulanır."
   });
   Object.assign(I.en.pcx, {
     mselSame: "Selected template (MOGRT) clip is this item", mselOther: "Selected template (MOGRT) clip is another item",
     updM: "Apply to selected template clip", updMT: "Writes these settings to the selected FLUX template clip's Essential Graphics properties (no re-render)",
+    boxOn: "Boxed text is a separate template: press Add to sequence to get the boxed version. You can delete the old clip.", boxOff: "Text without a box is a separate template: press Add to sequence to get it. You can delete the old clip.",
     live: "Live", liveT: "When on, every change is written to the selected template clip immediately", mApplied: "Applied to the selected template clip.",
     mFail: "Fields not applied", fromMgt: "Settings were read from the selected template clip. Changes are applied to it live."
   });

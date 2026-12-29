@@ -128,8 +128,12 @@
   const hasTpl = (cat, id) => !!(st.info && st.info.set && (st.info.set.has(key(cat, id)) || sizesOf(cat, id).length));
   const say = (cat, id) => { const p = items(cat).find((x) => x.id === id) || (K()[cat] || []).find((x) => x && x.id === id) || { id, tr: id }; return p; };
   // v5.7 mgtbatch: kutulu yazı türevi (anahtar kimliği <id>_box) — Premiere'de kutulu yazı açıksa ve türevin şablonu varsa
+  // v6.1.4: öğenin Özelleştir'deki "Kutu" düğmesi (P.cx.boxed) genel ayardan önce gelir; önizleme de böyle çizer (js/prv-text.js)
+  const wantBox = (cat, P) => { const c = P && P.cx; if (cat !== "text" || !P || P.typo) return false; const v = c && Object.prototype.hasOwnProperty.call(c, "boxed") ? c.boxed : P.boxed; return v === true || v === 1 || v === "1" || v === "on" || v === "true"; };
+  // kutu isteniyor ama bu yazının kutulu şablonu yok: kutusuz şablon yerine hazır klip eklenir
+  const noBox = (cat, id, P) => wantBox(cat, P) && !say(cat, id).textOnly && vid(cat, id, P) === id;
   const vid = (cat, id, P) => {
-    if (cat !== "text" || !P || !P.boxed || P.typo || !st.info || !st.info.set) return id;
+    if (!wantBox(cat, P) || !st.info || !st.info.set) return id;
     if (st.info.set.has(key(cat, id + "_box"))) return id + "_box";
     const pre = key(cat, id + "_box") + "_";
     for (const k of st.info.set) if (k.indexOf(pre) === 0 && /^\d+x\d+$/.test(k.slice(pre.length))) return id + "_box";
@@ -170,7 +174,7 @@
   const fileOf = (k) => (!k || !st.info ? "" : ((st.info.uset && st.info.uset.has(k)) && !(feSeen[k] && !feSeen[k].ok && st.info.lib && st.info.lset && st.info.lset.has(k))) || !st.info.lib || !(st.info.lset && st.info.lset.has(k)) ? st.info.dir + "/" + k + ".mogrt" : st.info.lib + "/" + k + ".mogrt");
   function pathSync(cat, id) {
     if (!st.info) return "";
-    const q = st.seq || { w: 1920, h: 1080 }, k = pick(cat, id, q.w, q.h);
+    const q = st.seq || { w: 1920, h: 1080 }, P1 = payOf(cat, id), k = noBox(cat, id, P1) ? "" : pick(cat, vid(cat, id, P1), q.w, q.h);
     // sürükle-bırak dosya yolu: tam boyut ya da aynı en-boy oranı (ölçek gerekmez sayılır)
     return k ? fileOf(k) : "";
   }
@@ -238,7 +242,8 @@
     const I = st.seq && Date.now() - (st.seqT || 0) < 4000 ? st.seq : await seqInfo();
     if (!I || I.err) return false;
     st.seqT = Date.now();
-    return decideSync(cat, vid(cat, id, payOf(cat, id)), I.w, I.h) === "mgt";
+    const P1 = payOf(cat, id); if (noBox(cat, id, P1)) return false;
+    return decideSync(cat, vid(cat, id, P1), I.w, I.h) === "mgt";
   }
   // Şablonu ekler, P.cx değerlerini Temel Grafikler özelliklerine yazar.
   // Dönüş: {res} (eklendi / kesin hata) | {note} (eklenemedi: çağıran hazır klibe düşer) | {} (şablon yok)
@@ -247,6 +252,7 @@
     if (!info) return {};
     const I = st.seq || (await seqInfo());
     if (!I || I.err) return {};
+    if (noBox(cat, id, P)) return {};
     const k = pick(cat, vid(cat, id, P), I.w, I.h);
     if (!k) return {};
     if (onMsg) onMsg(m.placing || "");
@@ -347,7 +353,12 @@
     if (!isPR || !H().evalScript) return [];
     const r = String(await Promise.race([H().evalScript("Moraj.mgt('msel', {})"), new Promise((res) => setTimeout(() => res(""), 1500))]) || "");
     if (!/^OK\|/.test(r)) return [];
-    try { const o = JSON.parse(r.slice(3)); return Array.isArray(o.items) ? o.items : []; } catch (e) { return []; }
+    try {
+      const o = JSON.parse(r.slice(3)), A = Array.isArray(o.items) ? o.items : [];
+      // v6.1.4: kutulu şablonun kimliği "<id>_box" gelir; panelde öğe "<id>"dir (yoksa kutulu klip düzenlemeye açılmaz)
+      A.forEach((x) => { if (x && x.cat === "text" && /_box$/.test(x.id || "")) { x.id = x.id.replace(/_box$/, ""); x.boxed = true; } });
+      return A;
+    } catch (e) { return []; }
   }
   const manCache = {};
   async function manOf(k) {
