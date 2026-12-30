@@ -1,8 +1,8 @@
 {
-  "version": "6.4.0",
-  "ref": "aa480b2d7e10e0974bb76c383271af366071620d",
+  "version": "6.5.0",
+  "ref": "51baee9f954b54a42ec841ceb3771f8c2837034f",
   "notes": {
-    "tr": "Yeni Premiere aracı: Sessizlik Kesici. Konuşmadaki boşlukları bulur, sekansın kopyasında tek tıkla keser. Asıl sekansına dokunmaz. Araçlar sekmesinde.",
-    "en": "New Premiere tool: Silence Cutter. Finds the gaps in speech and cuts them in a copy of your sequence in one click. The original is not touched. In the Tools tab."
+    "tr": "Marka Kiti: logonu, 4 rengini ve yazı tipini bir kez gir, bütün öğeler onlarla gelsin. Birden çok marka saklanır, logo tek tıkla videonun köşesine konur. Araçlar sekmesinde. 6.4.0: Premiere için Sessizlik Kesici.",
+    "en": "Brand Kit: enter your logo, 4 colors and font once and every item uses them. Keep several brands and put the logo in a corner of the video in one click. In the Tools tab. 6.4.0: Silence Cutter for Premiere."
   }
 }
