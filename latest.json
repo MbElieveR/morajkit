@@ -1,8 +1,8 @@
 {
-  "version": "6.5.0",
-  "ref": "51baee9f954b54a42ec841ceb3771f8c2837034f",
+  "version": "6.6.0",
+  "ref": "a36479acee9b04889e28ef1d1707f836a0c4bf18",
   "notes": {
-    "tr": "Marka Kiti: logonu, 4 rengini ve yazı tipini bir kez gir, bütün öğeler onlarla gelsin. Birden çok marka saklanır, logo tek tıkla videonun köşesine konur. Araçlar sekmesinde. 6.4.0: Premiere için Sessizlik Kesici.",
-    "en": "Brand Kit: enter your logo, 4 colors and font once and every item uses them. Keep several brands and put the logo in a corner of the video in one click. In the Tools tab. 6.4.0: Silence Cutter for Premiere."
+    "tr": "Dört yeni araç. Premiere: Otomatik Vurgu (önemli kelimeleri bulur, büyük yazı ve daireyle vurgular), Sekans Kopyalayıcı (dikey ve kare kopyalar), Proje Düzenleyici (dosyaları klasörler, renklendirir). After Effects: Boyut Uyarlayıcı (kompozisyonu yeni boyuta yeniden dizer). Hepsi Araçlar sekmesinde.",
+    "en": "Four new tools. Premiere: Auto Emphasis (finds key words and highlights them with big type and circles), Sequence Copier (vertical and square copies), Project Organizer (sorts and colors your files). After Effects: Size Adapter (rearranges a composition for a new size). All in the Tools tab."
   }
 }
