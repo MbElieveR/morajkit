@@ -1,0 +1,28 @@
+/* FLUX v6.4 — Sessizlik Kesici (js/silence.js) */
+.sil .og-sheet { max-width: 520px; }
+.sil .og-body { display: grid; gap: 12px; align-content: start; }
+.sil .btn { padding: 10px 14px; }
+.sil .btn[disabled] { opacity: .45; pointer-events: none; }
+.sil small { font-size: 11px; line-height: 1.45; color: var(--mut); }
+.sil-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; }
+.sil-trs { display: grid; gap: 4px; }
+.sil-trs p { margin: 0 0 2px; font-size: 12px; }
+.sil-tr { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 12px; cursor: pointer; }
+.sil-tr span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mut); }
+#silWave { display: block; width: 100%; height: 84px; border-radius: 10px; background: var(--cd); color: var(--tx); cursor: pointer; }
+.sil-stat { margin: 0; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sil-r { display: grid; grid-template-columns: 112px minmax(0, 1fr) 58px; align-items: center; gap: 10px; font-size: 12px; }
+.sil-r output { text-align: right; font-variant-numeric: tabular-nums; color: var(--mut); }
+.sil-foot { display: flex; flex-wrap: wrap; gap: 8px; }
+.sil-foot .primary { flex: 1 1 auto; }
+.sil-prog { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 10px; }
+.sil-prog[hidden] { display: none; }
+.sil-prog i { grid-column: 1 / -1; display: block; height: 6px; border-radius: 6px; background: var(--ln); overflow: hidden; }
+.sil-prog b { display: block; height: 100%; width: 0; border-radius: 6px; background: var(--acc); transition: width .3s; }
+.sil-prog span { font-size: 12px; font-variant-numeric: tabular-nums; }
+.sil-msg { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.5; word-break: break-word; }
+.sil-msg:empty { display: none; }
+.sil-msg.ok { color: var(--acc-tx); }
+.sil-msg.err { color: #E5484D; }
+.sil input { accent-color: var(--acc); }
+.sil .btn:not(.primary) { box-shadow: inset 0 0 0 1px var(--ln); }

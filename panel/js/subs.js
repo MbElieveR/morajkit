@@ -302,5 +302,5 @@
   new MutationObserver(() => render()).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
   window.addEventListener("beforeunload", () => { if (st.ctl) st.ctl.stop = true; });
   render(); fontReady(O.font).then(preview);
-  window.FluxSubs = { st, O, layout, render, final, reflow, engine };
+  window.FluxSubs = { st, O, layout, render, final, reflow, engine, io: { node, host, errOf, decode, isWav, wavDur } }; // io: js/silence.js
 })();

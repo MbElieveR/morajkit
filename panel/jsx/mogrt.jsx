@@ -2717,6 +2717,7 @@ Moraj.ext("mogrt", function (AE, H) {
             throw new Fail("AE_ONLY");
         });
     };
+    MG.wrap = wrap; // jsx/prtools.jsx
     H.hook.MG = MG; // testler için
     // Moraj.run({cat:"mogrt"}) kullanılmaz
     return function () { throw new Fail("UNKNOWN", "mogrt"); };

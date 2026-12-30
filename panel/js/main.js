@@ -79,7 +79,7 @@
     if (modsOK) return;
     // Yüklenemeyen modül sessizce yutulmaz: hata FluxHost.modErr'e yazılır, bir sonraki çağrıda yeniden denenir
     const err = {};
-    for (const m of ["counter", "fx", "overlay", "device", "carousel", "organize", "expr", "keys", "maps", "typo", "mogrt", "band"]) {
+    for (const m of ["counter", "fx", "overlay", "device", "carousel", "organize", "expr", "keys", "maps", "typo", "mogrt", "band", "prtools"]) {
       const r = String(await evalScript(loadSrc(extPath() + "/jsx/" + m + ".jsx")) || "");
       if (r !== "1") err[m] = r.replace(/^0\|/, "");
     }
@@ -793,7 +793,8 @@
     renderTools(t);
   }
   function renderTools(t) {
-    const T2 = t.toolT, AE_ONLY = ["track", "organize", "deepdup", "expr", "keys", "maps"], PR_ONLY = ["subs"], ic = {
+    const T2 = t.toolT, AE_ONLY = ["track", "organize", "deepdup", "expr", "keys", "maps"], PR_ONLY = ["subs", "silence"], ic = {
+      silence: '<svg viewBox="0 0 20 20"><path d="M2.500 8v4M4.800 5.500v9M7.100 7.500v5M12.900 7.500v5M15.200 5.500v9M17.500 8v4"/><path d="M10 3v2M10 7.500v1.800M10 11.200v1.800M10 15.500v2"/></svg>',
       subs: '<svg viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="M5.5 10h4M12 10h2.5M5.5 13h2M10 13h4.5"/></svg>',
       cust: '<svg viewBox="0 0 20 20"><path d="M4 5h7M15 5h1M4 10h2M10 10h6M4 15h9M17 15h-1"/><circle cx="13" cy="5" r="1.8"/><circle cx="8" cy="10" r="1.8"/><circle cx="15" cy="15" r="1.8"/></svg>',
       track: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="1.6"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3"/></svg>',
@@ -843,6 +844,7 @@
     else if (k === "organize" || k === "deepdup") { if (window.FluxOrganize) window.FluxOrganize.open(k); }
     else if (k === "expr") { if (window.FluxExpr) window.FluxExpr.open(); }
     else if (k === "keys") { if (window.FluxKeys) window.FluxKeys.open(); }
+    else if (k === "silence") { if (window.FluxSilence) window.FluxSilence.open(); }
     else if (k === "maps" || k === "subs") goTab(k);
     else if (k === "feedback") openFb();
     else if (k === "cust") $("#custBtn").click();
