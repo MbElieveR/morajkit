@@ -533,12 +533,15 @@ window.MORAJ.carousel = [
   K.typo.files = { "FX Anton": "ofl_Anton-Regular", "FX Gloock": "ofl_Gloock-Regular", "FX Instrument": "ofl_InstrumentSerif-Regular", "FX Instrument Italic": "ofl_InstrumentSerif-Italic",
     "FX Kaushan": "ofl_KaushanScript-Regular", "FX Sacramento": "ofl_Sacramento-Regular", "FX Comforter": "ofl_ComforterBrush-Regular", "FX Great Vibes": "ofl_GreatVibes-Regular" };
   const t = (n, tr, en, w, fs, trk, a, dl, du, g, x) => Object.assign({ k: "t", n, tr, en, w, fs, trk, a, dl, du, g }, x || {});
+  // v6.3.1: el yazısı Beneath the Silence (kullanıcının kendi fontu, dosyası pakette YOK); kurulu değilse setin açık lisanslı el yazısı
+  const script = (w) => [400, "BeneaththeSilenceTR-Regular", "Beneath the Silence TR", [0.7, 0.3, 1.1, 0.6], [w[1], w[2]]];
+  ["Kaushan", "Sacramento", "Brush", "Vibes"].forEach((n) => { K.typo.W["El" + n] = script(K.typo.W[n]); });
   K.typo.combo = [
     { id: "cb_event", tr: "Büyük Gün", en: "Big Day", al: "c", D: 5, items: [
       t("Başlık 1", "BÜYÜK GÜN", "BIG DAY", "Anton", 210, -5, "rise", 0, 0.9, -48, { h: 1 }),
-      t("El Yazısı", "başlıyor", "starts now", "Kaushan", 134, 0, "write", 0.55, 0.9, 0, { c: "acc", rt: -7, dx: 120, z: 1 })] },
+      t("El Yazısı", "başlıyor", "starts now", "ElKaushan", 134, 0, "write", 0.55, 0.9, 0, { c: "acc", rt: -7, dx: 120, z: 1 })] },
     { id: "cb_brush", tr: "Fırça İmza", en: "Brush Stroke", al: "c", D: 5, items: [
-      t("El Yazısı", "Daima", "Always", "Brush", 200, 0, "write", 0.45, 0.9, -46, { c: "acc", rt: -5, dx: -170, z: 1 }),
+      t("El Yazısı", "Daima", "Always", "ElBrush", 200, 0, "write", 0.45, 0.9, -46, { c: "acc", rt: -5, dx: -170, z: 1 }),
       t("Başlık 1", "BİR ADIM", "ONE STEP", "ExtraBlack", 150, -35, "rise", 0, 0.9, -8, { h: 1 }),
       t("Başlık 2", "ÖNDE", "AHEAD", "ExtraBlack", 150, -35, "rise", 0.12, 0.9, 0, { h: 1 })] },
     { id: "cb_mag", tr: "Dergi", en: "Magazine", al: "c", D: 5, items: [
@@ -548,11 +551,11 @@ window.MORAJ.carousel = [
       t("Başlık 4", "Sen", "You", "Black", 132, -45, "rise", 0.38, 0.9, 0, { rw: 1 })] },
     { id: "cb_invite", tr: "Davet", en: "Invitation", al: "c", D: 6, items: [
       t("Üst Satır", "BU ÖZEL GECEDE", "ON THIS SPECIAL NIGHT", "Serif", 34, 320, "track", 0, 1.3, 34),
-      t("Başlık 1", "Davetlisiniz", "You are invited", "Vibes", 196, 0, "write", 0.35, 1.5, 22, { h: 1, c: "acc" }),
+      t("Başlık 1", "Davetlisiniz", "You are invited", "ElVibes", 196, 0, "write", 0.35, 1.5, 22, { h: 1, c: "acc" }),
       t("Açıklama", "GÜN  •  SAAT  •  MEKÂN", "DAY  •  TIME  •  PLACE", "Serif", 34, 220, "fade", 1.2, 1.0, 0)] },
     { id: "cb_lux", tr: "Lüks Serif", en: "Luxury Serif", al: "c", D: 5.5, items: [
       t("Başlık 1", "Zamansız", "Timeless", "Gloock", 178, -20, "chars", 0, 0.9, -50, { h: 1 }),
-      t("El Yazısı", "bir yaşam", "living", "Sacramento", 142, 0, "write", 0.7, 1.1, 0, { c: "acc", dx: 170, rt: -4, z: 1 })] },
+      t("El Yazısı", "bir yaşam", "living", "ElSacramento", 142, 0, "write", 0.7, 1.1, 0, { c: "acc", dx: 170, rt: -4, z: 1 })] },
     { id: "cb_poster", tr: "Afiş", en: "Poster", al: "c", D: 5, items: [
       t("Üst Satır", "yalnız bu gece", "tonight only", "SerifIt", 62, 0, "up", 0.35, 0.8, 8, { c: "acc" }),
       t("Başlık 1", "SAHNE", "THE STAGE", "Anton", 220, 0, "pop", 0, 0.6, 42, { h: 1 }),
@@ -572,7 +575,7 @@ window.MORAJ.carousel = [
     { id: "cb_sign", tr: "İmzalı Başlık", en: "Signed Title", al: "c", D: 5.5, items: [
       t("Başlık 1", "Birlikte", "Built", "Bold", 128, -35, "rise", 0, 0.9, -14, { h: 1 }),
       t("Başlık 2", "üretiyoruz", "together", "Bold", 128, -35, "rise", 0.12, 0.9, 2, { h: 1 }),
-      t("El Yazısı", "sevgiyle", "with love", "Sacramento", 120, 0, "write", 0.7, 1.0, 0, { c: "acc", dx: 150, rt: -6 })] }
+      t("El Yazısı", "sevgiyle", "with love", "ElSacramento", 120, 0, "write", 0.7, 1.0, 0, { c: "acc", dx: 150, rt: -6 })] }
   ];
   K.typo.bgs = [
     { id: "tb_rows", k: "rows", tr: "Kayan Satırlar", en: "Running Rows", tx: "HAREKET", te: "MOTION", w: "Anton", fs: 170, lh: 1.02, c1: "#F56F49", c2: "#F56F49", bg: "#E4502A", ang: -8, spd: 90 },
@@ -582,6 +585,7 @@ window.MORAJ.carousel = [
     { id: "tb_ring", k: "ring", tr: "Dönen Halkalar", en: "Spinning Rings", tx: "birlikte daha güçlü", te: "stronger together", w: "SerifIt", fs: 92, lh: 1, n: 5, c1: "#C9BCA4", c2: "#D8472B", bg: "#EDE6D8", ang: 0, spd: 8 }
   ];
   const L = K.text;
+  K.typo.combo.forEach((s) => { s.big = 1.6; });
   K.typo.combo.forEach((s) => L.push({ sec: "combo", id: s.id, tr: s.tr, en: s.en, typo: true, aeOnly: true, isNew: true }));
   K.typo.bgs.forEach((s) => L.push({ sec: "tbg", id: s.id, tr: s.tr, en: s.en, typo: true, tbg: true, aeOnly: true, isNew: true }));
 })();

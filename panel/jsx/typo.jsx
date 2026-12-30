@@ -110,6 +110,7 @@ Moraj.ext("typo", function (AE, H) {
         td.fontSize = fs;
         try { td.applyFill = true; td.fillColor = AE.rgb(it.c, [1, 1, 1]); } catch (e1) { }
         try { td.applyStroke = false; } catch (e2) { }
+        plain(td);
         try { td.tracking = num(it.trk, 0); } catch (e3) { }
         try { td.justification = B.S.al === "l" ? ParagraphJustification.LEFT_JUSTIFY : ParagraphJustification.CENTER_JUSTIFY; } catch (e4) { }
         if (AE.noCaps) { AE.noCaps(td); } else { try { td.allCaps = false; } catch (e5) { } }
@@ -149,13 +150,22 @@ Moraj.ext("typo", function (AE, H) {
         if (B.acc) { AE.slider(N, "Vurgu Kelime", B.acc); }
         return N;
     }
+    function local0(X) {
+        var L = [["ADBE Position", [0, 0]], ["ADBE Scale", [100, 100]], ["ADBE Rotate Z", 0]], i, p;
+        for (i = 0; i < L.length; i++) { try { p = AE.tf(X, L[i][0]); p.setValue(AE.fix(p, L[i][1])); } catch (e) { } }
+    }
+    // Yeni yazı katmanı Karakter panelindeki son ayarları devralır: yerleşimi bozanları sıfırla
+    function plain(td) {
+        var L = [["horizontalScale", 1], ["verticalScale", 1], ["baselineShift", 0], ["tsume", 0], ["fauxBold", false], ["fauxItalic", false]], i;
+        for (i = 0; i < L.length; i++) { try { if (td[L[i][0]] !== undefined && td[L[i][0]] !== L[i][1]) { td[L[i][0]] = L[i][1]; } } catch (e) { } }
+    }
     function par(X, N) { try { if (X.setParentWithJump) { X.setParentWithJump(N); } else { X.parent = N; } } catch (e) { X.parent = N; } }
 
     // ---- İfadeler ----
     function wire(B) {
         var S = B.S, mode = B.mode, lay = layExpr(B), i, it, X, base, ki, p;
         // Kontrol: sığdırma (en geniş satır kompun %86'sı) x Boyut
-        AE.tf(B.K, "ADBE Scale").expression = lay + "var b = effect(\"Boyut\")(1) / 100, f = Math.min(1, thisComp.width * " + C.FIT + " / mw());\n[100 * f * b, 100 * f * b]";
+        AE.tf(B.K, "ADBE Scale").expression = lay + "var b = effect(\"Boyut\")(1) / 100, f = Math.min(1, thisComp.width * " + C.FIT + " / mw()" + (S.big ? ", thisComp.height * 0.9 / Math.max(1, tot)" : "") + ");\n[100 * f * b, 100 * f * b]";
         for (i = 0; i < B.items.length; i++) {
             it = B.items[i]; X = it.L; base = phase(S, num(it.dl, 0), num(it.du, 0.9), i, mode);
             AE.tf(X, "ADBE Anchor Point").setValue([0, 0]);
@@ -286,6 +296,7 @@ Moraj.ext("typo", function (AE, H) {
             td.fontSize = Math.max(1, Math.min(1290, Q.fs));
             try { td.applyFill = true; td.fillColor = AE.rgb(S.c1, [1, 1, 1]); } catch (a1) { }
             try { td.applyStroke = false; } catch (a2) { }
+            plain(td);
             try { td.tracking = 0; } catch (a3) { }
             try { td.justification = ParagraphJustification.LEFT_JUSTIFY; } catch (a4) { }
             if (AE.noCaps) { AE.noCaps(td); }
@@ -393,9 +404,10 @@ Moraj.ext("typo", function (AE, H) {
             X = made[i];
             if (X === src || X === M1 || X === M2) { try { X.enabled = false; } catch (f1) { } }
             else {
-                // Konum null'ın yerel uzayında: bağla ve ifadesizleri sıfırla
-                X.parent = KL;
-                if (S.k === "ring") { try { AE.tf(X, "ADBE Position").setValue([0, 0]); AE.tf(X, "ADBE Scale").setValue([100, 100]); } catch (f2) { } }
+                // "parent =" katmanı yerinde tutmak için ters dönüş / ölçek yazar (Açı -8 iken satırlar düz kalıp üst üste biniyordu):
+                // sıçramalı bağla, ifadesiz değerleri elle sıfırla
+                par(X, KL);
+                local0(X);
             }
             try { X.inPoint = 0; X.outPoint = pc.duration; X.label = 9; } catch (f3) { }
         }
@@ -430,7 +442,7 @@ Moraj.ext("typo", function (AE, H) {
         }
         var acc = 0;
         for (i = 0; i < S.items.length; i++) { if (S.items[i].ac > 0) { acc = S.items[i].ac; } }
-        var B = { comp: host, S: S, k: Math.min(comp.width, comp.height) / 1080, mode: mode, items: [], warns: warns, acc: acc, fontMiss: false };
+        var B = { comp: host, S: S, k: Math.min(comp.width, comp.height) / 1080 * num(S.big, 1), mode: mode, items: [], warns: warns, acc: acc, fontMiss: false };
         B.hold = mode === "out" ? 0 : inEnd(S) + 0.02;
         var made = [];
         // Alttan üste: önce çubuk / satırlar, en üstte Kontrol

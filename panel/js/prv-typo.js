@@ -112,6 +112,7 @@
         } else Object.assign(r, { len: +(it.len || 0), full: +(it.full || 0), th: +(it.th || 2) });
         return r;
       }),
+      big: s.big || undefined, // v6.3.1: AE yazı boyu çarpanı (önizlemenin 1,6 katıyla aynı)
       bar: s.bar ? { th: +s.bar.th, gap: +s.bar.gap, c: s.bar.c === "acc" ? acc : ink, ck: s.bar.c === "acc" ? "acc" : "ink", dl: +(s.bar.dl || 0), du: +(s.bar.du || 0.8) } : null
     };
     return out;
