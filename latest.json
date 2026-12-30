@@ -1,8 +1,8 @@
 {
-  "version": "6.3.1",
-  "ref": "5934c20460ad66cf5f0379077c7db33ceeade690",
+  "version": "6.4.0",
+  "ref": "aa480b2d7e10e0974bb76c383271af366071620d",
   "notes": {
-    "tr": "Tipografi düzeltmesi: Kayan Satırlar arka planında yazılar artık üst üste binmiyor, font birleşimleri önizlemedeki boyutta geliyor. El yazıları, kuruluysa Beneath the Silence TR fontunu kullanıyor.",
-    "en": "Typography fix: text no longer overlaps in the Moving Rows background, and font pairings match the preview size. Scripts use Beneath the Silence TR when it is installed."
+    "tr": "Yeni Premiere aracı: Sessizlik Kesici. Konuşmadaki boşlukları bulur, sekansın kopyasında tek tıkla keser. Asıl sekansına dokunmaz. Araçlar sekmesinde.",
+    "en": "New Premiere tool: Silence Cutter. Finds the gaps in speech and cuts them in a copy of your sequence in one click. The original is not touched. In the Tools tab."
   }
 }
