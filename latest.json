@@ -1,8 +1,8 @@
 {
-  "version": "6.3.0",
-  "ref": "d71bcb054624a26b7b09ac2ae1125f3ad636d0f0",
+  "version": "6.3.1",
+  "ref": "5934c20460ad66cf5f0379077c7db33ceeade690",
   "notes": {
-    "tr": "Yazı sekmesinde 10 font birleşimi (kalın + el yazısı, serif + el yazısı, kalın + ince italik) ve 5 hareketli tipografik arka plan (After Effects). Yeni fontlar: Araçlar → Fontlar → Tipografi fontları.",
-    "en": "Text tab: 10 font pairings (bold + script, serif + script, bold + thin italic) and 5 moving typographic backgrounds (After Effects). New fonts: Tools → Fonts → Typography fonts."
+    "tr": "Tipografi düzeltmesi: Kayan Satırlar arka planında yazılar artık üst üste binmiyor, font birleşimleri önizlemedeki boyutta geliyor. El yazıları, kuruluysa Beneath the Silence TR fontunu kullanıyor.",
+    "en": "Typography fix: text no longer overlaps in the Moving Rows background, and font pairings match the preview size. Scripts use Beneath the Silence TR when it is installed."
   }
 }
