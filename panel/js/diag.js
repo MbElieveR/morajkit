@@ -6,7 +6,7 @@
  */
 (function () {
   "use strict";
-  const MODS = ["counter", "fx", "overlay", "device", "carousel", "organize", "expr", "keys", "maps", "typo", "band", "mogrt", "prtools", "brand"];
+  const MODS = ["counter", "fx", "overlay", "device", "carousel", "organize", "expr", "keys", "maps", "typo", "band", "mogrt", "prtools", "brand", "resize"];
   const TX = {
     tr: {
       row: "Modül tanısı", btn: "Tanıyı çalıştır", title: "Modül tanısı", sub: "After Effects / Premiere betik modülleri yeniden yüklenir; sonucu kopyalayıp bize gönderebilirsin.",

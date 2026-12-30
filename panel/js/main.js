@@ -79,7 +79,7 @@
     if (modsOK) return;
     // Yüklenemeyen modül sessizce yutulmaz: hata FluxHost.modErr'e yazılır, bir sonraki çağrıda yeniden denenir
     const err = {};
-    for (const m of ["counter", "fx", "overlay", "device", "carousel", "organize", "expr", "keys", "maps", "typo", "mogrt", "band", "prtools", "brand"]) {
+    for (const m of ["counter", "fx", "overlay", "device", "carousel", "organize", "expr", "keys", "maps", "typo", "mogrt", "band", "prtools", "brand", "resize"]) {
       const r = String(await evalScript(loadSrc(extPath() + "/jsx/" + m + ".jsx")) || "");
       if (r !== "1") err[m] = r.replace(/^0\|/, "");
     }
@@ -793,7 +793,11 @@
     renderTools(t);
   }
   function renderTools(t) {
-    const T2 = t.toolT, AE_ONLY = ["track", "organize", "deepdup", "expr", "keys", "maps"], PR_ONLY = ["subs", "silence"], ic = {
+    const T2 = t.toolT, AE_ONLY = ["resize", "track", "organize", "deepdup", "expr", "keys", "maps"], PR_ONLY = ["subs", "emph", "silence", "seqcopy", "projorg"], ic = {
+      emph: '<svg viewBox="0 0 20 20"><path d="M6.500 12.500 10 5l3.500 7.500M7.700 10h4.600M4 9c.5-4 4-6 7-5.500 4 .6 6 3.500 5.500 7-.5 4-4 6-7.500 5.500-3.500-.4-5.500-3-5-6.500"/></svg>',
+      resize: '<svg viewBox="0 0 20 20"><path d="M2.500 5.500h9v7h-9zM13.500 7.500h4v9h-6v-2"/></svg>',
+      seqcopy: '<svg viewBox="0 0 20 20"><path d="M2.500 5h10v6h-10zM14.500 8h3v7.500h-5V13M5.500 13.500v2h4"/></svg>',
+      projorg: '<svg viewBox="0 0 20 20"><path d="M3 5.500h5l1.500 2H17v8H3zM6 10.500h8M6 13h5"/></svg>',
       brand: '<svg viewBox="0 0 20 20"><path d="M10 2.800 16.500 6v8L10 17.200 3.500 14V6z"/><path d="M7.500 12.800V7.500h3a1.600 1.600 0 0 1 0 3.200h-3 3.300a1.600 1.600 0 0 1 0 2.100z"/></svg>',
       silence: '<svg viewBox="0 0 20 20"><path d="M2.500 8v4M4.800 5.500v9M7.100 7.500v5M12.900 7.500v5M15.200 5.500v9M17.500 8v4"/><path d="M10 3v2M10 7.500v1.800M10 11.200v1.800M10 15.500v2"/></svg>',
       subs: '<svg viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="M5.5 10h4M12 10h2.5M5.5 13h2M10 13h4.5"/></svg>',
@@ -845,6 +849,8 @@
     else if (k === "organize" || k === "deepdup") { if (window.FluxOrganize) window.FluxOrganize.open(k); }
     else if (k === "expr") { if (window.FluxExpr) window.FluxExpr.open(); }
     else if (k === "keys") { if (window.FluxKeys) window.FluxKeys.open(); }
+    else if (k === "emph") { if (window.FluxEmph) window.FluxEmph.open(); }
+    else if (k === "seqcopy" || k === "projorg" || k === "resize") { if (window.FluxPrKit) window.FluxPrKit.open(k); }
     else if (k === "brand") { if (window.FluxBrand) window.FluxBrand.open(); }
     else if (k === "silence") { if (window.FluxSilence) window.FluxSilence.open(); }
     else if (k === "maps" || k === "subs") goTab(k);

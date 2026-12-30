@@ -26,3 +26,23 @@
 .sil-msg.err { color: #E5484D; }
 .sil input { accent-color: var(--acc); }
 .sil .btn:not(.primary) { box-shadow: inset 0 0 0 1px var(--ln); }
+/* v6.6 js/prkit.js */
+.pk-h { margin: 0; font-size: 12px; }
+.pk-fm { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-gap: 8px; }
+.pk-fm button { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 74px; padding: 8px; background: var(--cd); box-shadow: inset 0 0 0 1px var(--ln); font-size: 12px; }
+.pk-fm button.on { box-shadow: inset 0 0 0 2px var(--acc); } .pk-fm button[disabled] { opacity: .35; cursor: default; }
+.pk-fm i { display: block; margin-bottom: 7px; border: 1.5px solid currentColor; } .pk-fm .on i { background: var(--acc); border-color: var(--acc); }
+.pk-k { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-gap: 6px; }
+.pk-k div { padding: 10px 8px; background: var(--cd); } .pk-k b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; } .pk-k span { display: block; font-size: 11px; color: var(--mut); overflow-wrap: anywhere; }
+.pk-l { justify-self: start; font-size: 11px; } .pk-ul { margin: 0; padding: 8px 10px; max-height: 130px; overflow-y: auto; list-style: none; background: var(--cd); font-size: 11px; line-height: 1.7; }
+@media (max-width: 460px) { .pk-k { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* v6.6 js/emphasis.js */
+.em-w { max-height: 150px; overflow-y: auto; padding: 10px; background: var(--cd); font-size: 13px; line-height: 1.9; }
+.em-w button { display: inline; min-height: 0; padding: 2px 4px; background: none; color: var(--mut); font-size: 13px; border-radius: 3px; } .em-w button:hover { color: var(--tx); }
+.em-w button.on { background: var(--acc); color: #0B0D0D; font-weight: 600; }
+.em-l { max-height: 190px; overflow-y: auto; display: grid; grid-gap: 6px; }
+.em-r { display: grid; grid-template-columns: 44px minmax(0, 1fr) 112px 28px; grid-gap: 6px; align-items: center; }
+.em-r input, .em-r select { width: 100%; min-width: 0; height: 32px; padding: 0 8px; background: var(--cd); color: var(--tx); border: 0; box-shadow: inset 0 0 0 1px var(--ln); font: inherit; font-size: 12px; }
+.em-r option { background: var(--bg, #0B0D0D); color: var(--tx); }
+.em-go, .em-x { min-height: 28px; padding: 0; background: none; color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; } .em-go:hover, .em-x:hover { color: var(--tx); }
+.em-c { display: flex; gap: 6px; } .em-c input { width: 34px; height: 26px; padding: 0; border: 0; background: none; }
