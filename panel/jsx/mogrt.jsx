@@ -1224,7 +1224,7 @@ Moraj.ext("mogrt", function (AE, H) {
             tplName: A.asc ? MG.asc("FLUX - " + name) : MG.fname("FLUX · " + name), dur: clamp(Number(A.dur) || 5, 1, 120), fps: clamp(Number(A.fps) || 30, 1, 120), W: K.W, H: K.H, fit: null };
         var i, tpl;
         for (i = 1; i <= app.project.numItems; i++) { C.before[app.project.item(i).id] = 1; }
-        AE._fok = {}; AE._fchk = false; AE.fontLog = [];
+        AE._fok = {}; AE._fchk = false; AE.fontLog = []; AE.brand = "";
         try {
             var F = app.project.items.addFolder(MG.TMP);
             var comp = app.project.items.addComp("FLUX · " + name, K.W, K.H, 1, C.dur, C.fps);

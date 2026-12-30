@@ -1,0 +1,32 @@
+/* FLUX v6.5 — Marka Kiti (js/brand.js); ortak parçalar css/silence.css */
+.br .og-body { gap: 11px; }
+.br-kits { display: flex; flex-wrap: wrap; margin: -3px; }
+.br-kits button { display: inline-flex; align-items: center; max-width: 180px; min-height: 28px; margin: 3px; padding: 4px 10px; font-size: 12px; background: var(--cd); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--ln); }
+.br-kits button.on { box-shadow: inset 0 0 0 2px var(--acc); }
+.br-kits i { flex: none; width: 10px; height: 10px; margin-right: 7px; border-radius: 50%; }
+.br-on { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--cd); cursor: pointer; }
+.br-on span { min-width: 0; padding-right: 12px; } .br-on b { display: block; font-size: 13px; } 
+.br-on input { position: absolute; opacity: 0; pointer-events: none; }
+.br-on i { flex: none; position: relative; width: 40px; height: 22px; border-radius: 22px; background: var(--ln); transition: background .2s; }
+.br-on i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.br-on input:checked + i { background: var(--acc); } .br-on input:checked + i::after { transform: translateX(18px); background: #111; }
+.br-on input:focus-visible + i { outline: 2px solid var(--acc); outline-offset: 2px; }
+.br-pv { position: relative; display: flex; align-items: center; min-height: 92px; padding: 14px 16px; overflow: hidden; }
+.br-pv img { flex: none; max-width: 92px; max-height: 60px; margin-right: 14px; object-fit: contain; }
+.br-pv strong { flex: 1; min-width: 0; font-size: 22px; line-height: 1.15; overflow-wrap: anywhere; }
+.br-pv span { flex: none; margin-left: 12px; padding: 7px 12px; font-size: 12px; }
+.br-pv u { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; }
+.br .inp, .br .sil-row > .btn, .br-font { flex: 0 1 62%; min-width: 0; }
+.br-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-gap: 8px; }
+.br-cols .cpick { display: flex; flex-direction: column; align-items: stretch; width: auto; height: auto; padding: 0; background: none; border: 0; box-shadow: none; font-size: 11px; text-align: center; }
+.br-cols .cpick i { width: 100%; height: 34px; margin: 0 0 4px; border-radius: 0; box-shadow: inset 0 0 0 1px var(--ln); }
+.br-lc i { display: inline-block; width: 18px; height: 18px; margin-right: 4px; box-shadow: inset 0 0 0 1px var(--ln); }
+.br-h { margin: 6px 0 0; font-size: 13px; }
+.br-place { display: grid; grid-template-columns: 96px minmax(0, 1fr); grid-gap: 14px; }
+.br-place > div:last-child { display: grid; grid-gap: 8px; align-content: start; }
+.br-place .sil-r { grid-template-columns: 74px minmax(0, 1fr) 40px; }
+.br-grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-gap: 3px; height: 64px; padding: 3px; background: var(--cd); }
+.br-grid button { background: var(--ln); } .br-grid button:hover { background: var(--mut); } .br-grid button.on { background: var(--acc); }
+.br-del { justify-self: start; font-size: 11px; color: var(--mut); }
+@media (max-width: 460px) { .br-place { grid-template-columns: 1fr; } .br-grid { width: 96px; } }
+.br-cols .cpick span { display: block !important; }

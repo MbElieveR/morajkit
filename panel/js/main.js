@@ -79,7 +79,7 @@
     if (modsOK) return;
     // Yüklenemeyen modül sessizce yutulmaz: hata FluxHost.modErr'e yazılır, bir sonraki çağrıda yeniden denenir
     const err = {};
-    for (const m of ["counter", "fx", "overlay", "device", "carousel", "organize", "expr", "keys", "maps", "typo", "mogrt", "band", "prtools"]) {
+    for (const m of ["counter", "fx", "overlay", "device", "carousel", "organize", "expr", "keys", "maps", "typo", "mogrt", "band", "prtools", "brand"]) {
       const r = String(await evalScript(loadSrc(extPath() + "/jsx/" + m + ".jsx")) || "");
       if (r !== "1") err[m] = r.replace(/^0\|/, "");
     }
@@ -91,7 +91,7 @@
     payload: (c, i) => payload(c, i), prMode: (c) => (c === "text" ? S.prTextMode : S.prOutMode), // prmgt: js/prmgt.js
     pcOpts: (c, I2) => pcOpts(c, I2), status: (m, k) => status(m, k), isPR: () => isPR,
     // v5.18 Premiere testi (js/selftest.js): karta tıklamakla aynı yol; sonuç = ham yanıt + görünen metin
-    pcxOn: (c, i) => pcxOn(c, i), state: () => S, save: () => save(), go: (tab) => goTab(tab), picked: () => PICK, pick: (c) => pick(c), find: (c, i) => find(c, i), // js/ui6.js
+    pcxOn: (c, i) => pcxOn(c, i), state: () => S, save: () => save(), recolor: () => { save(); applyVars(); renderLists(); }, go: (tab) => goTab(tab), picked: () => PICK, pick: (c) => pick(c), find: (c, i) => find(c, i), // js/ui6.js
     list: (cat) => $$('[data-list="' + cat + '"] .card').map((c) => c.dataset.id).filter((x, i, a) => x && a.indexOf(x) === i),
     prefs: () => ({ text: S.prTextMode, out: S.prOutMode, trans: S.prTransMode, fmt: S.prClipFmt }),
     tpl: (v) => { const o = S.tpl; S.tpl = v; return o; },
@@ -794,6 +794,7 @@
   }
   function renderTools(t) {
     const T2 = t.toolT, AE_ONLY = ["track", "organize", "deepdup", "expr", "keys", "maps"], PR_ONLY = ["subs", "silence"], ic = {
+      brand: '<svg viewBox="0 0 20 20"><path d="M10 2.800 16.500 6v8L10 17.200 3.500 14V6z"/><path d="M7.500 12.800V7.500h3a1.600 1.600 0 0 1 0 3.200h-3 3.300a1.600 1.600 0 0 1 0 2.100z"/></svg>',
       silence: '<svg viewBox="0 0 20 20"><path d="M2.500 8v4M4.800 5.500v9M7.100 7.500v5M12.900 7.500v5M15.200 5.500v9M17.500 8v4"/><path d="M10 3v2M10 7.500v1.800M10 11.200v1.800M10 15.500v2"/></svg>',
       subs: '<svg viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="M5.5 10h4M12 10h2.5M5.5 13h2M10 13h4.5"/></svg>',
       cust: '<svg viewBox="0 0 20 20"><path d="M4 5h7M15 5h1M4 10h2M10 10h6M4 15h9M17 15h-1"/><circle cx="13" cy="5" r="1.8"/><circle cx="8" cy="10" r="1.8"/><circle cx="15" cy="15" r="1.8"/></svg>',
@@ -844,6 +845,7 @@
     else if (k === "organize" || k === "deepdup") { if (window.FluxOrganize) window.FluxOrganize.open(k); }
     else if (k === "expr") { if (window.FluxExpr) window.FluxExpr.open(); }
     else if (k === "keys") { if (window.FluxKeys) window.FluxKeys.open(); }
+    else if (k === "brand") { if (window.FluxBrand) window.FluxBrand.open(); }
     else if (k === "silence") { if (window.FluxSilence) window.FluxSilence.open(); }
     else if (k === "maps" || k === "subs") goTab(k);
     else if (k === "feedback") openFb();
@@ -1424,7 +1426,8 @@
   const isCustK = (k) => /^cust\./.test(k || "") && !!window.FluxCust; // cust2: Özelleştir renkleri
   const isPcK = (k) => /^pc\./.test(k || "") && !!window.FluxPrCust; // v5.5 prcust: Premiere Özelleştir çekmecesi
   const isOldK = (k) => /^old\./.test(k || ''), oldF = (k) => (custData && custData.f[+k.slice(4)]) || {}; // eski düz Özelleştir listesi
-  const colGet = (k) => String((isOldK(k) ? oldF(k).v : isPcK(k) ? window.FluxPrCust.getCol(k) : isCustK(k) ? window.FluxCust.getCol(k) : isMapK(k) ? window.FluxMaps.getCol(k.slice(4)) : k === "pal.cur" ? S.palCur || "#ACDB3C" : S[k]) || "#000000");
+  const isBrK = (k) => /^brand\./.test(k || "") && !!window.FluxBrand; // Marka Kiti
+  const colGet = (k) => String((isBrK(k) ? window.FluxBrand.getCol(+k.slice(6)) : isOldK(k) ? oldF(k).v : isPcK(k) ? window.FluxPrCust.getCol(k) : isCustK(k) ? window.FluxCust.getCol(k) : isMapK(k) ? window.FluxMaps.getCol(k.slice(4)) : k === "pal.cur" ? S.palCur || "#ACDB3C" : S[k]) || "#000000");
   function openPop(btn) {
     const pop = $("#cpop"); if (!pop.hidden) popClose(); popK = btn.dataset.k;
     const cur = colGet(popK), z = parseFloat(document.body.style.zoom) || 1, VW = window.innerWidth / z, VH = window.innerHeight / z;
@@ -1441,6 +1444,7 @@
   const setCol = (c) => {
     if (!/^#[0-9a-fA-F]{6}$/.test(c)) return;
     if (isOldK(popK)) { const b = $(`.cpick[data-k="${popK}"]`); if (b) { $("i", b).style.background = c; b.parentNode.querySelector("code").textContent = c.toUpperCase(); custPush({ dataset: { ci: popK.slice(4) }, value: c, parentNode: b.parentNode }); } return; }
+    if (isBrK(popK)) { window.FluxBrand.setCol(+popK.slice(6), c.toUpperCase()); return; }
     if (isPcK(popK)) { window.FluxPrCust.setCol(popK, c.toUpperCase()); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === colGet(popK))); return; }
     if (isCustK(popK)) { window.FluxCust.setCol(popK, c.toUpperCase()); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === colGet(popK))); return; }
     if (isMapK(popK)) { window.FluxMaps.setCol(popK.slice(4), c.toUpperCase()); $$("#cpop .pal button").forEach((b) => b.classList.toggle("on", b.dataset.c === colGet(popK))); return; }

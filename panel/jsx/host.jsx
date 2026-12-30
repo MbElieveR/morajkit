@@ -1204,6 +1204,7 @@ var Moraj = (function () {
         mac: { light: ["HelveticaNeue", "HelveticaNeue-Medium", "SFProDisplay-Regular", "SFProText-Regular"], mid: ["HelveticaNeue-Medium", "SFProDisplay-Semibold", "HelveticaNeue-Bold"],
             bold: ["HelveticaNeue-Bold", "SFProDisplay-Bold", "SFProDisplay-Heavy", "HelveticaNeue-CondensedBold"] }
     };
+    AE.brand = "";      // v6.5 Marka Kiti yazı tipi (PostScript adı; AE.run her çalıştırmada yazar)
     AE._fok = {};       // PostScript adı -> true / false (bu AE oturumu boyunca önbellek)
     AE.fontLog = [];    // son seçimler (tanı / test için)
     // Ağırlığa en yakın anahtarlar (yakından uzağa; eşitlikte kalın olan önce)
@@ -1219,7 +1220,7 @@ var Moraj = (function () {
     // Denenecek PostScript adları, öncelik sırasıyla
     AE.fontCands = function (role, w) {
         w = Number(w) || (role === "body" ? 600 : 800);
-        var L = [], s = AE.FONT_SYS[AE.isMac() ? "mac" : "win"], i;
+        var L = AE.brand ? [AE.brand] : [], s = AE.FONT_SYS[AE.isMac() ? "mac" : "win"], i;
         // v5.3: üretilen tüm yazılar (başlık dahil) ZT Hakimi; yoksa sistem fontu (Menda yalnız panel arayüzü başlıklarında)
         L = L.concat(nearW(AE.FONT_HAKIMI, w).slice(0, 3));
         var sys = w >= 650 ? s.bold : (w >= 500 ? s.mid : s.light);
@@ -4692,6 +4693,7 @@ var Moraj = (function () {
     AE.run = function (P) {
         // Harita klibi: modül dağıtımından ÖNCE (maps.jsx yüklenmemiş olsa da çalışır)
         if (P.cat === "mapclip") { var wc = []; return { n: AE.clipImport(P, wc), warns: wc }; }
+        AE.brand = P.bf ? String(P.bf) : "";
         AE._fok = {}; AE._fchk = false; AE.fontLog = []; // font önbelleği her çalıştırmada tazelenir (Fontlar aracıyla yeni kurulanlar görülsün)
         // Ayrı dosyadaki modül yüklenemediyse (ör. maps.jsx sözdizimi hatası) sessizce "OK" dönme: açık hata ver
         if (inArr(AE.MODS, P.cat) && !AE.MOD[P.cat]) { throw new Fail("NO_MOD", P.cat); }
@@ -7410,7 +7412,7 @@ var Moraj = (function () {
     AE.MOD = {};
     AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
     // prmgt: modüllerin host'a bağlandığı noktalar (mogrt.jsx: HOOK.mgt, HOOK.prCust)
-    var HOOK = {}, VERSION = "6.4.0";
+    var HOOK = {}, VERSION = "6.5.0";
     function ext(name, make) {
         AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic, PR: PR, app: APP, jstr: jstr, uniq: uniq, hook: HOOK, version: VERSION });
         return true;

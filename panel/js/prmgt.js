@@ -91,7 +91,7 @@
   function buildArgs(cat, p, force, pk) {
     const id0 = p.base || p.id; // v5.7: türev (kutulu yazı) temel öğeyle kurulur, anahtar kimliği p.id
     const P = H().payload ? H().payload(cat, id0) : { cat, id: id0 };
-    delete P.prOwn; delete P.cx;
+    delete P.prOwn; delete P.cx; delete P.bf;
     // v5.8 mgtpack: kutusuz anahtar HER ZAMAN kutusuz kurulur (panelde "Kutulu" açıkken de; eskiden kutusuz şablon kutulu çıkıyordu)
     if (cat === "text") P.boxed = !!p.boxed;
     // Paket: yazılar Giriş + Çıkış (Premiere'de korumalı bölgelerle klip boyuna uyar)
