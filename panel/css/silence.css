@@ -61,3 +61,5 @@
 .em-w button.on[class*="s-"]:not(.s-rise):not(.s-pop):not(.s-strike):not(.s-thin):not(.s-bold) { box-shadow: inset 0 -3px 0 #0B0D0D; }
 .em .og-body { grid-auto-rows: max-content; } .em .og-body > * { flex: none; } .em-w { min-height: 64px; } .em-l { max-height: 230px; }
 .em .sil-foot { position: sticky; bottom: 0; z-index: 2; padding: 10px 0 4px; background: var(--bg, #0B0D0D); }
+/* v6.10: aralık ve font ayarlanırken önizleme görünür kalsın */
+@media (min-height: 640px) { .em .em-pv { position: sticky; top: 0; z-index: 3; } .em .em-pv.big { height: 190px; } }

@@ -1281,7 +1281,7 @@
   }
 
   // ---------------- Tema ----------------
-  function applyTheme() { document.documentElement.dataset.theme = S.theme; ui("theme"); }
+  function applyTheme() { document.documentElement.dataset.theme = S.theme; if (window.FluxTone) window.FluxTone.apply(S); ui("theme"); }
   $("#themeBtn").addEventListener("click", () => { S.theme = S.theme === "dark" ? "light" : "dark"; save(); applyTheme(); applySettings(); renderChrome(); });
 
   // ---------------- Sekme mürekkebi (akışkan gösterge) ----------------
@@ -1306,6 +1306,7 @@
     $("#setReset").textContent = u.setReset; $("#setClose").textContent = u.setClose;
     $("#setScale").innerHTML = Object.keys(SCALES).map((k) => `<button data-sc="${k}" class="${S.uiScale === k ? "on" : ""}">${u.scales[k]}</button>`).join("");
     $("#setTheme").innerHTML = ["light", "dark"].map((k) => `<button data-th="${k}" class="${S.theme === k ? "on" : ""}">${u[k]}</button>`).join("");
+    if (window.FluxTone && $("#setTone")) window.FluxTone.row($("#setTone"), $("#setL12"), S, save);
     const t = T();
     $("#setL3").textContent = t.setLang; $("#setL4").textContent = t.setClick; $("#setL5").textContent = t.setFbL; $("#setFb").textContent = t.setFbB;
     $("#setLang").innerHTML = [["tr", "Türkçe"], ["en", "English"]].map((k) => `<button data-lg="${k[0]}" class="${S.lang === k[0] ? "on" : ""}">${k[1]}</button>`).join("");
@@ -1325,7 +1326,7 @@
     else if (b.dataset.cf) S.prClipFmt = b.dataset.cf === "png" ? "png" : "mov";
     else if (b.dataset.cm) { S.clickMode = b.dataset.cm; if (S.clickMode === "now") { PICK = null; $$(".card.picked").forEach((x) => x.classList.remove("picked")); } renderCTA(); }
     else if (b.id === "setFb") { closeSet(); openFb(); return; }
-    else if (b.id === "setReset") { S.uiScale = "m"; S.theme = "dark"; S.clickMode = "sel"; applyTheme(); renderChrome(); renderCTA(); }
+    else if (b.id === "setReset") { S.uiScale = "m"; S.theme = "dark"; S.clickMode = "sel"; delete S.toneD; delete S.toneL; applyTheme(); renderChrome(); renderCTA(); }
     else return;
     save(); applySettings(); renderSet();
   });

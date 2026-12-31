@@ -287,3 +287,22 @@ body.idle .modal, body.idle .modal .sheet { animation: none !important; }
 body.idle #splash, body.idle #splash * { animation-play-state: running !important; }
 body.eco #u6 * { transition-duration: .01s !important; }
 #setPerfN { flex-basis: 100%; }
+
+/* ---------- v6.10 font listesi (js/fontpick.js) ---------- */
+.fpk { position: fixed; z-index: 90; display: flex; flex-direction: column; padding: 10px; background: var(--bg); color: var(--tx); border: 1px solid var(--ln2); box-shadow: 0 20px 50px rgba(0, 0, 0, .5); }
+.fpk-h { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-gap: 8px; margin-bottom: 8px; }
+.fpk-h input { width: 100%; min-width: 0; height: 32px; padding: 0 9px; border: 0; background: var(--cd); color: var(--tx); box-shadow: inset 0 0 0 1px var(--ln); font: inherit; font-size: 12px; } .fpk-h input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--lk); }
+.fpk-l { position: relative; flex: 1; min-height: 60px; overflow-y: auto; }
+.fpk-l p { margin: 10px 8px 4px; font-size: 11px; color: var(--mut); } .fpk-l p:first-child { margin-top: 2px; }
+.fpk-l button { display: block; width: 100%; padding: 7px 8px; text-align: left; background: none; color: var(--tx); overflow: hidden; }
+.fpk-l button b { display: block; height: 34px; font-size: 24px; line-height: 34px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fpk-l button small { display: block; margin-top: 1px; font-size: 11px; color: var(--mut); }
+.fpk-l button[data-ps=""] b { font-size: 13px; height: 22px; line-height: 22px; } .fpk-l button[data-ps=""] small { display: none; }
+.fpk-l button.wait b { opacity: .25; } .fpk-l button.bad b { font-size: 14px; opacity: .55; }
+.fpk-l button:hover, .fpk-l button:focus { background: var(--hov); outline: none; } .fpk-l button.on { box-shadow: inset 3px 0 0 var(--acc); background: var(--cd); }
+.fpk-m { align-self: flex-start; margin: 8px 8px 2px; font-size: 12px; }
+.fp-b { display: flex; align-items: center; justify-content: space-between; min-width: 0; height: 34px; padding: 0 9px; background: var(--cd); color: var(--tx); box-shadow: inset 0 0 0 1px var(--ln); font-size: 12px; text-align: left; } .fp-b span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fp-b svg { flex: none; width: 12px; height: 12px; margin-left: 8px; fill: none; stroke: var(--mut); stroke-width: 1.8; } .fp-b:hover { box-shadow: inset 0 0 0 1px var(--tx); }
+.em .sil-row > .fp-b { flex: 0 1 220px; } .sb-opts .fp-b { width: 100%; }
+/* ---------- v6.10 zemin tonu (js/tone.js) ---------- */
+.tone input { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 14px; margin: 4px 0 10px; border: 1px solid var(--ln2); background-size: 100% 100%; cursor: pointer; } .tone input.off::-webkit-slider-thumb { opacity: .35; }
+.tone input::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 22px; background: var(--acc); border: 2px solid var(--bg); box-shadow: 0 0 0 1px var(--tx); }
+.tone-c { display: flex; flex-wrap: wrap; } .tone-c button { display: flex; align-items: center; min-height: 28px; margin: 0 6px 6px 0; padding: 0 9px; background: var(--cd); color: var(--tx); box-shadow: inset 0 0 0 1px var(--ln); font-size: 12px; } .tone-c button.on { box-shadow: inset 0 0 0 2px var(--lk); } .tone-c i { width: 12px; height: 12px; margin-right: 6px; box-shadow: 0 0 0 1px var(--ln2); }

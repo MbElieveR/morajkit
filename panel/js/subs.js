@@ -71,7 +71,7 @@
         `<div class="ctl sb-boxc"><label>${esc(t.bx.t)}</label>${seg("box", [[true, t.yes], [false, t.no]], O.box)}</div>` +
         (O.box ? `<div class="ctl sb-xy sb-bx">${rng("bop", 0, 100, 1, "%")}${rng("bpad", 0, 60, 1, "")}${rng("brad", 0, 100, 5, "%")}<label>${esc(t.bx.col)}</label><div class="sb-cols">${BCOL.map((c) => `<button data-bcol="${c}" class="${c === O.bcol ? "on" : ""}" style="background:${c}" title="${c}" aria-label="${esc(t.bx.col)} ${c}"></button>`).join("")}</div></div>` : "") +
         `<div class="ctl"><label>${esc(t.fx)}</label>${seg("fx", [["none", t.fxO.none], ["rise", t.fxO.rise]], O.fx)}</div>` +
-        `<div class="ctl"><label>${esc(t.font)}</label><select class="inp" data-sel="font">${fontOpts()}</select></div>` +
+        `<div class="ctl"><label>${esc(t.font)}</label><button class="fp-b" data-sbf="1"><span>${esc(fontNm())}</span><svg viewBox="0 0 12 12"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button></div>` +
         `<div class="ctl"><label>${esc(t.len)}</label>${seg("len", [["auto", t.lenO.auto], ["xs", t.lenO.xs], ["s", t.lenO.s], ["l", t.lenO.l]], O.len)}</div>` +
         `<div class="ctl"><label>${esc(t.size)}</label>${seg("sz", [[SZ.s, t.szO.s], [SZ.m, t.szO.m], [SZ.l, t.szO.l]], O.sz)}<div class="sb-szr"><input type="range" min="0.6" max="3" step="0.05" data-r="sz" value="${O.sz}" aria-label="${esc(t.size)}"><output class="sb-px">${pxOf()}</output></div></div>` +
         `<div class="ctl"><label>${esc(t.pos)}</label>${seg("pos", [["low", t.posO.low], ["mid", t.posO.mid], ["top", t.posO.top]], O.pos)}</div>` +
@@ -127,13 +127,15 @@
     b.style.cssText = `font:${css(O.font, px)};line-height:${bh}px;height:${bh}px;width:${q.bw * s.w * r + 2}px;left:${q.x * 100}%;top:${q.y * 100}%;color:${O.col};` + (O.box ? `background:${rgba(O.bcol, O.bop)};border-radius:${bh / 2 * O.brad / 100}px` : O.look === "outline" && !dark ? "text-shadow:" + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => `${(3.5 * q.u * r * Math.cos(i * Math.PI / 6)).toFixed(2)}px ${(3.5 * q.u * r * Math.sin(i * Math.PI / 6)).toFixed(2)}px 0 #000`).join(",") : "");
     b.dataset.t = t;
   }
-  let FL = null;
-  function fontOpts() {
-    const P = window.FluxPrCust, H1 = ((P && P.HAK) || []).map((x) => ["ZTHakimi-" + x[0], "Hakimi " + x[0]]), o = (x) => `<option value="${esc(x[0])}" ${x[0] === O.font ? "selected" : ""}>${esc(x[1])}</option>`;
-    if (!FL && P && P.fonts) { FL = []; P.fonts().then((a) => { const seen = {}; FL = a.map((f) => [P.psOf(f[0]) || f[5] || "", f[1] + (f[2] ? " " + f[2] : "")]).filter((f) => f[0] && !/^ZTHakimi/.test(f[0]) && f[0][0] !== "." && !seen[f[0]] && (seen[f[0]] = 1)); const e = $("[data-sel=font]", box); if (e && document.activeElement !== e) e.innerHTML = fontOpts(); }); }
-    const S = FL || [], miss = O.font && !/^ZTHakimi/.test(O.font) && !S.some((f) => f[0] === O.font) ? [[O.font, O.font]] : [];
-    return `<optgroup label="FLUX">${H1.map(o).join("")}</optgroup>` + (S.length || miss.length ? `<optgroup label="${esc(T().fontSys)}">${miss.concat(S).map(o).join("")}</optgroup>` : "");
+  let FL = null, FW = null;
+  /** Font listesinin bölümleri (js/fontpick.js): FLUX'ın kutudaki fontu, sonra bilgisayardakiler */
+  const loadF = () => { const P = window.FluxPrCust; if (!FW) FW = P && P.fonts ? P.fonts().then((a) => { const seen = {}; FL = a.map((f) => ({ ps: P.psOf(f[0]) || f[5] || "", n: f[1] + (f[2] ? " " + f[2] : ""), file: f[6] || "" })).filter((f) => f.ps && !/^ZTHakimi/.test(f.ps) && f.ps[0] !== "." && !seen[f.ps] && (seen[f.ps] = 1)); }) : Promise.resolve(); return FW; };
+  function fontG() {
+    const P = window.FluxPrCust, F = FL || [], H1 = ((P && P.HAK) || []).map((x) => ({ ps: "ZTHakimi-" + x[0], n: "Hakimi " + x[0], css: `font-family:Hakimi;font-weight:${x[1]}` })), miss = O.font && !/^ZTHakimi/.test(O.font) && !F.some((f) => f.ps === O.font) ? [{ ps: O.font, n: O.font }] : [];
+    return [{ h: "FLUX", L: H1 }, { h: T().fontSys, L: miss.concat(F) }];
   }
+  const fontNm = () => { const x = fontG().reduce((a, g) => a || g.L.find((f) => f.ps === O.font), null); return x ? x.n : O.font; };
+  function fontPick(b) { const w = !FL, l = st.L[st.cur || 0] || st.L[0]; window.FluxFontPick.open(b, { groups: fontG(), cur: O.font, sample: l ? A.styleText(l.t, O).slice(0, 40) : "Aa", wait: w, on: (ps) => { O.font = ps; save(); fontReady(O.font).then(() => { reflow(); save(); render(); }); } }); if (w) loadF().then(() => { FL = FL || []; window.FluxFontPick.update(fontG()); }); }
   function maxLen(w, h) {
     const k = O.len === "auto" ? (h > w * 1.05 ? "s" : "l") : O.len, all = st.L.map((l) => A.styleText(l.t, O)).join(" ") || "ortalama yazı", px = UN * upx(w, h);
     return Math.max(6, Math.min(MAXC[k], Math.floor(0.82 * w / (emW(all) / all.length * px))));
@@ -282,14 +284,14 @@
     const d = e.target.closest("[data-do]"), s = e.target.closest("[data-sb] button"), c = e.target.closest("[data-col]"), g = e.target.closest("[data-go]"), x = e.target.closest("[data-del]");
     if (d) { const k = d.dataset.do; if (k === "stop") { if (st.ctl) st.ctl.stop = true; return; } if (st.busy) return; ({ install, run: () => run(), file: pickFile, place, clear, srt })[k](); return; }
     if (g) { host("sbgo", { id: st.seq && st.seq.id, t: st.L[+g.dataset.go].s }).catch((er) => say(errOf(er), "err")); return; }
-    if (st.busy) return;
+    if (st.busy) return; const fb = e.target.closest("[data-sbf]"); if (fb) { fontPick(fb); return; }
     const an = e.target.closest("[data-anc]"); if (an) { O.anc = an.dataset.anc; save(); render(); return; }
     if (s) { const k = s.parentNode.dataset.sb, v = s.dataset.v; if (k === "pos") O.anc = "1,1"; O[k] = v === "true" ? true : v === "false" ? false : k === "sz" ? +v : v; if (k === "len" || k === "sz" || k === "upper") reflow(); save(); render(); return; }
     const bc = e.target.closest("[data-bcol]"); if (bc) { O.bcol = bc.dataset.bcol; save(); render(); return; }
     if (c) { O.col = c.dataset.col; save(); render(); return; }
     if (x) { st.L.splice(+x.dataset.del, 1); save(); listOnly(); }
   });
-  box.addEventListener("change", (e) => { if (e.target.dataset.r === "sz") { reflow(); save(); render(); return; } if (e.target.dataset.sel) { O[e.target.dataset.sel] = e.target.value; save(); fontReady(O.font).then(() => { reflow(); save(); render(); }); } });
+  box.addEventListener("change", (e) => { if (e.target.dataset.r === "sz") { reflow(); save(); render(); return; } });
   box.addEventListener("focusin", (e) => { const r = e.target.closest(".sb-line"); if (r) { st.cur = +r.dataset.i; preview(); } });
   box.addEventListener("input", (e) => {
     const rk = e.target.dataset.r; if (rk) { O[rk] = +e.target.value; e.target.nextElementSibling.textContent = rk === "sz" ? pxOf() : e.target.value + (e.target.dataset.u || ""); if (rk === "sz") $$("[data-sb=sz] .on", box).forEach((b) => b.classList.remove("on")); save(); preview(); return; }

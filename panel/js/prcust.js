@@ -615,7 +615,7 @@
     const seen = {}, out = [];
     for (let i = 0; i < files.length && i < 4000; i++) {
       let fd = null;
-      try { const sz = fs.statSync(files[i]).size; fd = fs.openSync(files[i], "r"); readNames(fs, B, fd, sz).forEach((x) => { const v = x[0] + "-" + x[1].replace(/\s+/g, " "); if (seen[v]) return; seen[v] = 1; const F = CX() ? CX().font(v, "", 400) : { w: 400, it: false }; out.push([v, x[0], x[1], F.w, F.it, x[2] || ""]); }); } catch (e) { }
+      try { const sz = fs.statSync(files[i]).size; fd = fs.openSync(files[i], "r"); readNames(fs, B, fd, sz).forEach((x) => { const v = x[0] + "-" + x[1].replace(/\s+/g, " "); if (seen[v]) return; seen[v] = 1; const F = CX() ? CX().font(v, "", 400) : { w: 400, it: false }; out.push([v, x[0], x[1], F.w, F.it, x[2] || "", files[i]]); }); } catch (e) { }
       if (fd !== null) { try { fs.closeSync(fd); } catch (e) { } }
       if (i % 60 === 59) await new Promise((r) => setTimeout(r, 0));
     }
