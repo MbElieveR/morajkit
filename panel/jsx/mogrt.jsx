@@ -2529,23 +2529,44 @@ Moraj.ext("mogrt", function (AE, H) {
         }
         return out.length ? out : null;
     };
+    // Dolu ses izleri: {k sıra, n parça, s ilk başlangıç, e son bitiş, f dosya adı, q seçili klip bu izde, h içerik izi}. Otomatik Vurgu sesin değiştiğini "h" ile anlar
+    MG.sbTr = function (seq) {
+        var ids = {}, g, i, j, c, o, h, nm, r = [];
+        try { g = seq.getSelection(); } catch (eG) { g = null; }
+        for (i = 0; g && i < g.length; i++) { try { if (g[i].nodeId) { ids[String(g[i].nodeId)] = 1; } } catch (eI) { } }
+        try {
+            for (i = 0; i < seq.audioTracks.numTracks; i++) {
+                o = { k: i, n: 0, s: 0, e: 0, f: "", q: 0, h: "" }; h = 7;
+                for (j = 0; j < seq.audioTracks[i].clips.numItems; j++) {
+                    c = seq.audioTracks[i].clips[j]; nm = "";
+                    try { nm = String(c.name || ""); if (!o.f) { o.f = nm; } if (!o.n) { o.s = Number(c.start.seconds); } o.e = Math.max(o.e, Number(c.end.seconds)); if (ids[String(c.nodeId)]) { o.q = 1; } } catch (eN) { }
+                    try { nm += "|" + Math.round(Number(c.start.seconds) * 100) + "|" + Math.round(Number(c.end.seconds) * 100) + "|" + Math.round(Number(c.inPoint.seconds) * 100); } catch (eT) { }
+                    for (g = 0; g < nm.length; g++) { h = (h * 31 + nm.charCodeAt(g)) % 2147483647; }
+                    o.n++;
+                }
+                o.h = String(h); if (o.n) { r.push(o); }
+            }
+        } catch (eA) { }
+        return r;
+    };
     MG.sbInfo = function () {
         var seq = MG.sbSeq(), o = { id: String(seq.sequenceID), nm: String(seq.name), w: Number(seq.frameSizeHorizontal), h: Number(seq.frameSizeVertical), fps: PR.fps(seq), end: MG.sbEnd(seq), io: null, app: "", au: 0 }, a = -1, b = -1, i;
         try { a = Number(seq.getInPointAsTime().seconds); b = Number(seq.getOutPointAsTime().seconds); } catch (e) { a = -1; b = -1; }
         if (!(a >= 0)) { a = 0; }
         if (b > a && (a > 0.02 || b < o.end - 0.05)) { o.io = [a, Math.min(b, o.end)]; }
         try { o.app = String(app.path || ""); } catch (eA) { o.app = ""; }
-        o.sel = MG.sbSel(seq, o); o.more = MG.sbMore(seq, o.sel); o.parts = MG.sbParts(seq);
+        o.sel = MG.sbSel(seq, o); o.more = MG.sbMore(seq, o.sel); o.parts = MG.sbParts(seq); o.tr = MG.sbTr(seq);
         try { for (i = 0; i < seq.audioTracks.numTracks; i++) { o.au += seq.audioTracks[i].clips.numItems; } } catch (eU) { o.au = -1; }
         return o;
     };
     // Seçimde ses klibi varsa sesi olmayan öteki izleri sustur. Dönüş: susturulan izler (iş bitince açılır)
-    MG.sbSolo = function (seq) {
+    MG.sbSolo = function (seq, only) {
         var ids = {}, g, i, j, tr, keep = [], n = 0, out = [], c;
         try { g = seq.getSelection(); } catch (eG) { g = null; }
         for (i = 0; g && i < g.length; i++) { try { if (g[i].nodeId) { ids[String(g[i].nodeId)] = 1; } } catch (eI) { } }
         for (i = 0; i < seq.audioTracks.numTracks; i++) {
             tr = seq.audioTracks[i]; keep[i] = false;
+            if (only) { for (j = 0; j < only.length; j++) { if (Number(only[j]) === i) { keep[i] = true; n++; } } continue; } // istenen izler
             for (j = 0; j < tr.clips.numItems; j++) { c = tr.clips[j]; try { if (ids[String(c.nodeId)]) { keep[i] = true; n++; break; } } catch (eC) { } }
             try { if (keep[i] && tr.isMuted()) { return []; } } catch (eK) { return []; } // seçili iz zaten kapalı: karışma
         }
@@ -2563,7 +2584,7 @@ Moraj.ext("mogrt", function (AE, H) {
         if (!epr.exists) { throw new Fail("SB_EPR"); }
         if (typeof seq.exportAsMediaDirect !== "function") { throw new Fail("SB_EXP", "API"); }
         if (out.exists) { out.remove(); }
-        var mt = A.solo ? MG.sbSolo(seq) : [], i;
+        var mt = A.solo || (A.only && A.only.length) ? MG.sbSolo(seq, A.only && A.only.length ? A.only : null) : [], i;
         try { r = String(seq.exportAsMediaDirect(out.fsName, epr.fsName, A.io ? 1 : 0)); }
         finally { for (i = 0; i < mt.length; i++) { try { mt[i].setMute(0); } catch (eU) { } } }
         return (mt.length ? "S:" : "") + r;
@@ -2620,8 +2641,8 @@ Moraj.ext("mogrt", function (AE, H) {
         }
         if (!ti) { throw new Fail("MGT_IMPORT", er); }
         MG.lastTi = ti; // jsx/prtools.jsx emput
-        try { ti.end = PR.T(e); } catch (eE) { warns.push("SB_TRIM"); }
-        try { if (Math.abs(ti.end.seconds - e) > 1.5 / PR.fps(seq)) { warns.push("SB_TRIM"); } } catch (eC) { }
+        for (k = 0; k < 3; k++) { try { ti.end = PR.T(e); if (Math.abs(ti.end.seconds - e) <= 1.5 / PR.fps(seq)) { break; } } catch (eE) { } }
+        if (k > 2) { warns.push("SB_TRIM"); }
         var M = MG.man(key), sw = Number(seq.frameSizeHorizontal), sh = Number(seq.frameSizeVertical), m = null, sp, pp, f, b, z, bx, by, mot, got, want;
         if (M) {
             f = M.fit || {}; b = isArr(f.b) && f.b.length === 4 ? f.b : null;

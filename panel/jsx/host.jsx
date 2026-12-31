@@ -6866,9 +6866,21 @@ var Moraj = (function () {
             T.seq = null; T.prev = null;
             return String(ok);
         }
+        if (P.op === "back") { if (T.seq) { app.project.openSequence(T.seq.sequenceID); try { app.project.activeSequence = T.seq; } catch (e7) { } } return "1"; }
         seq = PR.testOn();
         if (P.op === "reset") { PR.testLay(seq); PR.testSel(seq, P.sel || ""); return PR.testItems(seq); }
         if (P.op === "items") { return PR.testItems(seq); }
+        // v6.9 araç denemeleri: test sesi A1'e; yalnız testin ürettiği kopya sekans silinir
+        if (P.op === "audio") {
+            p = PR.importClip(new File(P.file), false, PR.fps(seq)); if (!p) { throw new Fail("CLIP_IMPORT"); }
+            seq.audioTracks[0].overwriteClip(p, 0); return String(seq.audioTracks[0].clips.numItems);
+        }
+        if (P.op === "delcopy") {
+            if (String(P.id) === String(seq.sequenceID)) { throw new Fail("TEST_SEQ"); }
+            ok = 0; qs = app.project.sequences;
+            for (i = qs.numSequences - 1; i >= 0; i--) { if (String(qs[i].sequenceID) === String(P.id) && String(qs[i].name).indexOf("FLUX Test") === 0) { app.project.deleteSequence(qs[i]); ok = 1; break; } }
+            return String(ok);
+        }
         if (P.op === "shots") {
             app.enableQE(); qs = qe.project.getActiveSequence();
             for (i = 0; i < P.t.length; i++) {
@@ -7412,7 +7424,7 @@ var Moraj = (function () {
     AE.MOD = {};
     AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
     // prmgt: modüllerin host'a bağlandığı noktalar (mogrt.jsx: HOOK.mgt, HOOK.prCust)
-    var HOOK = {}, VERSION = "6.8.0";
+    var HOOK = {}, VERSION = "6.9.0";
     function ext(name, make) {
         AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic, PR: PR, app: APP, jstr: jstr, uniq: uniq, hook: HOOK, version: VERSION });
         return true;

@@ -196,6 +196,18 @@
     try { localStorage.setItem(MKEY, JSON.stringify(mine)); } catch (e) { } busy = ""; msg.mine = bad ? { k: "is-err", s: L.failed(bad, code) } : { k: "is-ok", s: L.restart }; draw(); return { n: F.length, bad };
   }
   async function installFiles(L) { const C = getCore(); if (!C || !C.supported) throw new Error("node"); let bad = 0; for (const f of L) if ((await C.install(srcDir, f)).status === "error") bad++; return { n: L.length, bad }; }
+  /* v6.9: kutuyla gelen fontlar kendiliğinden kurulur; kimse Fontlar aracını açmak zorunda kalmaz. Yeni font dosyası gelince bir kez daha bakılır,
+   * kullanıcının sonradan sildiği font geri kurulmaz. Yalnız kullanıcının kendi font klasörüne yazılır (yönetici izni istemez). */
+  const AKEY = "flux.fonts.auto", NKEY = "flux.fonts.new";
+  async function autoInstall() {
+    const C = getCore(); if (!C || !C.supported) return 0; let F = [], old = []; try { F = nreq("fs").readdirSync(srcDir).filter((f) => FONT_RE.test(f) && /^(ofl_|lic_ZTHakimi)/i.test(f)); old = JSON.parse(localStorage.getItem(AKEY) || "[]") || []; } catch (e) { return 0; }
+    const L = F.filter((f) => old.indexOf(f) < 0), done = []; let n = 0;
+    for (const f of L) { if (C.isInstalled(f)) { done.push(f); continue; } const x = await C.install(srcDir, f); if (x.status !== "error") { n++; done.push(f); } await new Promise((q) => setTimeout(q, 30)); }
+    try { if (done.length) localStorage.setItem(AKEY, JSON.stringify(old.concat(done))); if (n) sessionStorage.setItem(NKEY, "1"); } catch (e) { } return n;
+  }
+  /** Kutuda olup bilgisayarda kurulu olmayan fontların adı */
+  const missing = () => { const C = getCore(); if (!C || !C.supported) return []; try { return nreq("fs").readdirSync(srcDir).filter((f) => FONT_RE.test(f) && /^(ofl_|lic_)/i.test(f) && !C.isInstalled(f)).map((f) => C.destName(f).replace(FONT_RE, "")); } catch (e) { return []; } };
+  const fresh = () => { try { return sessionStorage.getItem(NKEY) === "1"; } catch (e) { return false; } };
   /** Font klasörlerinde adı kalıba uyan dosyalar: {PostScript adı: () => ArrayBuffer} */
   function locate(RE) {
     const C = getCore(), o = {}; if (!C) return o; const fs = nreq("fs"), P = nreq("path");
@@ -284,5 +296,6 @@
   function close() { const M = $("#ffModal"); if (M) M.hidden = true; }
   doc.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
 
-  root.FluxFonts = Object.assign(api, { open, close, render, locate, installFiles, pickMine: addMine });
+  root.FluxFonts = Object.assign(api, { open, close, render, locate, installFiles, autoInstall, fresh, missing, mine: () => mine.slice(), pickMine: addMine });
+  setTimeout(() => { autoInstall().catch(() => 0); }, 4000);
 })(typeof window !== "undefined" ? window : this);

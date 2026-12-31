@@ -26,9 +26,9 @@
   // önizleme durdurulunca o kare tam çözünürlükte yeniden çizilir. Kademe 0 = tam, 1 ve 2 = yavaş makine.
   const FL = { q: 0, gap: 17, n: 0, good: 0, ups: 0, hold: 0 }, DENS = [1.5, 1.1, .8], AREA = [1100000, 500000, 150000];
   const live = () => Math.min(dprOf(), DENS[FL.q] * zoom());
-  const every = () => (FL.q || FL.gap > 20 ? 30 : 15);
+  const PF = window.FluxPerf, every = () => PF.ms() - 4; let want = 17; // want: istenen kare aralığı
   function flow(now, gap) {
-    if (gap > 400 || now < FL.hold) return; // sekme değişimi / uyku: ölçüme girmez
+    gap = gap - want + 17; if (gap > 400 || now < FL.hold) return; // sekme değişimi / uyku: ölçüme girmez
     FL.gap += (Math.min(gap, 120) - FL.gap) * .06; FL.n++;
     if (FL.gap > 25 && FL.n > 45 && FL.q < 2) { FL.q++; FL.n = 0; FL.good = 0; FL.gap = 17; FL.hold = now + 900; body.classList.add("lite"); if (halo) halo.pause(); }
     else if (FL.q && FL.gap < 18.5) { if (++FL.good > 1500 && FL.ups < 2) { FL.q--; FL.ups++; FL.good = 0; FL.n = 0; FL.hold = now + 900; body.classList.toggle("lite", FL.q > 0); } }
@@ -48,26 +48,27 @@
 
   // ---------------- Tek zamanlayıcı: çizilecek bir şey yoksa ya da panel boştaysa tamamen durur ----------------
   // Klip üretilirken ya da düzenleme çekmecesi üstündeyken arkadaki önizleme çizilmez (üretim yavaşlamasın)
-  const covered = () => !!(window.PRCLIP && PRCLIP.busy && PRCLIP.busy()) || !!(window.FluxPrCust && window.FluxPrCust.isOpen()) || (VW < 620 && !$("#u6insp").classList.contains("open"));
-  const covered0 = () => !!(PC() && PC().busy && PC().busy()) || $("#main").scrollTop > 260;
+  const covered = () => !!(window.PRCLIP && PRCLIP.busy && PRCLIP.busy()) || !!(window.FluxPrCust && window.FluxPrCust.isOpen()) || (VW < 620 && !$("#u6insp").classList.contains("open")) || modal();
+  const modal = () => !!document.querySelector(".modal:not([hidden])"); // pencere açıkken arkası çizilmez
+  const covered0 = () => !!(PC() && PC().busy && PC().busy()) || $("#main").scrollTop > 260 || modal();
   let raf = 0, last = 0, wake = performance.now(), autoAt = wake;
   const rot = { a: 0, v: .16, from: null, to: "text", k: 1, t: 0 };
-  function kick() { wake = performance.now(); if (halo && halo.playState === "paused" && !FL.q && S.tab !== "start") halo.play(); if (!raf && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+  function kick() { wake = performance.now(); if (halo && halo.playState === "paused" && !FL.q && PF.mode() === "full" && S.tab !== "start") halo.play(); if (!raf && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(tick); } }
   function tick(now) {
-    raf = 0; const dt = Math.min(.05, (now - last) / 1000); flow(now, now - last); last = now; let more = false;
+    raf = 0; const dt = Math.min(.1, (now - last) / 1000); flow(now, now - last); last = now; let more = false;
     if (S.tab === "start") { if (!covered0()) heroStep(dt); more = !still; }
     else if (S.tab === "home") {
       rot.t += dt; rot.v += ((rot.k < 1 ? 2.2 : .16) - rot.v) * Math.min(1, dt * 6); rot.a += rot.v * dt; rot.k = Math.min(1, rot.k + dt / .6);
       if (still || now - rot.at > every() || !rot.at) { rot.at = now; drawRotor(); } more = !still; if (!still && now - autoAt > 4200 && now - wake > 3500) step();
     } else {
       if (rot.k < 1) { rot.k = Math.min(1, rot.k + dt / .6); rot.t += dt; rot.a += dt; drawEmb(); more = true; }
-      if (big.on && big.play && !drag) { if (!covered()) stepBig(dt); more = true; }
+      if (big.on && big.play && !drag && NOINSP.indexOf(S.tab) < 0) { if (!covered()) stepBig(dt); more = true; }
     }
-    if (document.hidden || now - wake > 45000) { if (halo) halo.pause(); if (big.kind === "dom") domPlay(false); return; }
-    if (more) raf = requestAnimationFrame(tick);
+    if (document.hidden || PF.idle) { if (halo) halo.pause(); if (big.kind === "dom") domPlay(false); return; }
+    if (more) { const fast = rot.k < 1 && S.tab !== "start"; want = fast ? 17 : PF.ms(); raf = PF.next(tick, fast); }
   }
   ["mousemove", "mousedown", "keydown", "wheel"].forEach((e) => window.addEventListener(e, () => { const slept = !raf && big.kind === "dom" && big.play && !domRun; kick(); if (slept) domPlay(true); }, { passive: true }));
-  document.addEventListener("visibilitychange", kick);
+  document.addEventListener("visibilitychange", kick); window.addEventListener("flux-perf", () => { body.classList.toggle("lite", PF.mode() === "eco" || FL.q > 0); if (PF.mode() !== "full" && halo) halo.pause(); kick(); }); if (PF.mode() === "eco") { FL.q = 1; FL.ups = 9; body.classList.add("lite"); }
 
   // ---------------- Ana dizin ----------------
   const hub = () => { const m = $("#u6mat"), n = VW < 620; return n ? [m.clientWidth * .72, m.offsetTop + m.clientHeight * .52] : [m.offsetLeft + m.clientWidth * .52, m.offsetTop + m.clientHeight * .42]; };
@@ -165,7 +166,7 @@
   (function () {
     const L = window.FLUX_LOGO, el = $("#u6halo"); if (!L) return;
     el.innerHTML = `<div><svg viewBox="${L.mark.vb}"><path fill-rule="evenodd" d="${L.mark.d.join(" ")}"/></svg></div>`;
-    const v = $("svg", el); if (v.animate && !still) halo = v.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], { duration: 80000, iterations: Infinity });
+    const v = $("svg", el); if (v.animate && !still) halo = v.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], { duration: 80000, iterations: Infinity }); if (halo && PF.mode() !== "full") halo.pause(); // sürekli dönen süs yalnız "Akıcı" kipte
   })();
   function enter(dir) {
     if (still || !body.animate) return; const e = "cubic-bezier(.2,.85,.2,1)";

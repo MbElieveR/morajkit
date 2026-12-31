@@ -315,7 +315,7 @@
     const step = (now) => {
       if (!st.open) return;
       // klip üretilirken önizleme durur (aynı iş parçacığı: MOV kodlamasını yavaşlatmasın); en fazla ~30 kare/sn
-      const idle = !(PC().busy && PC().busy()) && now - (st.lastPaint || 0) > 31;
+      const idle = !(window.FluxPerf && window.FluxPerf.idle) && !(PC().busy && PC().busy()) && now - (st.lastPaint || 0) > 31;
       if (st.play && st.scrub < 0 && idle) {
         st.lastPaint = now;
         const loop = st.dur + 0.6; // sonda kısa bekleme

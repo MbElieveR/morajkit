@@ -44,7 +44,7 @@
     for (const m of ms) { const el = m.target; if (el.classList && el.classList.contains("fz") && el.classList.contains("play")) start.set(el, performance.now()); }
   }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["class"] });
   function tick() {
-    if (document.hidden || reduce) return;
+    if (document.hidden || reduce || (window.FluxPerf && window.FluxPerf.idle)) return;
     const on = document.querySelectorAll(".pv.fz.play"); if (!on.length && !live.size) return;
     const now = performance.now();
     let pace = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--fxp")) || 1;

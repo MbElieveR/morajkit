@@ -25,3 +25,14 @@
 .pt-cats label[hidden] { display: none; }
 .pt-bar { height: 4px; border-radius: 4px; background: var(--ln); overflow: hidden; margin: 0 0 10px; }
 .pt-bar i { display: block; height: 100%; width: 0; background: #ACDB3C; }
+.pt-l { max-height: 190px; overflow-y: auto; margin: 0 0 10px; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.45; }
+.pt-l li { margin: 0 0 5px; padding: 5px 9px; background: var(--cd); color: var(--tx); box-shadow: inset 3px 0 0 #E0A23A; } .pt-l li.bad { box-shadow: inset 3px 0 0 #E0483A; }
+
+/* v6.9 Yenilikler (js/whatsnew.js) */
+.wn .wn-s { width: min(860px, 100%); max-width: 860px; max-height: 94vh; display: flex; flex-direction: column; }
+.wn-g { display: flex; flex: 1 1 auto; min-height: 0; margin: 12px 0; }
+.wn-l { flex: 0 0 250px; overflow-y: auto; margin-right: 18px; } .wn-l p { margin: 12px 0 5px; font-size: 11.5px; color: var(--mu, #A7B0AA); } .wn-l p:first-child { margin-top: 0; }
+.wn-l button { display: block; width: 100%; padding: 10px 12px; margin: 0 0 3px; border: 0; background: none; color: var(--tx); font: inherit; font-size: 13px; line-height: 1.35; text-align: left; cursor: pointer; }
+.wn-l button:hover { background: var(--cd); } .wn-l button.on { background: var(--cd); box-shadow: inset 3px 0 0 #ACDB3C; font-weight: 700; } .wn-l button:focus-visible { outline: 2px solid #ACDB3C; outline-offset: -2px; }
+.wn-r { flex: 1 1 0; min-width: 0; overflow-y: auto; } .wn-r canvas { display: block; width: 100%; height: auto; } .wn-r h3 { margin: 14px 0 4px; font-size: 17px; line-height: 1.25; } .wn-r p { margin: 0 0 12px; font-size: 13.5px; line-height: 1.5; }
+@media (max-width: 560px) { .wn-g { flex-direction: column; overflow-y: auto; } .wn-l { flex: 0 0 auto; max-height: 150px; margin: 0 0 12px; } .wn-r { flex: none; overflow: visible; } }

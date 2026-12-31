@@ -342,7 +342,7 @@
           if (w) await w.add(png);
           else await io.writeFile(`${part}/${p.base}_${String(i).padStart(5, "0")}.png`, png);
         };
-        const DEPTH = 3, q = []; // en fazla 3 kare kodlanırken yeni kare çizilir
+        const PF = root.FluxPerf, SL = PF ? PF.slice() : [60, 0], DEPTH = PF ? PF.cores() : 3, q = []; // en fazla 3 kare kodlanırken yeni kare çizilir
         let done = 0, last = 0;
         const drain = async () => { const x = q.shift(); await sink(x.i, await x.png); done++; };
         for (let i = 0; i < p.N; i++) {
@@ -351,7 +351,7 @@
           q.push({ i, png: toPNG(cv) });
           if (q.length >= DEPTH) await drain();
           const now = Date.now();
-          if (now - last > 60) { last = now; prog(done / p.N, done); await tick(); }
+          if (now - last > SL[0]) { prog(done / p.N, done); if (SL[1]) await new Promise((r) => setTimeout(r, SL[1])); else await tick(); last = Date.now(); } // arada arayüz ve Premiere nefes alır
         }
         while (q.length) { if (cancelFlag) throw new Error("CANCEL"); await drain(); }
         if (w) { await w.finish(); w = null; await io.rename(part, p.path); }

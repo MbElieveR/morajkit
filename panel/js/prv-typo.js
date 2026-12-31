@@ -418,11 +418,12 @@
     stop(pv);
     const cv = pv.querySelector("canvas"), S = pvSpec(pv.dataset.ty);
     if (!cv || !S) return;
-    const dur = pvDur(S), t0 = performance.now();
+    let lp = 0; const dur = pvDur(S), t0 = performance.now();
     const step = (now) => {
       const t = (now - t0) / 1000;
       if (t >= dur) { paint(cv, S, dur - 1e-3, dur); live.delete(pv); return; }
-      paint(cv, S, t, dur);
+      if (root.FluxPerf && root.FluxPerf.idle) { live.delete(pv); return; } // panel uykuda
+      if (now - lp > 28) { lp = now; paint(cv, S, t, dur); }
       live.set(pv, requestAnimationFrame(step));
     };
     live.set(pv, requestAnimationFrame(step));

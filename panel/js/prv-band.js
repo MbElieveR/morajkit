@@ -283,9 +283,11 @@
         paint(pv, (now - t0) / 1000);
       });
     }
-    raf = requestAnimationFrame(loop);
+    if (root.FluxPerf && root.FluxPerf.idle) return; // panel uykuda: "flux-wake" ile yeniden başlar
+    raf = root.FluxPerf ? (root.FluxPerf.next(loop), 1) : requestAnimationFrame(loop);
   }
   const kick = () => { if (!raf && root.requestAnimationFrame) raf = requestAnimationFrame(loop); };
+  if (root.addEventListener) root.addEventListener("flux-wake", () => kick());
   function warm() {
     try {
       if (!root.document || !document.fonts) return Promise.resolve();

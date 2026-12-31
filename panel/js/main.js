@@ -718,7 +718,7 @@
 
   // ---------------- Bildirimler (zil) ----------------
   function news() {
-    const t = T(), L = [["v6", t.news43], ["el", t.newsEl]];
+    const t = T(), L = [["v6", t.news43], ["el", t.newsEl]]; if (window.FluxNews) L.unshift(["wn" + CFG.version, t.newsWn(CFG.version)]);
     if (K.overlay) L.push(["ov", t.newsOv]);
     if (window.FLUX_UPD && window.FLUX_UPD.version) L.unshift(["upd" + window.FLUX_UPD.version, t.newsUpd(window.FLUX_UPD.version), "update"]);
     return L;
@@ -734,7 +734,7 @@
   $("#bpClear").addEventListener("click", (e) => { e.stopPropagation(); news().forEach((x) => { if (S.seen.indexOf(x[0]) < 0) S.seen.push(x[0]); }); save(); renderBell(); });
   document.addEventListener("click", (e) => {
     const hb = e.target.closest("[data-bell]"); if (hb) { e.stopPropagation(); bellOpen(); return; }
-    const it = e.target.closest(".bp-i"); if (it) { if (S.seen.indexOf(it.dataset.nk) < 0) { S.seen.push(it.dataset.nk); save(); } renderBell(); if (!it.dataset.tool) { const k = it.dataset.nk; goTab(k === "el" ? "el" : k === "ov" ? "overlay" : "home"); $("#bellPop").hidden = true; } return; }
+    const it = e.target.closest(".bp-i"); if (it) { if (S.seen.indexOf(it.dataset.nk) < 0) { S.seen.push(it.dataset.nk); save(); } renderBell(); if (!it.dataset.tool) { const k = it.dataset.nk; if (/^wn/.test(k) && window.FluxNews) { $("#bellPop").hidden = true; window.FluxNews.open(); return; } goTab(k === "el" ? "el" : k === "ov" ? "overlay" : "home"); $("#bellPop").hidden = true; } return; }
     if (!e.target.closest("#bellPop")) $("#bellPop").hidden = true;
   });
   window.addEventListener("flux-update", renderBell);
@@ -1051,7 +1051,7 @@
     if (!on) return;
     const go = () => { pv.classList.remove("play"); void pv.offsetWidth; pv.classList.add("play"); if (c.dataset.cat === "counter") countRun(c); };
     go();
-    timers.set(c, setInterval(go, +c.style.getPropertyValue("--loop") || 2500));
+    timers.set(c, setInterval(() => { if (!(window.FluxPerf && window.FluxPerf.idle)) go(); }, +c.style.getPropertyValue("--loop") || 2500));
   }
 
   // ---------------- Uygula ----------------
@@ -1119,7 +1119,7 @@
   async function apply(c, extra) {
     const t = T(), cat = c.dataset.cat, id = c.dataset.id;
     if (c.classList.contains("busy")) return;
-    c.classList.add("busy"); status(t.working, "busy");
+    c._ap = (c._ap || 0) + 1; c.classList.add("busy"); status(t.working, "busy");
     await ensureHost();
     let res, mgtNote = "";
     // prmgt: düzenlenebilir şablon (js/prmgt.js); şablon yoksa not + aşağıdaki hazır klip yolu
@@ -1223,12 +1223,13 @@
   }
   async function pcPrep(c) {
     if (pcReady(c)) { c.classList.add("pcready"); return; }
+    const ap = c._ap, mute = () => c.classList.contains("busy") || c._ap !== ap; // kart bu arada uygulandıysa "eklendi" mesajının üstüne yazılmaz
     const cat = c.dataset.cat, id = c.dataset.id, P = payload(cat, id), I2 = await pcSeq(false);
     if (I2.err) return;
     const t = T();
-    const r = await window.PRCLIP.render(cat, id, P, pcOpts(cat, I2), (u) => { if (!c.classList.contains("busy")) status(t.pcProg(Math.round(u * 100)), "busy"); });
-    if (!r.err) { c.classList.add("pcready"); if (!c.classList.contains("busy")) status(t.pcReady, "ok"); }
-    else if (!c.classList.contains("busy") && !/CLIP_CANCEL/.test(r.err)) {
+    const r = await window.PRCLIP.render(cat, id, P, pcOpts(cat, I2), (u) => { if (!mute()) status(t.pcProg(Math.round(u * 100)), "busy"); });
+    if (!r.err) { c.classList.add("pcready"); if (!mute()) status(t.pcReady, "ok"); }
+    else if (!mute() && !/CLIP_CANCEL/.test(r.err)) {
       const q = r.err.split("|"); let m = t.errors[q[1]] || r.err;
       status(typeof m === "function" ? m(q.slice(2).join("|")) : m, "err");
     }

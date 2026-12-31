@@ -157,24 +157,25 @@
   }
   const isWav = (N, f) => { try { const d = N.fs.openSync(f, "r"), b = window.Buffer ? window.Buffer.alloc(12) : Buffer.alloc(12); N.fs.readSync(d, b, 0, 12, 0); N.fs.closeSync(d); return /^(RIFF|RF64|BW64)....WAVE$/s.test(b.toString("latin1")); } catch (e) { return false; } };
   const wavDur = (N, f) => { let d = 0, h = null; try { h = N.fs.openSync(f, "r"); d = A.wavInfo(N.fs, h).dur || 0; } catch (e) { d = 0; } finally { try { if (h !== null) N.fs.closeSync(h); } catch (e) { } } return d; };
-  async function run(file) {
-    const E = engine(), N = node(), t = T(); let tmp = "", off = 0, R0 = null, none = false, grab = null, used = false, less = null, wide = false, from = "", heard = 0; start("run");
+  /** Sekansın sesini yazıya döker; arayüze dokunmaz (altyazı ve Otomatik Vurgu ortak kullanır).
+   * o: {rng "sel" | "all" | "io", file, tracks: yalnız bu ses izleri, ctl {stop}, prog(p)} -> {R {words}, I sbinfo, R0, none, wide, less, from, heard} */
+  async function hearSeq(o) {
+    const E = engine(), N = node(), t = T(), ctl = o.ctl || { stop: false }, say2 = o.prog || (() => 0); let tmp = "", off = 0, R0 = null, none = false, grab = null, used = false, less = null, wide = false, from = "", heard = 0;
     try {
-      prog({ f: 0, t: t.pAudio }); await paint();
       const I = JSON.parse(await host("sbinfo"));
-      let src = file;
-      if (!file) {
+      let src = o.file;
+      if (!o.file) {
         if (I.au === 0) { const e = new Error(); e.code = "SB_NOAUD"; throw e; }
-        if (O.rng === "sel") { if (I.sel && I.sel.length) { R0 = I.sel; wide = !!I.wide; } else none = true; }
-        const io = O.rng === "io"; if (io && !I.io) { const e = new Error(); e.code = "SB_NOIO"; throw e; }
+        if (o.rng === "sel") { if (I.sel && I.sel.length) { R0 = I.sel; wide = !!I.wide; } else none = true; }
+        const io = o.rng === "io"; if (io && !I.io) { const e = new Error(); e.code = "SB_NOIO"; throw e; }
         const P = A.wavPreset(N, N.plat, I.app);
         // 1. yol: kliplerin kendi dosyaları. Premiere'e hiç dışa aktarma yaptırmaz, ses yarım gelemez. Olmazsa 2. yol: dışa aktarma
         const rg = io ? I.io : R0 ? [R0[0][0], R0[R0.length - 1][1]] : [0, I.end];
         const direct = async (solo) => {
           if (!I.parts) return null;
           const K = {}; I.parts.forEach((x) => { if (x.q) K[x.k] = 1; }); used = solo && Object.keys(K).length > 0 && I.parts.some((x) => !K[x.k]);
-          const Q = I.parts.filter((x) => (!used || K[x.k]) && x.e > rg[0] && x.s < rg[1]); if (!Q.length) return null;
-          try { const pcm = await A.mix(N.fs, Q, rg, async (f) => (await decode(f)).pcm, (f) => isWav(N, f), st.ctl); less = null; return { pcm }; } catch (e) { if (e.code === "ASR_STOP") throw e; used = false; return null; }
+          const Q = I.parts.filter((x) => (!used || K[x.k]) && (!o.tracks || o.tracks.indexOf(x.k) >= 0) && x.e > rg[0] && x.s < rg[1]); if (!Q.length) return null;
+          try { const pcm = await A.mix(N.fs, Q, rg, async (f) => (await decode(f)).pcm, (f) => isWav(N, f), ctl); less = null; return { pcm }; } catch (e) { if (e.code === "ASR_STOP") throw e; used = false; return null; }
         };
         // solo: seçili klibin ses izi dışındakiler dışa aktarma sürerken susturulur (müzik karışmasın)
         grab = async (solo) => {
@@ -182,35 +183,42 @@
           if (!P) { const e = new Error(); e.code = "SB_EPR"; throw e; }
           from = "pr"; off = io ? I.io[0] : R0 ? R0[0][0] : 0;
           const nm = "flux-altyazi-" + Date.now(), d = N.os.tmpdir(), out = N.path.join(d, nm + "." + P.ext); tmp = out;
-          const r = await host("sbexport", { id: I.id, out, epr: P.path, io: io ? 1 : 0, solo: solo ? 1 : 0 }); used = /^S:/.test(r);
-          let hit = ""; for (let i = 0, last = -1, same = 0; i < 60 && !hit; i++) { const f = N.fs.readdirSync(d).find((x) => x.indexOf(nm) === 0 && /\.(wav|aiff?|mp3|aac|m4a)$/i.test(x)); if (f) { const z = N.fs.statSync(N.path.join(d, f)).size; same = z > 44 && z === last ? same + 1 : 0; if (same > 2) hit = N.path.join(d, f); last = z; } if (!hit) { if (st.ctl.stop) throw Object.assign(new Error(), { code: "ASR_STOP" }); await new Promise((q) => setTimeout(q, 250)); } }
+          const r = await host("sbexport", { id: I.id, out, epr: P.path, io: io ? 1 : 0, solo: solo ? 1 : 0, only: o.tracks || null }); used = /^S:/.test(r);
+          let hit = ""; for (let i = 0, last = -1, same = 0; i < 60 && !hit; i++) { const f = N.fs.readdirSync(d).find((x) => x.indexOf(nm) === 0 && /\.(wav|aiff?|mp3|aac|m4a)$/i.test(x)); if (f) { const z = N.fs.statSync(N.path.join(d, f)).size; same = z > 44 && z === last ? same + 1 : 0; if (same > 2) hit = N.path.join(d, f); last = z; } if (!hit) { if (ctl.stop) throw Object.assign(new Error(), { code: "ASR_STOP" }); await new Promise((q) => setTimeout(q, 250)); } }
           if (!hit) { const e = new Error(); e.code = "SB_EXP"; e.detail = r.replace(/^S:/, ""); throw e; }
           // Dosya hâlâ yazılıyor olabilir: süresi beklenenden kısaysa uzamasını bekle (en çok ~8 sn)
           const want = io ? I.io[1] - I.io[0] : I.end; let d0 = wavDur(N, hit);
-          for (let i = 0; i < 16 && d0 > 0 && want > 0 && d0 < want - 1; i++) { if (st.ctl.stop) throw Object.assign(new Error(), { code: "ASR_STOP" }); await new Promise((q) => setTimeout(q, 500)); d0 = wavDur(N, hit); }
+          for (let i = 0; i < 16 && d0 > 0 && want > 0 && d0 < want - 1; i++) { if (ctl.stop) throw Object.assign(new Error(), { code: "ASR_STOP" }); await new Promise((q) => setTimeout(q, 500)); d0 = wavDur(N, hit); }
           less = d0 > 0 && want > 0 && d0 < want - 1 ? [d0, want] : null; heard = R0 ? rg[1] - rg[0] : d0; return hit;
         };
         src = await grab(!!R0); if (io) R0 = null;
       }
       const open = async (x) => (typeof x !== "string" ? x : isWav(N, x) ? x : await decode(x)), wav = await open(src);
       const hear = (x) => E.transcribe(x, (p) => {
-        if (p.ph === "prep") { prog({ f: 0.02, t: t.pPrep }); return; }
-        prog({ f: 0.05 + 0.95 * p.f, t: t.pAsr + (p.eta > 1 ? " · " + t.left(mm(p.eta)) : "") });
-      }, st.ctl, R0 && from !== "file" ? [R0[0][0], R0[R0.length - 1][1]] : null);
+        if (p.ph === "prep") { say2({ f: 0.02, t: t.pPrep }); return; }
+        say2({ f: 0.05 + 0.95 * p.f, t: t.pAsr + (p.eta > 1 ? " · " + t.left(mm(p.eta)) : "") });
+      }, ctl, R0 && from !== "file" ? [R0[0][0], R0[R0.length - 1][1]] : null);
       let R; try { R = await hear(wav); } catch (e) { // seçili klibin kendi sesinde konuşma yoksa bütün izler dinlenir
         if (e.code !== "ASR_NOSPEECH" || !used) throw e;
         if (tmp) { try { N.fs.unlinkSync(tmp); } catch (x) { } } src = await grab(false); R = await hear(await open(src));
       }
-      st.seq = { id: I.id, nm: I.nm, w: I.w, h: I.h, end: I.end, rng: R0 }; st.cur = 0;
       R.words.forEach((w) => { w.s += off; w.e += off; });
       if (R0) R.words = R.words.filter((w) => { const m = (w.s + w.e) / 2; return R0.some((q) => m >= q[0] && m <= q[1]); });
       if (!R.words.length) { const e = new Error(); e.code = "ASR_NOSPEECH"; throw e; }
+      return { R, I, R0, none, wide, less, from, heard };
+    } finally { if (tmp) { try { N.fs.unlinkSync(tmp); } catch (e) { } } }
+  }
+  async function run(file) {
+    const t = T(); start("run");
+    try {
+      prog({ f: 0, t: t.pAudio }); await paint();
+      const { R, I, R0, none, wide, less, from, heard } = await hearSeq({ file, rng: O.rng, ctl: st.ctl, prog });
+      st.seq = { id: I.id, nm: I.nm, w: I.w, h: I.h, end: I.end, rng: R0 }; st.cur = 0;
       await fontReady(O.font);
       st.L = [{ s: 0, e: 0, t: R.words.map((w) => w.w).join(" "), ws: R.words }]; reflow();
       const wn = [none ? t.noSel : "", wide ? t.wide : "", R0 && I.more > 0 ? t.more(I.more) : "", less ? t.short(mm(less[0]), mm(less[1])) : ""].filter(Boolean), W = R.words;
       stop(); save(); render(); say([t.done(st.L.length), t.cov(mm(W[0].s), mm(W[W.length - 1].e)) + (from ? " (" + t.heard(heard ? mm(heard) : "", from) + ")" : "")].concat(wn).join(" · "), wn.length ? "warn" : "ok");
     } catch (e) { stop(); render(); say(e.code === "ASR_STOP" ? t.stopped : errOf(e), e.code === "ASR_STOP" ? "" : "err"); }
-    finally { if (tmp) { try { N.fs.unlinkSync(tmp); } catch (e) { } } }
   }
   async function pickFile() {
     let f = ""; try { const r = window.cep.fs.showOpenDialogEx ? window.cep.fs.showOpenDialogEx(false, false, T().file, "", ["wav", "mp3", "m4a", "aac", "mp4", "mov"]) : window.cep.fs.showOpenDialog(false, false, T().file, "", ["wav", "mp3", "m4a", "aac", "mp4", "mov"]); f = r && r.err === 0 && r.data && r.data[0] ? r.data[0] : ""; } catch (e) { f = ""; }
@@ -302,5 +310,5 @@
   new MutationObserver(() => render()).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
   window.addEventListener("beforeunload", () => { if (st.ctl) st.ctl.stop = true; });
   render(); fontReady(O.font).then(preview);
-  window.FluxSubs = { st, O, layout, render, final, reflow, engine, io: { node, host, errOf, decode, isWav, wavDur } }; // io: js/silence.js
+  window.FluxSubs = { st, O, layout, render, final, reflow, engine, hear: hearSeq, installEngine: (prog2, ctl) => engine().install(prog2, ctl), io: { node, host, errOf, decode, isWav, wavDur } }; // io: js/silence.js
 })();

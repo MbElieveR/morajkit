@@ -156,7 +156,7 @@
   function payload(id) { try { return root.FluxHost.payload("carousel", id); } catch (e) { return {}; } }
   function paint(cv, t) { const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; const k = min(1.5, root.devicePixelRatio || 1), W = round(w * k), H = round(h * k); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } const g = cv.getContext("2d"), P = payload(cv.dataset.cr), d = def(cv.dataset.cr, P); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); if (d) d.draw(g, t, { W, H, dur: 99 }); }
   let hot = null, t0 = 0, raf = 0, last = 0;
-  function loop(now) { raf = 0; if (!hot || !hot.isConnected || document.hidden) { hot = null; return; } if (now - last > 31) { last = now; paint(hot, 1.6 + (now - t0) / 1000); } raf = requestAnimationFrame(loop); }
+  function loop(now) { raf = 0; if (!hot || !hot.isConnected || document.hidden || (window.FluxPerf && window.FluxPerf.idle)) { hot = null; return; } if (now - last > 31) { last = now; paint(hot, 1.6 + (now - t0) / 1000); } raf = requestAnimationFrame(loop); }
   function still() { Array.prototype.forEach.call(document.querySelectorAll("canvas[data-cr]"), (c) => { if (c !== hot && c.offsetParent) paint(c, 1.6); }); }
   function mount() {
     let q = 0; const soon = () => { if (!q) q = requestAnimationFrame(() => { q = 0; still(); }); };

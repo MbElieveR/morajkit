@@ -276,3 +276,14 @@ body.lite #u6 .card:not(:hover):not(.picked):not(.u6clone) .pv *, body.lite #u6 
 /* v6.2 Karosel kartı */
 .pv.crp { background: radial-gradient(120% 100% at 50% 0, #2b3230, #101413 75%); }
 .pv.crp canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+
+/* ---------- v6.9 performans (js/perf.js) ---------- */
+/* Cam bulanıklığı kapalı: her karede bütün paneli yeniden bulanıklaştırıyordu */
+.modal, .bar, .side, .top, .tabs, .controls, .status, .toolbar, .steps li, .mp-asp, .drawer, [class*="ov-"], .bellpop, #bellPop, .cpop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.modal { background: rgba(5, 7, 7, .8); }
+body.idle *, body.idle *::before, body.idle *::after { animation-play-state: paused !important; }
+/* Uykudayken açılan pencere giriş animasyonunda (saydam) takılı kalmasın */
+body.idle .modal, body.idle .modal .sheet { animation: none !important; }
+body.idle #splash, body.idle #splash * { animation-play-state: running !important; }
+body.eco #u6 * { transition-duration: .01s !important; }
+#setPerfN { flex-basis: 100%; }
