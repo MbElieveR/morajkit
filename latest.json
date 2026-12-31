@@ -1,8 +1,8 @@
 {
-  "version": "6.7.0",
-  "ref": "9de685b7d610e32c2fe4fd8a0f3f77d9f78cbacb",
+  "version": "6.8.0",
+  "ref": "4d3fb0144d51b01d8da27a93af44d3ef949af627",
   "notes": {
-    "tr": "Otomatik Vurgu yenilendi: her kelime ayrı yazı olur, bazıları daire, çerçeve ya da alt çizgi alır, olumsuzların üstü çizilir. Reklam Kiti: logolu ve iletişim bilgili PNG'yi bir kez yükle, dikey, kare ve yatay videoya tek tıkla koy. Elementler artık Premiere'de de çalışır. Fontlar aracında kendi font dosyalarını kurabilirsin.",
-    "en": "Auto Emphasis is new: every word gets its own title, some with a circle, frame or underline, and negatives are struck through. Ad Kit: upload a PNG with your logo and contact details once, then put it on vertical, square and horizontal video in one click. Elements now work in Premiere too. The Fonts tool can install your own font files."
+    "tr": "Otomatik Vurgu'ya Cümle görünümü geldi: satırlar söylendikçe alt alta gelir, anahtar söz şerif ya da el yazısıyla büyür. Şerif stili eklendi, el yazısı yazılarak gelir, eksik fontlar tek tıkla kurulur. Sekans Kopyalayıcı artık aynı boyutta da kopyalar; yeni boyutta video, logo ve yazılar esnemeden kendiliğinden ölçeklenir.",
+    "en": "Auto Emphasis has a Phrase look: lines arrive as they are spoken and the key words grow in serif or handwriting. New Serif style, handwriting writes itself on, and missing fonts install in one click. Sequence Copier can copy in the same size too, and in a new size video, logos and text scale by themselves without stretching."
   }
 }
