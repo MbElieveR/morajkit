@@ -1,8 +1,8 @@
 {
-  "version": "6.9.0",
-  "ref": "4d36d92720f18210c9be0b2329d0fbb464185749",
+  "version": "6.9.1",
+  "ref": "b0d4852ea2e74d71d507be756877d2619d6b3234",
   "notes": {
-    "tr": "Otomatik Vurgu artık seslendirmenin tamamını kendi dinler, ses değişince fark eder, son sözler birlikte gelir. Cümle görünümüne daire, ok, mercek ve çerçeve gibi 9 yeni çizim ile kutu rengi eklendi. FLUX kendi fontlarını kendiliğinden kurar. Panel çok daha hafif: boştayken durur, Ayarlar'da Performans seçeneği var. Her güncellemeden sonra Yenilikler ekranı gelir. Premiere testi bütün öğeleri ve araçları dener, sonucu sade dille yazar.",
-    "en": "Auto Emphasis now listens to the whole voice-over by itself, notices when the sound changes, and keeps the last words together. Phrase view has 9 new drawings such as circles, arrows, a lens and frames, plus a box color. FLUX installs its own fonts. The panel is much lighter: it rests when idle, and Settings has a Performance choice. A What's new screen appears after each update. The Premiere test tries every item and tool and explains results in plain words."
+    "tr": "Otomatik Altyazı ve Otomatik Vurgu artık seslendirmenin tamamını yazıya döker. Bazı işlemcilerde dinleme cümle ortasında kesiliyordu; düzeldi, atlanan yer kalırsa yeniden dinlenir. Premiere testi ortak bir sorunu yüzlerce kez değil bir kez yazar. Wipe geçişleri için Premiere 27'den görüntü alma yolları çoğaltıldı.",
+    "en": "Auto Captions and Auto Emphasis now turn the whole voice-over into text. On some processors listening stopped mid-sentence; that is fixed, and missed parts are listened to again. The Premiere test reports a shared problem once instead of hundreds of times. More ways to get pictures from Premiere 27 for wipe transitions."
   }
 }
