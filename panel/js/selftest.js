@@ -85,7 +85,7 @@
       }
     }
     if (!bad.length && it.shotErr) w.push("kare alınamadı: " + it.shotErr);
-    if (!bad.length && /(CLIP_|NATIVE|NEST|NOT:|WIPE_COVER|FALLBACK)/.test(it.res)) w.push(it.res.replace(/^OK\|\d+\|/, "").slice(0, 120));
+    if (!bad.length && /(CLIP_|NATIVE|NEST|NOT:|FALLBACK)/.test(it.res) || (!bad.length && /WIPE_COVER/.test(it.res) && it.m.length)) w.push(it.res.replace(/^OK\|\d+\|/, "").slice(0, 120));
     return [bad.length ? "HATA" : w.length ? "ŞÜPHELİ" : "TAMAM", bad.concat(w)];
   }
 
@@ -118,6 +118,7 @@
   function summary(R) {
     const en = lang() === "en", B2 = R.items.filter((x) => x.st === "HATA"), S2 = R.items.filter((x) => x.st === "ŞÜPHELİ"), okN = R.items.length - B2.length - S2.length, l = ["FLUX " + R.ver + " · " + (en ? "Premiere test" : "Premiere testi") + " · " + new Date(R.when).toLocaleString(en ? "en" : "tr"), (R.stopped ? L().stopped + " " : "") + L().done(okN, S2.length, B2.length)];
     const list = (t, A) => { if (A.length) l.push("", t, ...A.map((x) => "- " + plain(x))); }; list(en ? "DOES NOT WORK:" : "ÇALIŞMAYANLAR:", B2); list(en ? "NEEDS A LOOK:" : "BAKILMASI GEREKENLER:", S2);
+    if (R.shotErr) l.push("", en ? "Note: this Premiere does not give FLUX pictures of the sequence. Items were added, but how they look was not checked." : "Not: bu Premiere, FLUX'a sekansın görüntüsünü vermiyor. Öğeler eklendi ama nasıl göründükleri denetlenmedi.");
     if (R.speed) l.push("", (en ? "Speed: " : "Hız: ") + (R.speed > 60 ? (en ? "this computer prepares clips slowly. Settings, Performance, Saver helps." : "bu bilgisayar klipleri yavaş hazırlıyor. Ayarlar, Performans, Tasarruf iyi gelir.") : (en ? "clips are prepared quickly." : "klipler hızlı hazırlanıyor.")) + " (" + Math.round(R.speed) + " ms)");
     if (B2.length + S2.length) l.push("", en ? "For the developer:" : "Geliştirici için:", ...B2.concat(S2).slice(0, 60).map((x) => x.cat + "/" + x.id + " " + (x.why.join("; ") || x.res).replace(/\s+/g, " ").slice(0, 110))); l.push("Premiere " + ((R.seq || {}).ver || "?") + " · " + navigator.platform);
     return l.join("\r\n");
@@ -186,10 +187,10 @@
   }
   function report(R) {
     const n = (s) => R.items.filter((x) => x.st === s).length, l = ["FLUX " + R.ver + " · Premiere testi · " + R.when, "Premiere " + R.seq.ver + " · " + navigator.platform + " · sekans " + R.seq.w + "x" + R.seq.h + " " + R.seq.fps + " fps",
-      "", summary(R), "", "================ TEKNİK AYRINTI ================", "Ayarlar: " + JSON.stringify(R.prefs), "Sonuç: " + n("TAMAM") + " tamam, " + n("ŞÜPHELİ") + " şüpheli, " + n("HATA") + " hatalı" + (R.stopped ? " (yarıda durduruldu)" : ""), ""];
+      "", summary(R), "", "================ TEKNİK AYRINTI ================", "Ayarlar: " + JSON.stringify(R.prefs), "Kare alma: " + (R.way || "?"), "Sonuç: " + n("TAMAM") + " tamam, " + n("ŞÜPHELİ") + " şüpheli, " + n("HATA") + " hatalı" + (R.stopped ? " (yarıda durduruldu)" : ""), ""];
     R.items.slice().sort((a, b) => ["HATA", "ŞÜPHELİ", "TAMAM"].indexOf(a.st) - ["HATA", "ŞÜPHELİ", "TAMAM"].indexOf(b.st)).forEach((it) => {
       l.push(`[${it.st}] ${it.cat}/${it.id} (${(it.ms / 1000).toFixed(1)} sn) ${it.why.join("; ")}`);
-      l.push("    yanıt: " + it.res);
+      l.push("    yanıt: " + it.res); if (it.fxBad) l.push("    ayar: " + it.fxBad);
       if (it.m.length) l.push("    görünen: " + it.m.map((m) => `alan %${(m.f * 100).toFixed(1)} en %${Math.round(m.w * 100)} boy %${Math.round(m.h * 100)}${m.edge ? " kenar " + m.edge.trim() : ""}`).join(" | "));
       it.clips.forEach((c) => l.push(`    klip V${c.tr + 1} ${c.s.toFixed(2)}-${c.e.toFixed(2)} ölçek ${c.scale} ${c.name} [${c.file}] {${c.fx}}`));
     });
@@ -218,8 +219,9 @@
       // Boş sekansın kareleri (karşılaştırma zemini)
       await host({ op: "reset", sel: "" });
       const T = { text: [0.5, 1.8, 3], trans: [D - 0.12, D - 0.04, D + 0.04, D + 0.12], def: [0.6, 1.8] }, ref = {};
-      const rp = await host({ op: "shots", t: [1, D + 1], base: tmp }), ra = await img(rp[0]), rb = await img(rp[1]); rp.forEach(rm);
+      const tS = Date.now(), rp = await host({ op: "shots", t: [1, D + 1], base: tmp }), ra = await img(rp[0]), rb = await img(rp[1]); rp.forEach(rm);
       if (ra && rb) { ref.a = small(ra); ref.b = small(rb); } else R.shotErr = String(rp[0] || "dosya yok");
+      try { R.way = await host({ op: "way" }); } catch (e) { } const slow = Date.now() - tS > 2400; // kare almak yavaşsa öğe başına tek kare
       oldTpl = F.tpl("");
       for (let i = 0; i < jobs.length; i++) {
         if (stop) { R.stopped = true; break; }
@@ -236,12 +238,13 @@
           const after = await host({ op: "items" }); it.clips = after.filter((c) => !/^FLUX_test_[ab]\.mov$/.test(c.file));
           if (!it.clips.length) it.clips = after.filter((c) => { const o = before.find((x) => x.file === c.file); return !o || o.fx !== c.fx; });
           if (ref.a && /^OK\|/.test(it.res)) {
-            const tt = T[cat] || T.def, ps = await host({ op: "shots", t: tt, base: tmp + "_" + i });
+            const tt = !slow ? T[cat] || T.def : cat === "trans" ? [D - 0.04] : [1.8], ps = await host({ op: "shots", t: tt, base: tmp + "_" + i });
             for (let j = 0; j < ps.length; j++) {
               const im = await img(ps[j]); rm(ps[j]); if (!im) { it.shotErr = ps[j] || "dosya yok"; continue; }
               const d = small(im), th = document.createElement("canvas"); th.width = 374; th.height = 208; th.getContext("2d").drawImage(im, 0, 0, 374, 208); it.th.push(th); it.m.push(measure(d, tt[j] < D ? ref.a : ref.b));
             }
-          } else if (R.shotErr) it.shotErr = R.shotErr;
+          } // hiç kare alınamıyorsa sebep öğelerde değil: raporun başında bir kez yazılır
+          if (/FX3_PARAM/.test(it.res)) it.fxBad = await host({ op: "fxbad" });
         } catch (e) {
           it.res = it.res || "ERR|TEST|" + String((e && e.message) || e);
           if (/TEST_SEQ|NOHOST/.test(String(e && e.message))) { it.ms = Date.now() - t0; [it.st, it.why] = ["HATA", [L().noseq]]; R.items.push(it); R.stopped = true; break; }
@@ -288,7 +291,7 @@
     $("#ptO").hidden = $("#ptY").hidden = true; $("#ptD").textContent = ""; $("#ptL").innerHTML = ""; $("#ptL").hidden = true; $("#ptX").disabled = true; const job = run(cats, say); labels(); const R = await job; $("#ptX").disabled = false; labels();
     if (!R) return;
     if (R.err) return say(/TEST_SEQ/.test(R.err) ? L().noseq : L().fail + R.err, 0, "err");
-    const n = (s) => R.items.filter((x) => x.st === s).length; say((R.stopped ? L().stopped + " " : "") + L().done(n("TAMAM"), n("ŞÜPHELİ"), n("HATA")), 1, n("HATA") ? "err" : n("ŞÜPHELİ") ? "warn" : "ok");
+    const n = (s) => R.items.filter((x) => x.st === s).length; say((R.stopped ? L().stopped + " " : "") + L().done(n("TAMAM"), n("ŞÜPHELİ"), n("HATA")) + (R.shotErr ? " " + (lang() === "en" ? "Their look was not checked." : "Görünümleri denetlenmedi.") : ""), 1, n("HATA") ? "err" : n("ŞÜPHELİ") ? "warn" : "ok");
     $("#ptD").textContent = L().send + (R.desk ? " " + L().desk(R.desk.split("/").pop()) : ""); $("#ptO").hidden = $("#ptY").hidden = false;
   }
   function open() { ensure(); labels(); const s = $("#set"); if (s) s.hidden = true; $("#ptest").hidden = false; }

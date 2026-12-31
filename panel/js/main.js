@@ -54,6 +54,7 @@
   let host = null;
   try { host = cep ? JSON.parse(cep.getHostEnvironment()).appName : null; } catch (e) { host = null; }
   const isPR = host === "PPRO";
+  if (isPR && K.overlay) K.overlay = K.overlay.filter((p) => !p.aeOnly); // v6.9.1: RGB Ayrışma yalnız AE
   if (isPR && K.text.some((p) => p.aeOnly)) K.text = K.text.filter((p) => !p.aeOnly); // v6.3: font birleşimleri + tipografik arka planlar yalnız AE
 
   // v6 arayüz kabuğu (js/ui6.js) olayları: yüklü değilse sessiz

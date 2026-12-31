@@ -176,6 +176,37 @@
     };
   }
 
+  // ---------------- Model ağırlıkları: int8 -> uint8 (v6.9.1) ----------------
+  // VNNI komutu olmayan işlemcilerde (ör. Ryzen 5000 ve öncesi, eski Intel) onnxruntime'ın U8S8 çarpımı 16 bitte taşar: Whisper cümle
+  // ortasında susar, sesin geri kalanı hiç yazılmaz. Aynı ağırlık uint8 + 128 sıfır noktasıyla yazılınca sonuç matematikte aynıdır, taşma olmaz.
+  // Protobuf yerinde değişir, boyut aynı kalır: veri türü 3 -> 2, baytlar ^0x80, sıfır noktası int32_data[0] -> raw_data[0x80].
+  async function toU8(fs, src, dst, ctl, onB) {
+    const fd = fs.openSync(src, "r"), size = fs.fstatSync(fd).size; let fo = null, n = 0;
+    try {
+      fo = fs.openSync(dst, "w"); const X = [], P = []; // X: [baş, son) ^0x80; P: [yer, bayt]
+      const h = Buffer.alloc(512), at = (p, k) => { const m = fs.readSync(fd, h, 0, k || 24, p); return h.slice(0, m); };
+      const vi = (b, i) => { let v = 0, m = 1, c; do { if (i >= b.length) throw new AsrErr("ASR_TAR", "onnx"); c = b[i++]; v += (c & 127) * m; m *= 128; } while (c & 128); return [v, i]; };
+      const walk = (a, z, on) => { let p = a; while (p < z) { const b = at(p), t = vi(b, 0), f = Math.floor(t[0] / 8), w = t[0] % 8; let q = t[1], v = 0, body = 0, e; if (w === 0) { const x = vi(b, q); v = x[0]; body = p + q; e = p + x[1]; } else if (w === 2) { const x = vi(b, q); body = p + x[1]; e = body + x[0]; } else if (w === 5) { body = p + q; e = body + 4; } else if (w === 1) { body = p + q; e = body + 8; } else throw new AsrErr("ASR_TAR", "onnx"); if (e > z) throw new AsrErr("ASR_TAR", "onnx"); on(f, body, e, v, p); p = e; } };
+      walk(0, size, (f, a, z) => { if (f !== 7) return; walk(a, z, (f2, a2, z2) => {
+        if (f2 !== 5) return; let ty = 0, tp = 0, raw = null, i32 = null, nm = "";
+        walk(a2, z2, (k, b, e, v, p0) => { if (k === 2) { ty = v; tp = b; } else if (k === 9) raw = [b, e]; else if (k === 5) i32 = [p0, b, e]; else if (k === 8) nm = at(b, Math.min(500, e - b)).toString("utf8"); });
+        if (ty !== 3) return;
+        if (/_quantized$/.test(nm) && raw) { P.push([tp, 2]); X.push(raw); n++; }
+        else if (/_zero_point$/.test(nm)) { const o = i32 && i32[2] - i32[1] === 1 ? at(i32[0], 3) : null; if (!o || o[0] !== 0x2a || o[1] !== 1 || o[2] !== 0) throw new AsrErr("ASR_TAR", "zp"); P.push([tp, 2], [i32[0], 0x4a], [i32[0] + 2, 0x80]); n--; }
+        else throw new AsrErr("ASR_TAR", "i8");
+      }); });
+      if (n) throw new AsrErr("ASR_TAR", "zp n"); X.sort((a, b) => a[0] - b[0]);
+      const S = 1 << 22, b = Buffer.alloc(S); let xi = 0;
+      for (let p = 0; p < size;) {
+        chk(ctl); const k = fs.readSync(fd, b, 0, S, p); if (!k) throw new AsrErr("ASR_IO", "read"); while (xi < X.length && X[xi][1] <= p) xi++;
+        for (let j = xi; j < X.length && X[j][0] < p + k; j++) { const e = Math.min(k, X[j][1] - p); for (let i = Math.max(0, X[j][0] - p); i < e; i++) b[i] ^= 0x80; }
+        P.forEach((q) => { if (q[0] >= p && q[0] < p + k) b[q[0] - p] = q[1]; });
+        let o = 0; while (o < k) o += fs.writeSync(fo, b, o, k - o); p += k; if (onB) onB(p / size); await tick();
+      }
+      return X.length;
+    } catch (e) { throw e.code === "ENOSPC" ? new AsrErr("ASR_DISK") : e; } finally { fs.closeSync(fd); if (fo !== null) fs.closeSync(fo); }
+  }
+
   // ---------------- WAV ----------------
   function wavInfo(fs, fd) {
     const size = fs.fstatSync(fd).size, h = Buffer.alloc(24);
@@ -291,7 +322,7 @@
 
   // ---------------- Kelimeler ----------------
   // Whisper'ın sessizlikte uydurduğu bilinen Türkçe kalıplar (parça yalnız bundan oluşuyorsa atılır)
-  const JUNK = /^(altyazı\s*:?\s*m\.?\s*k\.?|(videoyu )?izlediğiniz için teşekkür(ler| ederim| ederiz)|alt ?yazı(lar)?( tarafından)?.{0,24}(amara\.org).*|abone olmayı unutmayın)[.!… ]*$/i;
+  const JUNK = /^((müzik[\s.,…!]*)+|altyazı\s*:?\s*m\.?\s*k\.?|(videoyu )?izlediğiniz için teşekkür(ler| ederim| ederiz)|alt ?yazı(lar)?( tarafından)?.{0,24}(amara\.org).*|abone olmayı unutmayın)[.!… ]*$/i;
   // j: sherpa-onnx JSON; off: parçanın başlangıcı; len: parça uzunluğu
   function wordsOf(j, off, len, speech) {
     const T = (j && j.tokens) || [], S = (j && j.timestamps) || [], D = (j && j.durations) || [], W = [];
@@ -313,6 +344,20 @@
     o.forEach((w, i) => { const m = 0.45 + 0.1 * w.w.length; if (w.e - w.s > m) { if (i) w.e = w.s + m; else w.s = w.e - m; } });
     for (let i = 0; i < o.length; i++) { const lim = i + 1 < o.length ? o[i + 1].s : off + len; if (!(o[i].e > o[i].s)) o[i].e = Math.max(o[i].s + 0.05, Math.min(lim, o[i].s + 0.2)); }
     return o;
+  }
+  // Emniyet: konuşma olduğu halde yazısı çıkmamış yer var mı? Dönüş: yazısız konuşma süresi (sn). Konuşma ~12 harf / sn; 3'ün altı = atlanmış
+  function holes(W, a, b, regs) {
+    let t = 0; const R = [];
+    regs.forEach((r) => { const x = Math.max(a, r[0]), y = Math.min(b, r[1]), l = R[R.length - 1]; if (y - x < 0.1) return; if (l && (x - l[1] < 0.25 || l[1] - l[0] < 0.5)) l[1] = y; else R.push([x, y]); });
+    R.forEach((r) => { const d = r[1] - r[0], q = d > 6 ? Math.ceil(d / 4) : 1; for (let i = 0; i < q; i++) { const x = r[0] + d * i / q, y = r[0] + d * (i + 1) / q; let n = 0; if (y - x < 0.7) continue; W.forEach((w) => { if (w.s >= x - 0.3 && w.s < y + 0.1) n += w.w.length; }); if (n < 3 * (y - x)) t += y - x; } });
+    return t;
+  }
+  // Parçayı iki yarıya böl: ortaya en yakın geniş boşluk; tek solukluk uzun konuşmada en sessiz an
+  function halve(s, regs, quiet) {
+    const R = regs.filter((r) => r[1] > s[0] + 0.05 && r[0] < s[1] - 0.05), len = s[1] - s[0]; let best = -9, at = 0;
+    for (let i = 0; i + 1 < R.length; i++) { const g = R[i + 1][0] - R[i][1], m = (R[i + 1][0] + R[i][1]) / 2, v = Math.min(1.2, g) - 2 * Math.abs((m - s[0]) / len - 0.5); if (g > 0.15 && m - s[0] > 0.6 && s[1] - m > 0.6 && v > best) { best = v; at = m; } }
+    if (!at && len > 5) at = quiet(s[0] + len * 0.35, s[0] + len * 0.65);
+    return at ? [[s[0], at], [at, s[1]]] : null;
   }
   // Kelimenin sonu sessizliğe taşmışsa konuşma aralığının sonuna çek
   function clampWords(W, regs) {
@@ -557,7 +602,7 @@
         const p = await down(src.model, "model", "model");
         const got = await unpack(p, (n) => { const b = n.split("/").pop(); return b === ENC || b === TOK ? f(b) : b === DEC ? f(WDEC) : ""; }, ctl, (q) => on({ ph: "open", what: "model", f: q }));
         if (got.length !== 3) throw new AsrErr("ASR_TAR", "model");
-        fs.appendFileSync(f(WDEC), o.words); fs.writeFileSync(f(mark("model")), "1"); fs.unlinkSync(p);
+        fs.appendFileSync(f(WDEC), o.words); fs.writeFileSync(f(mark("model")), "1"); fs.unlinkSync(p); try { fs.unlinkSync(f(u8())); } catch (e) { }
       }
     }
     // Göreli adlarla ve kendi klasöründe çalıştırılır: kullanıcı adında Türkçe harf olsa da Windows'ta yol bozulmaz
@@ -570,6 +615,14 @@
         c.on("error", (e) => { clearInterval(iv); rej(new AsrErr("ASR_RUN", e.message)); });
         c.on("close", (code, sig) => { clearInterval(iv); const o1 = Buffer.concat(out).toString("utf8"), e1 = Buffer.concat(err).toString("utf8"); if (ctl && ctl.stop) rej(new AsrErr("ASR_STOP")); else if (code) rej(new AsrErr("ASR_RUN", (sig || code) + " " + e1.trim().split("\n").slice(-2).join(" ").slice(0, 200))); else res(o1 + "\n" + e1); });
       });
+    }
+    // Kurulu modeli bir kez taşmayan biçime çevirir (eski kurulumlar da; yeniden indirme yok). Apple işlemcide gerekmez
+    const u8 = () => "u8-" + src.model.sha.slice(0, 12) + ".ok", apple = () => { try { return /apple/i.test(N.os.cpus()[0].model); } catch (e) { return false; } };
+    async function safe(ctl, on) {
+      if (ex(u8()) || apple()) return;
+      const L = [ENC, WDEC], tot = L.reduce((a, n) => a + ex(n), 0); let base = 0;
+      for (const n of L) { const t = f(n + ".tmp"); try { await toU8(fs, f(n), t, ctl, (q) => { if (on) on((base + q * ex(n)) / tot); }); base += ex(n); fs.unlinkSync(f(n)); fs.renameSync(t, f(n)); } catch (e) { try { if (ex(n)) fs.unlinkSync(t); else if (ex(n + ".tmp")) fs.renameSync(t, f(n)); } catch (x) { } throw e; } }
+      fs.writeFileSync(f(u8()), "1");
     }
     const threads = () => { const n = N.os.cpus().length || 4; return Math.max(2, Math.min(8, n <= 4 ? n : Math.round(n * 0.6))); };
     const tmpList = () => { try { return fs.readdirSync(dir).filter((n) => /^(in|c\d+|vad-out)\.wav$|^al\d*\.(txt|lex|grid)$/.test(n)); } catch (e) { return []; } };
@@ -593,32 +646,40 @@
       if (!ready()) throw new AsrErr("ASR_NEED");
       clean();
       try {
-        on({ ph: "prep", f: 0 });
+        on({ ph: "prep", f: 0 }); await safe(ctl, (q) => on({ ph: "prep", f: q }));
         const I = typeof wav === "string" ? await toWav16(fs, wav, f("in.wav"), ctl, cut) : writeWav16(fs, f("in.wav"), cut ? wav.pcm.subarray(Math.round(cut[0] * SR), Math.round(cut[1] * SR)) : wav.pcm);
         if (!(I.dur > 0.2)) throw new AsrErr("ASR_EMPTY");
         const vo = await run("sherpa-onnx-vad", ["--silero-vad-model=silero_vad.onnx", "--silero-vad-min-silence-duration=0.3", "in.wav", "vad-out.wav"], ctl);
         const regs = []; vo.split("\n").forEach((l) => { const m = /^\s*([\d.]+) -- ([\d.]+)\s*$/.exec(l); if (m) regs.push([+m[1], +m[2]]); });
         if (!regs.length) throw new AsrErr("ASR_NOSPEECH");
-        const fd = fs.openSync(f("in.wav"), "r"), C = []; let S;
+        const fd = fs.openSync(f("in.wav"), "r"); let W = [], sec = 0, nc = 0, left = 0, again = 0;
         try {
-          S = spans(regs, I.dur, (a, b) => quietAt(fs, fd, a, b));
-          S.forEach((s, i) => { const a = Math.round(s[0] * SR), n = Math.max(1, Math.round(s[1] * SR) - a), d = Buffer.alloc(n * 2), k = fs.readSync(fd, d, 0, n * 2, 44 + a * 2); const nm = "c" + i + ".wav", fo = fs.openSync(f(nm), "w"); fs.writeSync(fo, head16(k >> 1), 0, 44); fs.writeSync(fo, d, 0, k); fs.closeSync(fo); C.push(nm); });
+          const quiet = (a, b) => quietAt(fs, fd, a, b), S = spans(regs, I.dur, quiet); sec = S.reduce((a, s) => a + s[1] - s[0], 0);
+          const slice = (s) => { const a = Math.round(s[0] * SR), n = Math.max(1, Math.round(s[1] * SR) - a), d = Buffer.alloc(n * 2), k = fs.readSync(fd, d, 0, n * 2, 44 + a * 2), nm = "c" + nc++ + ".wav", fo = fs.openSync(f(nm), "w"); fs.writeSync(fo, head16(k >> 1), 0, 44); fs.writeSync(fo, d, 0, k); fs.closeSync(fo); return nm; };
+          const chars = (P) => P.reduce((a, p) => a + p.ws.reduce((q, w) => q + w.w.length, 0), 0);
+          // Parçaları yazıya döker; içinde atlanmış konuşma kalan parça ikiye bölünüp yeniden dinlenir. Dönüş: her parça için [{s, nm, ws}]
+          const read = async (Q, deep) => {
+            chk(ctl); const g = Q.map(slice);
+            const r = await run("sherpa-onnx-offline", ["--whisper-encoder=" + ENC, "--whisper-decoder=" + WDEC, "--tokens=" + TOK, "--whisper-language=tr", "--whisper-task=transcribe", "--whisper-enable-token-timestamps=true", "--num-threads=" + threads()].concat(g), ctl);
+            const J = r.split("\n").filter((l) => /^\s*\{.*"text"/.test(l)).map((l) => { try { return JSON.parse(l); } catch (e) { return null; } });
+            if (J.length !== g.length || J.some((x) => !x)) throw new AsrErr("ASR_RUN", "json " + J.length + "/" + g.length);
+            const out = J.map((j, k) => { const s = Q[k], sp = regs.reduce((a, x) => a + Math.max(0, Math.min(x[1], s[1]) - Math.max(x[0], s[0])), 0); return [{ s, nm: g[k], ws: unloop(wordsOf(j, s[0], s[1] - s[0], sp)) }]; });
+            if (deep >= 3 || again > 24) return out;
+            const H = []; out.forEach((P, k) => { if (holes(P[0].ws, Q[k][0], Q[k][1], regs) < 0.7) return; const h = halve(Q[k], regs, quiet); if (h) H.push([k, h]); }); if (!H.length) return out;
+            again += H.length; const R = await read(H.reduce((a, x) => a.concat(x[1]), []), deep + 1);
+            H.forEach((x, i) => { const P = R[2 * i].concat(R[2 * i + 1]); if (chars(P) > chars(out[x[0]]) * 1.08) out[x[0]] = P; }); return out;
+          };
+          let doneS = 0; const t0 = Date.now(), G = 4;
+          for (let i = 0; i < S.length; i += G) {
+            const gs = S.slice(i, i + G).reduce((a, s) => a + s[1] - s[0], 0); on({ ph: "asr", f: doneS / sec, next: (doneS + gs) / sec, eta: doneS ? (Date.now() - t0) / doneS * (sec - doneS) / 1000 : 0, sec, words: W });
+            for (const P of await read(S.slice(i, i + G), 0)) for (const p of P) { chk(ctl); left += holes(p.ws, p.s[0], p.s[1], regs); if (!(await align(p.ws, p.nm, p.s[0], ctl))) clampWords(p.ws, regs); W = W.concat(p.ws); }
+            doneS += gs;
+          }
         } finally { fs.closeSync(fd); }
-        const sec = S.reduce((a, s) => a + s[1] - s[0], 0); let W = [], doneS = 0; const t0 = Date.now(), G = 4;
-        for (let i = 0; i < C.length; i += G) {
-          chk(ctl);
-          const g = C.slice(i, i + G), gs = S.slice(i, i + G).reduce((a, s) => a + s[1] - s[0], 0); on({ ph: "asr", f: doneS / sec, next: (doneS + gs) / sec, eta: doneS ? (Date.now() - t0) / doneS * (sec - doneS) / 1000 : 0, sec, words: W });
-          const r = await run("sherpa-onnx-offline", ["--whisper-encoder=" + ENC, "--whisper-decoder=" + WDEC, "--tokens=" + TOK, "--whisper-language=tr", "--whisper-task=transcribe", "--whisper-enable-token-timestamps=true", "--num-threads=" + threads()].concat(g), ctl);
-          const J = r.split("\n").filter((l) => /^\s*\{.*"text"/.test(l)).map((l) => { try { return JSON.parse(l); } catch (e) { return null; } });
-          const ws = []; if (J.length !== g.length || J.some((x) => !x)) throw new AsrErr("ASR_RUN", "json " + J.length + "/" + g.length);
-          J.forEach((j, k) => { const s = S[i + k], sp = regs.reduce((a, x) => a + Math.max(0, Math.min(x[1], s[1]) - Math.max(x[0], s[0])), 0); ws.push(wordsOf(j, s[0], s[1] - s[0], sp)); });
-          for (let k = 0; k < ws.length; k++) { chk(ctl); if (!(await align(ws[k], g[k], S[i + k][0], ctl))) clampWords(ws[k], regs); W = W.concat(ws[k]); }
-          doneS += gs;
-        }
         on({ ph: "asr", f: 1, next: 1, eta: 0, sec, words: W });
         W = unloop(W);
         if (!W.length) throw new AsrErr("ASR_NOSPEECH");
-        return { words: W, regs, dur: I.dur, al: W.filter((w) => w.al).length / W.length };
+        return { words: W, regs, dur: I.dur, left, again, al: W.filter((w) => w.al).length / W.length };
       } finally { clean(); }
     }
     return { dir, ok, need, ready, install, transcribe, run, clean };
@@ -640,5 +701,5 @@
     }
     return null;
   }
-  return { Engine, AsrErr, SRC, bunzip, untar, toWav16, wavInfo, spans, wordsOf, clampWords, unloop, sayTr, numTr, g2p, alignIn, alignOut, gridWords, unzip, mix, lines, wordsFrom, times, styleText, srt, wavPreset, SR };
+  return { Engine, AsrErr, SRC, toU8, holes, halve, bunzip, untar, toWav16, wavInfo, spans, wordsOf, clampWords, unloop, sayTr, numTr, g2p, alignIn, alignOut, gridWords, unzip, mix, lines, wordsFrom, times, styleText, srt, wavPreset, SR };
 });

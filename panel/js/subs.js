@@ -216,7 +216,7 @@
       st.seq = { id: I.id, nm: I.nm, w: I.w, h: I.h, end: I.end, rng: R0 }; st.cur = 0;
       await fontReady(O.font);
       st.L = [{ s: 0, e: 0, t: R.words.map((w) => w.w).join(" "), ws: R.words }]; reflow();
-      const wn = [none ? t.noSel : "", wide ? t.wide : "", R0 && I.more > 0 ? t.more(I.more) : "", less ? t.short(mm(less[0]), mm(less[1])) : ""].filter(Boolean), W = R.words;
+      const wn = [none ? t.noSel : "", wide ? t.wide : "", R0 && I.more > 0 ? t.more(I.more) : "", less ? t.short(mm(less[0]), mm(less[1])) : "", R.left > 1.5 ? t.left2(Math.round(R.left)) : ""].filter(Boolean), W = R.words;
       stop(); save(); render(); say([t.done(st.L.length), t.cov(mm(W[0].s), mm(W[W.length - 1].e)) + (from ? " (" + t.heard(heard ? mm(heard) : "", from) + ")" : "")].concat(wn).join(" · "), wn.length ? "warn" : "ok");
     } catch (e) { stop(); render(); say(e.code === "ASR_STOP" ? t.stopped : errOf(e), e.code === "ASR_STOP" ? "" : "err"); }
   }

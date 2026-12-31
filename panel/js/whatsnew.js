@@ -6,6 +6,9 @@
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const TX = { tr: { t: "Yenilikler", sub: (v) => "FLUX " + v + " ile gelenler. Birine tıkla, sağda gör.", go: "Dene", ok: "Tamam", v: "Sürüm ", set: "Yenilikler", open: "Yenilikleri göster" }, en: { t: "What's new", sub: (v) => "New in FLUX " + v + ". Click one to see it on the right.", go: "Try it", ok: "Done", v: "Version ", set: "What's new", open: "Show what's new" } };
   const NEWS = [
+    { v: "6.9.1", items: [
+      { id: "whole", pr: 1, tool: "subs", draw: "listen", tr: ["Seslendirmenin tamamı yazıya dökülür", "Bazı işlemcilerde dinleme cümle ortasında kesiliyordu. Düzeldi; atlanan yer olursa FLUX orayı yeniden dinler."], en: ["The whole voice-over becomes text", "On some processors listening stopped mid-sentence. That is fixed, and FLUX listens again to any part it missed."] },
+      { id: "test2", pr: 1, set: "setTest", draw: "test", tr: ["Premiere testi daha sade", "Aynı sorunu yüzlerce kez yazmaz, bir kez söyler."], en: ["A simpler Premiere test", "It tells you about a shared problem once instead of hundreds of times."] }] },
     { v: "6.9.0", items: [
       { id: "listen", pr: 1, tool: "emph", draw: "listen", tr: ["Otomatik Vurgu artık kendi dinliyor", "Seslendirmenin tamamını yazıya döker. Başka bir ses koyarsan fark eder ve onu dinler."], en: ["Auto Emphasis now listens by itself", "It turns the whole voice-over into text. Put in another sound and it notices and listens to that one."] },
       { id: "marks", pr: 1, tool: "emph", draw: "marks", tr: ["Daire, ok, mercek, çerçeve", "Cümle görünümünde önemli sözlerin çevresine 9 yeni çizim gelir. Az, Orta ya da Çok seç."], en: ["Circles, arrows, lens, frames", "9 new drawings appear around the important words in Phrase view. Choose Few, Medium or Many."] },

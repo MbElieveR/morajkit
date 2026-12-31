@@ -319,7 +319,7 @@ window.MORAJ = {
     { sec: "light",   id: "ov_flare",   tr: "Işık Süzmesi",    en: "Glow Sweep",       kind: "pc",  bm: "SCREEN",   c: "#FFE2B8", spd: true, isNew: true },
     { sec: "digital", id: "ov_vhs",     tr: "VHS Bant",        en: "VHS Tape",         kind: "pc",  bm: "SCREEN",   isNew: true },
     { sec: "digital", id: "ov_static",  tr: "TV Paraziti",     en: "TV Static",        kind: "pc",  bm: "OVERLAY",  isNew: true },
-    { sec: "digital", id: "ov_rgb",     tr: "RGB Ayrışma",     en: "RGB Split",        kind: "adj", isNew: true }
+    { sec: "digital", id: "ov_rgb",     tr: "RGB Ayrışma",     en: "RGB Split",        kind: "adj", isNew: true, aeOnly: true }
   ],
   // Panel seçenekleri -> P.amt (Yoğunluk başlangıcı), P.blend, P.fps
   overlayAmt: { low: 35, mid: 60, high: 85 },

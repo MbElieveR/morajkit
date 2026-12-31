@@ -5967,14 +5967,73 @@ var Moraj = (function () {
     // 3) PR.wipe: klipleri içe aktarıp yerlerine koyar, aynı kesmedeki eski FLUX geçişini kaldırır, sesi ekler.
     // GERÇEK PREMIERE'DE DOĞRULANACAK: QE exportFramePNG(CTI.timecode, yol). Kare gelmezse panel renkli FLUX wipe'ı çizer.
     PR.isWipe = function (it) { return /\/FLUX Klipler\/(?:[^\/]+\/)?FLUX_trans_[^\/]*\.(mov|png)$/i.test(PR.mediaPath(it)); };
-    PR.shot = function (seq, qs, t, path) {
-        var tm = new Time(), L = [path, path + ".png"], i, k, f;
-        tm.seconds = t; seq.setPlayerPosition(tm.ticks);
-        qs.exportFramePNG(qs.CTI.timecode, path);
-        for (k = 0; k < 20; k++) {
-            for (i = 0; i < 2; i++) { f = new File(L[i]); if (f.exists && f.length > 0) { return String(f.fsName).replace(/\\/g, "/"); } }
+    // v6.9.1: Premiere 27'de tek yol hata verebiliyor ("Unknown error exception"). Sırayla denenir, çalışan yol hatırlanır:
+    // 0 işletim sisteminin yol yazımı, 1 düz bölü, 2 geçici klasör (yolda Türkçe harf olabilir), 3 uzantısız, 4 Premiere'in PNG dışa aktarımı
+    PR.shotWay = -1; PR.shotErr = ""; PR.shotDead = false;
+    PR.shotWait = function (L, n) {
+        var i, k, f;
+        for (k = 0; k < n; k++) {
+            for (i = 0; i < L.length; i++) { f = new File(L[i]); if (f.exists && f.length > 0) { return f; } }
             $.sleep(100);
         }
+        return null;
+    };
+    PR.pngPreset = function () {
+        if (PR.pngEpr !== undefined) { return PR.pngEpr; }
+        var a, L, D, E, i, k, q; PR.pngEpr = null;
+        try {
+            a = new Folder(String(app.path)); L = [a.fsName, a.parent ? a.parent.fsName : "", a.fsName + "/Contents"];
+            for (i = 0; i < L.length && !PR.pngEpr; i++) {
+                if (!L[i]) { continue; }
+                D = new Folder(L[i] + "/MediaIO/systempresets"); if (!D.exists) { continue; }
+                D = D.getFiles();
+                for (k = 0; k < D.length && !PR.pngEpr; k++) {
+                    if (!/_(504E4720|706E6720)$/i.test(String(D[k].name))) { continue; }
+                    E = D[k].getFiles("*.epr");
+                    for (q = 0; q < E.length; q++) { if (!PR.pngEpr || !/alpha|alfa/i.test(String(E[q].name))) { PR.pngEpr = E[q]; } }
+                }
+            }
+        } catch (e) { }
+        return PR.pngEpr;
+    };
+    // Tek karelik giriş / çıkış aralığı dışa aktarılır, kullanıcının aralığı geri konur
+    PR.shotExp = function (seq, t, path) {
+        var epr = PR.pngPreset(), a = null, b = null, base = path.replace(/\.png$/i, ""), dir = new File(path).parent, fd = 1 / PR.fps(seq), k, L, i;
+        if (!epr || typeof seq.exportAsMediaDirect !== "function") { throw new Error("PNG preset"); }
+        try { a = Number(seq.getInPointAsTime().seconds); b = Number(seq.getOutPointAsTime().seconds); } catch (e) { a = null; }
+        try {
+            t = Math.floor(t / fd + 0.01) * fd; seq.setInPoint(t); seq.setOutPoint(t + fd);
+            seq.exportAsMediaDirect(new File(path).fsName, epr.fsName, 1);
+        } finally { if (a !== null && !isNaN(a) && b > a) { try { seq.setInPoint(a); seq.setOutPoint(b); } catch (e2) { } } }
+        for (k = 0; k < 20; k++) { // PNG dizisi dosya adına sayı ekler
+            L = dir.getFiles(decodeURI(new File(base).name) + "*.png");
+            for (i = 0; i < L.length; i++) { if (L[i].length > 0) { return L[i]; } }
+            $.sleep(100);
+        }
+        return null;
+    };
+    PR.shotTry = function (w, seq, qs, t, path) {
+        var p = path, f, g;
+        if (w === 4) { return PR.shotExp(seq, t, path); }
+        if (w === 0) { p = String(new File(path).fsName); }
+        if (w === 1) { p = path.replace(/\\/g, "/"); }
+        if (w === 2) { p = String(new File(Folder.temp.fsName + "/flux_kare_" + new Date().getTime() + ".png").fsName); }
+        if (w === 3) { p = String(new File(path.replace(/\.png$/i, "")).fsName); }
+        qs.exportFramePNG(qs.CTI.timecode, p);
+        f = PR.shotWait([p, p + ".png"], PR.shotWay === w || w === 0 ? 20 : 8);
+        if (f && w === 2) { g = new File(path); if (f.copy(g.fsName)) { try { f.remove(); } catch (e) { } return g; } }
+        return f;
+    };
+    PR.shot = function (seq, qs, t, path) {
+        var tm = new Time(), L = PR.shotWay >= 0 ? [PR.shotWay] : [0, 1, 2, 3, 4], i, f, er = [];
+        if (PR.shotDead) { return ""; }
+        tm.seconds = t; seq.setPlayerPosition(tm.ticks);
+        for (i = 0; i < L.length; i++) {
+            f = null;
+            try { f = PR.shotTry(L[i], seq, qs, t, path); er.push(L[i] + ":" + (f ? "ok" : "dosya yok")); } catch (e) { er.push(L[i] + ":" + String(e).replace(/^Error: /, "")); }
+            if (f) { PR.shotWay = L[i]; PR.shotErr = er.join(" / "); return String(f.fsName).replace(/\\/g, "/"); }
+        }
+        PR.shotErr = er.join(" / "); if (PR.shotWay < 0) { PR.shotDead = true; } PR.shotWay = -1;
         return "";
     };
     // Klibin gireceği izin üstündekiler (yazı, logo) kareye girmesin: geçici kapatılır, sonra geri açılır
@@ -5991,7 +6050,7 @@ var Moraj = (function () {
     };
     PR.wipePrep = function (seq, clips, P, fps, warns) {
         var L = PR.cuts(seq, clips, fps, warns), dir = PR.clipDir(), ph = PR.ph(seq), qs = null, out = [], i, k, mt = null, c, h, A = "", B = "", old, top, pa, pb, stamp = String(new Date().getTime()), err = "";
-        if (P.shots !== false) { try { app.enableQE(); qs = qe.project.getActiveSequence(); } catch (e) { qs = null; err = String(e); } }
+        PR.shotDead = false; if (P.shots !== false) { try { app.enableQE(); qs = qe.project.getActiveSequence(); } catch (e) { qs = null; err = String(e); } }
         for (i = 0; i < L.length; i++) {
             c = L[i]; h = PR.trSpan(c, P.dur / 2, fps, warns); A = ""; B = "";
             pa = c.gap ? PR.fr(c.A.end.seconds, fps) : c.t; pb = c.gap ? PR.fr(c.B.start.seconds, fps) : c.t;
@@ -6010,7 +6069,7 @@ var Moraj = (function () {
                     mt = null;
                     if (ph >= 0) { try { var t0 = new Time(); t0.seconds = ph; seq.setPlayerPosition(t0.ticks); } catch (eP) { } }
                 }
-                if (!A || !B) { qs = null; }
+                if (!A || !B) { qs = null; if (!err) { err = PR.shotErr; } }
             }
             out.push('{"t":' + c.t + ',"h":' + h + ',"top":' + jstr(String(c.top.nodeId)) + ',"ga":' + (pa - c.t) + ',"gb":' + (pb - c.t) + ',"a":' + jstr(A) + ',"b":' + jstr(B) + '}');
         }
@@ -6479,22 +6538,29 @@ var Moraj = (function () {
             p.setColorValue(255, (n >> 16) & 255, (n >> 8) & 255, n & 255, true);
         } else { p.setValue(v, true); }
     };
+    // Ayarı bulunamayan efekt parametresi: test raporu efektin gerçek parametre adlarını yazar
+    PR.fxBad = [];
+    PR.fxMiss = function (comp, nm, why, warns) {
+        var L = [], i; warns.push("FX3_PARAM"); if (PR.fxBad.length > 12) { return; }
+        try { for (i = 0; !why && i < comp.properties.numItems && i < 60; i++) { L.push(i + "=" + comp.properties[i].displayName); } } catch (e) { }
+        try { PR.fxBad.push((comp ? comp.displayName : "?") + " > " + nm + (why ? " yazılamadı: " + why : " yok, var olan: " + L.join(", "))); } catch (e2) { }
+    };
     PR.fx3Set = function (comp, key, v, warns) {
         var d = PR.FX3P[key], p = comp ? PR.param(comp, d[0], d[1]) : null;
-        if (!p) { warns.push("FX3_PARAM"); return null; }
-        try { PR.fx3Val(p, v); } catch (e) { warns.push("FX3_PARAM"); return null; }
+        if (!p) { PR.fxMiss(comp, d[0][0], "", warns); return null; }
+        try { PR.fx3Val(p, v); } catch (e) { PR.fxMiss(comp, d[0][0], String(e), warns); return null; }
         return p;
     };
     PR.fx3Lum = function (comp, names, v, warns, from) {
         var i = PR.fx3Find(comp, names, from);
-        if (i < 0) { warns.push("FX3_PARAM"); return -1; }
-        try { PR.fx3Val(comp.properties[i], v); } catch (e) { warns.push("FX3_PARAM"); }
+        if (i < 0) { PR.fxMiss(comp, names[0], "", warns); return -1; }
+        try { PR.fx3Val(comp.properties[i], v); } catch (e) { PR.fxMiss(comp, names[0], String(e), warns); }
         return i;
     };
     // Lumetri vinyeti: Miktar (-5..5), Orta Nokta, Yuvarlaklık, Geçiş Yumuşatma. Orta Nokta çapa: Miktar hemen önünde.
     PR.fx3Vig = function (L, amt, mid, round, feath, warns) {
         var mi = PR.fx3Find(L, PR.LUM.vMid, 0);
-        if (mi < 0) { warns.push("FX3_PARAM"); return false; }
+        if (mi < 0) { PR.fxMiss(L, "Midpoint", "", warns); return false; }
         var ai = (mi > 0 && inArr(PR.LUM.vAmt, String(L.properties[mi - 1].displayName))) ? mi - 1 : PR.fx3Find(L, PR.LUM.vAmt, Math.max(0, mi - 4));
         try { if (ai >= 0) { PR.fx3Val(L.properties[ai], amt); } else { warns.push("FX3_PARAM"); } } catch (e1) { warns.push("FX3_PARAM"); }
         try { PR.fx3Val(L.properties[mi], mid); } catch (e2) { warns.push("FX3_PARAM"); }
@@ -6847,6 +6913,7 @@ var Moraj = (function () {
         }
         if (P.op === "open") { new Folder(P.dir).execute(); return "1"; }
         if (P.op === "begin") {
+            PR.shotWay = -1; PR.shotDead = false; PR.fxBad = [];
             T.prev = app.project.activeSequence || null; T.d = Number(P.d) || 3; T.seq = null;
             T.pa = PR.importClip(new File(P.a), false, P.fps); T.pb = PR.importClip(new File(P.b), false, P.fps);
             if (!T.pa || !T.pb) { throw new Fail("CLIP_IMPORT"); }
@@ -6870,6 +6937,8 @@ var Moraj = (function () {
         seq = PR.testOn();
         if (P.op === "reset") { PR.testLay(seq); PR.testSel(seq, P.sel || ""); return PR.testItems(seq); }
         if (P.op === "items") { return PR.testItems(seq); }
+        if (P.op === "fxbad") { p = jstr(PR.fxBad.join(" ; ").substring(0, 900)); PR.fxBad = []; return p; }
+        if (P.op === "way") { return jstr(PR.shotErr); }
         // v6.9 araç denemeleri: test sesi A1'e; yalnız testin ürettiği kopya sekans silinir
         if (P.op === "audio") {
             p = PR.importClip(new File(P.file), false, PR.fps(seq)); if (!p) { throw new Fail("CLIP_IMPORT"); }
@@ -6884,7 +6953,7 @@ var Moraj = (function () {
         if (P.op === "shots") {
             app.enableQE(); qs = qe.project.getActiveSequence();
             for (i = 0; i < P.t.length; i++) {
-                try { p = PR.shot(seq, qs, P.t[i] + 0.1 / PR.fps(seq), P.base + "_" + i + ".png"); } catch (e6) { p = "!" + String(e6); }
+                try { p = PR.shot(seq, qs, P.t[i] + 0.1 / PR.fps(seq), P.base + "_" + i + ".png") || "!" + PR.shotErr; } catch (e6) { p = "!" + String(e6); }
                 r.push(jstr(p));
             }
             return "[" + r.join(",") + "]";
@@ -7424,7 +7493,7 @@ var Moraj = (function () {
     AE.MOD = {};
     AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
     // prmgt: modüllerin host'a bağlandığı noktalar (mogrt.jsx: HOOK.mgt, HOOK.prCust)
-    var HOOK = {}, VERSION = "6.9.0";
+    var HOOK = {}, VERSION = "6.9.1";
     function ext(name, make) {
         AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic, PR: PR, app: APP, jstr: jstr, uniq: uniq, hook: HOOK, version: VERSION });
         return true;
