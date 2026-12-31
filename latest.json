@@ -1,8 +1,8 @@
 {
-  "version": "6.6.0",
-  "ref": "a36479acee9b04889e28ef1d1707f836a0c4bf18",
+  "version": "6.7.0",
+  "ref": "9de685b7d610e32c2fe4fd8a0f3f77d9f78cbacb",
   "notes": {
-    "tr": "Dört yeni araç. Premiere: Otomatik Vurgu (önemli kelimeleri bulur, büyük yazı ve daireyle vurgular), Sekans Kopyalayıcı (dikey ve kare kopyalar), Proje Düzenleyici (dosyaları klasörler, renklendirir). After Effects: Boyut Uyarlayıcı (kompozisyonu yeni boyuta yeniden dizer). Hepsi Araçlar sekmesinde.",
-    "en": "Four new tools. Premiere: Auto Emphasis (finds key words and highlights them with big type and circles), Sequence Copier (vertical and square copies), Project Organizer (sorts and colors your files). After Effects: Size Adapter (rearranges a composition for a new size). All in the Tools tab."
+    "tr": "Otomatik Vurgu yenilendi: her kelime ayrı yazı olur, bazıları daire, çerçeve ya da alt çizgi alır, olumsuzların üstü çizilir. Reklam Kiti: logolu ve iletişim bilgili PNG'yi bir kez yükle, dikey, kare ve yatay videoya tek tıkla koy. Elementler artık Premiere'de de çalışır. Fontlar aracında kendi font dosyalarını kurabilirsin.",
+    "en": "Auto Emphasis is new: every word gets its own title, some with a circle, frame or underline, and negatives are struck through. Ad Kit: upload a PNG with your logo and contact details once, then put it on vertical, square and horizontal video in one click. Elements now work in Premiere too. The Fonts tool can install your own font files."
   }
 }
