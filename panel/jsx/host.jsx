@@ -6888,7 +6888,7 @@ var Moraj = (function () {
         // v5.5 prfx3: arka plan / kaplama (hazır klip ya da Premiere efekti) / stil / lisanslı element ayarları
         if (P.cat === "bg" || P.cat === "overlay" || P.cat === "look" || (P.cat === "el" && P.cx)) { var wX = []; return { n: PR.fx3(seq, P, wX), warns: wX }; }
         // v4.9: panelin ürettiği hazır klip (P.clip): yazı / şekil / sayaç / konum
-        if (P.clip && (P.cat === "text" || P.cat === "shape" || P.cat === "counter" || P.cat === "loc" || P.cat === "band")) { var wC = []; return { n: PR.clip(seq, P, wC), warns: wC }; }
+        if (P.clip && (P.cat === "text" || P.cat === "shape" || P.cat === "counter" || P.cat === "loc" || P.cat === "band" || P.cat === "fx")) { var wC = []; return { n: PR.clip(seq, P, wC), warns: wC }; }
         if (P.cat === "counter" || P.cat === "fx" || P.cat === "overlay" || P.cat === "loc" || P.cat === "track" || P.cat === "bg" || P.cat === "look" || P.cat === "shape" || P.cat === "device" || P.cat === "carousel") { throw new Fail("AE_ONLY"); }
         if (P.cat === "sfx") { var w0 = []; return { n: PR.sfx(seq, P, w0), warns: w0 }; }
         if (P.cat === "el") { var w1 = []; return { n: PR.el(seq, P, w1), warns: w1 }; }
@@ -7412,7 +7412,7 @@ var Moraj = (function () {
     AE.MOD = {};
     AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
     // prmgt: modüllerin host'a bağlandığı noktalar (mogrt.jsx: HOOK.mgt, HOOK.prCust)
-    var HOOK = {}, VERSION = "6.6.0";
+    var HOOK = {}, VERSION = "6.7.0";
     function ext(name, make) {
         AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic, PR: PR, app: APP, jstr: jstr, uniq: uniq, hook: HOOK, version: VERSION });
         return true;

@@ -22,7 +22,8 @@
 .sil-prog span { font-size: 12px; font-variant-numeric: tabular-nums; }
 .sil-msg { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.5; word-break: break-word; }
 .sil-msg:empty { display: none; }
-.sil-msg.ok { color: var(--acc-tx); }
+/* genel .ok (kart onay perdesi) buraya sızmasın */
+.sil-msg.ok { position: static; display: block; opacity: 1; z-index: auto; background: none; color: var(--acc-tx); }
 .sil-msg.err { color: #E5484D; }
 .sil input { accent-color: var(--acc); }
 .sil .btn:not(.primary) { box-shadow: inset 0 0 0 1px var(--ln); }
@@ -46,3 +47,7 @@
 .em-r option { background: var(--bg, #0B0D0D); color: var(--tx); }
 .em-go, .em-x { min-height: 28px; padding: 0; background: none; color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; } .em-go:hover, .em-x:hover { color: var(--tx); }
 .em-c { display: flex; gap: 6px; } .em-c input { width: 34px; height: 26px; padding: 0; border: 0; background: none; }
+.em-pv { display: block; width: 100%; height: 150px; background: #23272A; }
+.em-w button.on + .j, .em-w button.j { border-radius: 3px 0 0 3px; }
+.em-w button.s-strike { background: #FF3B30; color: #fff; text-decoration: line-through; } .em-w button.s-ring, .em-w button.s-frame, .em-w button.s-line, .em-w button.s-box, .em-w button.s-hand, .em-w button.s-slam { box-shadow: inset 0 -3px 0 #0B0D0D; }
+.em-mix { display: flex; } .em-mix .link { margin-right: 14px; font-size: 12px; } .em-note { margin: 0; font-size: 12px; color: var(--mut); }

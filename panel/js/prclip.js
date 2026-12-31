@@ -19,7 +19,7 @@
  */
 (function (root) {
   "use strict";
-  const CATS = ["text", "shape", "counter", "loc", "maps", "fx", "bg", "overlay", "look", "trans"]; // v5.5 prfx3: "bg" / "overlay" hazır klip (js/prv-bg.js, js/prv-ovl.js), "look" yalnız önizleme (previewOnly) // "fx": AE Elementler video klibi (js/prv-fx.js; fx.jsx yüklenemezse) // "maps": After Effects harita klibi (js/prv-maps.js, host AE.clipImport)
+  const CATS = ["text", "shape", "counter", "loc", "maps", "fx", "bg", "overlay", "look", "trans", "emph"]; // v5.5 prfx3: "bg" / "overlay" hazır klip (js/prv-bg.js, js/prv-ovl.js), "look" yalnız önizleme (previewOnly) // "fx": AE Elementler video klibi (js/prv-fx.js; fx.jsx yüklenemezse) // "maps": After Effects harita klibi (js/prv-maps.js, host AE.clipImport)
   const VER = 1; // önbellek anahtarına girer: çıktı biçimi değişirse eski dosyalar yeniden üretilir
 
   // ------------------------------------------------------------------ Node fs (CEP / Node)

@@ -322,33 +322,36 @@ Moraj.ext("prtools", function (AE, H) {
     // ------------------------------------------------------------------
     // A: {id, key, vi, s, e, x, y (yazı ortası 0-1), m (boy çarpanı), writes}
     SC.emput = function (A) {
-        var seq = MG.sbSeq(A.id), key = String(A.key || ""), F = MG.find(key), fps = PR.fps(seq), s = MG.sbSnap(seq, A.s), e = MG.sbSnap(seq, A.e), warns = [], ti = null, T, s0, k, r, er = "", M, PM, m, p, op, f, bad, nid = "", z = Number(A.m) || 1;
-        if (!key || !MG.valid(F.st)) { throw new Fail("MGT_MISSING", key); }
-        if (typeof seq.importMGT !== "function") { throw new Fail("MGT_API_PR"); }
-        s0 = MG.snap(seq); T = MG.tries(seq, new File(F.path), s, Number(A.vi) || 0);
-        for (k = 0; k < T.length && !ti; k++) { r = null; try { r = seq.importMGT(T[k][1], T[k][2], T[k][3], T[k][4]); } catch (eI) { er = String(eI); } ti = MG.newClip(seq, s0, r); }
-        if (!ti) { throw new Fail("MGT_IMPORT", er); }
-        try { ti.end = PR.T(e); } catch (eE) { }
-        try { if (Math.abs(ti.end.seconds - e) > 1.5 / fps) { warns.push("SB_TRIM"); } } catch (eC) { }
-        M = MG.man(key); PM = M ? MG.placeMath(Number(seq.frameSizeHorizontal), Number(seq.frameSizeVertical), M) : null; m = PR.motion(ti);
-        if (PM && m) {
-            f = PM.p || [0.5, 0.5];
-            try { PR.param(m, PR.N_SCALE, 1).setValue(Math.round(PM.k * (PM.z ? 1 : z) * 1000) / 10, true); p = PR.param(m, PR.N_POS, 0); p.setValue([Number(A.x) + f[0] - 0.5, Number(A.y) + f[1] - 0.5], true); } catch (eP) { warns.push("SB_MOTION"); }
-            if (PM.z) { MG.applyCx(ti, [{ n: "Ölçek", a: "n", v: Math.round(PM.z * z * 10) / 10, key: "size" }], warns); }
-        } else { warns.push("SB_MOTION"); }
-        bad = MG.applyCx(ti, A.writes, warns);
-        SC.emout(ti, fps);
-        try { nid = String(ti.nodeId); } catch (eN) { nid = ""; }
-        return { id: nid, w: H.uniq(warns), bad: bad ? bad.replace("|cxfail=", "") : "" };
+        var seq = MG.sbSeq(A.id), r, ti, fps = PR.fps(seq);
+        A.fx = A.anim === "rise" ? "rise" : "";
+        MG.lastTi = null; r = MG.sbPlace(A); ti = MG.lastTi;
+        if (ti && (A.anim === "pop" || A.anim === "slam")) { SC.emin(ti, A.anim, fps, r.w); }
+        if (ti && A.out) { SC.emout(ti, fps); }
+        return r;
+    };
+    // Hızlı giriş: ilk 0,22 sn'de ölçek + opaklık. Yarım kalırsa yazı olduğu gibi durur
+    SC.emin = function (ti, kind, fps, warns) {
+        var m = PR.motion(ti), sc = m && PR.param(m, PR.N_SCALE, 1), op = PR.param(PR.comp(ti, "AE.ADBE Opacity"), PR.N_OP, 0), a = ti.start.seconds, d = Math.min(0.22, (ti.end.seconds - a) / 3), k = PR.keyFail, v, mt = function (x) { return PR.mt(ti, a + x); };
+        if (!sc) { return; } v = Number(sc.getValue());
+        try {
+            if (kind === "slam") { PR.tween(sc, mt(0), mt(d), v * 1.6, v, "decel", false, fps); }
+            else { PR.tween(sc, mt(0), mt(d * 0.65), v * 0.7, v * 1.06, "decel", false, fps); PR.tween(sc, mt(d * 0.65), mt(d), v * 1.06, v, "easy", false, fps); }
+            if (op) { PR.tween(op, mt(0), mt(d * 0.5), 0, 100, "decel", false, fps); }
+            if (PR.keyFail > k) { throw new Error("key"); }
+        } catch (e) {
+            try { sc.setTimeVarying(false); sc.setValue(v, true); } catch (e1) { }
+            try { if (op) { op.setTimeVarying(false); op.setValue(100, true); } } catch (e2) { }
+            warns.push("SB_FX");
+        }
     };
     // Son 0,2 sn'de sönme
     SC.emout = function (ti, fps) {
         var op = PR.param(PR.comp(ti, "AE.ADBE Opacity"), PR.N_OP, 0), b = ti.end.seconds, k = PR.keyFail; if (!op) { return; }
         try { PR.tween(op, PR.mt(ti, b - 0.2), PR.mt(ti, b), 100, 0, "decel", false, fps); if (PR.keyFail > k) { throw new Error("key"); } } catch (e) { try { op.setTimeVarying(false); op.setValue(100, true); } catch (e1) { } }
     };
-    // İşaret klibi: tam kare, aynı zamanda, yazıdan ayrı izde. A: {id, path, vi, not, s, e}
+    // İşaret klibi: yazının üstünde, aynı zamanda, ayrı izde. A: {id, path, vi, not, s, e, x, y (0-1), out}
     SC.emclip = function (A) {
-        var seq = MG.sbSeq(A.id), f = new File(A.path), s = MG.sbSnap(seq, A.s), e = MG.sbSnap(seq, A.e), vi = Number(A.vi), tr, pi, i, c = null, nid = "";
+        var seq = MG.sbSeq(A.id), f = new File(A.path), s = MG.sbSnap(seq, A.s), e = MG.sbSnap(seq, A.e), vi = Number(A.vi), tr, pi, i, c = null, nid = "", m, p, q, o;
         if (!f.exists) { throw new Fail("CLIP_MISSING", A.path); }
         tr = seq.videoTracks[vi]; if (!tr || vi === Number(A.not) || !PR.trackFree(tr, s + 0.001, e - s - 0.002)) { throw new Fail("SB_TRACK"); }
         pi = PR.importClip(f, false, PR.fps(seq)); if (!pi) { throw new Fail("CLIP_IMPORT", A.path); }
@@ -356,6 +359,11 @@ Moraj.ext("prtools", function (AE, H) {
         for (i = 0; i < tr.clips.numItems; i++) { if (Math.abs(tr.clips[i].start.seconds - s) < 1.5 / PR.fps(seq)) { c = tr.clips[i]; } }
         if (!c) { throw new Fail("CLIP_IMPORT", A.path); }
         try { if (c.end.seconds > e + 0.001) { c.end = PR.T(e); } nid = String(c.nodeId); } catch (eE) { }
+        m = PR.motion(c); p = m && PR.param(m, PR.N_POS, 0); q = m && PR.param(m, PR.N_SCALE, 1);
+        if (!p) { throw new Fail("PR_NO_MOTION"); }
+        o = p.getValue(); p.setValue(H.isArr(o) && PR.isPix(o) ? [Number(A.x) * Number(seq.frameSizeHorizontal), Number(A.y) * Number(seq.frameSizeVertical)] : [Number(A.x), Number(A.y)], true);
+        if (q) { q.setValue(100, true); }
+        if (A.out) { SC.emout(c, PR.fps(seq)); }
         return { id: nid };
     };
     var OPS = { emput: "emput", emclip: "emclip", sqinfo: "sqinfo", sqmake: "sqmake", sqopen: "sqopen", pjscan: "pjscan", pjgo: "pjgo", pjundo: "pjundo", scinfo: "info", scbegin: "begin", sccut: "cut", screm: "rem", scpack: "pack", scend: "end", scdel: "del", scmark: "mark", scgo: "go" }, prev = H.hook.mgt;

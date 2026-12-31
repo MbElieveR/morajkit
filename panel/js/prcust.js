@@ -30,13 +30,8 @@
     try { localStorage.setItem(SK, JSON.stringify(o)); } catch (e) { }
   }
   // main.js payload(): son ayarları ekle (çekmece açık değilken de: sürükle-bırak / çift tık)
-  // v6.5 Marka Kiti: yazı tipi varsayılanı Hakimi olan alanlar markanın yazı tipini alır; öğeye elle seçilen önce gelir
-  const BR = () => (window.FluxBrand && window.FluxBrand.font()) || "";
-  const brandF = (F) => { const b = BR(); return b && F ? F.map((f) => (f.t === "font" && /^(?:ZT)?Hakimi/i.test(String(f.def)) ? Object.assign({}, f, { def: b, brand: 1 }) : f)) : F; };
-  const withB = (F, v) => { const o = {}; (F || []).forEach((f) => { if (f.brand) o[f.k] = f.def; }); return Object.assign(o, v); };
   function attach(cat, id, P) {
-    const v = BR() ? withB(fieldsOf(cat, id, P), saved(cat, id)) : saved(cat, id);
-    if (BR() && AE()) P.bf = window.FluxBrand.ps(); // alanı olmayan yazılar da (konum etiketi ...)
+    const v = saved(cat, id);
     if (Object.keys(v).length) P.cx = Object.assign({}, v); else delete P.cx;
     return P;
   }
@@ -44,10 +39,10 @@
   // ---------------- Şema ----------------
   const AE = () => !(H().isPR && H().isPR()) && !!window.FluxAeCx; // v6: After Effects'te alanlar js/aecx.js'ten
   const fieldsOf = (cat, id, P) => {
-    if (AE()) return brandF(window.FluxAeCx.fields(cat, id, P || {}));
+    if (AE()) return window.FluxAeCx.fields(cat, id, P || {});
     const f = window.PRV_PARAMS && window.PRV_PARAMS[cat];
     if (typeof f !== "function") return null;
-    try { const a = f(id, P || {}); return Array.isArray(a) && a.length ? brandF(a.filter((x) => x && x.k && x.t)) : null; } catch (e) { return null; }
+    try { const a = f(id, P || {}); return Array.isArray(a) && a.length ? a.filter((x) => x && x.k && x.t) : null; } catch (e) { return null; }
   };
   // prfx3 eki (PRCUST-API.md): PRV_PARAMS[cat].actions / .note / .video — bg / overlay / look / el (+ yeni türler)
   const spec = (cat) => (window.PRV_PARAMS && window.PRV_PARAMS[cat]) || null;
@@ -80,7 +75,7 @@
   const cur = (f) => (Object.prototype.hasOwnProperty.call(st.val, f.k) ? st.val[f.k] : fdef(f));
   const lab = (f) => (en() ? f.en || f.tr : f.tr || f.en) || f.k;
   const grp = (f) => (en() ? f.ge || f.g : f.g) || (en() ? "General" : "Genel");
-  const P1 = () => { const P = Object.assign({}, st.P0), v = withB(st.F, st.val); if (Object.keys(v).length) P.cx = v; return P; };
+  const P1 = () => { const P = Object.assign({}, st.P0), v = st.val; if (Object.keys(v).length) P.cx = v; return P; };
 
   // ---------------- Çekmece ----------------
   const ICON = {
@@ -494,7 +489,7 @@
     try {
       if (st.acts !== null && st.acts !== undefined) { // prfx3 eki: tek çağrı PRFX3.act
         say(t.working, "busy");
-        const P = Object.assign(rawP(st.cat, st.id), { cx: withB(st.F, st.val) });
+        const P = Object.assign(rawP(st.cat, st.id), { cx: Object.assign({}, st.val) });
         const res = String(await FX3().act(action || "insert", st.cat, st.id, P, (x) => say(t.pcProg ? t.pcProg(Math.round(x * 100)) : Math.round(x * 100) + "%", "busy")) || "");
         const q = res.split("|");
         if (q[0] === "OK") {
@@ -506,7 +501,7 @@
       say(t.working, "busy");
       const I = await info();
       if (!I || I.err) { say(errText((I && I.err) || "ERR|NOHOST|"), "err"); return; }
-      const P = Object.assign(rawP(st.cat, st.id), ((v) => (Object.keys(v).length ? { cx: v } : {}))(withB(st.F, st.val)));
+      const P = Object.assign(rawP(st.cat, st.id), ((v) => (Object.keys(v).length ? { cx: v } : {}))(Object.assign({}, st.val)));
       // v5.6 mgtlib: "Şablon varsa şablon" — hazır .mogrt eklenir, bu çekmecedeki değerler Temel Grafikler özelliklerine yazılır;
       // şablon yoksa / eklenemezse aşağıdaki hazır klip (MOV) yolu. "Seçili klibi güncelle" her zaman hazır klip.
       let pre = "";
@@ -634,7 +629,6 @@
   const psGuess = (fam, sty) => { const a = String(fam || "").replace(/\s+/g, ""), b = String(sty || "").replace(/\s+/g, ""); return a ? a + (b ? "-" + b : "") : ""; };
   function psOf(v) {
     const s = String(v || ""); if (!s || /^(?:ZT)?Hakimi/i.test(s)) return "";
-    if (s === BR() && window.FluxBrand.ps()) return window.FluxBrand.ps(); // liste henüz okunmamış olabilir
     const f = (st.fonts || []).find((x) => x[0] === s) || (st.fonts || []).find((x) => x[5] === s);
     if (f) return f[5] || psGuess(f[1], f[2]);
     if (!/\s/.test(s)) return "";
@@ -660,7 +654,6 @@
     return st.fontsP;
   }
   let fdd = null;
-  const fontPick = (btn, cv, put) => fontOpen(btn, { cv, put }); // js/brand.js
   async function fontOpen(btn, X) {
     fontClose();
     const u = U(), k = X ? "brand" : btn.dataset.k, c = L().cu || {};
@@ -775,6 +768,6 @@
   try { st.live = localStorage.getItem(SK + ".live") !== "0"; } catch (e) { st.live = true; }
 
   window.FluxPrCust = { inline, open, close, can, attach, openSelected, getCol, setCol, refresh: info, isOpen: () => st.open, _st: st, _fieldsOf: fieldsOf, _sysFonts: sysFonts,
-    psOf, fontVal, fontPick, applyM, openMgt, _cxFromClip: cxFromClip, // v5.9.4 mgtq
+    psOf, fontVal, applyM, openMgt, _cxFromClip: cxFromClip, // v5.9.4 mgtq
     fonts, fontKnown, HAK }; // v5.9.6 mgtfont
 })();

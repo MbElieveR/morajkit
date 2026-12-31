@@ -17,7 +17,6 @@
     return `<div class="cp-sv" id="cpSV"><i></i></div>${[["cpH", 359, t.hue], ["cpS", 100, t.sat], ["cpV", 100, t.val]].map((x, i) => `<div class="cp-h" id="${x[0]}" title="${x[2]}"><i></i><input type="range" min="0" max="${x[1]}" step="1" data-cr="${i}" aria-label="${x[2]}"></div>`).join("")}
       <div class="hexrow"><b class="cp-now" id="cpNow" style="background:${H}"></b><input id="hexIn" maxlength="7" spellcheck="false" aria-label="HEX" value="${H}"><span class="cp-rgb">${["R", "G", "B"].map((n, i) => `<label><em>${n}</em><input data-rgb="${i}" type="number" min="0" max="255" value="${r[i]}"></label>`).join("")}</span></div>${A0()}
       <div class="cp-l"><span>${t.mine}</span><button type="button" id="cpAdd">${t.add}</button></div><div class="pal mine">${sw(S.pal || [], H, 1) || `<small>${t.none}</small>`}</div>
-      ${window.FluxBrand && window.FluxBrand.cols().length ? `<div class="cp-l"><span>${t.brand}</span></div><div class="pal">${sw(window.FluxBrand.cols(), H)}</div>` : ""}
       <div class="cp-l"><span>${t.ready}</span></div><div class="pal">${sw(PAL, H)}</div>
       ${(S.palRec || []).length ? `<div class="cp-l"><span>${t.rec}</span></div><div class="pal rec">${sw(S.palRec, H)}</div>` : ""}
       ${all ? `<button type="button" class="cp-all" id="cpAll">${t.all}</button><small class="cp-n">${t.allN}</small>` : ""}`;

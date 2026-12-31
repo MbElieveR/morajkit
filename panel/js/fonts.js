@@ -181,6 +181,20 @@
     faces[file] = fam;
     return fam;
   }
+  // v6.7 Kendi fontların: kullanıcının seçtiği dosyalar kendi bilgisayarına kurulur; FLUX dosyaları saklamaz ve dağıtmaz
+  const MKEY = "flux.myfonts"; let mine = []; try { mine = JSON.parse(localStorage.getItem(MKEY) || "[]").filter((x) => x && x.f); } catch (e) { mine = []; }
+  function mineHTML(L, C) {
+    return `<section class="ff-fam" data-fam="mine"><header><div class="ff-ti"><h3>${esc(L.mine)}</h3><small>${esc(L.mineT)}</small></div><button class="btn primary" id="ffAdd"${!C || !C.supported || busy ? " disabled" : ""}>${esc(busy === "mine" ? L.installing : L.mineAdd)}</button></header>
+      ${mine.length ? `<div class="ff-rows">${mine.map((x) => { const ok = C && C.isInstalled(x.f); return `<div class="ff-row${ok ? " is-ok" : ""}"><span class="ff-st"><b>${esc(x.n || x.f)}</b></span><span class="ff-smp" style="font-family:'${esc(String(x.n || "").replace(/['"\\]/g, ""))}','${esc(String(x.p || "").replace(/['"\\]/g, ""))}'">${esc(L.sampleBody || "Hareket ığşçöü 0123")}</span><i class="ff-dot" title="${esc(ok ? L.installed : L.notInstalled)}"></i></div>`; }).join("")}</div>` : ""}</section>`;
+  }
+  async function addMine() {
+    const C = getCore(), L = t(), N = nreq; if (!C || !N) return; let F = [];
+    try { const c = root.cep.fs, a = [true, false, L.mineAdd, "", ["ttf", "otf"]], r = c.showOpenDialogEx ? c.showOpenDialogEx(...a) : c.showOpenDialog(...a); F = (r && r.data) || []; } catch (e) { msg.mine = { k: "is-err", s: L.noDlg }; render(); return; }
+    F = F.map((u) => { let p = decodeURIComponent(String(u)).replace(/^file:\/{2,3}/, ""); if (!/^[A-Za-z]:/.test(p) && p[0] !== "/") p = "/" + p; return p; }).filter((p) => FONT_RE.test(p)); if (!F.length) return;
+    busy = "mine"; msg.mine = null; render(); let bad = 0, code = "";
+    for (const p of F) { const P = N("path"), f = P.basename(p), r = await C.install(P.dirname(p), f); if (r.status === "error") { bad++; code = code || r.code; continue; } let nm = {}; try { nm = readNames(N("fs").readFileSync(p)); } catch (e) { } mine = mine.filter((x) => x.f !== f).concat([{ f, n: nm.full, p: nm.ps }]); }
+    try { localStorage.setItem(MKEY, JSON.stringify(mine)); } catch (e) { } busy = ""; msg.mine = bad ? { k: "is-err", s: L.failed(bad, code) } : { k: "is-ok", s: L.restart }; render();
+  }
   const ROLE_T = (r, L) => r === "head" ? L.roleHead : r === "combo" ? (lang() === "en" ? "Font pairings" : "Font birleşimleri") : L.roleBody;
   let busy = "", msg = {};
 
@@ -226,7 +240,7 @@
     const env = !C ? L.noNode : !C.supported ? L.noOS : "";
     $("#ffEnv", M).textContent = env || "";
     $("#ffEnv", M).hidden = !env;
-    $("#ffList", M).innerHTML = families(C).map((F) => famHTML(F, L, C)).join("");
+    $("#ffList", M).innerHTML = families(C).map((F) => famHTML(F, L, C)).join("") + mineHTML(L, C);
     const ms = Object.keys(msg).map((k) => msg[k]).filter(Boolean);
     $("#ffNote", M).innerHTML = ms.map((m) => `<p class="ff-msg ${m.k}">${esc(m.s)}</p>`).join("");
   }
@@ -246,6 +260,7 @@
     doc.body.appendChild(M);
     M.addEventListener("click", async (e) => {
       if (e.target === M || e.target.closest("#ffClose") || e.target.closest("#ffX")) { close(); return; }
+      if (e.target.closest("#ffAdd")) { if (!busy) addMine(); return; }
       const b = e.target.closest(".ff-go"); if (!b || busy) return;
       const C = getCore(); if (!C) return;
       const F = C.scan(srcDir).find((x) => x.id === b.dataset.ff); if (!F || !F.has) return;

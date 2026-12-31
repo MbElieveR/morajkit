@@ -2619,6 +2619,7 @@ Moraj.ext("mogrt", function (AE, H) {
             ti = MG.newClip(seq, s0, r);
         }
         if (!ti) { throw new Fail("MGT_IMPORT", er); }
+        MG.lastTi = ti; // jsx/prtools.jsx emput
         try { ti.end = PR.T(e); } catch (eE) { warns.push("SB_TRIM"); }
         try { if (Math.abs(ti.end.seconds - e) > 1.5 / PR.fps(seq)) { warns.push("SB_TRIM"); } } catch (eC) { }
         var M = MG.man(key), sw = Number(seq.frameSizeHorizontal), sh = Number(seq.frameSizeVertical), m = null, sp, pp, f, b, z, bx, by, mot, got, want;
