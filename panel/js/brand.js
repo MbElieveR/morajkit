@@ -98,6 +98,12 @@
     st.busy = false; const m = st.msg, kd = st.kind; render(); say(m, kd);
   }
 
+  /** Sekans Kopyalayıcı: açık (yeni) sekanstaki kit, o boyut için yeniden çizilir. Kit bulunamazsa ölçeklenmiş hâli kalır */
+  async function refit(name, w, h) {
+    const k = D.kits.find((x) => String(x.n || "") === name && (x.logo || x.foot)); if (!k) return false; const c = canvas(w, h); draw(c, await loadKit(k), k); const file = write(`${k.id}_${w}x${h}_${uid()}.png`, c);
+    const r = String(await H().evalScript(`Moraj.mgt('brkit', ${JSON.stringify({ file, w, h, name: k.n, anim: k.anim, len: k.len })})`) || ""); if (!/^OK/.test(r)) throw new Error(r); return true;
+  }
+
   // ---------------- Pencere ----------------
   const st = { msg: "", kind: "", busy: false };
   function say(m, k) { st.msg = m || ""; st.kind = k || ""; const e = $("#brMsg"); if (e) { e.textContent = st.msg; e.className = "sil-msg " + st.kind; if (st.msg) e.scrollIntoView({ block: "nearest" }); } }
@@ -137,5 +143,5 @@
   }
   function open() { build(); say(""); render(); $("#brModal").hidden = false; }
   function close() { const M = $("#brModal"); if (M) { M.hidden = true; delete M.dataset.del; } }
-  window.FluxBrand = { open, close, D, blocks, cut, layout, draw, add };
+  window.FluxBrand = { refit, open, close, D, blocks, cut, layout, draw, add };
 })();

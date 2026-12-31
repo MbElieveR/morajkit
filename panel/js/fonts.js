@@ -130,7 +130,7 @@
       for (const f of fam.files) out.push(await install(srcDir, f.file));
       return out;
     }
-    return { supported, isWin, isMac, userDir, destPath, destName, scan, isInstalled, install, installFamily, regArgs, REG_KEY };
+    return { supported, isWin, isMac, userDir, dirs: () => (supported ? [userDir()].concat(sysDirs()) : []), destPath, destName, scan, isInstalled, install, installFamily, regArgs, REG_KEY };
   }
 
   const api = { FAMILIES, parseStyle, readNames, makeCore };
@@ -187,13 +187,20 @@
     return `<section class="ff-fam" data-fam="mine"><header><div class="ff-ti"><h3>${esc(L.mine)}</h3><small>${esc(L.mineT)}</small></div><button class="btn primary" id="ffAdd"${!C || !C.supported || busy ? " disabled" : ""}>${esc(busy === "mine" ? L.installing : L.mineAdd)}</button></header>
       ${mine.length ? `<div class="ff-rows">${mine.map((x) => { const ok = C && C.isInstalled(x.f); return `<div class="ff-row${ok ? " is-ok" : ""}"><span class="ff-st"><b>${esc(x.n || x.f)}</b></span><span class="ff-smp" style="font-family:'${esc(String(x.n || "").replace(/['"\\]/g, ""))}','${esc(String(x.p || "").replace(/['"\\]/g, ""))}'">${esc(L.sampleBody || "Hareket ığşçöü 0123")}</span><i class="ff-dot" title="${esc(ok ? L.installed : L.notInstalled)}"></i></div>`; }).join("")}</div>` : ""}</section>`;
   }
-  async function addMine() {
-    const C = getCore(), L = t(), N = nreq; if (!C || !N) return; let F = [];
-    try { const c = root.cep.fs, a = [true, false, L.mineAdd, "", ["ttf", "otf"]], r = c.showOpenDialogEx ? c.showOpenDialogEx(...a) : c.showOpenDialog(...a); F = (r && r.data) || []; } catch (e) { msg.mine = { k: "is-err", s: L.noDlg }; render(); return; }
-    F = F.map((u) => { let p = decodeURIComponent(String(u)).replace(/^file:\/{2,3}/, ""); if (!/^[A-Za-z]:/.test(p) && p[0] !== "/") p = "/" + p; return p; }).filter((p) => FONT_RE.test(p)); if (!F.length) return;
-    busy = "mine"; msg.mine = null; render(); let bad = 0, code = "";
+  async function addMine() { // dönüş: {n, bad} ya da null (vazgeçildi)
+    const C = getCore(), L = t(), N = nreq; if (!C || !N) throw new Error("node"); let F = [];
+    try { const c = root.cep.fs, a = [true, false, L.mineAdd, "", ["ttf", "otf"]], r = c.showOpenDialogEx ? c.showOpenDialogEx(...a) : c.showOpenDialog(...a); F = (r && r.data) || []; } catch (e) { msg.mine = { k: "is-err", s: L.noDlg }; if ($("#ffModal")) render(); throw e; }
+    F = F.map((u) => { let p = decodeURIComponent(String(u)).replace(/^file:\/{2,3}/, ""); if (!/^[A-Za-z]:/.test(p) && p[0] !== "/") p = "/" + p; return p; }).filter((p) => FONT_RE.test(p)); if (!F.length) return null;
+    const draw = () => { if ($("#ffModal")) render(); }; busy = "mine"; msg.mine = null; draw(); let bad = 0, code = "";
     for (const p of F) { const P = N("path"), f = P.basename(p), r = await C.install(P.dirname(p), f); if (r.status === "error") { bad++; code = code || r.code; continue; } let nm = {}; try { nm = readNames(N("fs").readFileSync(p)); } catch (e) { } mine = mine.filter((x) => x.f !== f).concat([{ f, n: nm.full, p: nm.ps }]); }
-    try { localStorage.setItem(MKEY, JSON.stringify(mine)); } catch (e) { } busy = ""; msg.mine = bad ? { k: "is-err", s: L.failed(bad, code) } : { k: "is-ok", s: L.restart }; render();
+    try { localStorage.setItem(MKEY, JSON.stringify(mine)); } catch (e) { } busy = ""; msg.mine = bad ? { k: "is-err", s: L.failed(bad, code) } : { k: "is-ok", s: L.restart }; draw(); return { n: F.length, bad };
+  }
+  async function installFiles(L) { const C = getCore(); if (!C || !C.supported) throw new Error("node"); let bad = 0; for (const f of L) if ((await C.install(srcDir, f)).status === "error") bad++; return { n: L.length, bad }; }
+  /** Font klasörlerinde adı kalıba uyan dosyalar: {PostScript adı: () => ArrayBuffer} */
+  function locate(RE) {
+    const C = getCore(), o = {}; if (!C) return o; const fs = nreq("fs"), P = nreq("path");
+    C.dirs().forEach((d) => { let F = []; try { F = fs.readdirSync(d); } catch (e) { } F.filter((f) => FONT_RE.test(f) && RE.some((x) => x.test(f))).forEach((f) => { try { const b = fs.readFileSync(P.join(d, f)), ps = readNames(b).ps; if (ps && !o[ps]) o[ps] = () => new Uint8Array(b).buffer; } catch (e) { } }); });
+    return o;
   }
   const ROLE_T = (r, L) => r === "head" ? L.roleHead : r === "combo" ? (lang() === "en" ? "Font pairings" : "Font birleşimleri") : L.roleBody;
   let busy = "", msg = {};
@@ -260,7 +267,7 @@
     doc.body.appendChild(M);
     M.addEventListener("click", async (e) => {
       if (e.target === M || e.target.closest("#ffClose") || e.target.closest("#ffX")) { close(); return; }
-      if (e.target.closest("#ffAdd")) { if (!busy) addMine(); return; }
+      if (e.target.closest("#ffAdd")) { if (!busy) addMine().catch(() => 0); return; }
       const b = e.target.closest(".ff-go"); if (!b || busy) return;
       const C = getCore(); if (!C) return;
       const F = C.scan(srcDir).find((x) => x.id === b.dataset.ff); if (!F || !F.has) return;
@@ -277,5 +284,5 @@
   function close() { const M = $("#ffModal"); if (M) M.hidden = true; }
   doc.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
 
-  root.FluxFonts = Object.assign(api, { open, close, render });
+  root.FluxFonts = Object.assign(api, { open, close, render, locate, installFiles, pickMine: addMine });
 })(typeof window !== "undefined" ? window : this);

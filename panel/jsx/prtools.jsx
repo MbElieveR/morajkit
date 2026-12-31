@@ -215,43 +215,110 @@ Moraj.ext("prtools", function (AE, H) {
         if (v) { K = p.getKeys() || []; for (i = 0; i < K.length; i++) { p.setValueAtKey(K[i], f(p.getValueAtKey(K[i])), true); } if (K.length) { return; } }
         p.setValue(f(p.getValue()), true);
     };
-    SQ.over = function (c) { return PR.isOverlay(c) || /\/(FLUX Klipler|FLUX Konum|el)\/[^\/]*(\/[^\/]*)?\.(mov|png)$/i.test(PR.mediaPath(c)); };
-    // A: {id, w, h, name, how: auto|fill|fit, num, den}
+    // v6.8 Uyarla: her klip yeni kareye göre kendi türünce ölçeklenir, oranı hiç bozulmaz.
+    //  - kareyi kaplayan video / arka plan: yeni kareyi tam kaplar ("fit": tamamı görünür); kullanıcının yakınlaştırması ve kadraj noktası korunur
+    //  - logo, görsel, küçük video: boyu kısa kenara göre büyür / küçülür, en yakın kenara uzaklığı korunur, taşmaz
+    //  - yazılar: genişliğe sığar; üst üste duran satırlar aralığını korur. Dönüş: klibin yeni durumu {k, f(konum)} (px)
+    SQ.kind = function (c, W, Hh) {
+        var p = PR.mediaPath(c), src = PR.srcSize(c), adj = false, m = /\/FLUX_([a-z0-9]+)_[^\/]*_[0-9a-f]{16}(\.mov$|\/)/i.exec(p), kit = String(c.name).indexOf("FLUX Reklam") === 0;
+        try { adj = PR.fx3IsAdj(c) || (typeof c.isAdjustmentLayer === "function" && c.isAdjustmentLayer()); } catch (e) { adj = false; }
+        if (adj) { return { t: "cover", d: [W, Hh] }; }
+        if (kit) { return { t: "frame", d: src, kit: 1 }; }
+        if (m) { return m[1].toLowerCase() === "bg" || m[1].toLowerCase() === "overlay" ? { t: "cover", d: src || [W, Hh] } : { t: src && (src[0] < W * 0.98 || src[1] < Hh * 0.98) ? "part" : "frame", d: src }; }
+        if (!p || !c.projectItem || /\.(mogrt|aegraphic|prgraphic)$/i.test(p)) { return { t: "text", d: null }; }
+        if (/\/el\/[^\/]*\.mov$/i.test(p)) { return { t: "cover", d: src || [W, Hh] }; }
+        if (PR.isOverlay(c) && !src) { return { t: "text", d: null }; }
+        return { t: src ? "media" : "blind", d: src, img: PR.isOverlay(c) };
+    };
+    SQ.rest = function (p, low) { var K, i, v, r = null; try { if (p.isTimeVarying()) { K = p.getKeys() || []; for (i = 0; i < K.length; i++) { v = Number(p.getValueAtKey(K[i])); if (r === null || (low ? v < r : v > r)) { r = v; } } } } catch (e) { r = null; } return r === null ? Number(p.getValue()) : r; };
+    SQ.mid = function (p, W, Hh) { var v = null, K; try { if (p.isTimeVarying()) { K = p.getKeys() || []; if (K.length) { v = p.getValueAtKey(K[K.length - 1]); } } } catch (e) { v = null; } if (!v) { v = p.getValue(); } return PR.isPix(v) ? [Number(v[0]), Number(v[1])] : [v[0] * W, v[1] * Hh]; };
+    // Bir eksende logo yeri: ortadaysa ortada, değilse yakın kenara uzaklık r ile taşınır; kare dışına çıkmaz
+    SQ.edge = function (c, d, D, d2, D2, r, midBand) {
+        var a = c - d / 2, b = D - c - d / 2, x, mg;
+        if (Math.abs(c - D / 2) < D * 0.04) { x = D2 / 2; } else if (midBand && c > D * 0.3 && c < D * 0.7) { x = c / D * D2; } else if (a <= b) { x = a * r + d2 / 2; } else { x = D2 - b * r - d2 / 2; }
+        if (a >= 0 && b >= 0 && d2 <= D2) { mg = Math.min(a, b, 0.03 * D2, (D2 - d2) / 2); x = Math.max(mg + d2 / 2, Math.min(D2 - mg - d2 / 2, x)); }
+        return x;
+    };
+    SQ.plan = function (q, W, Hh, w, h, how) {
+        var r = Math.min(w, h) / Math.min(W, Hh), k, p = q.p, d = q.d, dw, dh, n, f, cx, cy, x, y, full, tall, wide, mn = Math.min(w / W, h / Hh), mx = Math.max(w / W, h / Hh);
+        if (q.t === "cover") { return { k: mx, x: w / 2 + (p[0] - W / 2) * mx, y: h / 2 + (p[1] - Hh / 2) * mx }; }
+        if (q.t === "frame") { return { k: mn, x: w / 2 + (p[0] - W / 2) * mn, y: h / 2 + (p[1] - Hh / 2) * mn }; }
+        if (q.t === "blind") { k = how === "fit" ? mn : mx; return { k: k, x: w / 2 + (p[0] - W / 2) * k, y: h / 2 + (p[1] - Hh / 2) * k }; }
+        if (q.t === "text") {
+            if (Math.abs(p[0] - W / 2) < 1.5 && Math.abs(p[1] - Hh / 2) < 1.5) { return { k: mn, x: w / 2, y: h / 2 }; } // yazının kare içindeki yeri bilinmiyor: tamamı içeride kalsın
+            k = Math.min(r, w / W); f = q.g || p; return { k: k, x: f[0] / W * w + (p[0] - f[0]) * k, y: f[1] / Hh * h + (p[1] - f[1]) * k };
+        }
+        dw = d[0] * q.sw / 100; dh = d[1] * q.s / 100; wide = dw >= W * 0.96; tall = dh >= Hh * 0.96; full = wide && tall;
+        if (q.t === "media" && (full || (!q.img && (wide || tall)) || (q.img && (wide && dh > Hh * 0.6 || tall && dw > W * 0.6)))) {
+            n = full ? Math.max(W / d[0], Hh / d[1]) : Math.min(W / d[0], Hh / d[1]); f = full && how !== "fit" ? Math.max(w / d[0], h / d[1]) : Math.min(w / d[0], h / d[1]);
+            k = f / n; dw *= k; dh *= k; // görüntünün kare ortasına denk gelen noktası yine ortada; boşluk açılmaz
+            cx = w / 2 + (p[0] - W / 2) * k; cy = h / 2 + (p[1] - Hh / 2) * k;
+            x = dw >= w ? Math.max(w - dw / 2, Math.min(dw / 2, cx)) : w / 2; y = dh >= h ? Math.max(h - dh / 2, Math.min(dh / 2, cy)) : h / 2;
+            return { k: k, x: x, y: y };
+        }
+        k = Math.min(r, Math.max(0.92, Math.min(1, dw / W)) * w / dw, Math.max(0.5, Math.min(0.92, dh / Hh)) * h / dh);
+        return { k: k, x: SQ.edge(p[0], dw, W, dw * k, w, r, false), y: SQ.edge(p[1], dh, Hh, dh * k, h, r, true) };
+    };
+    // Aynı anda görünen, birbirine yakın yazı satırları bir öbektir: öbeğin ortası orantılı taşınır, araları korunur
+    SQ.group = function (Q, W, Hh) {
+        var T = [], i, j, k, L, near = 0.2 * Math.min(W, Hh), a, b, y;
+        for (i = 0; i < Q.length; i++) { if (Q[i].t === "text" && !(Math.abs(Q[i].p[0] - W / 2) < 1.5 && Math.abs(Q[i].p[1] - Hh / 2) < 1.5)) { T.push(Q[i]); Q[i].gi = T.length - 1; } }
+        for (i = 0; i < T.length; i++) { for (j = 0; j < i; j++) { a = T[i]; b = T[j]; if (a.gi !== b.gi && a.a < b.b - 0.05 && b.a < a.b - 0.05 && Math.abs(a.p[0] - b.p[0]) < near && Math.abs(a.p[1] - b.p[1]) < near) { L = a.gi; for (k = 0; k < T.length; k++) { if (T[k].gi === L) { T[k].gi = b.gi; } } } } }
+        for (i = 0; i < T.length; i++) { a = 1e9; b = -1e9; y = 0; L = 0; for (j = 0; j < T.length; j++) { if (T[j].gi === T[i].gi) { a = Math.min(a, T[j].p[1]); b = Math.max(b, T[j].p[1]); y += T[j].p[0]; L++; } } T[i].g = [y / L, (a + b) / 2]; }
+    };
+    SQ.read = function (c, W, Hh) {
+        var m = PR.motion(c), sc = m && PR.param(m, PR.N_SCALE, 1), pos = m && PR.param(m, PR.N_POS, 0), uni, scw, an, v, q;
+        if (!sc || !pos) { return null; }
+        q = SQ.kind(c, W, Hh); uni = PR.param(m, PR.N_UNI, 3); scw = PR.param(m, PR.N_SCALEW, 2);
+        q.sc = sc; q.pos = pos; q.scw = uni && scw && scw !== sc && (uni.getValue() === false || uni.getValue() === 0) ? scw : null; q.c = c;
+        q.s = SQ.rest(sc, true); q.sw = q.scw ? SQ.rest(q.scw, true) : q.s; q.p = SQ.mid(pos, W, Hh); q.a = c.start.seconds; q.b = c.end.seconds;
+        if (q.t === "media") { // kaydırılmış bağlantı noktası: görüntünün gerçek ortası bilinmez, kare oranıyla taşınır
+            an = PR.param(m, PR.N_ANCH, 5); try { v = an && an.getValue(); if (H.isArr(v) && !(PR.isPix(v) ? Math.abs(v[0] - q.d[0] / 2) < 2 && Math.abs(v[1] - q.d[1] / 2) < 2 : Math.abs(v[0] - 0.5) < 0.01 && Math.abs(v[1] - 0.5) < 0.01)) { q.t = q.img ? "text" : "blind"; } } catch (e) { }
+            if (!(q.s > 0) || !(q.sw > 0)) { q.t = "blind"; }
+        }
+        return q;
+    };
+    SQ.apply = function (q, P, W, Hh, w, h) {
+        SQ.mul(q.sc, P.k); if (q.scw) { SQ.mul(q.scw, P.k); }
+        SQ.pos(q.pos, function (v) { var px = PR.isPix(v), x = px ? v[0] : v[0] * W, y = px ? v[1] : v[1] * Hh; x = P.x + (x - q.p[0]) * P.k; y = P.y + (y - q.p[1]) * P.k; return px ? [x, y] : [x / w, y / h]; });
+    };
+    // Premiere'in yeniden çerçevelediği klibe dokunulmaz
+    SQ.framed = function (c) { var i, n = 0, x; try { n = c.components.numItems; } catch (e) { n = 0; } for (i = 0; i < n; i++) { x = c.components[i]; if (/reframe|çerçevele/i.test(String(x.matchName) + " " + String(x.displayName))) { return true; } } return false; };
+    /** n: kopya, W x Hh -> w x h. src (yalnız "auto"): asıl sekans; Premiere'in değiştirdiği klipler atlanır */
+    SQ.adapt = function (n, W, Hh, w, h, how, src) {
+        var Q = [], o = { miss: 0, done: 0, kit: "" }, i, j, tr, c, q, z, s;
+        for (i = 0; i < n.videoTracks.numTracks; i++) {
+            tr = n.videoTracks[i];
+            for (j = 0; j < tr.clips.numItems; j++) {
+                c = tr.clips[j]; if (src && SQ.framed(c)) { continue; }
+                q = null; try { q = SQ.read(c, W, Hh); } catch (e) { q = null; } if (!q) { o.miss++; continue; }
+                if (src) { try { z = src.videoTracks[i].clips[j]; s = z && SQ.read(z, W, Hh); } catch (eS) { s = null; } if (!s || Math.abs(s.s - q.s) > 0.05 || Math.abs(s.a - q.a) > 0.05) { continue; } q.p = s.p; }
+                if (q.kit) { o.kit = String(c.name).replace(/^FLUX Reklam( · )?/, ""); if (!o.kit) { o.kit = " "; } }
+                Q.push(q);
+            }
+        }
+        SQ.group(Q, W, Hh);
+        for (i = 0; i < Q.length; i++) { try { SQ.apply(Q[i], SQ.plan(Q[i], W, Hh, w, h, how), W, Hh, w, h); o.done++; } catch (e2) { o.miss++; } }
+        return o;
+    };
+    // A: {id, w, h, name, how: auto|fill|fit, num, den}. Aynı boyut: olduğu gibi kopya
     SQ.make = function (A) {
-        var seq = SC.seq(A.id), had = SQ.had(), n, S, W = Number(seq.frameSizeHorizontal), Hh = Number(seq.frameSizeVertical), w = Number(A.w), h = Number(A.h), miss = 0, done = 0, i, j, tr, c, m, k, ov, sc, scw, uni, pos;
-        if (A.how === "auto") {
+        var seq = SC.seq(A.id), had = SQ.had(), n, S, W = Number(seq.frameSizeHorizontal), Hh = Number(seq.frameSizeVertical), w = Number(A.w), h = Number(A.h), o, same = w === W && h === Hh;
+        if (A.how === "auto" && !same) {
             if (typeof seq.autoReframeSequence !== "function") { throw new Fail("SQ_AUTO", "API"); }
             seq.autoReframeSequence(Number(A.num), Number(A.den), "default", String(A.name), false);
             n = SQ.fresh(had); if (!n) { throw new Fail("SQ_AUTO"); }
-            return { nm: String(n.name), id: String(n.sequenceID), miss: 0 };
+            o = SQ.adapt(n, W, Hh, Number(n.frameSizeHorizontal), Number(n.frameSizeVertical), "fill", seq);
+            return { nm: String(n.name), id: String(n.sequenceID), miss: o.miss, n: o.done, kit: o.kit };
         }
         seq.clone(); n = SQ.fresh(had); if (!n) { throw new Fail("SC_CLONE"); }
         try {
-            n.name = String(A.name);
+            n.name = String(A.name); if (same) { return { nm: String(n.name), id: String(n.sequenceID), miss: 0, n: 0, kit: "" }; }
             S = n.getSettings(); S.videoFrameWidth = w; S.videoFrameHeight = h; n.setSettings(S);
             if (Number(n.frameSizeHorizontal) !== w || Number(n.frameSizeVertical) !== h) { throw new Fail("SQ_SIZE", n.frameSizeHorizontal + "x" + n.frameSizeVertical); }
-            for (i = 0; i < n.videoTracks.numTracks; i++) {
-                tr = n.videoTracks[i];
-                for (j = 0; j < tr.clips.numItems; j++) {
-                    c = tr.clips[j]; m = PR.motion(c); sc = m && PR.param(m, PR.N_SCALE, 1); pos = m && PR.param(m, PR.N_POS, 0);
-                    if (!sc || !pos) { miss++; continue; }
-                    ov = SQ.over(c); k = ov || A.how === "fit" ? Math.min(w / W, h / Hh) : Math.max(w / W, h / Hh);
-                    try {
-                        SQ.mul(sc, k); uni = PR.param(m, PR.N_UNI, 3); scw = PR.param(m, PR.N_SCALEW, 2);
-                        if (uni && scw && scw !== sc && (uni.getValue() === false || uni.getValue() === 0)) { SQ.mul(scw, k); }
-                        SQ.pos(pos, SQ.posF(W, Hh, w, h, k, ov)); done++;
-                    } catch (e) { miss++; }
-                }
-            }
+            o = SQ.adapt(n, W, Hh, w, h, A.how, null);
         } catch (eA) { try { app.project.openSequence(seq.sequenceID); } catch (eO) { } try { app.project.deleteSequence(n); } catch (eD) { } throw eA; }
-        return { nm: String(n.name), id: String(n.sequenceID), miss: miss, n: done };
-    };
-    SQ.posF = function (W, Hh, w, h, k, ov) {
-        return function (v) {
-            var px = PR.isPix(v), x = px ? v[0] / W : v[0], y = px ? v[1] / Hh : v[1];
-            if (!ov) { x = 0.5 + (x - 0.5) * W * k / w; y = 0.5 + (y - 0.5) * Hh * k / h; }
-            return px ? [x * w, y * h] : [x, y];
-        };
+        return { nm: String(n.name), id: String(n.sequenceID), miss: o.miss, n: o.done, kit: o.kit };
     };
     SQ.open = function (A) { app.project.openSequence(String(A.id)); return 1; };
 
@@ -326,6 +393,7 @@ Moraj.ext("prtools", function (AE, H) {
         A.fx = A.anim === "rise" ? "rise" : "";
         MG.lastTi = null; r = MG.sbPlace(A); ti = MG.lastTi;
         if (ti && (A.anim === "pop" || A.anim === "slam")) { SC.emin(ti, A.anim, fps, r.w); }
+        if (ti && A.anim === "write") { SC.emwrite(ti, seq, A, fps, r.w); }
         if (ti && A.out) { SC.emout(ti, fps); }
         return r;
     };
@@ -342,6 +410,21 @@ Moraj.ext("prtools", function (AE, H) {
             try { sc.setTimeVarying(false); sc.setValue(v, true); } catch (e1) { }
             try { if (op) { op.setTimeVarying(false); op.setValue(100, true); } } catch (e2) { }
             warns.push("SB_FX");
+        }
+    };
+    // El yazısı: yazı soldan sağa yazılarak açılır (Kırp efekti, sağ kenar keyframe'li). Efekt eklenemezse yumuşak giriş
+    SC.FX_CROP = [["Crop", "Kırp", "Kırpma"], "AE.ADBE AECrop", /^(crop|kırp(ma)?)$/i];
+    SC.emwrite = function (ti, seq, A, fps, warns) {
+        var M = MG.man(String(A.key)), a = ti.start.seconds, L = ti.end.seconds - a, d = Math.min(0.55, L * 0.6), cw = Number(M && M.W) || 1920, half = Math.min(0.5, Number(A.tw) * 0.62 / cw), c = null, rt = null, fe, k = PR.keyFail;
+        try {
+            c = PR.addFx(seq, ti, SC.FX_CROP); rt = c && PR.param(c, ["Right", "Sağ"], 2); if (!rt) { throw new Error("crop"); }
+            fe = PR.param(c, ["Edge Feather", "Kenar Yumuşatma", "Kenar Geçiş Yumuşatması", "Kenar Tüyü"], 5); if (fe) { try { fe.setValue(12, true); } catch (e0) { } }
+            PR.tween(rt, PR.mt(ti, a), PR.mt(ti, a + d), (0.5 + half) * 100, (0.5 - half) * 100, "easy", false, fps); // yazının sol kenarından sağ kenarına
+            PR.setKeys(rt, [[PR.mt(ti, a + d) + 1 / fps, 0]], PR.KI.LIN);
+            if (PR.keyFail > k) { throw new Error("key"); }
+        } catch (e) {
+            if (rt) { try { rt.setTimeVarying(false); } catch (e1) { } try { rt.setValue(0, true); } catch (e2) { warns.push("SB_FX"); } }
+            SC.emin(ti, "pop", fps, warns);
         }
     };
     // Son 0,2 sn'de sönme
