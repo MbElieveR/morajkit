@@ -1,8 +1,8 @@
 {
-  "version": "6.8.0",
-  "ref": "4d3fb0144d51b01d8da27a93af44d3ef949af627",
+  "version": "6.9.0",
+  "ref": "4d36d92720f18210c9be0b2329d0fbb464185749",
   "notes": {
-    "tr": "Otomatik Vurgu'ya Cümle görünümü geldi: satırlar söylendikçe alt alta gelir, anahtar söz şerif ya da el yazısıyla büyür. Şerif stili eklendi, el yazısı yazılarak gelir, eksik fontlar tek tıkla kurulur. Sekans Kopyalayıcı artık aynı boyutta da kopyalar; yeni boyutta video, logo ve yazılar esnemeden kendiliğinden ölçeklenir.",
-    "en": "Auto Emphasis has a Phrase look: lines arrive as they are spoken and the key words grow in serif or handwriting. New Serif style, handwriting writes itself on, and missing fonts install in one click. Sequence Copier can copy in the same size too, and in a new size video, logos and text scale by themselves without stretching."
+    "tr": "Otomatik Vurgu artık seslendirmenin tamamını kendi dinler, ses değişince fark eder, son sözler birlikte gelir. Cümle görünümüne daire, ok, mercek ve çerçeve gibi 9 yeni çizim ile kutu rengi eklendi. FLUX kendi fontlarını kendiliğinden kurar. Panel çok daha hafif: boştayken durur, Ayarlar'da Performans seçeneği var. Her güncellemeden sonra Yenilikler ekranı gelir. Premiere testi bütün öğeleri ve araçları dener, sonucu sade dille yazar.",
+    "en": "Auto Emphasis now listens to the whole voice-over by itself, notices when the sound changes, and keeps the last words together. Phrase view has 9 new drawings such as circles, arrows, a lens and frames, plus a box color. FLUX installs its own fonts. The panel is much lighter: it rests when idle, and Settings has a Performance choice. A What's new screen appears after each update. The Premiere test tries every item and tool and explains results in plain words."
   }
 }
