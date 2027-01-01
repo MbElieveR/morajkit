@@ -1,8 +1,8 @@
 {
-  "version": "6.15.0",
-  "ref": "e9ec1695dd0528624f8c9b3f3f03cd3cc3bf7ef8",
+  "version": "6.16.0",
+  "ref": "52ac297b8f4a38a16fb724af967ed139c8ce3495",
   "notes": {
-    "tr": "Dönen Halkalar düzeldi. Elementler After Effects'e artık hafif video olarak gelir. Sayaçlar'da Premiere şablonu için test butonu var.",
-    "en": "Spinning Rings fixed. Elements now come into After Effects as light video. Counters has a test button for Premiere templates."
+    "tr": "13 sayaç Premiere'de düzenlenebilir şablon oldu: sayı, ön ek, son ek, etiket, font, boyut ve renk Özellikler panelinde.",
+    "en": "All 13 counters are now editable templates in Premiere: number, prefix, suffix, label, font, size and color in the Properties panel."
   }
 }
