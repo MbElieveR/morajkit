@@ -1,8 +1,8 @@
 {
-  "version": "6.10.0",
-  "ref": "596f543ab46994dd82e5a2eb6ec101d3c4f38f8a",
+  "version": "6.11.0",
+  "ref": "b6cbbb36a47e809334013b76ee68b73b2bf08de3",
   "notes": {
-    "tr": "Otomatik Vurgu: satırlar daha yakın, satır ve harf aralığı çubukla ayarlanır. Font listelerinde her font kendi yazısıyla görünür, senin fontların da (Vurgu ve Altyazı). Ayarlar'da zemin tonu çubuğu: koyu temada siyahtan griye, açık temada beyazdan kemiğe; tek tıkla Premiere ya da After Effects ile aynı gri.",
-    "en": "Auto Emphasis: lines sit closer, with sliders for line and letter spacing. Font lists show every font in its own look, yours too (Emphasis and Captions). New background tone slider in Settings: black to grey in dark, white to bone in light, or match Premiere or After Effects with one click."
+    "tr": "36 yeni ses efekti: çat çat ve klik serileri, yükleme ve sayaç, füzyon ve değişme, whoosh, sinematik vuruş, pop ve bildirim. Premiere Pro ve After Effects, Ses sekmesi.",
+    "en": "36 new sound effects: snap and click runs, loading and counting, fusion and change, whooshes, cinematic hits, pops and alerts. Premiere Pro and After Effects, Sound tab."
   }
 }
