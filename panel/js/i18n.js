@@ -2277,3 +2277,10 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
 // v6.9 Performans (js/perf.js)
 window.I18N.tr.perf = { t: "Performans", auto: "Otomatik", full: "Akıcı", eco: "Tasarruf", d: { auto: "Çoğu bilgisayar için. Panel kullanılmazken durur.", full: "Güçlü bilgisayar için. Önizlemeler 60 kare.", eco: "Zayıf bilgisayar için. Yalnız üstüne geldiğin kart oynar." } };
 window.I18N.en.perf = { t: "Performance", auto: "Automatic", full: "Smooth", eco: "Saver", d: { auto: "For most computers. The panel rests when you are not using it.", full: "For powerful computers. Previews run at 60 frames.", eco: "For weaker computers. Only the card under the mouse plays." } };
+
+/* ==== v6.15 GEÇİCİ: Sayaçlar bölümündeki "Sayaçları paketle" test butonu (js/prmgt.js renderCt) ==== */
+(function () {
+  const I = window.I18N; if (!I || !I.tr.mgt || !I.en.mgt) return;
+  I.tr.mgt.ct = { t: "Premiere şablonu (test)", go: "Sayaçları paketle", n: (a, n) => a + " / " + n + " hazır", d: "Sayaçları sırayla MOGRT olarak kaydeder. Bitince Masaüstüne klasör ve .zip yazar." };
+  I.en.mgt.ct = { t: "Premiere templates (test)", go: "Package counters", n: (a, n) => a + " / " + n + " ready", d: "Saves the counters as MOGRT files one by one, then writes a folder and a .zip to the Desktop." };
+})();

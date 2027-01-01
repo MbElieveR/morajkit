@@ -309,8 +309,8 @@ Moraj.ext("typo", function (AE, H) {
         made.push(src);
         var UN = "function ww(q) { return thisComp.layer(q).sourceRectAtTime(0, false).width; }\nvar un = Math.max(1, ww(\"Ölçü 2\") - ww(\"Ölçü 1\"));\nfunction md(a, b) { return ((a % b) + b) % b; }\nfunction cl(x) { return x > 0 ? (x < 1 ? x : 1) : 0; }\n";
         if (S.k === "rows" || S.k === "wall" || S.k === "ring") {
-            M1 = txt("Ölçü 1", S.tx + sep + "H", U + "u + \"H\""); M2 = txt("Ölçü 2", S.tx + sep + S.tx + sep + "H", U + "u + u + \"H\"");
-            made.push(M1); made.push(M2);
+            M1 = txt("Ölçü 1", S.tx + sep + "H", U + "u + \"H\""); made.push(M1);
+            if (S.k !== "ring") { M2 = txt("Ölçü 2", S.tx + sep + S.tx + sep + "H", U + "u + u + \"H\""); made.push(M2); }
         }
         function paint(X, colName, stroke) {
             var ki;
@@ -380,23 +380,36 @@ Moraj.ext("typo", function (AE, H) {
                 made.push(X);
             }
         } else if (S.k === "ring") {
+            // v6.15: harfler "yola yazı + harf aralığı" ile DEĞİL, tek tek yerleştirilir (After Effects kapalı yolda harf aralığını
+            // önizlemeden farklı uyguluyor, iç halkalarda harfler üst üste biniyordu). Her harfin genişliği burada gerçek fontla
+            // ölçülür; konum ve açı js/prv-typobg.js ile aynı formül. Yazı sonradan değişirse harfler eşit aralıkla dizilir.
+            var base = S.tx + sep, cw = [], c0 = 0, c1, mp = M1.property("ADBE Text Properties").property("ADBE Text Document");
+            var wd = function (str) { var v = mp.value; v.text = str; mp.setValue(v); return Number(M1.sourceRectAtTime(0, false).width) || 0; };
+            try { mp.expression = ""; } catch (w0) { }
+            var HH = wd("HH");
+            for (i = 1; i <= base.length; i++) { c1 = Math.max(c0, wd("H" + base.substr(0, i) + "H") - HH); cw.push(Math.round((c1 - c0) * 100) / 100); c0 = c1; }
+            made.pop(); try { M1.remove(); } catch (w1) { }
+            M1 = null;
+            if (!(c0 > 1)) { cw = []; c0 = 0; for (i = 0; i < base.length; i++) { cw.push(Math.round(Q.fs * 45) / 100); } }
+            var BIG = 1000 * Math.ceil((Q.r0 + Q.n * Q.dr) * 8 / 1000), CWX = U + "var B0 = " + AE.q(base) + ", cw = [" + cw.join(",") + "], un = 0, j, av;\nfor (j = 0; j < cw.length; j++) { un += cw[j]; }\n" +
+                "if (u !== B0) { av = un / Math.max(1, cw.length); cw = []; for (j = 0; j < u.length; j++) { cw.push(av); } un = av * u.length; }\nun = Math.max(1, un);\n";
             for (j = 0; j < Q.n; j++) {
-                var r = Q.r0 + j * Q.dr, Cc = 2 * Math.PI * r, RE = U + UN + "var C = " + n(Cc) + ", R = Math.max(1, Math.round(C / un));\n";
+                var r = Q.r0 + j * Q.dr, Cc = 2 * Math.PI * r, RE = CWX + "var r = " + n(r) + ", C = " + n(Cc) + ", R = Math.max(1, Math.round(C / un));\n", ki;
                 X = txt("Halka " + (j + 1), S.tx, RE + "var s = \"\";\nfor (var j = 0; j < R; j++) { s += u; }\ns");
                 paint(X, j % 3 === 1 ? "Vurgu Rengi" : "Yazı Rengi", 0);
-                try {
-                    var Mk = X.property("ADBE Mask Parade").addProperty("ADBE Mask Atom"), sh = new Shape(), c4 = r * 0.5522848;
-                    sh.vertices = [[0, -r], [r, 0], [0, r], [-r, 0]]; sh.inTangents = [[-c4, 0], [0, -c4], [c4, 0], [0, c4]]; sh.outTangents = [[c4, 0], [0, c4], [-c4, 0], [0, -c4]]; sh.closed = true;
-                    Mk.property("ADBE Mask Shape").setValue(sh);
-                    try { Mk.name = "FLUX Halka"; Mk.maskMode = MaskMode.NONE; } catch (m1) { }
-                    var po = X.property("ADBE Text Properties").property("ADBE Text Path Options"); (po.property("ADBE Text Path") || po.property(1)).setValue(1);
-                } catch (m2) { if (warns.join(",").indexOf("TB_PATH") < 0) { warns.push("TB_PATH"); } }
-                var ki = AE.newAnim(X, "FLUX Halka Aralığı", [["ADBE Text Tracking Amount", 0]]);
-                AE.aprop(X, ki, "ADBE Text Tracking Amount").expression = RE + "1000 * (C / R - un) / (u.length * " + n(Math.min(1290, Q.fs)) + ")";
+                // x: harfin düz satırdaki orta noktası, th: halkadaki açısı
+                var PLC = RE + "var L = Math.max(1, u.length), i = textIndex - 1, q = Math.floor(i / L), m = i - q * L, x = 0;\nfor (j = 0; j < m; j++) { x += cw[j]; }\n" +
+                    "var w = cw[m] || 0, th = (q * C / R + x + m * (C / R - un) / L + w / 2) / r;\nx += q * un + w / 2;\n";
+                ki = AE.newAnim(X, "FLUX Halka X", [["ADBE Text Position 3D", [BIG, 0, 0]]]);
+                AE.exprSel(X, ki, 0, PLC + "(r * Math.sin(th) - x) / " + (BIG / 100));
+                ki = AE.newAnim(X, "FLUX Halka Y", [["ADBE Text Position 3D", [0, BIG, 0]]]);
+                AE.exprSel(X, ki, 0, PLC + "-r * Math.cos(th) / " + (BIG / 100));
+                ki = AE.newAnim(X, "FLUX Halka Açısı", [["ADBE Text Rotation", 360]]);
+                AE.exprSel(X, ki, 0, PLC + "th / (2 * Math.PI) * 100");
                 AE.tf(X, "ADBE Anchor Point").setValue([0, 0]);
                 AE.tf(X, "ADBE Position").setValue([0, 0]);
                 AE.tf(X, "ADBE Rotate Z").expression = sl("Hız") + " * " + n((j % 2 ? -1 : 1) * (1 - j * 0.07)) + " * time";
-                fade(X, j * 2, UN + "var e = " + n(Cc) + " < un * 0.85 ? 0 : 1;\n");
+                fade(X, j * 2, CWX + "var e = " + n(Cc) + " < un * 0.85 ? 0 : 1;\n");
                 made.push(X);
             }
         }

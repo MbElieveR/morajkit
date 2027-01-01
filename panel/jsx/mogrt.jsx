@@ -494,9 +494,60 @@ Moraj.ext("mogrt", function (AE, H) {
             MG.rig(comp, Q, MG.LOC_RIG[Q.id], warns);
             return;
         }
+        if (cat === "counter") { Q.tlen = MG.CTLEN; }
         if (cat !== "mogrt" && AE.MOD[cat]) { AE.MOD[cat](comp, Q, warns, []); return; }
         if (inArr(AE.MODS, cat)) { throw new Fail("NO_MOD", cat); }
         throw new Fail("MGT_CAT", cat);
+    };
+    // ------------------------------------------------------------------
+    //  v6.15: SAYAÇ şablonlarına yalnız Premiere için ek denetimler (After Effects'te eklenen sayaca dokunmaz):
+    //   "Sayı Yazı Tipi" (kılavuz yazı: sayının fontu buradan okunur; sayının kendi Kaynak Metin'i ifadeyle sürüldüğü için
+    //   doğrudan açılamıyor), "Sayı Boyutu" (%), "Sayı Harf Aralığı". Genel Konum / Ölçek / Döndürme / Opaklık: ana null.
+    // ------------------------------------------------------------------
+    MG.CTLEN = 10;
+    MG.CTFONT = "Sayı Yazı Tipi";
+    MG.CTORD = ["Başlangıç", "Bitiş", "Süre", "Ondalık", "Biçim", "Ön Ek", "Son Ek", "Binlik Ayracı", "Birim", "Etiket", "Başlık", "Alt Yazı", "Sayı Yazı Tipi", "Sayı Boyutu", "Sayı Harf Aralığı",
+        "Renk 1", "Yazı Rengi", "Zemin Rengi", "Kutu Rengi"];
+    MG.counterExtras = function (tpl, id) {
+        var i, X, N = null, K = null, p = null, td = null, G = null, ex, c, ai, k = "thisComp.layer(\"Kontrol\").effect(\"Sayı Boyutu\")(1) / 100", byFs = /^ms_/.test(id) || id === "ct_progress";
+        for (i = 1; i <= tpl.numLayers; i++) {
+            X = tpl.layer(i);
+            if (X.nullLayer && String(X.name) === "Kontrol") { K = X; }
+            if (X instanceof TextLayer) {
+                try { if (X.guideLayer) { AE.tf(X, "ADBE Opacity").setValue(0); } } catch (eG) { }
+                if (/^(Sayı|Süre Metni)$/.test(String(X.name))) { N = X; }
+            }
+        }
+        if (!N || !K) { return false; }
+        p = AE.CU.src(N); td = p.value;
+        AE.slider(K, "Sayı Boyutu", 100);
+        AE.slider(K, "Sayı Harf Aralığı", 0);
+        // Font taşıyıcı: içeriği görünmez, yalnız yazı tipi okunur
+        G = AE.newText(tpl, "1234567890", 40, [1, 1, 1], MG.CTFONT, "body", 700);
+        try { c = AE.CU.src(G).value; c.font = td.font; AE.CU.src(G).setValue(c); } catch (eF) { }
+        try { G.guideLayer = true; } catch (eL) { }
+        AE.tf(G, "ADBE Opacity").setValue(0);
+        AE.tf(G, "ADBE Position").setValue([40, 40]);
+        // Sayının ifadesi: son satır değeri verir; metin aynı, yazı tipi kılavuzdan (eski ifade motorunda sade metin)
+        ex = String(p.expression).replace(/\s+$/, ""); i = ex.lastIndexOf("\n") + 1;
+        p.expression = ex.substring(0, i) + "var _o = \"\" + (" + ex.substring(i).replace(/;$/, "") + "), _r = _o;\n" +
+            "try { _r = text.sourceText.style.setFont(thisComp.layer(" + AE.q(MG.CTFONT) + ").text.sourceText.style.font)" +
+            (byFs ? ".setFontSize(Math.max(1, text.sourceText.style.fontSize * " + k + "))" : "") + ".setText(_o); } catch (err) { _r = _o; }\n_r";
+        if (!byFs) {
+            c = AE.tf(N, "ADBE Scale");
+            ex = c.expressionEnabled ? String(c.expression || "") : "";
+            c.expression = /\[s, s\]\s*$/.test(ex) ? ex.replace(/\[s, s\]\s*$/, "s *= " + k + ";\n[s, s]") : "value * " + k;
+        }
+        ai = AE.newAnim(N, "FLUX Ayar", [["ADBE Text Tracking Amount", 0]]);
+        AE.aprop(N, ai, "ADBE Text Tracking Amount").expression = "thisComp.layer(\"Kontrol\").effect(\"Sayı Harf Aralığı\")(1)";
+        return true;
+    };
+    // Premiere Özellikler paneli sırası: değerler, metinler, yazı tipi / boyut, renkler, diğerleri, en sonda Yerleşim
+    MG.ctOrder = function (out) {
+        var a = [], b = [], c = [], i, j;
+        for (j = 0; j < MG.CTORD.length; j++) { for (i = 0; i < out.length; i++) { if (out[i].n === MG.CTORD[j]) { a.push(out[i]); } } }
+        for (i = 0; i < out.length; i++) { if (inArr(a, out[i])) { continue; } if (out[i].g === "Yerleşim") { c.push(out[i]); } else { b.push(out[i]); } }
+        return a.concat(b, c);
     };
     // Şablon kompozisyonu: tek katman bir prekompsa (sayaç, paketli öğe) onun kaynağı, değilse geçici komp
     MG.tplOf = function (comp) {
@@ -550,8 +601,8 @@ Moraj.ext("mogrt", function (AE, H) {
         };
         var texts = 0, vec = 0, X, nmT, mine = {}, curPart = "", curLn = "";
         // v5.9.4 mgtq: ana null (MG.master) varsa yazı başına / grup Konum-Bağlantı Noktası yerine TEK "Yerleşim" grubu
-        var MS = cat === "text" ? MG.masterOf(tpl) : null, typo = false;
-        if (MS) { for (i = 1; i <= tpl.numLayers; i++) { try { if (tpl.layer(i).nullLayer && /^(Kontrol|(FLUX|Moraj) Yazı)/.test(String(tpl.layer(i).name)) && AE.fx(tpl.layer(i)).property("Vurgu Rengi")) { typo = true; } } catch (eTy) { } } }
+        var MS = cat === "text" || cat === "counter" ? MG.masterOf(tpl) : null, typo = false;
+        if (MS && cat === "text") { for (i = 1; i <= tpl.numLayers; i++) { try { if (tpl.layer(i).nullLayer && /^(Kontrol|(FLUX|Moraj) Yazı)/.test(String(tpl.layer(i).name)) && AE.fx(tpl.layer(i)).property("Vurgu Rengi")) { typo = true; } } catch (eTy) { } } }
         // v5.8 mgtpack: bant yazısının rengi (görünen kayan yazı) Kontrol'deki "Yazı Rengi" ile (efekt döngüsünden ÖNCE kurulur)
         if (cat === "band") { MG.bandExtras(tpl); }
         for (i = 1; i <= tpl.numLayers; i++) {
@@ -578,7 +629,7 @@ Moraj.ext("mogrt", function (AE, H) {
                     else { nmT = String(X.name); }
                     var grp = guide ? "Sayaç" : nmT, tdv = null;
                     try { tdv = sp.value; } catch (eTd) { tdv = null; }
-                    add(sp, uniq(nmT, ""), "st", grp, guide ? "g" : "x", tdv ? { font: String(tdv.font || ""), fs: Number(tdv.fontSize) || 0 } : null);
+                    add(sp, uniq(nmT, ""), "st", grp, nmT === MG.CTFONT ? "nf" : (guide ? "g" : "x"), tdv ? { font: String(tdv.font || ""), fs: Number(tdv.fontSize) || 0 } : null);
                     if (!guide && cat !== "counter" && cat !== "band") { MG.textExtras(tpl, X, nmT, grp, add, uniq, mine, cat, MS ? { typo: typo } : null); }
                 }
             }
@@ -592,7 +643,7 @@ Moraj.ext("mogrt", function (AE, H) {
                 if (!q || !AE.CU.free(q)) { continue; }
                 var fn = String(fx.name), g2 = (X instanceof TextLayer && !guide) ? nmT : gL;
                 if (mine[i + ":" + fn]) { continue; } // yazı rengi / boyutu: yukarıda eklendi
-                add(q, uniq(ls && curPart !== "text" ? ls + " · " + fn : fn, ls), k, g2, fn, k === "n" && /Boyut/.test(fn) ? { min: 10, max: 400 } : null);
+                add(q, uniq(ls && curPart !== "text" ? ls + " · " + fn : fn, ls), k, g2, fn, k === "n" && /Boyut/.test(fn) ? { min: 10, max: 400 } : (cat === "counter" && fn === "Ondalık" ? { min: 0, max: 6 } : (fn === "Sayı Harf Aralığı" ? { min: -300, max: 1000 } : null)));
             }
             if (X instanceof ShapeLayer && vec < MG.MAXV) { vec += MG.vecEss(X, ls, gL, add, uniq, MG.MAXV - vec); }
             // v5.7 mgtbatch: konum düzeneğinin noktaları (MG.rig) — Premiere'de yol / alan geometrisi değiştirilebilir
@@ -602,6 +653,7 @@ Moraj.ext("mogrt", function (AE, H) {
                 if (pp && AE.CU.free(pp)) { add(pp, uniq(curLn, ""), "p", "Noktalar", "pt"); }
             }
         }
+        if (cat === "counter") { return MG.ctOrder(out); }
         return MS ? MG.essOrder(out) : out;
     };
     // v5.9.4 mgtq: mantıksal sıra (Premiere Özellikler paneli definition.json sırasını gösterir; js/mgtlib.js patchDef bu
@@ -907,7 +959,8 @@ Moraj.ext("mogrt", function (AE, H) {
     // Premiere'de klip uzatılıp kısaltılınca giriş / çıkış animasyonu bozulmasın: anahtar karelerin ilk / son yarısı
     // korumalı bölge (Responsive Design – Time; AE 16.1+ MarkerValue.protectedRegion). Bant sonsuz döngü: dokunulmaz.
     MG.protect = function (comp, cat) {
-        if (cat === "band") { return 0; }
+        // v6.15 sayaç: korumalı bölge yok — klip kısaltılınca sayma hızlanmasın, yalnız sonu kesilsin
+        if (cat === "band" || cat === "counter") { return 0; }
         var D = Number(comp.duration) || 0, inE = 0, outS = D, i, n = 0;
         if (!(D > 0)) { return 0; }
         for (i = 1; i <= comp.numLayers; i++) {
@@ -1239,6 +1292,11 @@ Moraj.ext("mogrt", function (AE, H) {
                 var hts = MG.holdTimes(tpl, P);
                 C.fit = MG.fitText(tpl, C.warns, hts, P.typo ? MG.TQ.F_TYPO : MG.TQ.F_TEXT);
                 if (P.typo) { C.fit.fc = MG.typoFit(tpl, hts[0]); }
+            } else if (K.free && cat === "counter") {
+                if (!MG.counterExtras(tpl, id)) { C.warns.push("MGT_PARTIAL"); }
+                // v6.15: sayı Premiere'de uzayabilir / büyüyebilir: yazılar gibi kare tuval + ana null (süre çubuğu kenara bağlı: eski yol)
+                if (id === "ct_progress") { C.fit = MG.fitComp(tpl, C.warns); }
+                else { var cD = Number(tpl.duration) || C.dur; C.fit = MG.fitText(tpl, C.warns, [cD - 0.1], MG.TQ.F_TEXT); }
             } else if (K.free) { C.fit = MG.fitComp(tpl, C.warns); }
             try { C.W = Number(tpl.width) || C.W; C.H = Number(tpl.height) || C.H; } catch (eWH) { }
             var sig0 = MG.sig(tpl);
@@ -2195,6 +2253,7 @@ Moraj.ext("mogrt", function (AE, H) {
                             continue;
                         }
                         var tx = String(o.textEditValue === undefined ? "" : o.textEditValue).replace(/\r\n?/g, "\n");
+                        if (me && me.r === "nf") { if (isArr(o.fontEditValue) && o.fontEditValue.length) { grp("Sayaç", "counter", "counter").f.push(fld({ id: P + "font" + sx, k: "font", r: "font", v: String(o.fontEditValue[0]), lock: o.capPropFontEdit ? undefined : true })); } continue; }
                         if (me && me.r === "g") { grp("Sayaç", "counter", "counter").f.push(fld({ id: P + "x" + sx, k: "t", r: "g:" + pn, v: tx, one: true })); continue; }
                         var GT = grp(g, "text", "text");
                         GT.f.push(fld({ id: P + "x" + sx, k: "t", r: "x", v: tx }));

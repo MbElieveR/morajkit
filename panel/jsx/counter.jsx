@@ -349,12 +349,13 @@ Moraj.ext("counter", function (AE, H) {
                 unit: str(B.P.unit, en && D.unitEn !== undefined ? D.unitEn : D.unit), cap: B.label },
             ctl: B.ctl, edit: B.edit, made: []
         };
-        if (B.pre) {
-            var A = txt(B, B.pre, 40 * B.k, "Ön Ek", { left: true, x: 40 * B.k, y: 60 * B.k });
-            try { A.guideLayer = true; } catch (e1) { }
-            B.edit.push(A);
-            M.preL = A;
-        }
+        // v6.15: ön ek ve binlik ayracı her ölçüde düzenlenebilir; başlık boş da olsa katmanı var (sonradan yazılabilsin)
+        var A = txt(B, B.pre, 40 * B.k, "Ön Ek", { left: true, light: true, x: 40 * B.k, y: 60 * B.k });
+        var Y = txt(B, B.sep, 40 * B.k, "Binlik Ayracı", { left: true, light: true, x: 40 * B.k, y: 115 * B.k });
+        try { A.guideLayer = true; } catch (e1) { }
+        try { Y.guideLayer = true; } catch (e2) { }
+        B.edit.push(A, Y);
+        M.preL = A; M.sepL = Y; M.capOn = true;
         return AE.msBuild(M);
     }
     IT.ms_area = function (B) { return ms(B, "area", "ms_area", function () { return [B.cx, B.cy]; }); };
@@ -427,7 +428,7 @@ Moraj.ext("counter", function (AE, H) {
 
         // Precomp boyunu kabaca önceden kestir (içerik süresi + bekleme)
         var est = (id === "ct_timer" || id === "ct_countdown" || id === "ct_progress") ? 0.3 + B.tdur : 0.4 + B.dur;
-        var len = Math.max(est + 1.5, 4 * p);
+        var len = Math.max(est + 1.5, 4 * p, num(P.tlen, 0)); // tlen: Premiere şablonunun en kısa süresi (jsx/mogrt.jsx)
         var fr = 30;
         try { fr = comp.frameRate || 30; } catch (e0) { }
         var pc = app.project.items.addComp(compName("FLUX Sayaç · " + NAMES[id]), W, Hh, comp.pixelAspect || 1, len, fr);

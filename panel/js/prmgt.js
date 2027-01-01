@@ -98,6 +98,11 @@
     if (pk && cat === "text") P.mode = "both";
     // v5.7: konum öğelerinin yazısı şablonda HEP olsun (Premiere'de değiştirilir / silinir); pinler panelde etiketsiz gelir
     if (cat === "loc" && !String(P.label || "").trim()) { const q = say(cat, id0), t = L(); P.label = (q.sec === "road" ? t.defRoad : t.defLabel) || "Konum"; }
+    // v6.15: sayaç şablonu panelin araç çubuğundaki değerlerle DEĞİL, öğenin kendi varsayılanıyla kurulur
+    if (cat === "counter") {
+      const q = say(cat, id0);
+      Object.assign(P, { color: "#ACDB3C", ink: "#FFFFFF", from: q.from, to: q.to, dur: 2, dec: q.dec || 0, pre: q.pre || "", suf: q.suf || "", label: q.label || "", sep: ".", lang: "tr", pace: 1 });
+    }
     // v5.8: bant sonsuz döngü (ifade): şablon 60 sn, Premiere'de kırpılır
     const dur = cat === "counter" ? Math.max(4, (+P.dur || 2) + 2.5) : cat === "band" ? 60 : (P.mode === "both" ? 6 : 5);
     const A = { P, fps: 30, dur, name: nameOf(cat, p), force: !!force };
@@ -413,8 +418,9 @@
     opts = opts || {};
     const have = (st.info && (st.info.uset || st.info.set)) || new Set(), rows = [], todo = [];
     // v5.9.2: tek öğe (only) kapsamdan bağımsız; Paketle kapsamı js/mgtlib.js PACK.scope (şimdilik yalnız yazılar)
-    const S = LIB() ? LIB().packScope(K(), { all: !!opts.only || !!opts.all }) : { rows: [], out: [] };
+    const S = LIB() ? LIB().packScope(K(), { all: !!opts.only || !!opts.all || !!opts.cats }) : { rows: [], out: [] };
     for (const r of S.rows) {
+      if (opts.cats && opts.cats.indexOf(r.cat) < 0) continue; // v6.15: yalnız bu türler (sayaç test butonu)
       if (opts.only && !(opts.only[0] === r.cat && opts.only[1] === r.id)) continue;
       if (opts.retry && opts.retry.indexOf(key(r.cat, r.id)) < 0) continue; // v5.9.2: yalnız çöken / hata veren
       if (r.cat === "loc" && !(st.info && Array.isArray(st.info.loc) && st.info.loc.indexOf(r.id) >= 0)) { rows.push({ cat: r.cat, id: r.id, nm: r.nm, st: "out", why: "host" }); continue; }
@@ -425,7 +431,7 @@
       const p = { id: r.id, base: r.base, boxed: !!r.boxed, tr: r.nm };
       if (!opts.force && have.has(k)) row.st = "had"; else todo.push({ cat: r.cat, p, k, row });
     }
-    if (!opts.only && !opts.retry) for (const o of S.out) rows.push({ cat: o.cat, id: o.id, nm: o.nm, st: "out", why: o.why });
+    if (!opts.only && !opts.retry && !opts.cats) for (const o of S.out) rows.push({ cat: o.cat, id: o.id, nm: o.nm, st: "out", why: o.why });
     return { rows, todo };
   }
   function covSum(rows) {
@@ -794,6 +800,7 @@
 
   // ---------------- Ayarlar ----------------
   function renderProg() {
+    renderCt();
     const box = $("#mgtProg"); if (!box) return;
     box.hidden = !st.prog;
     if (!st.prog) return;
@@ -830,7 +837,30 @@
     const y = cur.getBoundingClientRect().top - nl.getBoundingClientRect().top + nl.scrollTop;
     nl.scrollTop = Math.max(0, y - nl.clientHeight / 2 + cur.offsetHeight / 2);
   }
+  // v6.15 GEÇİCİ: Sayaçlar bölümündeki test butonu — yalnız sayaçları sırayla MOGRT yapar (After Effects)
+  const CT = { cats: ["counter"] };
+  function renderCt() {
+    const box = $("#ctPack"); if (!box) return;
+    box.hidden = !isAE; if (!isAE) return;
+    const m = M(), c = m.ct, hs = st.info ? st.info.uset || st.info.set : null, L0 = (K().counter || []).filter((p) => p && p.id && !/^ms3_/.test(p.id)), n = hs ? L0.filter((p) => hs.has(key("counter", p.id))).length : 0, mine = st.busy ? st.ctRun : st.ctDone;
+    const u = st.prog, rk = !st.busy && st.ctDone ? retryKeys().filter((k) => /^counter_/.test(k)) : [];
+    box.innerHTML = `<div class="ct-h"><b>${esc(c.t)}</b><span>${esc(c.n(n, L0.length))}</span></div><p>${esc(c.d)}</p>
+      <div class="ct-b"><button class="btn primary" data-ct="go" ${st.busy ? "disabled" : ""}>${esc(c.go)}</button>${rk.length ? `<button class="btn ghost" data-ct="retry">${esc((m.retry || "") + " (" + rk.length + ")")}</button>` : ""}${st.busy && st.ctRun ? `<button class="btn ghost" data-ct="stop">${esc(m.stop)}</button>` : ""}${!st.busy && mine && (st.deskPath || st.libPath) ? `<button class="btn ghost" data-ct="open">${esc(m.openDir)}</button>` : ""}</div>` +
+      (mine && u ? `<div class="ct-p"><i><b style="width:${Math.round(Math.min(1, u.i / Math.max(1, u.n)) * 100)}%"></b></i><span>${esc(Math.min(u.n, u.i + (u.ph === "run" ? 1 : 0)) + " / " + u.n + " · " + u.nm)}</span></div>` : "") +
+      (mine && st.ask ? `<div class="ct-a"><b>${esc(st.ask.t)}</b><span>${esc(st.ask.d)}</span><div class="ct-b"><button class="btn primary" data-ct="y">${esc(m.askSave)}</button><button class="btn ghost" data-ct="n">${esc(m.askCancel)}</button></div></div>` : "") +
+      (mine && st.msg ? `<p class="ct-m">${esc(st.msg)}</p>` : "") + (mine && st.libMsg ? `<p class="ct-m">${esc(st.libMsg)}</p>` : "");
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("#ctPack button"); if (!b) return;
+    const k = b.dataset.ct, run = (o) => { if (st.busy) return; st.ctRun = true; st.ctDone = false; buildLib(o).then(() => { st.ctRun = false; st.ctDone = true; renderCt(); }); };
+    if (k === "go") run(Object.assign({}, CT));
+    else if (k === "retry") { const r = retryKeys().filter((x) => /^counter_/.test(x)); if (r.length) run(Object.assign({ retry: r }, CT)); }
+    else if (k === "stop") st.stop = true;
+    else if (k === "open") openFolder(st.deskPath || st.libPath);
+    else if ((k === "y" || k === "n") && st.ask) { const a = st.ask; st.ask = null; renderSet(); a.res(k === "y"); }
+  });
   function renderSet() {
+    renderCt();
     const box = $("#mgtSet"), lab = $("#setL8"); if (!box) return;
     const m = M(), row = box.closest(".srow");
     if (row) row.hidden = !(isAE || isPR);
@@ -894,6 +924,7 @@
     markT = setTimeout(async () => {
       if (!isPR && !isAE) return;
       if (!(await list(false))) return;
+      renderCt();
       if (isPR && !st.seq) await seqInfo();
       // v5.9: bant araç çubuğundaki MOGRT seçeneği şablon varlığına bağlı: değişince yeniden çizilir
       if (isPR && window.FluxBand && window.FluxBand.renderBar) {

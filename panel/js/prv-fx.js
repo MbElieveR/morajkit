@@ -44,32 +44,39 @@
     const c1 = hex(P.color, D[0]), c2 = hex(P.color2, D[1]), dk = mix(c1, hex(P.color3, D[2]), DKMIX);
     const fill = [dk, c1, c2];
     const loopFire = id === "fx_fire", len = root.fzDur[id] || 2;
-    const dur = loopFire ? 4 * p : len * p + 0.2;
+    // 6.15: After Effects'te ateş dikişsiz döngü (tutuşma atlanır; alev 2 karede bir poz değiştirir, döngü tam poz sınırında kapanır); süre tam saniye
+    const ring = loopFire && !!P.ring, LF = Math.max(2, Math.round(4 * p)) * FPS, S0 = 11;
+    const dur = ring ? LF / FPS : loopFire ? 4 * p : len * p + 0.2, lum = P.lum === undefined || isNaN(+P.lum) ? 1 : clamp(+P.lum / 100, 0, 3);
     return {
       dur, name: NAMES[id] || id,
       draw(g, t, o) {
-        const F = Math.floor(t * FPS + 0.001), tl = F / FPS / p;
+        const F = Math.floor(t * FPS + 0.001);
+        paint(g, o, ring ? F % LF + S0 : F);
+      }
+    };
+    function paint(g, o, F) {
+        const tl = F / FPS / p;
         if (!loopFire && tl > len + 0.1) return;
         const R = root.fzEl(id, tl, F), k = o.H / 1080, s = k * size, cx = o.W / 2, cy = o.H / 2;
-        if (D[3] > 0) { // AE Glow yaklaşığı: Renk 1 tonunda yumuşak hâle
-          g.shadowColor = c1; g.shadowBlur = D[3] * s * (0.6 + D[4]);
+        if (D[3] > 0 && lum > 0) { // AE Glow yaklaşığı: Renk 1 tonunda yumuşak hâle
+          g.shadowColor = c1; g.shadowBlur = D[3] * s * (0.6 + D[4]) * lum;
         }
         for (let tone = 0; tone < 3; tone++) {
           g.fillStyle = fill[tone];
           for (const G of R[tone]) { g.beginPath(); tracePoly(g, G, cx, cy, s); g.fill("nonzero"); }
         }
         g.shadowBlur = 0; g.shadowColor = "transparent";
-      }
-    };
+    }
   }
   root.PRV_FXDEF = DEF; // v6: js/aecx.js varsayılan renkler
   (root.PRV_R = root.PRV_R || {}).fx = function (id, P) {
     try { if (!lib() || !DEF[id]) return null; return make(id, P || {}); } catch (e) { return null; }
   };
 
-  // ---------------- Panel -> After Effects (fx.jsx yüklenmemişken) ----------------
-  // main.js apply() bunu çağırır: klip çizilir, Moraj.run({ cat: "mapclip", base }) ile içe aktarılır.
+  // ---------------- Panel -> After Effects (6.15: her zaman video klip; Çizgi Efektler gibi AE.el ile yerleşir) ----------------
+  // main.js apply() bunu çağırır: klip çizilir, Moraj.run({ cat: "el" }) ile içe aktarılır.
   async function run(id, P, onProgress) {
+    const loop = id === "fx_fire"; if (loop) P = Object.assign({}, P, { ring: true });
     const H = root.FluxHost, C = root.PRCLIP;
     if (!H || !H.cep) return "ERR|NOHOST|";
     if (!C || C.CATS.indexOf("fx") < 0 || !C.supports("fx", id, P)) return "ERR|CLIP_NODE|";
@@ -80,7 +87,7 @@
     const r = await C.render("fx", id, P, { W, H: Hh, fps, dir: I.cdir || I.dir, fmt: "mov" }, onProgress);
     if (!r || r.err) return (r && r.err) || "ERR|CLIP_RENDER|";
     const d = root.PRV_R.fx(id, P);
-    const A = { cat: "mapclip", id, clip: r.path, seqImg: !!r.seqImg, dur: r.dur, fps, base: "FLUX Efekt · " + (d ? d.name : id) };
+    const A = { cat: "el", id, file: r.path, seqImg: !!r.seqImg, dur: r.dur, fps, full: false, loop, op: P.op, name: P.name || (d ? d.name : id) };
     return String(await H.evalScript(`Moraj.run(${JSON.stringify(A)})`) || "ERR|EX|");
   }
   root.FluxFxClip = { run, DEF };

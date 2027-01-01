@@ -4005,9 +4005,13 @@ var Moraj = (function () {
             pre += "try { pre = \"\" + thisComp.layer(" + AE.q(M.preL.name) + ").text.sourceText; } catch (err) { }\n" +
                 "if (/^\\s*$/.test(pre)) { pre = \"\"; }\n";
         }
+        // v6.15: binlik ayracı da kılavuz yazıdan (boş = ayraç yok), ondalık işareti ondan türetilir (counter.jsx sepText ile aynı)
+        var sepx = "var sep = " + AE.q(v.sep) + ";\n" +
+            (M.sepL ? "try { sep = \"\" + thisComp.layer(" + AE.q(M.sepL.name) + ").text.sourceText; } catch (err) { }\nif (sep.length > 3) { sep = sep.substr(0, 3); }\n" : "") +
+            "var dp = sep === \",\" ? \".\" : (sep === \".\" ? \",\" : " + AE.q(v.dp) + ");\n";
         N.property("ADBE Text Properties").property("ADBE Text Document").expression = AE.MS_FMT + AE.msCnt(M, delay) +
             "var n = Math.round(Math.min(Math.max(" + AE.msV(M, "Ondalık") + ", 0), 6));\n" + pre +
-            "pre + fmt(v, n, " + AE.q(v.sep) + ", " + AE.q(v.dp) + ")";
+            sepx + "pre + fmt(v, n, sep, dp)";
         var rr = "var r = thisComp.layer(" + AE.q(N.name) + ").sourceRectAtTime(time, false), u = thisComp.layer(" + AE.q(U.name) + ").sourceRectAtTime(time, false);\n";
         AE.pos(N).expression = xy + rr + "var g = u.width > 0 ? " + G + " : 0, w = r.width + g + u.width;\n" + AE.msXY(M, "X - w * (" + A + ") - r.left", "Y");
         AE.pos(U).expression = "var S = thisComp.layer(" + AE.q(N.name) + "), p = S.transform.position;\n" + rr +
@@ -4051,7 +4055,7 @@ var Moraj = (function () {
         var T = AE.msPair(M, ns, 0.45, xy, "0", delay);
         AE.msFade(M, T.N, 0.1, 0.3);
         AE.msFade(M, T.U, 0.2, 0.3);
-        if (M.v.cap) {
+        if (M.v.cap || M.capOn) {
             var cs = 30 * s, Cp = AE.msText(M, M.v.cap, cs, "Başlık", { acc: true, track: 200 });
             AE.pos(Cp).expression = "var p = thisComp.layer(" + AE.q(T.N.name) + ").transform.position;\n" +
                 AE.msXY(M, "p[0]", "p[1] + " + AE.n(AE.MS_CAP * ns + 26 * s + AE.MS_CAP * cs));
@@ -4106,7 +4110,7 @@ var Moraj = (function () {
         var xy = ANG + LEN + "var A = c >= 0 ? 0 : 1;\nvar X = " + AE.n(Ox) + " + c * L + (A ? -" + AE.n(P) + " : " + AE.n(P) + "), Y = " + AE.n(Oy) + " - Math.sin(th) * L;\n";
         var T = AE.msPair(M, ns, 0.42, xy, "A", delay);
         var ls = [T.N, T.U];
-        if (M.v.cap) {
+        if (M.v.cap || M.capOn) {
             var cs = 26 * s, Cp = AE.msText(M, M.v.cap, cs, "Başlık", { acc: true, track: 200 });
             AE.pos(Cp).expression = "var p = thisComp.layer(" + AE.q(T.N.name) + ").transform.position;\n" +
                 AE.msXY(M, "p[0]", "p[1] - " + AE.n(AE.MS_CAP * ns + PY + 16 * s + AE.MS_CAP * cs));
@@ -4155,7 +4159,7 @@ var Moraj = (function () {
         AE.slider(M.K, "Çerçeve Genişliği", Math.round(Math.max(560 * s, rN.width + rU.width + ns * 0.12 + 170 * s)));
         AE.msFade(M, T.N, 0.1, 0.3);
         AE.msFade(M, T.U, 0.15, 0.3);
-        if (M.v.cap) {
+        if (M.v.cap || M.capOn) {
             var Cp = AE.msText(M, M.v.cap, 30 * s, "Başlık", { acc: true, center: true, track: 250, y: -HH * 0.62 });
             AE.msFade(M, Cp, 0.2, 0.3);
             M.edit.push(Cp);
@@ -4186,7 +4190,7 @@ var Moraj = (function () {
         var T = AE.msPair(M, ns, 0.42, xy, "0.5", delay);
         AE.msFade(M, T.N, 0.15, 0.3);
         AE.msFade(M, T.U, 0.2, 0.3);
-        if (M.v.cap) {
+        if (M.v.cap || M.capOn) {
             var Cp = AE.msText(M, M.v.cap, 28 * s, "Başlık", { acc: true, center: true, track: 250, y: 60 * s });
             AE.msFade(M, Cp, 0.25, 0.3);
             M.edit.push(Cp);
@@ -4207,7 +4211,7 @@ var Moraj = (function () {
         var T = AE.msPair(M, ns, 0.36, xy, "0.5", delay);
         AE.msFade(M, T.N, 0.05, 0.3);
         AE.msFade(M, T.U, 0.15, 0.3);
-        if (M.v.cap) {
+        if (M.v.cap || M.capOn) {
             var Cp = AE.msText(M, M.v.cap, 30 * s, "Başlık", { acc: true, center: true, track: 250, y: -y });
             AE.msFade(M, Cp, 0, 0.3);
             M.edit.push(Cp);
@@ -4453,6 +4457,7 @@ var Moraj = (function () {
         var tf = L.property("ADBE Transform Group");
         tf.property("ADBE Scale").setValue([s, s]);
         tf.property("ADBE Position").setValue(P.full || !B ? [comp.width / 2, comp.height / 2] : [B.cx, B.cy]);
+        if (P.op !== undefined && P.op !== null && !isNaN(Number(P.op))) { tf.property("ADBE Opacity").setValue(Math.max(0, Math.min(100, Number(P.op)))); }
         if (P.loop) {
             try {
                 var ld = Math.max(0.05, Number(P.dur) || it.duration), lo = Math.min(comp.duration, t + Math.max(4, ld * 3));
@@ -7454,7 +7459,7 @@ var Moraj = (function () {
     AE.MOD = {};
     AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
     // prmgt: modüllerin host'a bağlandığı noktalar (mogrt.jsx: HOOK.mgt, HOOK.prCust)
-    var HOOK = {}, VERSION = "6.14.0";
+    var HOOK = {}, VERSION = "6.15.0";
     function ext(name, make) {
         AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic, PR: PR, app: APP, jstr: jstr, uniq: uniq, hook: HOOK, version: VERSION });
         return true;

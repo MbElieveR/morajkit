@@ -57,7 +57,7 @@
   function view(P) {
     if (!P || !P.cx) return P; const c = P.cx, Q = Object.assign({}, P);
     if (P.cat === "text" && !P.typo && has(P, "size")) Q.cx = Object.assign({}, c, { size: c.size * 2 }); // çizicinin tabanı 110 px
-    if (P.cat === "fx") { if (has(P, "c1")) Q.color = c.c1; if (has(P, "c2")) Q.color2 = c.c2; if (has(P, "c3")) Q.color3 = c.c3; if (has(P, "size")) Q.size = c.size / 100; if (has(P, "spd")) Q.pace = (+P.pace || 1) * 100 / c.spd; }
+    if (P.cat === "fx") { if (has(P, "c1")) Q.color = c.c1; if (has(P, "c2")) Q.color2 = c.c2; if (has(P, "c3")) Q.color3 = c.c3; if (has(P, "size")) Q.size = c.size / 100; if (has(P, "spd")) Q.pace = (+P.pace || 1) * 100 / c.spd; if (has(P, "lum")) Q.lum = c.lum; if (has(P, "op")) Q.op = c.op; }
     if (P.cat === "loc") { const M = { label: "label", sub: "sub", acc: "color", box: "box", ink: "ink" }; for (const k in M) if (has(P, k)) Q[M[k]] = c[k]; }
     return Q;
   }
@@ -92,7 +92,7 @@
   const low = (s) => String(s || "").toLocaleLowerCase("tr").replace(/\s+/g, " ").trim();
   // -> [{ k, find(f, g), v }]; find: read2 alanı eşleşiyor mu
   function want(P) {
-    if (!P || !P.cx || P.cat === "carousel" || P.cat === "el" || (P.typo && P.typo.tbg)) return []; const c = P.cx, cat = P.cat, out = [];
+    if (!P || !P.cx || P.cat === "carousel" || P.cat === "el" || P.cat === "fx" || (P.typo && P.typo.tbg)) return []; const c = P.cx, cat = P.cat, out = [];
     const E = (k, nm, v) => { if (has(P, k)) out.push({ k, v: v === undefined ? c[k] : v, find: (f) => /^E:/.test(f.id) && low(f.r) === low(nm) }); };
     const T = (k, a, n, v, all) => { if (has(P, k)) out.push({ k, all, v: v === undefined ? c[k] : v, find: (f, g) => new RegExp("^T:\\d+:" + a + (n ? ":" + n : "(:\\d+)?") + "$").test(f.id) && g.ty === "text" }); };
     const V = (k, layer, a, v) => { if (has(P, k)) out.push({ k, v: v === undefined ? c[k] : v, find: (f, g) => /^V:/.test(f.id) && f.id.slice(-2) === ":" + a && low(g.n).indexOf(layer) >= 0 }); };
@@ -108,7 +108,7 @@
       F.forEach((x) => { if (!has(P, x.k) || x.k === "op") return; const n = NAME[low(x.tr)] || low(x.tr);
         if (x.t === "text") out.push({ k: x.k, v: c[x.k], find: (f, g) => /^T:\d+:x/.test(f.id) && low(g.n).indexOf(n.split(" ")[0]) >= 0 }); else out.push({ k: x.k, v: c[x.k], find: (f) => /^E:/.test(f.id) && low(f.r) === n }); });
       E("op", "Opaklık");
-    } else if (cat === "fx") E("lum", "Parlaklık");
+    }
     if (has(P, "op") && !out.some((x) => x.k === "op")) out.push({ k: "op", v: c.op, one: true, outer: true, find: (f) => /^L:\d+:opk?$/.test(f.id) });
     return out;
   }

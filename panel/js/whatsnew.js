@@ -6,6 +6,9 @@
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const TX = { tr: { t: "Yenilikler", sub: (v) => "FLUX " + v + " ile gelenler. Birine tıkla, sağda gör.", go: "Dene", ok: "Tamam", v: "Sürüm ", set: "Yenilikler", open: "Yenilikleri göster" }, en: { t: "What's new", sub: (v) => "New in FLUX " + v + ". Click one to see it on the right.", go: "Try it", ok: "Done", v: "Version ", set: "What's new", open: "Show what's new" } };
   const NEWS = [
+    { v: "6.15.0", items: [
+      { id: "elmov", ae: 1, tab: "fx", draw: "toon", tr: ["Elementler artık video", "Ateş, yıldırım, duman ve ötekiler After Effects'e hazır video olarak gelir. Zemini şeffaf, programı yormaz."], en: ["Elements are now video", "Fire, lightning, smoke and the rest come into After Effects as ready video. Clear background, light on the program."] },
+      { id: "ring", ae: 1, tab: "text", draw: "fonts", tr: ["Dönen Halkalar düzeldi", "Harfler artık üst üste binmez, önizlemedeki gibi dizilir."], en: ["Spinning Rings fixed", "Letters no longer pile up. They line up as in the preview."] }] },
     { v: "6.14.0", items: [
       { id: "real", tab: "sfx", draw: "sfx", tr: ["11 ses yenilendi", "Deklanşör, klavye, daktilo, whoosh, swipe ve pop sprey yeni kayıtlarla yapıldı. Hepsi ticari işte serbest."], en: ["11 sounds renewed", "Shutter, keyboard, typewriter, whoosh, swipe and pop spray are made from new recordings. All free for commercial work."] }] },
     { v: "6.13.0", items: [
@@ -77,7 +80,8 @@
   /** Yalnız sürüm değiştiyse ve o sürümün kaydı varsa. İlk kurulumda gösterilmez (karşılama yeter) */
   function auto(tries) {
     let k = null, old = false; try { k = localStorage.getItem(KEY); old = PF ? PF.old : true; } catch (e) { } if (k === CUR) return; if (!k && !old) { seen(); return; }
-    if (!NEWS.some((n) => n.v === CUR && n.items.some(mine))) { seen(); return; } const sp = $("#splash"); if ((sp && sp.isConnected && !sp.hidden) || document.querySelector(".modal:not([hidden])")) { if (tries < 60) setTimeout(() => auto(tries + 1), 1000); return; } open();
+    const num = (v) => String(v || "0").split(".").reduce((a, x) => a * 1000 + (+x || 0), 0); // en son gördüğü sürümden yeni, bu programa ait madde yoksa açılmaz
+    if (!NEWS.some((n) => num(n.v) > num(k) && n.items.some(mine))) { seen(); return; } const sp = $("#splash"); if ((sp && sp.isConnected && !sp.hidden) || document.querySelector(".modal:not([hidden])")) { if (tries < 60) setTimeout(() => auto(tries + 1), 1000); return; } open();
   }
   function init() { const s = $("#setNews"), lab = () => { const t = TX[lang()]; if (s) { $("#setL11").textContent = t.set; s.textContent = t.open; } }; lab(); new MutationObserver(lab).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] }); if (s) s.addEventListener("click", () => { $("#set").hidden = true; open(); }); if (!/[?&](nosplash|nonews)/.test(location.search)) setTimeout(() => auto(0), 1200); }
   window.FluxNews = { open, close, auto, list, NEWS, DRAW };

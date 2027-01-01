@@ -141,7 +141,7 @@
   // Tür başına: cx anahtarı -> Temel Grafikler adları (önce tam ad n, yoksa rol r; jsx/counter.jsx, host.jsx shL, typo.jsx ile aynı Türkçe adlar)
   const NAMES = {
     counter: { from: ["Başlangıç"], to: ["Bitiş"], dur: ["Süre"], dec: ["Ondalık"], fmt: ["Biçim"], acc: ["Renk 1"], ink: ["Yazı Rengi"], zem: ["Zemin Rengi"], box: ["Kutu Rengi"],
-      pre: ["Ön Ek"], suf: ["Son Ek"], sep: ["Binlik Ayracı"], unit: ["Birim"], label: ["Etiket"] },
+      pre: ["Ön Ek"], suf: ["Son Ek"], sep: ["Binlik Ayracı"], unit: ["Birim"], label: ["Etiket", "Başlık"], size: ["Sayı Boyutu"] },
     shape: { c1: ["Renk 1"], c2: ["Renk 2"], w: ["Kalınlık"], btnTx: ["Yazı Rengi"] },
     loc: {},
     fx: { c1: ["Renk 1"], c2: ["Renk 2"] }
@@ -238,7 +238,7 @@
       if (cat === "loc" && k === "ink") return props.filter((p) => p.k === "c" && p.r === "Yazı Rengi").map((p) => ({ p, a: "c", v }));
       if (cat === "loc" && k === "box") return props.filter((p) => p.k === "c" && /^(Kutu|Kart) · Dolgu/.test(p.n)).map((p) => ({ p, a: "c", v }));
       if (cat === "loc" && k === "acc") return props.filter((p) => p.k === "c" && /^(Nokta|Bayrak|Şerit|Radar \d+|Baş|Dalga) · (Dolgu|Kontur) Rengi/.test(p.n)).map((p) => ({ p, a: "c", v }));
-      if (k === "font" && cat !== "text") return xs.map((p) => ({ p, a: "font", v: psOf(v) }));
+      if (k === "font" && cat !== "text") return xs.concat(props.filter((p) => p.r === "nf")).map((p) => ({ p, a: "font", v: psOf(v) }));
       const tab = NAMES[cat] || NAMES.fx, names = tab[k];
       if (!names) return [];
       return byName(names).map((p) => ({ p, a: act(p), v }));

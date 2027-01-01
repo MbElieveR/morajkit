@@ -1151,10 +1151,9 @@
       res = await window.FluxBand.aeClip(id, payload(cat, id), (u) => status(t.pcProg(Math.round(u * 100)), "busy"));
     } else if (!isPR && cat === "el") {
       res = await window.FluxEl.run(id, payload(cat, id), (u) => status(t.pcProg(Math.round(u * 100)), "busy")); // 6.13: panelde çizilen şeffaf klip
-    } else if (!isPR && cat === "fx" && window.FluxFxClip && await fxNoMod()) {
-      // v5.2: fx.jsx AE'ye yüklenemediyse Elementler yine eklenir: panelde çizilen şeffaf video klip (js/prv-fx.js)
-      res = await window.FluxFxClip.run(id, window.FluxAeCx ? window.FluxAeCx.view(payload(cat, id)) : payload(cat, id), (u) => status(t.pcProg(Math.round(u * 100)), "busy"));
-      if (/^OK\|/.test(res)) { const q = res.split("|"); q[2] = (q[2] ? q[2] + "," : "") + "FX_CLIP"; res = q.join("|"); }
+    } else if (!isPR && cat === "fx" && window.FluxFxClip) {
+      // 6.15: Elementler After Effects'te de şeffaf video klip (şekil + ifade katmanları yavaştı)
+      const P0 = payload(cat, id); res = await window.FluxFxClip.run(id, window.FluxAeCx ? window.FluxAeCx.view(P0) : P0, (u) => status(t.pcProg(Math.round(u * 100)), "busy"));
     } else {
       const P0 = payload(cat, id), ax = !isPR && P0 && P0.cx ? window.FluxAeCx : null; // v6: eklemeden önce özelleştir (js/aecx.js)
       res = String(await evalScript(`Moraj.run(${JSON.stringify(Object.assign(ax ? ax.merge(Object.assign({}, P0)) : P0, extra || {}))})`) || "");
@@ -1178,12 +1177,6 @@
       if (typeof m === "function") m = m(parts[2]);
       status((mgtNote ? mgtNote + "  ·  " : "") + (parts[1] === "EX" || parts[1] === "FX_PARAM" ? `${m} ${parts.slice(2).join("|")}` : m), "err");
     }
-  }
-
-  // v5.2: fx.jsx kayıtlı mı (yüklenemediyse Elementler video klip yoluna düşer)
-  async function fxNoMod() {
-    if (!cep || !window.PRCLIP || !window.PRCLIP.supports("fx", "fx_fire", {})) return false;
-    return String(await evalScript("(typeof Moraj === 'object' && Moraj && Moraj.has) ? Moraj.has('fx') : '0'") || "") !== "1";
   }
 
   // ---------------- v4.9 Premiere hazır klip (js/prclip.js + js/prv-*.js) ----------------
