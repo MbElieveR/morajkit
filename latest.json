@@ -1,8 +1,8 @@
 {
-  "version": "6.14.0",
-  "ref": "efa9536afd5a436e098d63ca777d7277b58a2b4e",
+  "version": "6.15.0",
+  "ref": "e9ec1695dd0528624f8c9b3f3f03cd3cc3bf7ef8",
   "notes": {
-    "tr": "11 ses yenilendi: deklanşör, klavye, daktilo, whoosh, swipe ve pop sprey. Hepsi ticari işte serbest.",
-    "en": "11 sounds renewed: shutter, keyboard, typewriter, whoosh, swipe and pop spray. All free for commercial work."
+    "tr": "Dönen Halkalar düzeldi. Elementler After Effects'e artık hafif video olarak gelir. Sayaçlar'da Premiere şablonu için test butonu var.",
+    "en": "Spinning Rings fixed. Elements now come into After Effects as light video. Counters has a test button for Premiere templates."
   }
 }
