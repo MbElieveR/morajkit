@@ -26,7 +26,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
       blade: "Yeni: Dinamik başlıklar", cine: "Sinematik başlıklar", char: "Harf harf", block: "Bütün yazı", wipe: "Wipe geçişleri", tmove: "Whip, zoom ve spin geçişleri", dyn: "Dinamik motion blur geçişleri",
       move: "Kamera hareketi", spin: "360° dönüş · hızlı başlar, yavaşlar", edge: "Giriş / Çıkış zoom",
       point: "Konum işaretleri", text3d: "3D yazı ve kutular", line: "Alanlar ve sınırlar", road: "Çizgi animasyonları (yol, rota)", blur: "Dinamik motion blur",
-      b_soft: "Yumuşak ve ışıklı", b_toon: "Çizgi film ve grafik", b_digi: "Dijital ve retro", l_retro: "Retro ve dijital", l_art: "Sanatsal", s_camera: "Kamera ve klik", s_type: "Daktilo ve klavye", s_cartoon: "Çizgi film", s_flow: "Akışkan ve parıltı", s_trans: "Geçiş ve vurgu"
+      b_soft: "Yumuşak ve ışıklı", b_toon: "Çizgi film ve grafik", b_digi: "Dijital ve retro", l_retro: "Retro ve dijital", l_art: "Sanatsal", s_camera: "Kamera ve klik", s_type: "Daktilo ve klavye", s_hit: "Çat çat ve klik serisi", s_load: "Yükleme ve sayaç", s_fuse: "Füzyon ve değişme", s_cine: "Sinematik vuruş", s_note: "Pop ve bildirim", s_cartoon: "Çizgi film", s_flow: "Akışkan ve parıltı", s_trans: "Geçiş ve vurgu"
     },
     hint: {
       text: "Bir <b>Text katmanı</b> seç, <b>oynatma imlecini</b> başlangıca koy ve efekte tıkla. Yazı seçili değilse (ya da video seçiliyse) FLUX imleçte <b>Şablon yazısı</b> ile yeni bir yazı katmanı açar; kartı panelden dışarı <b>sürüklemek</b> de yeni yazı açar. <b>Kutulu</b> seçilirse yazının arkasına, yazıyla birlikte hareket eden ve boyuna göre esneyen bir kutu eklenir.",
@@ -158,7 +158,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
       blade: "New: Dynamic titles", cine: "Cinematic titles", char: "Per character", block: "Whole text", wipe: "Wipe transitions", tmove: "Whip, zoom and spin transitions", dyn: "Dynamic motion blur transitions",
       move: "Camera moves", spin: "360° spin · fast start, slow finish", edge: "In / out zoom",
       text3d: "3D text and boxes", blur: "Dynamic motion blur",
-      s_camera: "Camera and clicks", s_type: "Typewriter and keyboard", s_cartoon: "Cartoon", s_flow: "Flowing and sparkle", s_trans: "Transitions and hits",
+      s_camera: "Camera and clicks", s_type: "Typewriter and keyboard", s_hit: "Snaps and click runs", s_load: "Loading and counting", s_fuse: "Fusion and change", s_cine: "Cinematic hits", s_note: "Pops and alerts", s_cartoon: "Cartoon", s_flow: "Flowing and sparkle", s_trans: "Transitions and hits",
       point: "Location markers", line: "Areas and borders", road: "Line animations (roads, routes)"
     },
     hint: {

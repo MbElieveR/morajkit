@@ -1,0 +1,5 @@
+sx_*.wav sesleri CC0 1.0 (kamu malı) kaynaklardan FLUX için düzenlendi ve katmanlandı.
+Kaynaklar:
+- https://github.com/editin-labs/free-sound-effects-for-video (CC0, Freesound kayıtları)
+- https://github.com/wyzowl/sfx-kit (CC0)
+Lisans: https://creativecommons.org/publicdomain/zero/1.0/

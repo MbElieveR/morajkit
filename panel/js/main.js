@@ -595,7 +595,7 @@
     cardN = 0; put("[data-list=look]", ["retro", "art"].map((s) => section(t.secs["l_" + s], by(K.look, s).map((p) => card("look", p)).join(""))).join(""));
     $$("[data-pals]").forEach((el) => { el.innerHTML = K.palettes.map((q) => `<button data-pal="${q.id}" title="${S.lang === "tr" ? q.tr : q.en}">${q.c.map((c) => `<i style="background:${c}"></i>`).join("")}</button>`).join(""); });
     applyVars();
-    cardN = 0; put("[data-list=sfx]", ["camera", "type", "cartoon", "flow", "trans"].map((s) => section(t.secs["s_" + s], by(SFX, s).map((p) => card("sfx", p)).join(""))).join(""));
+    cardN = 0; put("[data-list=sfx]", ["hit", "load", "fuse", "trans", "cine", "note", "camera", "type", "cartoon", "flow"].map((s) => section(t.secs["s_" + s], by(SFX, s).map((p) => card("sfx", p)).join(""))).join(""));
     cardN = 0; put("[data-list=counter]", ["num", "measure", "time"].map((s) => section(t.secs["ct_" + s], by(K.counter, s).map((p) => card("counter", p)).join(""))).join(""));
     cardN = 0; put("[data-list=fx]", ["energy", "fire", "air"].map((s) => section(t.secs["fx_" + s], by(K.fx, s).map((p) => card("fx", p)).join(""))).join(""));
     cardN = 0; put("[data-list=el]", ["fire", "energy", "smoke", "fun"].map((s) => section(t.secs["el_" + s], by(K.el || [], s).map((p) => card("el", p)).join(""))).join(""));
