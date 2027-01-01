@@ -6,6 +6,8 @@
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const TX = { tr: { t: "Yenilikler", sub: (v) => "FLUX " + v + " ile gelenler. Birine tıkla, sağda gör.", go: "Dene", ok: "Tamam", v: "Sürüm ", set: "Yenilikler", open: "Yenilikleri göster" }, en: { t: "What's new", sub: (v) => "New in FLUX " + v + ". Click one to see it on the right.", go: "Try it", ok: "Done", v: "Version ", set: "What's new", open: "Show what's new" } };
   const NEWS = [
+    { v: "6.14.0", items: [
+      { id: "real", tab: "sfx", draw: "sfx", tr: ["11 ses yenilendi", "Deklanşör, klavye, daktilo, whoosh, swipe ve pop sprey yeni kayıtlarla yapıldı. Hepsi ticari işte serbest."], en: ["11 sounds renewed", "Shutter, keyboard, typewriter, whoosh, swipe and pop spray are made from new recordings. All free for commercial work."] }] },
     { v: "6.13.0", items: [
       { id: "el", tab: "el", draw: "toon", tr: ["Çizgi Efektler baştan çizildi", "Ateş, yıldırım, duman, toz, su ve yıldızlar. 15 efektin rengi, konturu, boyutu ve hızı eklemeden önce değişir."], en: ["Cartoon FX, redrawn", "Fire, lightning, smoke, dust, water and stars. Change color, outline, size and speed of all 15 before adding."] }] },
     { v: "6.12.0", items: [

@@ -30,6 +30,7 @@
   // v6: yeni arayüz bir kez koyu tema ve ana dizinle açılır; tema üst çubuktan değişir
   if (!S.flux60) { S.theme = "dark"; S.tab = "start"; S.flux60 = 1; }
   if (!Array.isArray(S.favs)) S.favs = [];
+  { const R = {'lic_shutter_1': 'sx_foto_1', 'lic_shutter_2': 'sx_foto_2', 'lic_pop_spray': 'sx_pop_sprey', 'lic_deep_whoosh': 'sx_whoosh_derin', 'lic_whoosh_rise': 'sx_whoosh_yukselen', 'lic_swipe_1': 'sx_swipe_sol', 'lic_swipe_2': 'sx_swipe_sag', 'lic_swipe_3': 'sx_swipe_cift', 'lic_keyboard': 'sx_klavye', 'lic_typewriter_1': 'sx_daktilo_1', 'lic_typewriter_2': 'sx_daktilo_2'}; S.favs = S.favs.map((f) => (/^sfx:lic_/.test(f) ? 'sfx:' + (R[f.slice(4)] || f.slice(4)) : f)); } // 6.14: yenilenen seslerin favorileri taşınır
   if (!Array.isArray(S.seen)) S.seen = [];
   // v4.0 FLUX: eski Moraj varsayılan renklerini yeni kimliğe taşı (kullanıcının kendi seçtikleri kalır)
   if (!S.flux40) {

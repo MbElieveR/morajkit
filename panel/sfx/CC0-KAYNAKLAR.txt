@@ -3,3 +3,16 @@ Kaynaklar:
 - https://github.com/editin-labs/free-sound-effects-for-video (CC0, Freesound kayıtları)
 - https://github.com/wyzowl/sfx-kit (CC0)
 Lisans: https://creativecommons.org/publicdomain/zero/1.0/
+
+6.14 sesleri, dosya dosya (kayıtlar Freesound, CC0; kalan katmanlar FLUX için üretildi):
+- sx_foto_1.wav: https://freesound.org/s/170229/
+- sx_foto_2.wav: https://freesound.org/s/231286/, https://freesound.org/s/249193/
+- sx_pop_sprey.wav: https://freesound.org/s/217761/, https://freesound.org/s/161628/
+- sx_whoosh_derin.wav: https://freesound.org/s/169867/, https://freesound.org/s/234538/
+- sx_whoosh_yukselen.wav: https://freesound.org/s/171255/, https://freesound.org/s/181889/, https://freesound.org/s/169867/
+- sx_swipe_sol.wav: https://freesound.org/s/72190/, https://freesound.org/s/877976/
+- sx_swipe_sag.wav: https://freesound.org/s/60007/, https://freesound.org/s/184325/, https://freesound.org/s/877976/
+- sx_swipe_cift.wav: https://freesound.org/s/72190/, https://freesound.org/s/60007/
+- sx_klavye.wav: https://freesound.org/s/181264/
+- sx_daktilo_1.wav: https://freesound.org/s/138049/
+- sx_daktilo_2.wav: https://freesound.org/s/138049/
