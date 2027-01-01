@@ -4,7 +4,6 @@
  * window.PRV_PARAMS.overlay(id, P) -> alanlar — After Effects kaplama kontrolleriyle (jsx/overlay.jsx DEF) aynı adlar:
  *   Opaklık, Yoğunluk, Hız (ışıklarda akış %, diğerlerinde kare/sn), Ölçek, Renk 1/2/3, öğeye özel (Vuruş, Sallanma ...),
  *   çerçevelerde öğeye özel liste (Miktar, Boyut, Yumuşaklık ... / Oran, Giriş Süresi ...), Karışım modu, Süre.
- * window.PRV_PARAMS.el(id, P) -> lisanslı video elementleri (el/lic_*.mov): Opaklık, Karışım, Hız, Renk tonu (host uygular).
  * Opaklık klibe işlenir (önizleme = MOV); Karışım modunu host Premiere'in Opaklık > Karışım Modu'na yazar.
  * Döngü: ışık kaplamaları Hız %100'de 8 sn (s = t * Hız / 100), kare hızlı dokular 4 sn; Sinema Şeridi ve Vizör REC
  * döngüsüzdür (giriş / çıkış, zaman kodu): klip istenen süre kadar çizilir. Vinyet durağandır: tek PNG (still).
@@ -381,18 +380,4 @@
   };
   root.PRFX3_OVL = { DEF, BM, NATIVE };
   if (root.PRFX3) root.PRFX3.NATIVE.overlay = (id, P) => !!NATIVE[id] && !(P && P.cx && P.cx.how === "mov");
-
-  // ---------------- Lisanslı video elementleri (el/lic_*.mov): Premiere tarafında uygulanan ayarlar ----------------
-  (root.PRV_PARAMS = root.PRV_PARAMS || {}).el = function (id, P) {
-    P = P || {}; const G = "Premiere";
-    return [
-      { k: "op", g: G, ge: G, t: "num", tr: "Opaklık", en: "Opacity", def: 100, min: 0, max: 100, step: 1, unit: "%" },
-      { k: "blend", g: G, ge: G, t: "select", tr: "Karışım modu", en: "Blend mode", def: "normal", opts: blendOpts(P.lang).filter((o) => o[0] !== "auto") },
-      { k: "spd", g: G, ge: G, t: "num", tr: "Hız", en: "Speed", def: 100, min: 25, max: 400, step: 5, unit: "%" },
-      { k: "tint", g: "Renk", ge: "Color", t: "num", tr: "Renk tonu miktarı", en: "Tint amount", def: 0, min: 0, max: 100, step: 1, unit: "%" },
-      { k: "tintCol", g: "Renk", ge: "Color", t: "color", tr: "Renk tonu", en: "Tint color", def: "#FFFFFF" }
-    ];
-  };
-  root.PRV_PARAMS.el.actions = function () { return ["insert"]; };
-  root.PRV_PARAMS.el.video = true; // önizleme: kartın kendi videosu (CSS: opacity, mix-blend-mode, playbackRate)
 })(typeof window !== "undefined" ? window : globalThis);

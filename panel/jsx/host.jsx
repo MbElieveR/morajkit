@@ -4433,7 +4433,11 @@ var Moraj = (function () {
         if (!f.exists) { throw new Fail("EL_MISSING", P.file); }
         var it = AE.findItem(f);
         if (!it) {
-            it = app.project.importFile(new ImportOptions(f));
+            var io = new ImportOptions(f);
+            if (P.seqImg) { try { io.sequence = true; } catch (eS) { } }
+            it = app.project.importFile(io);
+            if (P.seqImg) { try { it.mainSource.conformFrameRate = Number(P.fps) || 30; } catch (eR) { } }
+            try { it.mainSource.alphaMode = AlphaMode.STRAIGHT; } catch (eA) { }
             try { var F = AE.elFolder(); if (F) { it.parentFolder = F; } } catch (e1) { }
         }
         var t = comp.time, B = null;
@@ -4443,21 +4447,17 @@ var Moraj = (function () {
         L.name = AE.layerName(comp, "FLUX Element · " + (P.name || it.name));
         try { L.label = 9; } catch (eL) { }
         var iw = it.width || comp.width, ih = it.height || comp.height, s;
-        var mul = { s: 0.6, m: 1, l: 1.45 }[P.size] || 1;
-        if (P.full) {
-            s = Math.max(comp.width / 1912, comp.height / 1072) * 100;
-        } else {
-            s = (comp.height / 1080) * 100 * mul;
-            if (B && B.w > 1) { s = Math.max(s * 0.5, Math.min(s * 1.6, (B.w * 1.25 / iw) * 100)); }
-        }
+        // 6.13: klip komp boyutunda çizilir (boyut, yön, renk panelde); seçili katman varsa ona göre ortalanır ve ölçeklenir
+        s = Math.max(comp.width / iw, comp.height / ih) * 100;
+        if (!P.full && B && B.w > 1) { s = Math.max(s * 0.5, Math.min(s * 1.6, (B.w * 1.25 / (ih * 0.9)) * 100)); }
         var tf = L.property("ADBE Transform Group");
-        tf.property("ADBE Scale").setValue([P.flip ? -s : s, s]);
+        tf.property("ADBE Scale").setValue([s, s]);
         tf.property("ADBE Position").setValue(P.full || !B ? [comp.width / 2, comp.height / 2] : [B.cx, B.cy]);
-        if (P.loop && !P.full) {
+        if (P.loop) {
             try {
-                L.timeRemapEnabled = true;
-                L.property("ADBE Time Remapping").expression = 'loopOut("cycle")';
-                L.outPoint = Math.max(L.outPoint, Math.min(comp.duration, t + Math.max(4, it.duration * 3)));
+                var ld = Math.max(0.05, Number(P.dur) || it.duration), lo = Math.min(comp.duration, t + Math.max(4, ld * 3));
+                it.mainSource.loop = Math.min(9999, Math.max(1, Math.ceil((comp.duration - t) / ld)));
+                L.outPoint = lo;
             } catch (eT) { warns.push("EL_LOOP"); }
         }
         try { L.moveToBeginning(); } catch (eM) { }
@@ -6168,34 +6168,6 @@ var Moraj = (function () {
         if (!ok) { throw new Fail("SFX_IMPORT"); }
         return 1;
     };
-    PR.el = function (seq, P, warns) {
-        var f = new File(P.file);
-        if (!f.exists) { throw new Fail("EL_MISSING", P.file); }
-        var path = String(f.fsName).replace(/\\/g, "/"), pi = PR.findPI(app.project.rootItem, path);
-        if (!pi) {
-            var bin = PR.bin("FLUX Elementler");
-            app.project.importFiles([f.fsName], true, bin, false);
-            pi = PR.findPI(app.project.rootItem, path);
-        }
-        if (!pi) { throw new Fail("EL_IMPORT"); }
-        var t = PR.ph(seq), d = P.dur || 1, tr = null, i, k, n = seq.videoTracks.numTracks;
-        if (t < 0) { t = 0; }
-        for (i = (n > 1 ? 1 : 0); i < n && !tr; i++) {
-            var V = seq.videoTracks[i], free = true;
-            try { if (V.isLocked && V.isLocked()) { continue; } } catch (eL) { }
-            for (k = 0; k < V.clips.numItems; k++) {
-                var c = V.clips[k];
-                if (c.start.seconds < t + d && c.end.seconds > t) { free = false; break; }
-            }
-            if (free) { tr = V; }
-        }
-        if (!tr) { tr = seq.videoTracks[n - 1]; warns.push("EL_OVERWRITE"); }
-        var ok = false;
-        try { tr.overwriteClip(pi, t); ok = true; } catch (e1) { }
-        if (!ok) { try { var tm = new Time(); tm.seconds = t; tr.overwriteClip(pi, tm.ticks); ok = true; } catch (e2) { } }
-        if (!ok) { throw new Fail("EL_IMPORT"); }
-        return 1;
-    };
     // ---- v4.8: Premiere "Konum" — 3D Konum öğelerinin sade 2D sürümü ----
     // Panel öğeyi sekans boyutunda şeffaf PNG olarak çizer; öğenin işaret ettiği nokta (pin ucu,
     // çizgi dibi) karenin tam ortasındadır. Böylece Motion > Konum = işaret edilen yer, Motion > Ölçek
@@ -6489,7 +6461,6 @@ var Moraj = (function () {
     //    Aksi hâlde oynatma imlecine, P.fill saniye boyunca. Sonra Karışım modu (P.cx.blend, "auto" -> P.bm).
     //  - overlay + P.how "fx" (ya da klipsiz): Premiere'in kendi efektleriyle seçili klibe (PR.FX3N).
     //  - look: seçili klip(ler)e Premiere efektleri (PR.FX3L).
-    //  - el + P.cx: lisanslı video elementi eklendikten sonra Opaklık / Karışım / Hız / Renk tonu.
     // GERÇEK PREMIERE'DE DOĞRULANACAK: efekt adları / parametre dizinleri (PR.FX3, PR.FX3P), Karışım modu sayıları
     // (PR.FX3_BM, menü sırası varsayıldı), QE setSpeed imzası, ProjectItem.isAdjustmentLayer varlığı.
     // ==================================================================
@@ -6811,16 +6782,6 @@ var Moraj = (function () {
     };
     PR.fx3 = function (seq, P, warns) {
         var fps = PR.fps(seq), cx = P.cx || {}, i, j, n = 0;
-        // Lisanslı video element: önce mevcut yol, sonra yeni klibe ayarlar
-        if (P.cat === "el") {
-            n = PR.el(seq, P, warns);
-            var fp = String(new File(P.file).fsName).replace(/\\/g, "/"), t = Math.max(0, PR.ph(seq));
-            for (i = 0; i < seq.videoTracks.numTracks; i++) {
-                var it0 = PR.fx3At(seq.videoTracks[i], t, fp, fps);
-                if (it0) { PR.fx3Tune(seq, it0, P, warns, true); }
-            }
-            return n;
-        }
         if (P.cat === "look") {
             var key = String(P.id).replace(/^look_/, "");
             if (!PR.FX3L[key]) { throw new Fail("PR_NA", P.id); }
@@ -6967,12 +6928,12 @@ var Moraj = (function () {
         // v4.8: "Konum" — panelin çizdiği PNG ile (P.png); PNG yoksa (alan / yol vb.) eskisi gibi yalnız AE
         if (P.cat === "loc" && P.png) { var wL = []; return { n: PR.loc(seq, P, wL), warns: wL }; }
         // v5.5 prfx3: arka plan / kaplama (hazır klip ya da Premiere efekti) / stil / lisanslı element ayarları
-        if (P.cat === "bg" || P.cat === "overlay" || P.cat === "look" || (P.cat === "el" && P.cx)) { var wX = []; return { n: PR.fx3(seq, P, wX), warns: wX }; }
+        if (P.cat === "bg" || P.cat === "overlay" || P.cat === "look") { var wX = []; return { n: PR.fx3(seq, P, wX), warns: wX }; }
         // v4.9: panelin ürettiği hazır klip (P.clip): yazı / şekil / sayaç / konum
-        if (P.clip && (P.cat === "text" || P.cat === "shape" || P.cat === "counter" || P.cat === "loc" || P.cat === "band" || P.cat === "fx")) { var wC = []; return { n: PR.clip(seq, P, wC), warns: wC }; }
+        if (P.clip && (P.cat === "text" || P.cat === "shape" || P.cat === "counter" || P.cat === "loc" || P.cat === "band" || P.cat === "fx" || P.cat === "el")) { var wC = []; return { n: PR.clip(seq, P, wC), warns: wC }; }
         if (P.cat === "counter" || P.cat === "fx" || P.cat === "overlay" || P.cat === "loc" || P.cat === "track" || P.cat === "bg" || P.cat === "look" || P.cat === "shape" || P.cat === "device" || P.cat === "carousel") { throw new Fail("AE_ONLY"); }
         if (P.cat === "sfx") { var w0 = []; return { n: PR.sfx(seq, P, w0), warns: w0 }; }
-        if (P.cat === "el") { var w1 = []; return { n: PR.el(seq, P, w1), warns: w1 }; }
+        if (P.cat === "el") { throw new Fail("CLIP_MISSING", ""); }
         var sel = [], clips = [], i;
         try { sel = seq.getSelection() || []; } catch (eSel) { sel = []; }
         for (i = 0; i < sel.length; i++) {
@@ -7493,7 +7454,7 @@ var Moraj = (function () {
     AE.MOD = {};
     AE.MOD.el = function (comp, P, warns, list) { return AE.el(comp, P, warns, list); };
     // prmgt: modüllerin host'a bağlandığı noktalar (mogrt.jsx: HOOK.mgt, HOOK.prCust)
-    var HOOK = {}, VERSION = "6.12.0";
+    var HOOK = {}, VERSION = "6.13.0";
     function ext(name, make) {
         AE.MOD[name] = make(AE, { Fail: Fail, inArr: inArr, clamp: clamp, lerp: lerp, isArr: isArr, cubic: cubic, PR: PR, app: APP, jstr: jstr, uniq: uniq, hook: HOOK, version: VERSION });
         return true;

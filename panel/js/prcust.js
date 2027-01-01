@@ -92,7 +92,7 @@
     d = document.createElement("aside");
     d.className = "drawer pcx"; d.id = "pcx"; d.hidden = true; d.setAttribute("aria-labelledby", "pcxTitle");
     d.innerHTML = `<div class="dh"><div><em class="eye" id="pcxEye"></em><h2 id="pcxTitle"></h2></div><button class="icon" id="pcxClose" type="button">${ICON.x}</button></div>
-      <div class="pcx-stage"><div class="pcx-pv" id="pcxPv"><canvas id="pcxCv" width="640" height="360"></canvas><img class="pcx-vid" id="pcxVid" alt="" hidden><span class="pcx-dim" id="pcxDim"></span></div>
+      <div class="pcx-stage"><div class="pcx-pv" id="pcxPv"><canvas id="pcxCv" width="640" height="360"></canvas><span class="pcx-dim" id="pcxDim"></span></div>
         <div class="pcx-tl"><button class="pcx-play" id="pcxPlay" type="button"></button><input class="pcx-scrub" id="pcxScrub" type="range" min="0" max="1000" value="0" step="1"><span class="pcx-time" id="pcxTime"></span><button class="pcx-bgb" id="pcxBg" type="button">${ICON.bg}</button></div></div>
       <div class="pcx-sel" id="pcxSel" hidden></div>
       <div class="dbody pcx-body" id="pcxBody"></div>
@@ -261,7 +261,6 @@
     if (st.inl && !st.open) { inlMark(); if (window.FluxUI) window.FluxUI.on("cx"); return; }
     if (!st.open || !PC()) return;
     st.P = P1();
-    vidSetup();
     st.def = PC().defOf(st.cat, st.id, st.P) || (spec(st.cat) && spec(st.cat).video ? { dur: Number((itemOf(st.cat, st.id) || {}).dur) || 3, draw() { } } : null);
     st.dur = Math.max(0.2, clipDur() || (st.def ? Number(st.def.dur) : 3) || 3);
     if (!st.play) paint();
@@ -277,34 +276,13 @@
     if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
     $("#pcxDim").textContent = W + "×" + Hh + (st.seq.fps ? " · " + (+st.seq.fps).toFixed(st.seq.fps % 1 ? 2 : 0) + " fps" : "");
   }
-  // video önizlemeli tür (el): örnek sahne + kartın kendi animasyonlu önizlemesi; Opaklık / Karışım / Hız CSS ile
-  function vidPaint(cv, t) {
-    const g = cv.getContext("2d"), U3 = FX3() && FX3().U;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
-    if (U3 && U3.scene) U3.scene(g, cv.width, cv.height, t || 0);
-  }
-  function vidSetup() {
-    const im = $("#pcxVid"), S = spec(st.cat), on = !!(S && S.video); if (!im) return;
-    im.hidden = !on; if (!on) { im.removeAttribute("src"); return; }
-    const it = itemOf(st.cat, st.id), file = it && it.file ? String(it.file).replace(/\.mov$/, "") : "";
-    const src = file ? "el/pv/" + file + ".webp" : "";
-    if (src && im.getAttribute("src") !== src) im.setAttribute("src", src);
-    const v = (k, d) => (Object.prototype.hasOwnProperty.call(st.val, k) ? st.val[k] : d);
-    im.style.opacity = String(Math.max(0, Math.min(100, Number(v("op", 100)))) / 100);
-    const bm = String(v("blend", "normal")).toLowerCase().replace(/[^a-z]/g, "");
-    im.style.mixBlendMode = { softlight: "soft-light", hardlight: "hard-light", add: "plus-lighter", lineardodge: "plus-lighter", colordodge: "color-dodge", colorburn: "color-burn" }[bm] || (["normal", "screen", "overlay", "multiply", "lighten", "darken", "difference"].indexOf(bm) >= 0 ? bm : "normal");
-    const tn = Number(v("tint", 0)) || 0;
-    im.style.filter = tn > 0 ? `sepia(${tn / 100}) saturate(${1 + tn / 50}) hue-rotate(0deg)` : "";
-    im.classList.toggle("full", !!(it && it.full));
-  }
   let lastT = 0;
   function paint(t) {
     const cv = $("#pcxCv"); if (!cv || !st.def) { if (cv) cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); return; }
     if (t === undefined) t = lastT;
     lastT = t;
     const S = spec(st.cat);
-    if (S && S.video) vidPaint(cv, t);
-    else if (OVER.indexOf(st.cat) >= 0 && FX3() && FX3().previewOver) FX3().previewOver(cv, st.cat, st.id, st.P, t);
+    if (OVER.indexOf(st.cat) >= 0 && FX3() && FX3().previewOver) FX3().previewOver(cv, st.cat, st.id, st.P, t);
     else PC().frame(cv, st.def, st.P, t, { dur: st.dur, fps: st.seq.fps || 30 });
     const sc = $("#pcxScrub"); if (sc && st.scrub < 0) sc.value = String(Math.round(t / st.dur * 1000));
     const tm = $("#pcxTime"); if (tm) tm.textContent = t.toFixed(1) + " / " + st.dur.toFixed(1) + " " + (en() ? "s" : "sn");

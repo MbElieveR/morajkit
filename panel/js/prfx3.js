@@ -149,7 +149,6 @@
     const run = async (A) => String(await H.evalScript(`Moraj.run(${JSON.stringify(A)})`) || "ERR|EX|");
     const base = { cat, id, cx: P.cx, bm: presetBm(cat, id), lang: P.lang };
     if (cat === "look") return run(Object.assign({}, P, base, { target: "adj", power: P.power || 2 }));
-    if (cat === "el") return run(Object.assign({}, P, base));
     const I = await info(H); if (I.err) return I.err;
     const nat = !!(NATIVE[cat] && NATIVE[cat](id, P));
     if (action === "applyAdj") {

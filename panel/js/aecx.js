@@ -28,7 +28,7 @@
       return [col("c1", "Ana renk", "Main color", P.color || D[0]), col("c2", "İkinci renk", "Second color", P.color2 || D[1]), col("c3", "Gölge rengi", "Shadow color", D[2]),
         num("size", "Boyut", "Size", Math.round((+P.size || 1) * 100), 20, 400, 5, "%"), num("lum", "Parlaklık", "Brightness", 100, 0, 300, 5, "%"), SP, OP];
     }
-    if (cat === "el") return [SP, OP];
+    if (cat === "el") return PRM().el ? PRM().el(id, P) : null; // panelde çizilir (js/prv-el.js)
     if (cat === "loc") {
       const s = LOCSUB(id), out = [];
       if (s !== "line") {
@@ -92,7 +92,7 @@
   const low = (s) => String(s || "").toLocaleLowerCase("tr").replace(/\s+/g, " ").trim();
   // -> [{ k, find(f, g), v }]; find: read2 alanı eşleşiyor mu
   function want(P) {
-    if (!P || !P.cx || P.cat === "carousel" || (P.typo && P.typo.tbg)) return []; const c = P.cx, cat = P.cat, out = [];
+    if (!P || !P.cx || P.cat === "carousel" || P.cat === "el" || (P.typo && P.typo.tbg)) return []; const c = P.cx, cat = P.cat, out = [];
     const E = (k, nm, v) => { if (has(P, k)) out.push({ k, v: v === undefined ? c[k] : v, find: (f) => /^E:/.test(f.id) && low(f.r) === low(nm) }); };
     const T = (k, a, n, v, all) => { if (has(P, k)) out.push({ k, all, v: v === undefined ? c[k] : v, find: (f, g) => new RegExp("^T:\\d+:" + a + (n ? ":" + n : "(:\\d+)?") + "$").test(f.id) && g.ty === "text" }); };
     const V = (k, layer, a, v) => { if (has(P, k)) out.push({ k, v: v === undefined ? c[k] : v, find: (f, g) => /^V:/.test(f.id) && f.id.slice(-2) === ":" + a && low(g.n).indexOf(layer) >= 0 }); };
@@ -110,7 +110,6 @@
       E("op", "Opaklık");
     } else if (cat === "fx") E("lum", "Parlaklık");
     if (has(P, "op") && !out.some((x) => x.k === "op")) out.push({ k: "op", v: c.op, one: true, outer: true, find: (f) => /^L:\d+:opk?$/.test(f.id) });
-    if (cat === "el" && has(P, "spd")) out.push({ k: "spd", v: c.spd, one: true, outer: true, find: (f) => /^L:\d+:sp$/.test(f.id) });
     return out;
   }
   function plan(P, D) {

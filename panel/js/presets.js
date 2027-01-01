@@ -324,21 +324,21 @@ window.MORAJ = {
   // Panel seçenekleri -> P.amt (Yoğunluk başlangıcı), P.blend, P.fps
   overlayAmt: { low: 35, mid: 60, high: 85 },
   el: [
-    { sec: "fire", id: "el_fireball", tr: "Ateş Topu", en: "Fireball", file: "lic_fireball.mov", dur: 0.87, isNew: true },
-    { sec: "fire", id: "el_fireframe", tr: "Alev Çerçeve", en: "Fire Frame", file: "lic_fireframe.mov", dur: 1.17, full: true, isNew: true },
-    { sec: "energy", id: "el_strike", tr: "Yıldırım Çakması", en: "Lightning Strike", file: "lic_strike.mov", dur: 0.40, full: true, isNew: true },
-    { sec: "energy", id: "el_ring", tr: "Elektrik Halkası", en: "Electric Ring", file: "lic_ring.mov", dur: 0.90, isNew: true },
-    { sec: "energy", id: "el_slash", tr: "Kılıç İzi", en: "Slash Arc", file: "lic_slash.mov", dur: 0.83, isNew: true },
-    { sec: "energy", id: "el_streak", tr: "Hız Çizgisi", en: "Speed Streak", file: "lic_streak.mov", dur: 0.57, isNew: true },
-    { sec: "energy", id: "el_twinkle", tr: "Parıltı", en: "Twinkle", file: "lic_twinkle.mov", dur: 0.57, isNew: true },
-    { sec: "energy", id: "el_burst", tr: "Işık Patlaması", en: "Light Burst", file: "lic_burst.mov", dur: 0.43, isNew: true },
-    { sec: "smoke", id: "el_smoke", tr: "Duman Patlaması", en: "Smoke Burst", file: "lic_smoke.mov", dur: 0.77, isNew: true },
-    { sec: "smoke", id: "el_cloud", tr: "Toz Bulutu", en: "Dust Cloud", file: "lic_cloud.mov", dur: 0.73, isNew: true },
-    { sec: "smoke", id: "el_puff", tr: "Buhar Püfü", en: "Steam Puff", file: "lic_puff.mov", dur: 1.47, isNew: true },
-    { sec: "smoke", id: "el_puff2", tr: "Kısa Buhar", en: "Short Puff", file: "lic_puff2.mov", dur: 1.00, isNew: true },
-    { sec: "smoke", id: "el_puffsoft", tr: "Yumuşak Buhar", en: "Soft Steam", file: "lic_puffsoft.mov", dur: 1.00, isNew: true },
-    { sec: "fun", id: "el_splash", tr: "Su Sıçraması", en: "Water Splash", file: "lic_splash.mov", dur: 5.00, isNew: true },
-    { sec: "fun", id: "el_dizzy", tr: "Baş Dönmesi", en: "Dizzy Stars", file: "lic_dizzy.mov", dur: 3.07, isNew: true },
+    { sec: "fire", id: "el_fireball", tr: "Ateş Topu", en: "Fireball", isNew: true },
+    { sec: "fire", id: "el_fireframe", tr: "Alev Çerçeve", en: "Fire Frame", full: true, isNew: true },
+    { sec: "energy", id: "el_strike", tr: "Yıldırım Çakması", en: "Lightning Strike", full: true, isNew: true },
+    { sec: "energy", id: "el_ring", tr: "Elektrik Halkası", en: "Electric Ring", isNew: true },
+    { sec: "energy", id: "el_slash", tr: "Kılıç İzi", en: "Slash Arc", isNew: true },
+    { sec: "energy", id: "el_streak", tr: "Hız Çizgisi", en: "Speed Streak", isNew: true },
+    { sec: "energy", id: "el_twinkle", tr: "Parıltı", en: "Twinkle", isNew: true },
+    { sec: "energy", id: "el_burst", tr: "Işık Patlaması", en: "Light Burst", isNew: true },
+    { sec: "smoke", id: "el_smoke", tr: "Duman Patlaması", en: "Smoke Burst", isNew: true },
+    { sec: "smoke", id: "el_cloud", tr: "Toz Bulutu", en: "Dust Cloud", isNew: true },
+    { sec: "smoke", id: "el_puff", tr: "Buhar Püfü", en: "Steam Puff", isNew: true },
+    { sec: "smoke", id: "el_puff2", tr: "Kısa Buhar", en: "Short Puff", isNew: true },
+    { sec: "smoke", id: "el_puffsoft", tr: "Yumuşak Buhar", en: "Soft Steam", isNew: true },
+    { sec: "fun", id: "el_splash", tr: "Su Sıçraması", en: "Water Splash", isNew: true },
+    { sec: "fun", id: "el_dizzy", tr: "Baş Dönmesi", en: "Dizzy Stars", isNew: true },
   ],
   shapeWidth: { thin: 6, mid: 10, bold: 16 },
   palettes: [
@@ -641,7 +641,7 @@ window.MORAJ.carousel = [
 
 /* ==== v5.7 mgtbatch: "Tüm kütüphaneyi üret" kapsamı (js/prmgt.js buildLib, kapsam raporu) ====
  * mgtCover: raporda listelenen kategoriler. Şablon olmayanlar noMgt = sebep kodu (i18n mgt.why):
- *   el   — Çizgi Efektler lisanslı video klipleridir (el/lic_*.mov): Premiere'de hazır klip kalır.
+ *   el   — Çizgi Efektler panelde çizilir (js/prv-el.js): Premiere'de hazır klip kalır.
  *   band — Reklam bandının Premiere'de kendi aracı var (özel metin, süreye göre dikişsiz döngü); sabit süreli bir şablon
  *          "Şablon varsa şablon" ile bunun yerine geçip özel metni kaybederdi.
  * mgtBoxed: kutulu yazı türevleri de üretilir (anahtar kimliği <id>_box, P.boxed = true; Premiere'de kutulu yazı açıksa seçilir). */
@@ -649,7 +649,7 @@ window.MORAJ.carousel = [
   const K = window.MORAJ; if (!K) return;
   K.mgtCover = ["text", "shape", "counter", "loc", "fx", "band", "el"];
   K.mgtBoxed = true;
-  (K.el || []).forEach((p) => { if (p && !p.noMgt) p.noMgt = /^lic_/.test(String(p.file || "")) ? "lic" : "clip"; });
+  (K.el || []).forEach((p) => { if (p && !p.noMgt) p.noMgt = "clip"; });
   (K.band || []).forEach((p) => { if (p && !p.noMgt) p.noMgt = "bandPR"; });
 })();
 

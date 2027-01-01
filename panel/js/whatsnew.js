@@ -6,6 +6,8 @@
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const TX = { tr: { t: "Yenilikler", sub: (v) => "FLUX " + v + " ile gelenler. Birine tıkla, sağda gör.", go: "Dene", ok: "Tamam", v: "Sürüm ", set: "Yenilikler", open: "Yenilikleri göster" }, en: { t: "What's new", sub: (v) => "New in FLUX " + v + ". Click one to see it on the right.", go: "Try it", ok: "Done", v: "Version ", set: "What's new", open: "Show what's new" } };
   const NEWS = [
+    { v: "6.13.0", items: [
+      { id: "el", tab: "el", draw: "toon", tr: ["Çizgi Efektler baştan çizildi", "Ateş, yıldırım, duman, toz, su ve yıldızlar. 15 efektin rengi, konturu, boyutu ve hızı eklemeden önce değişir."], en: ["Cartoon FX, redrawn", "Fire, lightning, smoke, dust, water and stars. Change color, outline, size and speed of all 15 before adding."] }] },
     { v: "6.12.0", items: [
       { id: "en", pr: 1, tool: "subs", draw: "listen", tr: ["İngilizce konuşma", "Otomatik Altyazı ve Otomatik Vurgu artık İngilizceyi de anlar. Araçta “Konuşma dili”nden seç."], en: ["English speech", "Auto Subtitles and Auto Emphasis now understand English too. Pick it under “Spoken language” in the tool."] }] },
     { v: "6.11.0", items: [
@@ -40,6 +42,7 @@
   const rr = (g, x, y, w, h, c, a) => { g.save(); g.globalAlpha *= a == null ? 1 : a; g.fillStyle = c; g.fillRect(x, y, w, h); g.restore(); };
   const say = (tr, en) => (lang() === "en" ? en : tr);
   const DRAW = {
+    toon(g, t) { const L = ["el_fireball", "el_splash", "el_strike", "el_smoke", "el_slash", "el_cloud"], n = Math.floor(t / 1.7) % L.length, R = window.PRV_R && window.PRV_R.el, d = R && R(L[n], { cx: { size: 130, flash: false } }); if (d) d.draw(g, t % 1.7, { W: g.canvas.width, H: g.canvas.height, dur: d.dur }); },
     listen(g, t) { const p = cl(t / 3.2); for (let i = 0; i < 80; i++) { const u = i / 80, h = 10 + 58 * Math.abs(Math.sin(i * 1.7) * Math.sin(i * 0.31 + 1)); rr(g, 60 + i * 6.5, 130 - h / 2, 3.5, h, u < p ? A : "#3B4442"); } const L = say(["Stratejik", "konumu", "ile", "dönüşüme", "yön veriyor"], ["Its", "strategic", "location", "leads", "the change"]); L.forEach((s, i) => word(g, s, 104 + i * 108, 250, 21, t - 0.3 - i * 0.6, { c: i > 2 ? A : "#F2F5EC" })); },
     marks(g, t0) { const M = [["ring", say("doğru ekip", "right team")], ["lens", say("yeni nesil", "next level")], ["loop", say("fark bu", "see this")], ["corners", say("kalite", "quality")]], i = Math.floor(t0 / 1.4) % 4, t = t0 - i * 1.4, s = M[i][1]; g.font = F(800, 58); const w = tw(g, s), dx = M[i][0] === "loop" ? -60 : 0; word(g, s, W / 2 + dx, HH / 2, 58, t, { w: 800 }); deco(g, M[i][0], W / 2 + dx, HH / 2 - 2, w, 44, t - 0.15); },
     sfx(g, t) { const N = [say("çat", "snap"), say("çat", "snap"), say("çat", "snap"), say("bum", "boom")], T = [0.2, 0.42, 0.64, 1]; for (let i = 0; i < 72; i++) { const x = i / 72 * 2.2; let a = 0.03; T.forEach((h, j) => { const d = x - h; if (d >= 0) a += (j === 3 ? 1 : 0.55) * Math.exp(-d * (j === 3 ? 3.2 : 16)) * (0.55 + 0.45 * Math.abs(Math.sin(i * 2.3))); }); const q = Math.min(1, a) * 150; rr(g, 86 + i * 6.5, 150 - q / 2, 4, q, x < t * 0.9 ? A : "#3B4442"); } N.forEach((s, j) => word(g, s, [132, 220, 308, 440][j], 276, j === 3 ? 46 : 28, t - T[j] / 0.9, { w: 800, c: j === 3 ? A : "#F2F5EC" })); },

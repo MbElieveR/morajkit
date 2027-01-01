@@ -674,12 +674,8 @@
     if (S.tab === "fav") renderLists();
   }
 
-  // ---------------- Çizgi Efektler: hazır saydam klipler (webp önizleme, üstüne gelince oynar) ----------------
-  function elPV(p) {
-    const b = "el/pv/" + p.file.replace(/\.mov$/, "");
-    return `<div class="pv elp${p.full ? " full" : ""}"><img class="st" src="${b}.p.webp" alt="" loading="lazy" onerror="this.parentNode.classList.add('miss')"><img class="an" data-src="${b}.webp" alt=""><i class="elx">${MI.el || ""}</i></div>`;
-  }
-  document.addEventListener("mouseover", (e) => { const c = e.target.closest && e.target.closest('.card[data-cat="el"]'); if (!c) return; const a = $(".pv.elp .an", c); if (a && !a.getAttribute("src")) a.setAttribute("src", a.dataset.src); });
+  // ---------------- Çizgi Efektler: panelde çizilir (js/prv-el.js) ----------------
+  const elPV = (p) => window.FluxEl.pvHTML(p.id);
 
   // ---------------- Seç + Ekle: kart seçilir, alttaki çubuktan eklenir ----------------
   let PICK = null;
@@ -750,7 +746,7 @@
       <g class="hs-cur"><path d="M0,0 L0,22 L6,16 L10.5,25 L14,23.5 L9.6,14.6 L17.5,14.6 Z"/></g><circle class="hs-rip" cx="246" cy="150" r="10"/>
       ${many(8, (i) => `<path class="hs-b" style="--i:${i}" pathLength="1" d="M${(270 + 14 * Math.cos(i * Math.PI / 4)).toFixed(1)},${(46 + 14 * Math.sin(i * Math.PI / 4)).toFixed(1)} L${(270 + 30 * Math.cos(i * Math.PI / 4)).toFixed(1)},${(46 + 30 * Math.sin(i * Math.PI / 4)).toFixed(1)}"/>`)}
     </svg>`;
-    if (k === "el") return `<div class="ha ha-el">${["fireball", "ring", "puff"].map((v, i) => `<img src="el/pv/lic_${v}.webp" style="--i:${i}" alt="" onerror="this.remove()">`).join("")}</div>`;
+    if (k === "el") return `<div class="ha ha-el">${window.FluxEl.art()}</div>`;
     if (k === "fx") return `<div class="ha ha-fx">${["fire", "lightning", "explosion"].map((v) => fxPV(K.fx.find((x) => x.pv === v)).replace('class="pv efx', 'class="pv efx play')).join("")}</div>`;
     if (k === "text") return `<div class="ha ha-text"><div class="pv txt cine cine-${(K.text.find((x) => x.cine) || {}).cine} play">${textPV(K.text.find((x) => x.cine) || K.text[0])}</div></div>`;
     return `<div class="ha ha-loc">${locPV(K.loc.find((x) => x.pv === "callout") || K.loc[0]).replace('class="pv loc', 'class="pv loc play')}</div>`;
@@ -1099,7 +1095,7 @@
     if (cat === "look") return { cat, id, power: K.lookPace[S.lookPace] || 2 };
     if (cat === "el") {
       const p = (K.el || []).find((x) => x.id === id) || {};
-      return { cat, id, file: extPath() + "/el/" + p.file, dur: p.dur, full: !!p.full, name: S.lang === "tr" ? p.tr : p.en, size: S.elSize, flip: S.elFlip === "on", loop: S.elLoop === "on" };
+      return { cat, id, ae: !isPR, lang: S.lang, full: !!p.full, name: S.lang === "tr" ? p.tr : p.en, size: S.elSize, flip: S.elFlip === "on", loop: S.elLoop === "on" };
     }
     if (cat === "overlay") return { cat, id, amt: S.ovAmt, blend: S.ovBlend, fps: +S.ovFps || 12, bm: ((K.overlay || []).find((x) => x.id === id) || {}).bm }; // bm: Premiere karışım modu varsayılanı (v5.5 prfx3)
     if (cat === "carousel") { const D = window.FluxCarousel ? window.FluxCarousel.base(id, { fmt: S.crFmt, pace: S.crPace, bg: S.crBg }) : {}; return { cat, id, car: D, lang: S.lang }; }
@@ -1152,6 +1148,8 @@
     } else if (!isPR && cat === "band" && window.FluxBand && window.FluxBand.wantClip()) {
       // v5.5 Reklam bandı: After Effects'te "Video klip (.mov)" çıktısı (dikişsiz döngü, komp süresince tekrar)
       res = await window.FluxBand.aeClip(id, payload(cat, id), (u) => status(t.pcProg(Math.round(u * 100)), "busy"));
+    } else if (!isPR && cat === "el") {
+      res = await window.FluxEl.run(id, payload(cat, id), (u) => status(t.pcProg(Math.round(u * 100)), "busy")); // 6.13: panelde çizilen şeffaf klip
     } else if (!isPR && cat === "fx" && window.FluxFxClip && await fxNoMod()) {
       // v5.2: fx.jsx AE'ye yüklenemediyse Elementler yine eklenir: panelde çizilen şeffaf video klip (js/prv-fx.js)
       res = await window.FluxFxClip.run(id, window.FluxAeCx ? window.FluxAeCx.view(payload(cat, id)) : payload(cat, id), (u) => status(t.pcProg(Math.round(u * 100)), "busy"));
@@ -1189,7 +1187,7 @@
 
   // ---------------- v4.9 Premiere hazır klip (js/prclip.js + js/prv-*.js) ----------------
   // Renderer dosyası olmayan tür / öğe eski yolda kalır (yazı: seçili klibe animasyon; konum: PRLOC PNG; şekil/sayaç: AE_ONLY).
-  const PC_CATS = ["text", "shape", "counter", "loc", "bg", "overlay", "fx"]; // v5.5 prfx3: arka plan / kaplama hazır klibi (js/prv-bg.js, js/prv-ovl.js)
+  const PC_CATS = ["text", "shape", "counter", "loc", "bg", "overlay", "fx", "el"]; // v5.5 prfx3: arka plan / kaplama hazır klibi (js/prv-bg.js, js/prv-ovl.js)
   const mgtOn = (cat) => isPR && !!window.FluxMGT && window.FluxMGT.cats().indexOf(cat) >= 0 && (cat === "text" ? S.prTextMode : S.prOutMode) === "mgt"; // prmgt
   const pcxOn = (cat, id) => isPR && !!window.FluxPrCust && !mgtOn(cat) && window.FluxPrCust.can(cat, id) && (PC_CATS.indexOf(cat) < 0 || pcOK(cat, id)); // v5.5 prcust
   const pcHas = (cat) => isPR && !!window.PRCLIP && !!window.PRV_R && typeof window.PRV_R[cat] === "function";
@@ -1204,7 +1202,7 @@
   }
   // Klip süresi: "Oto" = renderer'ın önerdiği; Konum sekmesinde kendi Süre seçimi
   const pcOpts = (cat, I2) => {
-    const d = cat === "band" || cat === "fx" ? 0 : cat === "loc" ? +S.prLocDur || 0 : (S.prClipDur === "auto" ? 0 : +S.prClipDur || 0); // band: süre renderer'da (metin turunun katı)
+    const d = cat === "band" || cat === "fx" || cat === "el" ? 0 : cat === "loc" ? +S.prLocDur || 0 : (S.prClipDur === "auto" ? 0 : +S.prClipDur || 0); // band: süre renderer'da (metin turunun katı)
     return { W: I2.w, H: I2.h, fps: I2.fps, dur: d || undefined, dir: I2.cdir || I2.dir, fmt: S.prClipFmt };
   };
   const fileURL = (p) => "file://" + (p[0] === "/" ? "" : "/") + encodeURI(String(p).replace(/\\/g, "/")).replace(/#/g, "%23").replace(/\?/g, "%3F");

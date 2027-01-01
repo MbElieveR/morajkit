@@ -405,7 +405,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
       ctaAE: "Kompozisyona Ekle", ctaPR: "Sekansa Ekle", ctaNone: "Bir öğe seç", ctaPick: "Seçili",
       notif: "Bildirimler", notifClear: "Tümünü okundu say", notifEmpty: "Yeni bildirim yok.",
       news43: ["FLUX 6: yeni arayüz", "Ana Sayfa, büyük canlı önizleme, renk paleti ve 8 yeni dinamik başlık."],
-      newsEl: ["15 yeni Çizgi Efekt", "Ateş, yıldırım, duman, buhar ve su efektleri. Premiere Pro'da da çalışır."],
+      newsEl: ["Çizgi Efektler yenilendi", "15 efekt baştan çizildi: rengi, konturu ve boyutu değişir. Premiere Pro'da da çalışır."],
       newsOv: ["Kaplamalar geldi", "Toz, film greni, grunge, VHS ve ışık sızıntısı kaplamaları."],
       newsWn: (v) => ["FLUX " + v + " yenilikleri", "Bu sürümde neler geldi? Tıkla, gör."],
       newsUpd: (v) => ["Güncelleme var: v" + v, "Ayarlar'dan tek tıkla güncelleyebilirsin."],
@@ -437,7 +437,7 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
       ctaAE: "Insert to Composition", ctaPR: "Insert to Sequence", ctaNone: "Pick an item", ctaPick: "Selected",
       notif: "Notifications", notifClear: "Mark all as read", notifEmpty: "No new notifications.",
       news43: ["FLUX 6: new interface", "Home page, large live preview, color palette and 8 new dynamic titles."],
-      newsEl: ["15 new Cartoon FX", "Fire, lightning, smoke, steam and water effects. Also works in Premiere Pro."],
+      newsEl: ["Cartoon FX, redrawn", "15 effects drawn from scratch: change color, outline and size. Also works in Premiere Pro."],
       newsOv: ["Overlays are here", "Dust, film grain, grunge, VHS and light leak overlays."],
       newsWn: (v) => ["What's new in FLUX " + v, "Click to see what this version brings."],
       newsUpd: (v) => ["Update available: v" + v, "Update with one click in Settings."],
@@ -465,8 +465,8 @@ tabs: { text: "Yazı", camera: "Kamera", trans: "Geçiş", loc: "3D Konum", bg: 
   window.I18N.en.hero.unshift({ k: "el", eye: "New in FLUX", t: "Cartoon FX", d: "Fire, lightning, smoke, steam and water splash. Transparent, ready to go and also works in Premiere Pro.", cta: "Explore" });
 })();
 (function () {
-  Object.assign(window.I18N.tr.errors, { EL_MISSING: "Efekt dosyası bulunamadı. FLUX'u kurulum dosyasıyla yeniden kur.", EL_IMPORT: "Efekt dosyası içe aktarılamadı." });
-  Object.assign(window.I18N.en.errors, { EL_MISSING: "Effect file not found. Reinstall FLUX with the installer.", EL_IMPORT: "Couldn't import the effect file." });
+  Object.assign(window.I18N.tr.errors, { EL_MISSING: "Çizilen efekt klibi bulunamadı. Yeniden ekle.", EL_IMPORT: "Efekt dosyası içe aktarılamadı." });
+  Object.assign(window.I18N.en.errors, { EL_MISSING: "The drawn effect clip wasn't found. Add it again.", EL_IMPORT: "Couldn't import the effect file." });
   Object.assign(window.I18N.tr.warns, { EL_OVERWRITE: "Boş video kanalı yoktu, en üst kanala yazıldı", EL_LOOP: "Döngü açılamadı" });
   Object.assign(window.I18N.en.warns, { EL_OVERWRITE: "No free video track, placed on the top track", EL_LOOP: "Couldn't enable looping" });
 })();

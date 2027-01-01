@@ -228,13 +228,12 @@
     if (!big.kind) {
       const c = card(p.cat, p.id), pv = c && $(".pv", c); if (!pv) return;
       const n = c.cloneNode(false), w = document.createElement("div"); n.removeAttribute("data-id"); n.removeAttribute("draggable"); n.removeAttribute("title"); n.removeAttribute("tabindex"); n.className = "card u6clone"; w.className = "pvw"; const q = pv.cloneNode(true); q.classList.remove("play"); w.appendChild(q); n.appendChild(w); dom.appendChild(n);
-      const an = $(".an[data-src]", q); if (an) an.setAttribute("src", an.dataset.src);
       const W = 280, s = Math.max(.2, $("#u6scr").clientWidth / W); n.style.width = W + "px"; n.style.transform = "scale(" + s + ")";
       big.kind = p.cat === "sfx" ? "sfx" : "dom"; const lp = parseFloat(n.style.getPropertyValue("--loop")) || 0; big.L = lp > 0 && lp < 99999 ? lp / 1000 : 0;
       if (big.kind === "sfx") { big.play = false; const f = H.find("sfx", p.id); big.L = f ? f.dur : 1; }
     }
     cv.style.visibility = big.kind === "clip" ? "" : "hidden"; dom.style.display = big.kind === "clip" ? "none" : "";
-    $("#u6play").classList.toggle("norule", !big.L || p.cat === "el"); icon(); drawBig(); if (big.kind === "dom" && big.play) domPlay(true); kick();
+    $("#u6play").classList.toggle("norule", !big.L); icon(); drawBig(); if (big.kind === "dom" && big.play) domPlay(true); kick();
   }
   // Kart önizlemesi (CSS animasyonu): oynatma sınıfı yeniden takılır; tarayıcı destekliyorsa çubukla gezilir
   function domPlay(on) {

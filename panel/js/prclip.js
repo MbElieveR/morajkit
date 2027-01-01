@@ -19,7 +19,7 @@
  */
 (function (root) {
   "use strict";
-  const CATS = ["text", "shape", "counter", "loc", "maps", "fx", "bg", "overlay", "look", "trans", "emph"]; // v5.5 prfx3: "bg" / "overlay" hazır klip (js/prv-bg.js, js/prv-ovl.js), "look" yalnız önizleme (previewOnly) // "fx": AE Elementler video klibi (js/prv-fx.js; fx.jsx yüklenemezse) // "maps": After Effects harita klibi (js/prv-maps.js, host AE.clipImport)
+  const CATS = ["text", "shape", "counter", "loc", "maps", "fx", "bg", "overlay", "look", "trans", "emph", "el"]; // v5.5 prfx3: "bg" / "overlay" hazır klip (js/prv-bg.js, js/prv-ovl.js), "look" yalnız önizleme (previewOnly) // "fx": AE Elementler video klibi (js/prv-fx.js; fx.jsx yüklenemezse) // "maps": After Effects harita klibi (js/prv-maps.js, host AE.clipImport)
   const VER = 1; // önbellek anahtarına girer: çıktı biçimi değişirse eski dosyalar yeniden üretilir
 
   // ------------------------------------------------------------------ Node fs (CEP / Node)
@@ -209,7 +209,7 @@
   // v5.5 prcust: Özelleştir çekmecesinin genel alanları (P.cx.spd hız %, P.cx.op opaklık %) — yazı / şekil / sayaç / konum
   // renderer'ları için burada uygulanır (önizleme ve MOV aynı yoldan geçer). Hız: zaman ölçeği (giriş + çıkış hızlanır,
   // "Oto" süre kısalır); opaklık: kare ara tamponda çizilip tek alfa ile bindirilir (iç içe saydamlık doğru kalır).
-  const CX_GEN = ["text", "shape", "counter", "loc"];
+  const CX_GEN = ["text", "shape", "counter", "loc", "el"];
   let OPB = null;
   function cxWrap(cat, d, P) {
     const cx = (P && P.cx) || {};
