@@ -1,6 +1,6 @@
 {
-  "version": "6.16.0",
-  "ref": "52ac297b8f4a38a16fb724af967ed139c8ce3495",
+  "version": "6.16.1",
+  "ref": "9250cb33b327dedd2acf40c9074c00a51f96028b",
   "notes": {
     "tr": "13 sayaç Premiere'de düzenlenebilir şablon oldu: sayı, ön ek, son ek, etiket, font, boyut ve renk Özellikler panelinde.",
     "en": "All 13 counters are now editable templates in Premiere: number, prefix, suffix, label, font, size and color in the Properties panel."
