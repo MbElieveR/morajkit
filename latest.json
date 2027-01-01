@@ -1,8 +1,8 @@
 {
-  "version": "6.11.0",
-  "ref": "b6cbbb36a47e809334013b76ee68b73b2bf08de3",
+  "version": "6.12.0",
+  "ref": "617b7e15da1393f9f2f1e5d79995b3ef6f70033d",
   "notes": {
-    "tr": "36 yeni ses efekti: çat çat ve klik serileri, yükleme ve sayaç, füzyon ve değişme, whoosh, sinematik vuruş, pop ve bildirim. Premiere Pro ve After Effects, Ses sekmesi.",
-    "en": "36 new sound effects: snap and click runs, loading and counting, fusion and change, whooshes, cinematic hits, pops and alerts. Premiere Pro and After Effects, Sound tab."
+    "tr": "Otomatik Altyazı ve Otomatik Vurgu artık İngilizce konuşmayı da anlar. Araçta “Konuşma dili”nden seçersin. Seçince küçük bir paket bir kez iner (95 MB).",
+    "en": "Auto Subtitles and Auto Emphasis now understand English speech too. Pick it under “Spoken language” in the tool. A small pack downloads once (95 MB)."
   }
 }
