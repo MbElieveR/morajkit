@@ -62,17 +62,3 @@
 #mgtSet .mgt-li.s-err .mgt-ls, #mgtSet .mgt-li.s-crash .mgt-ls { color: #E5484D; }
 #mgtSet .mgt-li.s-part .mgt-ls { color: #F5A524; }
 #mgtSet .mgt-prog b { transition: none; } /* v5.9.2: AE öğe üretirken bile çubuk anında doğru (geçiş animasyonu beklemez) */
-
-/* v6.15 GEÇİCİ: Sayaçlar bölümündeki paketleme test kutusu */
-.ctpack { display: grid; gap: 7px; margin: 0 0 14px; padding: 11px 13px; border-radius: 12px; border: 1px dashed var(--acc, #ACDB3C); font-size: 11.5px; color: var(--tx2); }
-.ctpack[hidden] { display: none; }
-.ctpack p { margin: 0; line-height: 1.45; word-break: break-word; }
-.ctpack b, .ctpack .ct-m { color: var(--tx); }
-.ctpack .ct-h { display: flex; justify-content: space-between; gap: 8px; }
-.ctpack .ct-b { display: flex; flex-wrap: wrap; gap: 6px; }
-.ctpack .btn { padding: 7px 12px; white-space: nowrap; }
-.ctpack .btn[disabled] { opacity: .45; pointer-events: none; }
-.ctpack .ct-p { display: grid; gap: 4px; }
-.ctpack .ct-p i { display: block; height: 6px; border-radius: 6px; background: var(--s2, rgba(127, 127, 127, .18)); overflow: hidden; }
-.ctpack .ct-p i b { display: block; height: 100%; background: var(--acc, #ACDB3C); transition: width .25s; }
-.ctpack .ct-a { display: grid; gap: 6px; padding: 9px 11px; border-radius: 9px; background: var(--s2, rgba(127, 127, 127, .12)); }

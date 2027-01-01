@@ -151,6 +151,7 @@
   const DEF_NUM = { counter: ["from", "to", "dur", "dec", "fmt"] };
   function defOK(cat, f) {
     if (f.def === undefined || f.def === null) return false;
+    if (cat === "counter" && f.k === "sep") return String(f.def) !== "."; // şablonda nokta; İngilizcede virgül yazılır
     if (f.t === "text") return String(f.def) !== "";
     if (f.t === "color") return HEX.test(String(f.def));
     if ((f.t === "num" || f.t === "select") && (DEF_NUM[cat] || []).indexOf(f.k) >= 0) return isFinite(Number(f.def));

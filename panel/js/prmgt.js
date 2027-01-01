@@ -270,6 +270,7 @@
     const mp = LIB() ? LIB().mapCx({ cat, id, cx: (P && P.cx) || {}, fields: F || [], man, ps: psName }) : { w: [], miss: Object.keys((P && P.cx) || {}), ok: [] };
     // v5.8 mgtpack: Reklam bandı şablonu — Premiere bant aracının (özel) metni şablonun "Metin" alanına yazılır (metin kaybolmaz)
     if (cat === "band" && P && P.band && P.band.txt && man && Array.isArray(man.props) && man.props.some((q) => q.n === "Metin")) mp.w.unshift({ n: "Metin", a: "x", v: String(P.band.txt), key: "" });
+    if (cat === "counter" && P && P.lang === "en" && man && Array.isArray(man.props) && man.props.some((q) => q.n === "Alt Yazı")) mp.w.unshift({ n: "Alt Yazı", a: "x", v: "Only", key: "" }); // şablon Türkçe üretildi
     let r = await placeKey(k, mp.w);
     if (/^OK\|/.test(r)) {
       const q = r.split("|"), fails = [];
@@ -420,7 +421,7 @@
     // v5.9.2: tek öğe (only) kapsamdan bağımsız; Paketle kapsamı js/mgtlib.js PACK.scope (şimdilik yalnız yazılar)
     const S = LIB() ? LIB().packScope(K(), { all: !!opts.only || !!opts.all || !!opts.cats }) : { rows: [], out: [] };
     for (const r of S.rows) {
-      if (opts.cats && opts.cats.indexOf(r.cat) < 0) continue; // v6.15: yalnız bu türler (sayaç test butonu)
+      if (opts.cats && opts.cats.indexOf(r.cat) < 0) continue; // v6.15: yalnız bu türler
       if (opts.only && !(opts.only[0] === r.cat && opts.only[1] === r.id)) continue;
       if (opts.retry && opts.retry.indexOf(key(r.cat, r.id)) < 0) continue; // v5.9.2: yalnız çöken / hata veren
       if (r.cat === "loc" && !(st.info && Array.isArray(st.info.loc) && st.info.loc.indexOf(r.id) >= 0)) { rows.push({ cat: r.cat, id: r.id, nm: r.nm, st: "out", why: "host" }); continue; }
@@ -619,6 +620,8 @@
         const t0 = Date.now();
         let r = "";
         try { r = String(await H().evalScript(`Moraj.mgt('${legacy ? "build" : "pitem"}', ${JSON.stringify(A)})`) || ""); } catch (e) { r = "ERR|EX|" + String((e && e.message) || e); }
+        // v6.16: After Effects bazen dosyayı yazar ama sonucu döndürmez ("undefined"): karar dosyaya bakılarak verilir
+        if (!/^(OK|ERR)\|/.test(r)) { const q = { k: it.k, cat: it.cat }; check(q); r = q.vst === "ok" ? "OK|built|" : "ERR|EX|After Effects: " + (r || "-"); }
         tw += Date.now() - t0; nw++;
         if (/^OK\|crashed\|/.test(r)) it.row.st = "crash";
         else if (/^OK\|skip\|/.test(r)) { skip++; it.row.st = "had"; check(it.row); }
@@ -800,7 +803,6 @@
 
   // ---------------- Ayarlar ----------------
   function renderProg() {
-    renderCt();
     const box = $("#mgtProg"); if (!box) return;
     box.hidden = !st.prog;
     if (!st.prog) return;
@@ -837,30 +839,7 @@
     const y = cur.getBoundingClientRect().top - nl.getBoundingClientRect().top + nl.scrollTop;
     nl.scrollTop = Math.max(0, y - nl.clientHeight / 2 + cur.offsetHeight / 2);
   }
-  // v6.15 GEÇİCİ: Sayaçlar bölümündeki test butonu — yalnız sayaçları sırayla MOGRT yapar (After Effects)
-  const CT = { cats: ["counter"] };
-  function renderCt() {
-    const box = $("#ctPack"); if (!box) return;
-    box.hidden = !isAE; if (!isAE) return;
-    const m = M(), c = m.ct, hs = st.info ? st.info.uset || st.info.set : null, L0 = (K().counter || []).filter((p) => p && p.id && !/^ms3_/.test(p.id)), n = hs ? L0.filter((p) => hs.has(key("counter", p.id))).length : 0, mine = st.busy ? st.ctRun : st.ctDone;
-    const u = st.prog, rk = !st.busy && st.ctDone ? retryKeys().filter((k) => /^counter_/.test(k)) : [];
-    box.innerHTML = `<div class="ct-h"><b>${esc(c.t)}</b><span>${esc(c.n(n, L0.length))}</span></div><p>${esc(c.d)}</p>
-      <div class="ct-b"><button class="btn primary" data-ct="go" ${st.busy ? "disabled" : ""}>${esc(c.go)}</button>${rk.length ? `<button class="btn ghost" data-ct="retry">${esc((m.retry || "") + " (" + rk.length + ")")}</button>` : ""}${st.busy && st.ctRun ? `<button class="btn ghost" data-ct="stop">${esc(m.stop)}</button>` : ""}${!st.busy && mine && (st.deskPath || st.libPath) ? `<button class="btn ghost" data-ct="open">${esc(m.openDir)}</button>` : ""}</div>` +
-      (mine && u ? `<div class="ct-p"><i><b style="width:${Math.round(Math.min(1, u.i / Math.max(1, u.n)) * 100)}%"></b></i><span>${esc(Math.min(u.n, u.i + (u.ph === "run" ? 1 : 0)) + " / " + u.n + " · " + u.nm)}</span></div>` : "") +
-      (mine && st.ask ? `<div class="ct-a"><b>${esc(st.ask.t)}</b><span>${esc(st.ask.d)}</span><div class="ct-b"><button class="btn primary" data-ct="y">${esc(m.askSave)}</button><button class="btn ghost" data-ct="n">${esc(m.askCancel)}</button></div></div>` : "") +
-      (mine && st.msg ? `<p class="ct-m">${esc(st.msg)}</p>` : "") + (mine && st.libMsg ? `<p class="ct-m">${esc(st.libMsg)}</p>` : "");
-  }
-  document.addEventListener("click", (e) => {
-    const b = e.target.closest && e.target.closest("#ctPack button"); if (!b) return;
-    const k = b.dataset.ct, run = (o) => { if (st.busy) return; st.ctRun = true; st.ctDone = false; buildLib(o).then(() => { st.ctRun = false; st.ctDone = true; renderCt(); }); };
-    if (k === "go") run(Object.assign({}, CT));
-    else if (k === "retry") { const r = retryKeys().filter((x) => /^counter_/.test(x)); if (r.length) run(Object.assign({ retry: r }, CT)); }
-    else if (k === "stop") st.stop = true;
-    else if (k === "open") openFolder(st.deskPath || st.libPath);
-    else if ((k === "y" || k === "n") && st.ask) { const a = st.ask; st.ask = null; renderSet(); a.res(k === "y"); }
-  });
   function renderSet() {
-    renderCt();
     const box = $("#mgtSet"), lab = $("#setL8"); if (!box) return;
     const m = M(), row = box.closest(".srow");
     if (row) row.hidden = !(isAE || isPR);
@@ -924,7 +903,6 @@
     markT = setTimeout(async () => {
       if (!isPR && !isAE) return;
       if (!(await list(false))) return;
-      renderCt();
       if (isPR && !st.seq) await seqInfo();
       // v5.9: bant araç çubuğundaki MOGRT seçeneği şablon varlığına bağlı: değişince yeniden çizilir
       if (isPR && window.FluxBand && window.FluxBand.renderBar) {

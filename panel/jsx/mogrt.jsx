@@ -1898,6 +1898,7 @@ Moraj.ext("mogrt", function (AE, H) {
         F = Number(f.F) || (M.typo ? MG.TQ.F_TYPO : MG.TQ.F_TEXT);
         b = isArr(f.b) && f.b.length === 4 ? f.b : null;
         tw = Number(f.tw) || (b ? b[2] - b[0] : W); th = Number(f.th) || (b ? b[3] - b[1] : Hh);
+        if (b && String(M.cat || "") === "counter") { tw = b[2] - b[0]; th = b[3] - b[1]; } // v6.16: sayaçta çerçeve / ok / halka da sığsın
         if (!M.tq) { b = null; } // eski şablon: kutu tuval koordinatında (komp ortası zaten içeriğin ortası)
         k = (Math.min(sw, sh) / MG.TQ.REF) / ((Number(f.kd) || 1) * (Number(f.fc) || 1));
         if (tw > 0 && tw * k > F * sw) { k = F * sw / tw; }
