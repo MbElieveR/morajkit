@@ -222,9 +222,9 @@
     const letters = (w) => w.split("").map((c, i) => `<i style="--i:${i}">${c === " " ? "&nbsp;" : esc(c)}</i>`).join("");
     if (id === "count") return '<b class="pv-num"><span class="pv-roll"><i>0</i><i>2</i><i>4</i><i>6</i><i>8</i><i>9</i></span><span class="pv-roll r2"><i>0</i><i>3</i><i>7</i><i>1</i><i>5</i><i>0</i></span><span class="pv-roll r3"><i>0</i><i>8</i><i>2</i><i>6</i><i>4</i><i>0</i></span></b>';
     if (id === "clock") return '<b class="pv-num">00:0<span class="pv-roll st"><i>0</i><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></span></b>';
-    if (id === "type") return '<b class="pv-txt pv-type"><span>Merhaba</span></b>';
+    const en = document.documentElement.lang === "en"; if (id === "type") return `<b class="pv-txt pv-type"><span>${en ? "Welcome" : "Merhaba"}</span></b>`;
     if (id === "scramble") return '<b class="pv-txt pv-scr"></b>';
-    if (id === "words") return '<b class="pv-txt pv-w"><i style="--i:0">Hızlı</i> <i style="--i:1">ve</i> <i style="--i:2">net</i></b>';
+    if (id === "words") return `<b class="pv-txt pv-w">${(en ? ["Fast", "and", "clean"] : ["Hızlı", "ve", "net"]).map((w, i) => `<i style="--i:${i}">${w}</i>`).join(" ")}</b>`;
     if (it.cat === "text") return `<b class="pv-txt pv-l">${letters(id === "tracking" ? "FLUX" : "Flux")}</b>`;
     if (id === "draw") return '<svg class="pv-draw" viewBox="0 0 60 36"><path pathLength="100" d="M6 28c8-20 16-20 22-6s14 14 26-12"/></svg>';
     if (id === "scatter_in" || id === "wave" || id === "chain") return `<span class="pv-dots">${[0, 1, 2, 3, 4].slice(0, id === "chain" ? 4 : 5).map((i) => `<i style="--i:${i}"></i>`).join("")}</span>`;

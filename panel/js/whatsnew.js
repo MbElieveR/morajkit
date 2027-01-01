@@ -6,6 +6,8 @@
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const TX = { tr: { t: "Yenilikler", sub: (v) => "FLUX " + v + " ile gelenler. Birine tıkla, sağda gör.", go: "Dene", ok: "Tamam", v: "Sürüm ", set: "Yenilikler", open: "Yenilikleri göster" }, en: { t: "What's new", sub: (v) => "New in FLUX " + v + ". Click one to see it on the right.", go: "Try it", ok: "Done", v: "Version ", set: "What's new", open: "Show what's new" } };
   const NEWS = [
+    { v: "6.12.0", items: [
+      { id: "en", pr: 1, tool: "subs", draw: "listen", tr: ["İngilizce konuşma", "Otomatik Altyazı ve Otomatik Vurgu artık İngilizceyi de anlar. Araçta “Konuşma dili”nden seç."], en: ["English speech", "Auto Subtitles and Auto Emphasis now understand English too. Pick it under “Spoken language” in the tool."] }] },
     { v: "6.11.0", items: [
       { id: "sfx", tab: "sfx", draw: "sfx", tr: ["36 yeni ses efekti", "Çat çat serileri, yükleme, füzyon, değişme, whoosh ve sinematik vuruşlar. Üstüne gel dinle, tıkla ekle."], en: ["36 new sound effects", "Snap runs, loading, fusion, morphs, whooshes and cinematic hits. Hover to hear one, click to add it."] }] },
     { v: "6.10.0", items: [

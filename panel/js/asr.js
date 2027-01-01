@@ -1,4 +1,4 @@
-/* FLUX v5.11 — yerel konuşma tanıma (Türkçe). Ekrandan bağımsız çekirdek: js/subs.js kullanır, node ile de test edilir.
+/* FLUX v6.12 — yerel konuşma tanıma (Türkçe, İngilizce). Ekrandan bağımsız çekirdek: js/subs.js kullanır, node ile de test edilir.
  * Motor: sherpa-onnx (Apache-2.0) + OpenAI Whisper turbo int8 (MIT) + Silero VAD (MIT). İlk kullanımda GitHub'dan bir kez iner,
  *   SHA-256 ile doğrulanır, kullanıcının uygulama verisi klasörüne açılır. Ses bilgisayardan çıkmaz.
  * Akış: WAV -> 16 kHz mono -> konuşma aralıkları (VAD) -> en çok 28 sn'lik parçalar -> Whisper -> kelime zamanları -> satırlar.
@@ -18,7 +18,10 @@
     model: { url: `${BASE}/asr-models/sherpa-onnx-whisper-turbo.tar.bz2`, size: 563790207, sha: "b11acbbcd660b44a8e0df33724feb5aaa709cf65668f2823d59f656312544f22" },
     vad: { url: `${BASE}/asr-models/silero_vad.onnx`, size: 643854, sha: "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6" },
     // Kelime hizalama: Montreal Forced Aligner Türkçe ses modeli v3.0.0 (CC BY 4.0)
-    align: { url: "https://github.com/MontrealCorpusTools/mfa-models/releases/download/acoustic-turkish_mfa-v3.0.0/turkish_mfa.zip", size: 61522528, sha: "78f5126b89dcbc2cc3c7f029195786d9423af35e0fbc0c5fa9fd522201fdcce0" }
+    align: { url: "https://github.com/MontrealCorpusTools/mfa-models/releases/download/acoustic-turkish_mfa-v3.0.0/turkish_mfa.zip", size: 61522528, sha: "78f5126b89dcbc2cc3c7f029195786d9423af35e0fbc0c5fa9fd522201fdcce0" },
+    // İngilizce: aynı takımın ses modeli ve okunuş sözlüğü (CC BY 4.0). Yalnız İngilizce seçilince iner
+    alignEn: { url: "https://github.com/MontrealCorpusTools/mfa-models/releases/download/acoustic-english_us_arpa-v3.0.0/english_us_arpa.zip", size: 91928208, sha: "d35ce271ded357d833d2f4b8d1041dc3748b9538567ba13f2c697f4e4126711b" },
+    dictEn: { url: "https://github.com/MontrealCorpusTools/mfa-models/releases/download/dictionary-english_us_arpa-v3.0.0/english_us_arpa.dict", size: 7186498, sha: "e8c6c7b036ae2b7c78d2768b8dc6b1f9359175b842956d00b48c53c9c332e6b0" }
   };
   const ALF = ["final.alimdl", "tree", "lda.mat", "meta.json", "phones.txt"];
   const ENC = "turbo-encoder.int8.onnx", DEC = "turbo-decoder.int8.onnx", TOK = "turbo-tokens.txt", WDEC = "turbo-decoder-w.onnx";
@@ -323,11 +326,12 @@
   // ---------------- Kelimeler ----------------
   // Whisper'ın sessizlikte uydurduğu bilinen Türkçe kalıplar (parça yalnız bundan oluşuyorsa atılır)
   const JUNK = /^((müzik[\s.,…!]*)+|altyazı\s*:?\s*m\.?\s*k\.?|(videoyu )?izlediğiniz için teşekkür(ler| ederim| ederiz)|alt ?yazı(lar)?( tarafından)?.{0,24}(amara\.org).*|abone olmayı unutmayın)[.!… ]*$/i;
+  const JUNK_EN = /^(([[(♪♫\s]*(music|applause|silence|blank_audio)[\])♪♫\s.,…!]*)+|(thank you|thanks)( so much| very much)? for (watching|listening).*|(sub)?titles? by .{0,40}|.{0,30}amara\.org.*|(please |don't forget to )?(like and )?subscribe( to (my|our|the) channel)?)[.!… ]*$/i;
   // j: sherpa-onnx JSON; off: parçanın başlangıcı; len: parça uzunluğu
-  function wordsOf(j, off, len, speech) {
+  function wordsOf(j, off, len, speech, lang) {
     const T = (j && j.tokens) || [], S = (j && j.timestamps) || [], D = (j && j.durations) || [], W = [];
     const text = String((j && j.text) || "").trim();
-    if (!text || (JUNK.test(text.toLocaleLowerCase("tr")) && (speech === undefined || speech < 3 || /m\.?\s*k|amara/i.test(text)))) return [];
+    if (!text || ((lang === "en" ? JUNK_EN.test(text) : JUNK.test(text.toLocaleLowerCase("tr"))) && (speech === undefined || speech < 3 || /m\.?\s*k|amara/i.test(text)))) return [];
     const plain = text.split(/\s+/);
     if (S.length !== T.length || !T.length) { // zaman yoksa: uzunluğa oranla
       const tot = plain.reduce((a, w) => a + w.length + 1, 0); let c = 0;
@@ -430,12 +434,63 @@
     }
     return o;
   }
+  // ---------------- İngilizce okunuş ----------------
+  const E1 = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" "), E10 = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"], EB = ["", "thousand", "million", "billion", "trillion"];
+  const ORD = { one: "first", two: "second", three: "third", five: "fifth", eight: "eighth", nine: "ninth", twelve: "twelfth" };
+  const two = (n) => (n < 20 ? E1[n] : E10[Math.floor(n / 10)] + (n % 10 ? " " + E1[n % 10] : ""));
+  function numEn(d) {
+    d = String(d).replace(/^0+(?=\d)/, ""); if (d.length > 15) return d.split("").map((c) => E1[+c]).join(" "); if (d === "0") return "zero"; const o = [];
+    for (let i = Math.ceil(d.length / 3) - 1; i >= 0; i--) { const g = +d.slice(Math.max(0, d.length - 3 * (i + 1)), d.length - 3 * i), y = Math.floor(g / 100); if (!g) continue; if (y) o.push(E1[y] + " hundred"); if (g % 100) o.push(two(g % 100)); if (i) o.push(EB[i]); }
+    return o.join(" ");
+  }
+  const yearEn = (n) => { const a = Math.floor(n / 100), b = n % 100; return two(a) + " " + (b ? (b < 10 ? "oh " : "") + two(b) : "hundred"); };
+  const ordEn = (t) => t.replace(/[a-z]+$/, (w) => ORD[w] || (/y$/.test(w) ? w.slice(0, -1) + "ieth" : w + "th"));
+  const UEN = { "%": "percent", "&": "and", "+": "plus", "@": "at", "=": "equals", "#": "number", km: "kilometers", kg: "kilograms", cm: "centimeters", mm: "millimeters", vs: "versus", mr: "mister", mrs: "missus", dr: "doctor", etc: "et cetera", "²": "squared" }, CUR = { "$": "dollars", "€": "euros", "£": "pounds", "₺": "lira" };
+  /** Yazılı kelime -> olası okunuşlar. "$5" -> "five dollars", "2026" -> "twenty twenty six", "two thousand twenty six" */
+  function sayEn(w) {
+    const t = String(w || "").replace(/[‘’ʼ]/g, "'").toLowerCase().replace(/^[^\p{L}\p{N}%$€£₺&+@#=]+|[^\p{L}\p{N}%$€£₺&+=²]+$/gu, ""); if (!t) return [];
+    const words = (x) => x.replace(/[%&+@=#²]/g, (c) => " " + UEN[c] + " ").replace(/[^\p{L}' ]+/gu, " ").split(/\s+/).map((y) => (UEN[y] && y !== "mm" ? UEN[y] : y).replace(/^'+|'+$/g, "")).filter(Boolean).join(" ");
+    if (!/\d/.test(t)) return [words(t)].filter(Boolean);
+    const say = (k) => words(t.replace(/(\d),(?=\d{3}(?!\d))/g, "$1").replace(/([$€£₺])\s*(\d+(?:\.\d+)?)((?:k|m|bn?)?)(?![a-z])/g, (m, c, n, z) => n + ({ k: " thousand", m: " million", b: " billion", bn: " billion" }[z] || "") + " " + CUR[c])
+      .replace(/(\d+)(st|nd|rd|th)(?![a-z])/g, (m, n) => " " + ordEn(numEn(n)) + " ").replace(/(\d+)\.(\d+)/g, (m, a, b) => " " + numEn(a) + " point " + b.split("").map((c) => E1[+c]).join(" ") + " ")
+      .replace(/\d+/g, (d) => " " + (k && d.length === 4 && d[0] !== "0" && d.slice(1) !== "000" ? yearEn(+d) : numEn(d)) + " "));
+    return [say(1), say(0)].filter((x, i, a) => x && a.indexOf(x) === i);
+  }
+  const LEN = { a: "EY1", b: "B IY1", c: "S IY1", d: "D IY1", e: "IY1", f: "EH1 F", g: "JH IY1", h: "EY1 CH", i: "AY1", j: "JH EY1", k: "K EY1", l: "EH1 L", m: "EH1 M", n: "EH1 N", o: "OW1", p: "P IY1", q: "K Y UW1", r: "AA1 R", s: "EH1 S", t: "T IY1", u: "Y UW1", v: "V IY1", w: "D AH1 B AH0 L Y UW0", x: "EH1 K S", y: "W AY1", z: "Z IY1" };
+  // Sözlükte olmayan kelime (ad, marka): harften sese kaba kurallar. Hizalama için yaklaşık okunuş yeter
+  const REN = [["tion", "SH AH0 N"], ["sion", "ZH AH0 N"], ["ough", "OW1"], ["augh", "AO1"], ["eigh", "EY1"], ["igh", "AY1"], ["tch", "CH"], ["sch", "SH"], ["dge", "JH"], ["ch", "CH"], ["sh", "SH"], ["th", "TH"], ["ph", "F"], ["wh", "W"], ["ck", "K"], ["ng", "NG"], ["qu", "K W"], ["gh", "G"], ["ee", "IY1"], ["ea", "IY1"], ["oo", "UW1"], ["ou", "AW1"], ["ow", "OW1"], ["oa", "OW1"], ["oi", "OY1"], ["oy", "OY1"], ["ai", "EY1"], ["ay", "EY1"], ["au", "AO1"], ["aw", "AO1"], ["ew", "UW1"], ["ie", "IY1"], ["ei", "EY1"], ["er", "ER0"], ["ir", "ER1"], ["ur", "ER1"], ["ar", "AA1 R"], ["or", "AO1 R"]];
+  const SEN = { a: "AE1", b: "B", c: "K", d: "D", e: "EH1", f: "F", g: "G", h: "HH", i: "IH1", j: "JH", k: "K", l: "L", m: "M", n: "N", o: "AA1", p: "P", q: "K", r: "R", s: "S", t: "T", u: "AH1", v: "V", w: "W", x: "K S", y: "Y", z: "Z" }, LONG = { a: "EY1", e: "IY1", i: "AY1", o: "OW1", u: "UW1" };
+  function g2pEn(w) {
+    w = String(w).toLowerCase().replace(/ş/g, "sh").replace(/ç/g, "ch").replace(/ı/g, "i").normalize("NFD").replace(/[^a-z]/g, ""); const o = []; let i = 0;
+    while (i < w.length) {
+      const c = w[i], m = REN.find((x) => w.startsWith(x[0], i)); if (m) { o.push(m[1]); i += m[0].length; continue; }
+      if (c === w[i + 1] && !/[aeiou]/.test(c)) { i++; continue; }
+      if (c === "e" && i === w.length - 1 && i > 1) { i++; continue; } // sondaki e okunmaz
+      if (LONG[c] && /^[bcdfgklmnprstvz]e$/.test(w.slice(i + 1))) o.push(LONG[c]); else if (c === "c" && /[eiy]/.test(w[i + 1] || "")) o.push("S"); else if (c === "y" && i) o.push("IY0"); else if (LONG[c] && i === w.length - 1) o.push(c === "a" ? "AH0" : c === "i" ? "IY0" : c === "o" ? "OW0" : LONG[c]); else o.push(SEN[c]);
+      i++;
+    }
+    return o.join(" ");
+  }
+  /** Kelime -> ses dizileri. D: sözlük (Map: kelime -> "ses|ses") */
+  function phEn(w, D) {
+    const get = (x) => { const v = D && D.get(x); return v ? v.split("|") : null; }, one = (x) => {
+      const d = get(x); if (d) return d.slice(0, 5); const m = /^(.+)'s$/.exec(x); if (m) return one(m[1]).map((q) => q + (/(S|Z|SH|CH|JH)$/.test(q) ? " AH0 Z" : /(P|T|K|F|TH)$/.test(q) ? " S" : " Z"));
+      if (x.length === 1 && LEN[x]) return [LEN[x]]; const y = x.replace(/'/g, ""); if (y !== x && get(y)) return get(y).slice(0, 3);
+      if (!/[aeiouy]/.test(y) && y.length < 6) return [spell(y)]; let b = 0; for (let i = 3; i <= y.length - 3; i++) if (get(y.slice(0, i)) && get(y.slice(i)) && (!b || Math.abs(i - y.length / 2) < Math.abs(b - y.length / 2))) b = i; // "keyframe" = key + frame
+      return [b ? get(y.slice(0, b))[0] + " " + get(y.slice(b))[0] : g2pEn(y)];
+    }, spell = (x) => x.split("").map((c) => LEN[c] || "").filter(Boolean).join(" "), out = [], raw = String(w || "").replace(/[^\p{L}]/gu, "");
+    sayEn(w).forEach((t) => { const p = t.split(" ").map(one); if (p.length === 1) out.push.apply(out, p[0]); else { out.push(p.map((x) => x[0]).join(" ")); } });
+    if (raw.length > 1 && raw.length < 6 && !/\d/.test(w) && /^[A-Z]+$/.test(raw)) out.push(spell(raw.toLowerCase())); // AI, CEO: harf harf de okunabilir
+    return out.map((x) => x.trim()).filter((x, i, a) => x && a.indexOf(x) === i);
+  }
+  /** Sözlük dosyası: "kelime<TAB>olasılıklar…<TAB>sesler" */
+  function dictEn(txt) { const D = new Map(); txt.split("\n").forEach((l) => { const a = l.indexOf("\t"); if (a < 1) return; const w = l.slice(0, a), p = l.slice(l.lastIndexOf("\t") + 1).trim(), v = D.get(w); D.set(w, v ? v + "|" + p : p); }); return D; }
   const abc = (n) => { let s = ""; do { s = String.fromCharCode(97 + n % 26) + s; n = Math.floor(n / 26); } while (n); return "k" + s; };
   // Parçanın kelimeleri -> hizalayıcı girdisi. at[i]: i. söylenen kelimenin W'deki sırası
-  function alignIn(W) {
+  function alignIn(W, D) { // D: İngilizce sözlük; yoksa Türkçe
     const lex = [], ids = {}, text = [], at = [];
     W.forEach((w, i) => {
-      const P = sayTr(w.w).map((x) => g2p(x).join(" ")).filter((x, k, a) => x && a.indexOf(x) === k); if (!P.length) return;
+      const P = (D ? phEn(w.w, D) : sayTr(w.w).map((x) => g2p(x).join(" "))).filter((x, k, a) => x && a.indexOf(x) === k); if (!P.length) return;
       const k = P.join("|"); if (!ids[k]) { ids[k] = abc(Object.keys(ids).length); P.forEach((x) => lex.push(ids[k] + "\t" + x)); }
       text.push(ids[k]); at.push(i);
     });
@@ -460,10 +515,11 @@
   // ---------------- Satırlar ----------------
   // Satır sonunda asılı kalmaması gereken kelimeler ("çok | güzel" yerine "| çok güzel")
   const HANG = /^(bir|ve|çok|daha|en|her|bu|şu|o|ya|veya|ama|hiç|tek|ne|için)$/;
+  const HANG_EN = /^(a|an|the|and|or|but|to|of|in|on|at|for|with|from|by|as|than|if|is|are|was|were|be|my|your|our|their|his|her|its|this|that|these|those|very|so|more|most|no|not|i|i'm|we|you|they|he|she|it|it's|can|will|just|every|each)$/;
   const HARD = /[.!?…]["”’)]*$/, SOFT = /[,;:]["”’)]*$/;
   const breath = (g) => (g < 0.1 ? 0 : 0.35 + Math.min(1, (g - 0.1) / 0.3) * 1.1);
   function lines(W, o) {
-    const MAX = (o && o.max) || 24, GAP = (o && o.gap) || 0.45, DUR = (o && o.dur) || 5, out = [];
+    const MAX = (o && o.max) || 24, GAP = (o && o.gap) || 0.45, DUR = (o && o.dur) || 5, en = !!o && o.lang === "en", hang = (w) => (en ? HANG_EN.test(w.toLowerCase().replace(/’/g, "'")) : HANG.test(w.toLocaleLowerCase("tr"))), out = [];
     let i = 0;
     while (i < W.length) {
       let j = i; while (j + 1 < W.length && !HARD.test(W[j].w) && W[j + 1].s - W[j].e < GAP) j++;
@@ -475,7 +531,7 @@
           const one = b - a === 1; if (!one && (len > MAX || P[b - 1].e - P[a].s > DUR)) break;
           const slack = Math.max(0, MAX - len) / MAX, end = P[b - 1].w;
           const c = best[a] + 0.16 + slack * slack * (b === n ? 0.4 : 0.8) - (b < n && SOFT.test(end) ? 0.3 : 0) + (one && end.length < 5 && n > 1 ? 0.5 : 0)
-            + brk + Math.max(0, 0.75 - (P[b - 1].e - P[a].s)) * 1.6 + (b < n && HANG.test(end.toLocaleLowerCase("tr")) ? 0.4 : 0);
+            + brk + Math.max(0, 0.75 - (P[b - 1].e - P[a].s)) * 1.6 + (b < n && hang(end) ? 0.4 : 0);
           if (c < best[b]) { best[b] = c; from[b] = a; }
         }
       }
@@ -504,7 +560,7 @@
   function styleText(t, o) {
     let s = String(t || "").replace(/\s+/g, " ").trim();
     if (o && o.punct === false) s = s.replace(/[.,;:…]+(?=\s|$)/g, "");
-    if (o && o.upper) s = s.toLocaleUpperCase("tr");
+    if (o && o.upper) s = o.lang === "en" ? s.toUpperCase() : s.toLocaleUpperCase("tr");
     return s;
   }
   function srt(R) {
@@ -518,9 +574,10 @@
     const dir = o.dir || path.join(plat === "win32" ? N.env.APPDATA || path.join(N.os.homedir(), "AppData", "Roaming") : path.join(N.os.homedir(), "Library", "Application Support"), "FLUX", "asr");
     const EXE = plat === "win32" ? ".exe" : "", f = (n) => path.join(dir, n), ex = (n) => { try { return fs.statSync(f(n)).size; } catch (e) { return 0; } };
     const mk = () => { fs.mkdirSync(dir, { recursive: true }); };
+    const LG = { tr: [["align", "tr-align"]], en: [["alignEn", "en-align"], ["dictEn", "en-align"]] }, me = { lang: "tr" }, lgOf = () => (me.lang === "en" ? "en" : "tr"); // me.lang: konuşulan dil, arayüz değiştirir
     const mark = (k) => k + "-" + src[k === "eng" ? plat : k].sha.slice(0, 12) + ".ok";
-    const ok = () => ({ sup: !!src[plat], eng: !!src[plat] && !!ex(mark("eng")) && !!ex("sherpa-onnx-offline" + EXE), model: !!ex(mark("model")) && ex(WDEC) > 1e6 && ex(ENC) > 1e6 && !!ex(TOK), align: !!ex(mark("align")) && !!ex("sherpa-onnx-fa" + EXE) && ALF.every((n) => ex("tr-align/" + n)), vad: !!ex(mark("vad")) && !!ex("silero_vad.onnx") });
-    const need = () => { const s = ok(); return (engOK(s) ? 0 : (src[plat] || { size: 0 }).size) + (s.align || ex(mark("align")) ? 0 : src.align.size) + (s.model ? 0 : src.model.size) + (s.vad ? 0 : src.vad.size); };
+    const ok = () => ({ sup: !!src[plat], eng: !!src[plat] && !!ex(mark("eng")) && !!ex("sherpa-onnx-offline" + EXE), model: !!ex(mark("model")) && ex(WDEC) > 1e6 && ex(ENC) > 1e6 && !!ex(TOK), align: !!ex("sherpa-onnx-fa" + EXE) && LG[lgOf()].every((x) => ex(mark(x[0]))) && ALF.every((n) => ex(lgOf() + "-align/" + n)), vad: !!ex(mark("vad")) && !!ex("silero_vad.onnx") });
+    const need = () => { const s = ok(); return (engOK(s) ? 0 : (src[plat] || { size: 0 }).size) + LG[lgOf()].reduce((a, x) => a + (ex(mark(x[0])) ? 0 : src[x[0]].size), 0) + (s.model ? 0 : src.model.size) + (s.vad ? 0 : src.vad.size); };
     const ready = () => { const s = ok(); return s.sup && s.eng && s.model && s.vad && s.align; };
     const engOK = (s) => s.eng && !!ex("sherpa-onnx-fa" + EXE); // 5.12 ve öncesi kurulumda hizalayıcı yok
 
@@ -582,14 +639,16 @@
     async function install(on, ctl) {
       if (!src[plat]) throw new AsrErr("ASR_PLAT", plat);
       try { mk(); } catch (e) { throw new AsrErr("ASR_IO", e.message); }
-      const s = ok(), total = need(); let base = 0;
+      const s = ok(), total = need(), lg = lgOf(); let base = 0;
       const down = async (S, name, what) => { const p = await fetch1(S, name, ctl, (n) => on({ ph: "down", what, n: base + n, of: total, f: (base + n) / total })); base += S.size; return p; };
       if (!s.vad) { const p = await down(src.vad, "vad", "vad"); if (ex("silero_vad.onnx")) fs.unlinkSync(f("silero_vad.onnx")); fs.renameSync(p, f("silero_vad.onnx")); fs.writeFileSync(f(mark("vad")), "1"); }
-      if (!ex(mark("align"))) {
-        const p = await down(src.align, "align", "align"), b = fs.readFileSync(p); try { fs.mkdirSync(f("tr-align")); } catch (e) { }
-        const got = unzip(b, N.zlib, (n) => ALF.indexOf(n) >= 0); if (ALF.some((n) => !got[n])) throw new AsrErr("ASR_TAR", "align");
-        try { ALF.forEach((n) => fs.writeFileSync(f("tr-align/" + n), got[n])); } catch (e) { throw new AsrErr(e.code === "ENOSPC" ? "ASR_DISK" : "ASR_IO", e.message); }
-        fs.writeFileSync(f(mark("align")), "1"); fs.unlinkSync(p);
+      for (const [k, d] of LG[lg]) {
+        if (ex(mark(k))) continue; const p = await down(src[k], k, "align"); try { fs.mkdirSync(f(d)); } catch (e) { }
+        try {
+          if (k === "dictEn") fs.writeFileSync(f(d + "/en.dict"), fs.readFileSync(p));
+          else { const got = unzip(fs.readFileSync(p), N.zlib, (n) => ALF.indexOf(n) >= 0); if (ALF.some((n) => !got[n])) throw new AsrErr("ASR_TAR", "align"); ALF.forEach((n) => fs.writeFileSync(f(d + "/" + n), got[n])); }
+        } catch (e) { if (e.code === "ASR_TAR") throw e; throw new AsrErr(e.code === "ENOSPC" ? "ASR_DISK" : "ASR_IO", e.message); }
+        fs.writeFileSync(f(mark(k)), "1"); fs.unlinkSync(p);
       }
       if (!engOK(s)) {
         const p = await down(src[plat], "engine", "engine");
@@ -628,14 +687,14 @@
     const tmpList = () => { try { return fs.readdirSync(dir).filter((n) => /^(in|c\d+|vad-out)\.wav$|^al\d*\.(txt|lex|grid)$/.test(n)); } catch (e) { return []; } };
     const clean = () => tmpList().forEach((n) => { try { fs.unlinkSync(f(n)); } catch (e) { } });
     // İkinci motor: metin belli, her kelimenin sesteki yeri aranır. Olmazsa false
-    async function align(W, wav, off, ctl) {
+    async function align(W, wav, off, ctl, D) {
       if (!W.length) return true;
-      const I = alignIn(W); if (!I.ids.length) return false;
+      const I = alignIn(W, D); if (!I.ids.length) return false;
       fs.writeFileSync(f("al.lex"), I.lex, "utf8"); fs.writeFileSync(f("al.txt"), I.text, "utf8");
       for (const beam of [["10", "40"], ["100", "400"]]) {
         try {
           try { fs.unlinkSync(f("al.grid")); } catch (e) { }
-          await run("sherpa-onnx-fa", ["--model-dir=tr-align", "--lexicon=al.lex", "--wav=" + wav, "--text-file=al.txt", "--out=al.grid", "--beam=" + beam[0], "--retry-beam=" + beam[1]], ctl);
+          await run("sherpa-onnx-fa", ["--model-dir=" + (D ? "en" : "tr") + "-align", "--lexicon=al.lex", "--wav=" + wav, "--text-file=al.txt", "--out=al.grid", "--beam=" + beam[0], "--retry-beam=" + beam[1]], ctl);
           if (alignOut(W, I, gridWords(fs.readFileSync(f("al.grid"), "utf8")), off)) return true;
         } catch (e) { if (e.code === "ASR_STOP") throw e; }
       }
@@ -644,6 +703,7 @@
     // wav: kaynak WAV yolu | {pcm: Float32Array 16 kHz}. Dönüş {words, regs, dur}
     async function transcribe(wav, on, ctl, cut) {
       if (!ready()) throw new AsrErr("ASR_NEED");
+      const lg = lgOf(); let D = null; if (lg === "en") { try { D = dictEn(fs.readFileSync(f("en-align/en.dict"), "utf8")); } catch (e) { throw new AsrErr("ASR_IO", e.message); } }
       clean();
       try {
         on({ ph: "prep", f: 0 }); await safe(ctl, (q) => on({ ph: "prep", f: q }));
@@ -660,10 +720,10 @@
           // Parçaları yazıya döker; içinde atlanmış konuşma kalan parça ikiye bölünüp yeniden dinlenir. Dönüş: her parça için [{s, nm, ws}]
           const read = async (Q, deep) => {
             chk(ctl); const g = Q.map(slice);
-            const r = await run("sherpa-onnx-offline", ["--whisper-encoder=" + ENC, "--whisper-decoder=" + WDEC, "--tokens=" + TOK, "--whisper-language=tr", "--whisper-task=transcribe", "--whisper-enable-token-timestamps=true", "--num-threads=" + threads()].concat(g), ctl);
+            const r = await run("sherpa-onnx-offline", ["--whisper-encoder=" + ENC, "--whisper-decoder=" + WDEC, "--tokens=" + TOK, "--whisper-language=" + lg, "--whisper-task=transcribe", "--whisper-enable-token-timestamps=true", "--num-threads=" + threads()].concat(g), ctl);
             const J = r.split("\n").filter((l) => /^\s*\{.*"text"/.test(l)).map((l) => { try { return JSON.parse(l); } catch (e) { return null; } });
             if (J.length !== g.length || J.some((x) => !x)) throw new AsrErr("ASR_RUN", "json " + J.length + "/" + g.length);
-            const out = J.map((j, k) => { const s = Q[k], sp = regs.reduce((a, x) => a + Math.max(0, Math.min(x[1], s[1]) - Math.max(x[0], s[0])), 0); return [{ s, nm: g[k], ws: unloop(wordsOf(j, s[0], s[1] - s[0], sp)) }]; });
+            const out = J.map((j, k) => { const s = Q[k], sp = regs.reduce((a, x) => a + Math.max(0, Math.min(x[1], s[1]) - Math.max(x[0], s[0])), 0); return [{ s, nm: g[k], ws: unloop(wordsOf(j, s[0], s[1] - s[0], sp, lg)) }]; });
             if (deep >= 3 || again > 24) return out;
             const H = []; out.forEach((P, k) => { if (holes(P[0].ws, Q[k][0], Q[k][1], regs) < 0.7) return; const h = halve(Q[k], regs, quiet); if (h) H.push([k, h]); }); if (!H.length) return out;
             again += H.length; const R = await read(H.reduce((a, x) => a.concat(x[1]), []), deep + 1);
@@ -672,17 +732,17 @@
           let doneS = 0; const t0 = Date.now(), G = 4;
           for (let i = 0; i < S.length; i += G) {
             const gs = S.slice(i, i + G).reduce((a, s) => a + s[1] - s[0], 0); on({ ph: "asr", f: doneS / sec, next: (doneS + gs) / sec, eta: doneS ? (Date.now() - t0) / doneS * (sec - doneS) / 1000 : 0, sec, words: W });
-            for (const P of await read(S.slice(i, i + G), 0)) for (const p of P) { chk(ctl); left += holes(p.ws, p.s[0], p.s[1], regs); if (!(await align(p.ws, p.nm, p.s[0], ctl))) clampWords(p.ws, regs); W = W.concat(p.ws); }
+            for (const P of await read(S.slice(i, i + G), 0)) for (const p of P) { chk(ctl); left += holes(p.ws, p.s[0], p.s[1], regs); if (!(await align(p.ws, p.nm, p.s[0], ctl, D))) clampWords(p.ws, regs); W = W.concat(p.ws); }
             doneS += gs;
           }
         } finally { fs.closeSync(fd); }
         on({ ph: "asr", f: 1, next: 1, eta: 0, sec, words: W });
         W = unloop(W);
         if (!W.length) throw new AsrErr("ASR_NOSPEECH");
-        return { words: W, regs, dur: I.dur, left, again, al: W.filter((w) => w.al).length / W.length };
+        return { words: W, lang: lg, regs, dur: I.dur, left, again, al: W.filter((w) => w.al).length / W.length };
       } finally { clean(); }
     }
-    return { dir, ok, need, ready, install, transcribe, run, clean };
+    return Object.assign(me, { dir, ok, need, ready, install, transcribe, run, clean });
   }
 
   // ---------------- Premiere'in kendi "yalnız ses" dışa aktarma ön ayarı ----------------
@@ -701,5 +761,5 @@
     }
     return null;
   }
-  return { Engine, AsrErr, SRC, toU8, holes, halve, bunzip, untar, toWav16, wavInfo, spans, wordsOf, clampWords, unloop, sayTr, numTr, g2p, alignIn, alignOut, gridWords, unzip, mix, lines, wordsFrom, times, styleText, srt, wavPreset, SR };
+  return { Engine, AsrErr, SRC, toU8, holes, halve, bunzip, untar, toWav16, wavInfo, spans, wordsOf, clampWords, unloop, sayTr, numTr, g2p, sayEn, numEn, g2pEn, phEn, dictEn, alignIn, alignOut, gridWords, unzip, mix, lines, wordsFrom, times, styleText, srt, wavPreset, SR };
 });

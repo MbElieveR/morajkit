@@ -1,4 +1,4 @@
-/* FLUX v5.17 — Otomatik altyazı sekmesi (yalnız Premiere Pro, Türkçe).
+/* FLUX v5.17 — Otomatik altyazı sekmesi (yalnız Premiere Pro, Türkçe ve İngilizce).
  * Sekansın sesi (kaynak dosyalardan; olmazsa Premiere'in WAV ön ayarı) -> js/asr.js (bilgisayarda çalışan konuşma tanıma) -> düzeltilebilir satırlar ->
  *   sabit altyazı şablonları (assets/subs, jsx/mogrt.jsx MG.sb*): her satır ayrı, Premiere'de düzenlenebilir bir şablon klibi, tek izde.
  */
@@ -20,8 +20,16 @@
     if (!(+g.sz > 0)) g.sz = SZ[g.sz] || DEF.sz; return g; })();
   const st = { busy: "", ctl: null, p: null, msg: "", kind: "", L: [], seq: null, placed: null, raw: null };
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } }
-  let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ o: O, L: st.L, seq: st.seq, placed: st.placed })); } catch (e) { } }, 150); };
+  let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { if (!get(SPK)) keep1(LN()); try { localStorage.setItem(KEY, JSON.stringify({ o: O, L: st.L, seq: st.seq, placed: st.placed })); } catch (e) { } }, 150); };
   { const d = load(); if (Array.isArray(d.L) && d.seq) { st.L = d.L; st.seq = d.seq; } if (d.placed) st.placed = d.placed; }
+
+  // Konuşulan dil (altyazı ve Otomatik Vurgu ortak). Seçilmediyse panelin dili; 6.12'den önce bu araçları kullanmış olanda Türkçe
+  const SPK = "flux.spoken", get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, keep1 = (v) => { try { localStorage.setItem(SPK, v); } catch (e) { } };
+  if (!get(SPK) && (get(KEY) || get("flux.emph.w"))) keep1("tr");
+  const uiL = () => (document.documentElement.lang === "en" ? "en" : "tr"), LN = () => { const v = get(SPK); return v === "en" || v === "tr" ? v : uiL(); };
+  /** Konuşulan dil; v verilirse seçer */
+  function spoken(v) { if (v && v !== LN()) { keep1(v); if (!st.busy) render(); } else if (v) keep1(v); return LN(); }
+  const SO = () => Object.assign({}, O, { lang: (st.seq && st.seq.lang) || "tr" }); // satırların dili: büyük harf ve satır bölme
 
   const nreq = () => { try { if (window.cep_node && window.cep_node.require) return window.cep_node.require; } catch (e) { } try { if (typeof window.require === "function") return window.require; } catch (e) { } return null; };
   let NODE = null, ENG = null;
@@ -36,10 +44,10 @@
     return NODE;
   }
   function engine() {
-    if (ENG) return ENG;
+    if (ENG) { ENG.lang = LN(); return ENG; }
     const N = node(); if (!N) return null;
     let words = null; try { words = N.fs.readFileSync(H().extPath() + "/assets/asr/turbo-words.bin"); } catch (e) { return null; }
-    ENG = A.Engine({ node: N, plat: N.plat, words });
+    ENG = A.Engine({ node: N, plat: N.plat, words }); ENG.lang = LN();
     return ENG;
   }
   async function host(op, a) {
@@ -58,12 +66,12 @@
   const BCOL = ["#111212", "#FFFFFF", "#ACDB3C", "#FFE14D", "#E5484D", "#2F6BFF"], pxOf = () => { const s = st.seq || { w: 1080, h: 1920 }; return Math.round(UN * upx(s.w, s.h)) + " px"; };
   const rng = (k, a, b, c, u) => `<label>${esc(T().bx[k])}</label><input type="range" min="${a}" max="${b}" step="${c}" data-r="${k}" data-u="${u}" value="${O[k]}" aria-label="${esc(T().bx[k])}"><output>${O[k]}${u}</output>`;
   function render() {
-    const t = T(), E = engine(), ready = !!E && E.ready(), busy = st.busy, has = st.L.length > 0;
+    const t = T(), E = engine(), ready = !!E && E.ready(), busy = st.busy, has = st.L.length > 0, lang = `<div class="ctl"><label>${esc(t.spk)}</label>${seg("spoken", [["tr", "Türkçe"], ["en", "English"]], LN())}</div>`, pk = !!E && E.ok().model;
     let h = "";
     if (!E) { box.innerHTML = `<div class="notice">${esc(t.noNode)}</div>`; return; }
     if (!E.ok().sup) { box.innerHTML = `<div class="notice">${esc(t.err.ASR_PLAT)}</div>`; return; }
-    if (!ready) h += `<div class="sb-card"><b>${esc(E.ok().model ? t.upT : t.setT)}</b><p>${esc((E.ok().model ? t.upP : t.setP)(mb(E.need())))}</p><div class="sb-row"><button class="btn primary" data-do="install" ${busy ? "disabled" : ""}>${esc(t.setB)}</button></div></div>`;
-    else h += `<div class="sb-row sb-top sb-rng"><div class="ctl"><label>${esc(t.range)}</label>${seg("rng", [["sel", t.rSel], ["all", t.rAll], ["io", t.rIO]], O.rng)}</div></div><div class="sb-row sb-top"><button class="btn primary" data-do="run" ${busy ? "disabled" : ""}><svg viewBox="0 0 20 20"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5"/></svg>${esc(has ? t.again : t.run)}</button>` +
+    if (!ready) h += `<div class="sb-card"><b>${esc(pk ? t.upT(LN()) : t.setT)}</b><p>${esc(pk ? t.upP(mb(E.need()), LN()) : t.setP(mb(E.need())))}</p><div class="sb-row sb-rng">${lang}</div><div class="sb-row"><button class="btn primary" data-do="install" ${busy ? "disabled" : ""}>${esc(t.setB)}</button></div></div>`;
+    else h += `<div class="sb-row sb-top sb-rng"><div class="ctl"><label>${esc(t.range)}</label>${seg("rng", [["sel", t.rSel], ["all", t.rAll], ["io", t.rIO]], O.rng)}</div>${lang}</div><div class="sb-row sb-top"><button class="btn primary" data-do="run" ${busy ? "disabled" : ""}><svg viewBox="0 0 20 20"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5"/></svg>${esc(has ? t.again : t.run)}</button>` +
       `<button class="btn" data-do="file" ${busy ? "disabled" : ""} title="${esc(t.fileTip)}">${esc(t.file)}</button></div>`;
     h += `<div class="sb-prog" ${busy ? "" : "hidden"}><i><b></b></i><span></span><button class="btn" data-do="stop">${esc(t.stop)}</button></div><p class="sb-msg ${st.kind}" role="status">${esc(st.msg)}</p>`;
     if (has) {
@@ -121,7 +129,7 @@
   const rgba = (c, a) => `rgba(${[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).join(",")},${a / 100})`;
   function preview() {
     const el = $(".sb-prev", box); if (!el || !st.L.length) return;
-    const s = st.seq || { w: 1080, h: 1920 }, r = Math.min(230 / s.w, 260 / s.h), l = st.L[st.cur || 0] || st.L[0], t = A.styleText(l.t, O) || "Aa", b = el.firstElementChild, q = layout(t, s.w, s.h), dark = O.col === "#111212", px = UN * q.u * r;
+    const s = st.seq || { w: 1080, h: 1920 }, r = Math.min(230 / s.w, 260 / s.h), l = st.L[st.cur || 0] || st.L[0], t = A.styleText(l.t, SO()) || "Aa", b = el.firstElementChild, q = layout(t, s.w, s.h), dark = O.col === "#111212", px = UN * q.u * r;
     el.style.width = Math.round(s.w * r) + "px"; el.style.height = Math.round(s.h * r) + "px";
     b.textContent = t; b.className = O.box ? "box" : O.look; const bh = q.bh * s.h * r;
     b.style.cssText = `font:${css(O.font, px)};line-height:${bh}px;height:${bh}px;width:${q.bw * s.w * r + 2}px;left:${q.x * 100}%;top:${q.y * 100}%;color:${O.col};` + (O.box ? `background:${rgba(O.bcol, O.bop)};border-radius:${bh / 2 * O.brad / 100}px` : O.look === "outline" && !dark ? "text-shadow:" + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => `${(3.5 * q.u * r * Math.cos(i * Math.PI / 6)).toFixed(2)}px ${(3.5 * q.u * r * Math.sin(i * Math.PI / 6)).toFixed(2)}px 0 #000`).join(",") : "");
@@ -135,12 +143,12 @@
     return [{ h: "FLUX", L: H1 }, { h: T().fontSys, L: miss.concat(F) }];
   }
   const fontNm = () => { const x = fontG().reduce((a, g) => a || g.L.find((f) => f.ps === O.font), null); return x ? x.n : O.font; };
-  function fontPick(b) { const w = !FL, l = st.L[st.cur || 0] || st.L[0]; window.FluxFontPick.open(b, { groups: fontG(), cur: O.font, sample: l ? A.styleText(l.t, O).slice(0, 40) : "Aa", wait: w, on: (ps) => { O.font = ps; save(); fontReady(O.font).then(() => { reflow(); save(); render(); }); } }); if (w) loadF().then(() => { FL = FL || []; window.FluxFontPick.update(fontG()); }); }
+  function fontPick(b) { const w = !FL, l = st.L[st.cur || 0] || st.L[0]; window.FluxFontPick.open(b, { groups: fontG(), cur: O.font, sample: l ? A.styleText(l.t, SO()).slice(0, 40) : "Aa", wait: w, on: (ps) => { O.font = ps; save(); fontReady(O.font).then(() => { reflow(); save(); render(); }); } }); if (w) loadF().then(() => { FL = FL || []; window.FluxFontPick.update(fontG()); }); }
   function maxLen(w, h) {
-    const k = O.len === "auto" ? (h > w * 1.05 ? "s" : "l") : O.len, all = st.L.map((l) => A.styleText(l.t, O)).join(" ") || "ortalama yazı", px = UN * upx(w, h);
+    const k = O.len === "auto" ? (h > w * 1.05 ? "s" : "l") : O.len, all = st.L.map((l) => A.styleText(l.t, SO())).join(" ") || "ortalama yazı", px = UN * upx(w, h);
     return Math.max(6, Math.min(MAXC[k], Math.floor(0.82 * w / (emW(all) / all.length * px))));
   }
-  function reflow() { const s = st.seq; if (!s || !st.L.length) return; let W = []; st.L.forEach((l) => { W = W.concat(A.wordsFrom(l)); }); st.L = A.lines(W, { max: maxLen(s.w, s.h) }); }
+  function reflow() { const s = st.seq; if (!s || !st.L.length) return; let W = []; st.L.forEach((l) => { W = W.concat(A.wordsFrom(l)); }); st.L = A.lines(W, { max: maxLen(s.w, s.h), lang: s.lang || "tr" }); }
 
   // ---------------- İşler ----------------
   async function install() {
@@ -215,7 +223,7 @@
     try {
       prog({ f: 0, t: t.pAudio }); await paint();
       const { R, I, R0, none, wide, less, from, heard } = await hearSeq({ file, rng: O.rng, ctl: st.ctl, prog });
-      st.seq = { id: I.id, nm: I.nm, w: I.w, h: I.h, end: I.end, rng: R0 }; st.cur = 0;
+      st.seq = { id: I.id, nm: I.nm, w: I.w, h: I.h, end: I.end, rng: R0, lang: R.lang || LN() }; st.cur = 0;
       await fontReady(O.font);
       st.L = [{ s: 0, e: 0, t: R.words.map((w) => w.w).join(" "), ws: R.words }]; reflow();
       const wn = [none ? t.noSel : "", wide ? t.wide : "", R0 && I.more > 0 ? t.more(I.more) : "", less ? t.short(mm(less[0]), mm(less[1])) : "", R.left > 1.5 ? t.left2(Math.round(R.left)) : ""].filter(Boolean), W = R.words;
@@ -228,14 +236,14 @@
   }
   const final = () => A.times(st.L, { end: st.seq && st.seq.end > 0 ? st.seq.end : undefined }).map((r) => { // seçili klibin dışına taşmaz
     const q = st.seq && st.seq.rng && st.seq.rng.find((x) => (r.s + r.e) / 2 >= x[0] && (r.s + r.e) / 2 <= x[1]);
-    return Object.assign(r, q ? { s: Math.max(r.s, q[0]), e: Math.min(r.e, q[1]) } : {}, { t: A.styleText(r.t, O) });
+    return Object.assign(r, q ? { s: Math.max(r.s, q[0]), e: Math.min(r.e, q[1]) } : {}, { t: A.styleText(r.t, SO()) });
   }).filter((r) => r.t && r.e - r.s > 0.04);
   async function place() {
     const done = (id) => { st.placed = { seq: id, ids: keep.map((k) => k[0]).concat(ids), t: keep.map((k) => k[1]).concat(ts), vi }; };
     const t = T(); start("place"); let ids = [], ts = [], keep = [], warn = {}, vi = -1; const old = st.placed;
     try {
       const I = JSON.parse(await host("sbinfo")); if (st.seq && st.seq.id !== I.id) { const e = new Error(); e.code = "SB_SEQ"; throw e; }
-      st.seq = { id: I.id, nm: I.nm, w: I.w, h: I.h, end: I.end, rng: (st.seq && st.seq.rng) || null };
+      st.seq = { id: I.id, nm: I.nm, w: I.w, h: I.h, end: I.end, rng: (st.seq && st.seq.rng) || null, lang: (st.seq && st.seq.lang) || "tr" };
       const dark = O.col === "#111212", R = final(); if (!R.length) { const e = new Error(); e.code = "SB_NOLINE"; throw e; }
       await fontReady(O.font);
       // 1920'den geniş satır varsa büyük tuval: yazı hiçbir boyutta büyütülmüş görüntü olmaz
@@ -286,7 +294,7 @@
     if (g) { host("sbgo", { id: st.seq && st.seq.id, t: st.L[+g.dataset.go].s }).catch((er) => say(errOf(er), "err")); return; }
     if (st.busy) return; const fb = e.target.closest("[data-sbf]"); if (fb) { fontPick(fb); return; }
     const an = e.target.closest("[data-anc]"); if (an) { O.anc = an.dataset.anc; save(); render(); return; }
-    if (s) { const k = s.parentNode.dataset.sb, v = s.dataset.v; if (k === "pos") O.anc = "1,1"; O[k] = v === "true" ? true : v === "false" ? false : k === "sz" ? +v : v; if (k === "len" || k === "sz" || k === "upper") reflow(); save(); render(); return; }
+    if (s) { const k = s.parentNode.dataset.sb, v = s.dataset.v; if (k === "spoken") { if (!st.busy) spoken(v); return; } if (k === "pos") O.anc = "1,1"; O[k] = v === "true" ? true : v === "false" ? false : k === "sz" ? +v : v; if (k === "len" || k === "sz" || k === "upper") reflow(); save(); render(); return; }
     const bc = e.target.closest("[data-bcol]"); if (bc) { O.bcol = bc.dataset.bcol; save(); render(); return; }
     if (c) { O.col = c.dataset.col; save(); render(); return; }
     if (x) { st.L.splice(+x.dataset.del, 1); save(); listOnly(); }
@@ -312,5 +320,5 @@
   new MutationObserver(() => render()).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
   window.addEventListener("beforeunload", () => { if (st.ctl) st.ctl.stop = true; });
   render(); fontReady(O.font).then(preview);
-  window.FluxSubs = { st, O, layout, render, final, reflow, engine, hear: hearSeq, installEngine: (prog2, ctl) => engine().install(prog2, ctl), io: { node, host, errOf, decode, isWav, wavDur } }; // io: js/silence.js
+  window.FluxSubs = { st, O, spoken, layout, render, final, reflow, engine, hear: hearSeq, installEngine: (prog2, ctl) => engine().install(prog2, ctl), io: { node, host, errOf, decode, isWav, wavDur } }; // io: js/silence.js
 })();
