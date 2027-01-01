@@ -1,8 +1,8 @@
 {
-  "version": "6.12.0",
-  "ref": "617b7e15da1393f9f2f1e5d79995b3ef6f70033d",
+  "version": "6.13.0",
+  "ref": "6b15d39268e364edc5c6dd10fc64d7f388b5b494",
   "notes": {
-    "tr": "Otomatik Altyazı ve Otomatik Vurgu artık İngilizce konuşmayı da anlar. Araçta “Konuşma dili”nden seçersin. Seçince küçük bir paket bir kez iner (95 MB).",
-    "en": "Auto Subtitles and Auto Emphasis now understand English speech too. Pick it under “Spoken language” in the tool. A small pack downloads once (95 MB)."
+    "tr": "15 Çizgi Efekt baştan, özgün çizildi: ateş, yıldırım, duman, toz, buhar, su, yıldızlar. Rengi, konturu, boyutu ve hızı eklemeden önce değişir. Premiere ve After Effects'te çalışır.",
+    "en": "All 15 Cartoon FX are redrawn from scratch: fire, lightning, smoke, dust, steam, water, stars. Change color, outline, size and speed before adding. Works in Premiere and After Effects."
   }
 }
